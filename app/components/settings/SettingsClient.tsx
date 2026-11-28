@@ -1108,6 +1108,7 @@ export default function SettingsClient({
                         {r}
                       </option>
                     ))}
+                    <option value="Student">Student</option>
                   </select>
                 </div>
 

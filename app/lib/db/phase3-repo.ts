@@ -9,6 +9,14 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
 import type { QrLabelItem } from "../label-pdf";
+import {
+  computeMarketCentroid,
+  evaluateVenueMarketProximity,
+  normalizeZip5,
+  type HouseholdZipCount,
+  type MarketCentroidSummary,
+  type VenueMarketProximity,
+} from "../venue-market-distance";
 
 export async function listPublicClassesPg(tenantSlug: string) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -252,6 +260,28 @@ export interface VenueExplorerSeat {
   gridY: number;
 }
 
+export type ShowHealthGrade = "Strong" | "Healthy" | "Soft" | "Upcoming" | "No Data";
+
+export interface VenueHistoricalShow {
+  id: number;
+  title: string;
+  seasonName: string | null;
+  sessionLabel: string | null;
+  status: string | null;
+  type: string | null;
+  openingNight: string | null;
+  closingNight: string | null;
+  performanceCount: number;
+  ticketsSold: number;
+  totalInventory: number;
+  occupancyRate: number | null;
+  avgTicketsPerShow: number | null;
+  ticketPriceStandard: number | null;
+  estimatedGross: number | null;
+  castSize: number | null;
+  healthStatus: ShowHealthGrade;
+}
+
 export interface VenueExplorerItem {
   id: number;
   name: string;
@@ -262,55 +292,127 @@ export interface VenueExplorerItem {
   sections: { name: string; count: number }[];
   seats: VenueExplorerSeat[];
   showCount: number;
-  recentShows: { id: number; title: string; sessionLabel: string | null; status: string | null }[];
+  recentShows: VenueHistoricalShow[];
   totalTicketsSold: number;
   performanceCount: number;
+  marketProximity: VenueMarketProximity;
 }
 
-export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueExplorerItem[]> {
+export interface VenueExplorerBundle {
+  venues: VenueExplorerItem[];
+  marketSummary: MarketCentroidSummary;
+  householdZipCounts: HouseholdZipCount[];
+}
+
+export async function getVenueExplorerBundlePg(
+  tenantSlug: string
+): Promise<VenueExplorerBundle> {
+  const emptyCentroid = computeMarketCentroid([]);
   const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return [];
+  if (!org) {
+    return { venues: [], marketSummary: emptyCentroid, householdZipCounts: [] };
+  }
 
   const db = getDb();
-  const [venueRows, seatRows, prodRows, perfRows] = await Promise.all([
-    db
-      .select()
-      .from(schema.venues)
-      .where(eq(schema.venues.organizationId, org.id))
-      .orderBy(asc(schema.venues.name)),
-    db
-      .select({
-        id: schema.seats.id,
-        venueId: schema.seats.venueId,
-        section: schema.seats.section,
-        rowLabel: schema.seats.rowLabel,
-        seatNumber: schema.seats.seatNumber,
-        status: schema.seats.status,
-        gridX: schema.seats.gridX,
-        gridY: schema.seats.gridY,
-      })
-      .from(schema.seats)
-      .where(eq(schema.seats.organizationId, org.id))
-      .orderBy(asc(schema.seats.gridY), asc(schema.seats.gridX), asc(schema.seats.seatNumber)),
-    db
-      .select({
-        id: schema.productions.id,
-        venueId: schema.productions.venueId,
-        title: schema.productions.title,
-        sessionLabel: schema.productions.sessionLabel,
-        status: schema.productions.status,
-      })
-      .from(schema.productions)
-      .where(eq(schema.productions.organizationId, org.id))
-      .orderBy(desc(schema.productions.id)),
-    db
-      .select({
-        productionId: schema.performances.productionId,
-        ticketsSold: schema.performances.ticketsSold,
-      })
-      .from(schema.performances)
-      .where(eq(schema.performances.organizationId, org.id)),
-  ]);
+  const [venueRows, seatRows, prodRows, seasonRows, perfRows, orderRows, peopleZipRows] =
+    await Promise.all([
+      db
+        .select()
+        .from(schema.venues)
+        .where(eq(schema.venues.organizationId, org.id))
+        .orderBy(asc(schema.venues.name)),
+      db
+        .select({
+          id: schema.seats.id,
+          venueId: schema.seats.venueId,
+          section: schema.seats.section,
+          rowLabel: schema.seats.rowLabel,
+          seatNumber: schema.seats.seatNumber,
+          status: schema.seats.status,
+          gridX: schema.seats.gridX,
+          gridY: schema.seats.gridY,
+        })
+        .from(schema.seats)
+        .where(eq(schema.seats.organizationId, org.id))
+        .orderBy(asc(schema.seats.gridY), asc(schema.seats.gridX), asc(schema.seats.seatNumber)),
+      db
+        .select({
+          id: schema.productions.id,
+          venueId: schema.productions.venueId,
+          seasonId: schema.productions.seasonId,
+          title: schema.productions.title,
+          sessionLabel: schema.productions.sessionLabel,
+          status: schema.productions.status,
+          type: schema.productions.type,
+          openingNight: schema.productions.openingNight,
+          closingNight: schema.productions.closingNight,
+          ticketPriceStandard: schema.productions.ticketPriceStandard,
+          historicalCastSize: schema.productions.historicalCastSize,
+        })
+        .from(schema.productions)
+        .where(eq(schema.productions.organizationId, org.id))
+        .orderBy(desc(schema.productions.openingNight), desc(schema.productions.id)),
+      db
+        .select({
+          id: schema.seasons.id,
+          name: schema.seasons.name,
+        })
+        .from(schema.seasons)
+        .where(eq(schema.seasons.organizationId, org.id)),
+      db
+        .select({
+          productionId: schema.performances.productionId,
+          ticketsSold: schema.performances.ticketsSold,
+          totalInventory: schema.performances.totalInventory,
+          ticketPrice: schema.performances.ticketPrice,
+        })
+        .from(schema.performances)
+        .where(eq(schema.performances.organizationId, org.id)),
+      db
+        .select({
+          productionId: schema.ticketOrders.productionId,
+          quantity: schema.ticketOrders.quantity,
+          totalCents: schema.ticketOrders.totalCents,
+          status: schema.ticketOrders.status,
+        })
+        .from(schema.ticketOrders)
+        .where(eq(schema.ticketOrders.organizationId, org.id)),
+      db
+        .select({
+          id: schema.people.id,
+          familyId: schema.people.familyId,
+          familyEmail: schema.people.familyEmail,
+          zipcode: schema.people.zipcode,
+        })
+        .from(schema.people)
+        .where(eq(schema.people.organizationId, org.id)),
+    ]);
+
+  // Deduplicate households by familyId -> familyEmail -> person id
+  const householdZipByKey = new Map<string, string>();
+  for (const p of peopleZipRows) {
+    const zip5 = normalizeZip5(p.zipcode);
+    if (!zip5) continue;
+    const key = p.familyId
+      ? `fam:${p.familyId}`
+      : p.familyEmail?.trim()
+        ? `email:${p.familyEmail.trim().toLowerCase()}`
+        : `person:${p.id}`;
+    if (!householdZipByKey.has(key)) {
+      householdZipByKey.set(key, zip5);
+    }
+  }
+  const zipCountMap = new Map<string, number>();
+  for (const zip5 of householdZipByKey.values()) {
+    zipCountMap.set(zip5, (zipCountMap.get(zip5) || 0) + 1);
+  }
+  const householdZipCounts: HouseholdZipCount[] = Array.from(zipCountMap.entries())
+    .map(([zip, count]) => ({ zip, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const marketSummary = computeMarketCentroid(householdZipCounts);
+
+  const seasonNameById = new Map(seasonRows.map((s) => [s.id, s.name]));
 
   const seatsByVenue = new Map<number, VenueExplorerSeat[]>();
   for (const s of seatRows) {
@@ -328,13 +430,36 @@ export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueE
     seatsByVenue.set(s.venueId, list);
   }
 
-  const perfStatsByProd = new Map<number, { sold: number; count: number }>();
+  const perfStatsByProd = new Map<
+    number,
+    { sold: number; inventory: number; count: number; avgPriceSum: number; priceCount: number }
+  >();
   for (const pf of perfRows) {
     if (!pf.productionId) continue;
-    const cur = perfStatsByProd.get(pf.productionId) || { sold: 0, count: 0 };
+    const cur = perfStatsByProd.get(pf.productionId) || {
+      sold: 0,
+      inventory: 0,
+      count: 0,
+      avgPriceSum: 0,
+      priceCount: 0,
+    };
     cur.sold += Number(pf.ticketsSold || 0);
+    cur.inventory += Number(pf.totalInventory || 0);
     cur.count += 1;
+    if (pf.ticketPrice && pf.ticketPrice > 0) {
+      cur.avgPriceSum += Number(pf.ticketPrice);
+      cur.priceCount += 1;
+    }
     perfStatsByProd.set(pf.productionId, cur);
+  }
+
+  const orderStatsByProd = new Map<number, { qty: number; revenueCents: number }>();
+  for (const ord of orderRows) {
+    if ((ord.status || "").toLowerCase() !== "paid") continue;
+    const cur = orderStatsByProd.get(ord.productionId) || { qty: 0, revenueCents: 0 };
+    cur.qty += Number(ord.quantity || 0);
+    cur.revenueCents += Number(ord.totalCents || 0);
+    orderStatsByProd.set(ord.productionId, cur);
   }
 
   const prodsByVenue = new Map<number, typeof prodRows>();
@@ -345,7 +470,7 @@ export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueE
     prodsByVenue.set(p.venueId, list);
   }
 
-  return venueRows.map((v) => {
+  const venues: VenueExplorerItem[] = venueRows.map((v) => {
     const seats = seatsByVenue.get(v.id) || [];
     const secMap = new Map<string, number>();
     for (const s of seats) {
@@ -355,16 +480,85 @@ export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueE
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
+    const effectiveVenueCap = seats.length || v.seatingCapacity || 0;
     const vProds = prodsByVenue.get(v.id) || [];
     let totalTicketsSold = 0;
     let performanceCount = 0;
-    for (const p of vProds) {
-      const st = perfStatsByProd.get(p.id);
-      if (st) {
-        totalTicketsSold += st.sold;
-        performanceCount += st.count;
+
+    const recentShows: VenueHistoricalShow[] = vProds.slice(0, 25).map((p) => {
+      const pf = perfStatsByProd.get(p.id);
+      const ord = orderStatsByProd.get(p.id);
+      const pCount = pf?.count ?? 0;
+      const ticketsSold = Math.max(pf?.sold ?? 0, ord?.qty ?? 0);
+      const totalInventory =
+        (pf?.inventory ?? 0) > 0
+          ? pf!.inventory
+          : pCount > 0 && effectiveVenueCap > 0
+            ? pCount * effectiveVenueCap
+            : 0;
+
+      totalTicketsSold += ticketsSold;
+      performanceCount += pCount;
+
+      const occupancyRate =
+        totalInventory > 0 && ticketsSold > 0
+          ? Math.round((ticketsSold / totalInventory) * 100)
+          : null;
+      const avgTicketsPerShow =
+        pCount > 0 && ticketsSold > 0 ? Math.round(ticketsSold / pCount) : null;
+
+      const unitPrice =
+        p.ticketPriceStandard && p.ticketPriceStandard > 0
+          ? p.ticketPriceStandard
+          : pf && pf.priceCount > 0
+            ? Math.round((pf.avgPriceSum / pf.priceCount) * 100) / 100
+            : null;
+
+      const estimatedGross =
+        ord && ord.revenueCents > 0 && ord.qty >= ticketsSold
+          ? Math.round(ord.revenueCents / 100)
+          : ticketsSold > 0
+            ? Math.round(ticketsSold * (unitPrice || 15))
+            : null;
+
+      const statusLower = (p.status || "").toLowerCase();
+      let healthStatus: ShowHealthGrade = "No Data";
+      if (statusLower === "upcoming" || statusLower === "planning") {
+        healthStatus = "Upcoming";
+      } else if (occupancyRate !== null) {
+        if (occupancyRate >= 72) healthStatus = "Strong";
+        else if (occupancyRate >= 50) healthStatus = "Healthy";
+        else healthStatus = "Soft";
+      } else if (ticketsSold > 0) {
+        healthStatus = ticketsSold >= 1500 ? "Strong" : "Healthy";
       }
-    }
+
+      return {
+        id: p.id,
+        title: p.title,
+        seasonName: p.seasonId ? seasonNameById.get(p.seasonId) || null : null,
+        sessionLabel: p.sessionLabel || null,
+        status: p.status || null,
+        type: p.type || null,
+        openingNight: p.openingNight || null,
+        closingNight: p.closingNight || null,
+        performanceCount: pCount,
+        ticketsSold,
+        totalInventory,
+        occupancyRate,
+        avgTicketsPerShow,
+        ticketPriceStandard: unitPrice,
+        estimatedGross,
+        castSize: p.historicalCastSize ?? null,
+        healthStatus,
+      };
+    });
+
+    const marketProximity = evaluateVenueMarketProximity(
+      { name: v.name, address: v.address },
+      householdZipCounts,
+      marketSummary
+    );
 
     return {
       id: v.id,
@@ -376,16 +570,19 @@ export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueE
       sections,
       seats,
       showCount: vProds.length,
-      recentShows: vProds.slice(0, 6).map((p) => ({
-        id: p.id,
-        title: p.title,
-        sessionLabel: p.sessionLabel,
-        status: p.status,
-      })),
+      recentShows,
       totalTicketsSold,
       performanceCount,
+      marketProximity,
     };
   });
+
+  return { venues, marketSummary, householdZipCounts };
+}
+
+export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueExplorerItem[]> {
+  const bundle = await getVenueExplorerBundlePg(tenantSlug);
+  return bundle.venues;
 }
 
 export async function saveVenueSeatsPg(

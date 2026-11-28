@@ -8,7 +8,10 @@ import {
 import { findWorkspacesForEmail } from "@/app/lib/tenant-directory";
 
 function getRequestOrigin(req: NextRequest): string {
-  const host = req.headers.get("host") || req.nextUrl.host;
+  const host =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    req.nextUrl.host;
   const proto =
     req.headers.get("x-forwarded-proto") ||
     (host.includes("localhost") ? "http" : "https");
@@ -18,7 +21,10 @@ function getRequestOrigin(req: NextRequest): string {
 export async function GET(req: NextRequest) {
   const origin = getRequestOrigin(req);
   const token = req.nextUrl.searchParams.get("token") || "";
-  const host = req.headers.get("host") || "";
+  const host =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    req.nextUrl.host;
   const proto =
     req.headers.get("x-forwarded-proto") ||
     (host.includes("localhost") ? "http" : "https");

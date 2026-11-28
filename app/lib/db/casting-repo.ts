@@ -1,7 +1,7 @@
 // app/lib/db/casting-repo.ts
 // Phase 2B PostgreSQL repository: Auditions, Casting, Check-In, Family Hub, and Stripe Fulfillment.
 
-import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { pickUniqueAuditionNumber, formatHeightFromInches, computeAgeFromDob } from "./role-helpers";
@@ -945,7 +945,7 @@ export async function getFamilyMembersPg(tenantSlug: string, email: string) {
   if (!cleanEmail) return [];
 
   const db = getDb();
-  const rows = await db
+  const directRows = await db
     .select()
     .from(schema.people)
     .where(
@@ -959,10 +959,43 @@ export async function getFamilyMembersPg(tenantSlug: string, email: string) {
       )
     );
 
-  return rows.map((p) => ({
+  const byId = new Map<number, (typeof directRows)[number]>();
+  for (const row of directRows) {
+    byId.set(row.id, row);
+  }
+
+  const parentIds = directRows.map((r) => r.id);
+  const familyIds = Array.from(
+    new Set(directRows.map((r) => r.familyId).filter((fid): fid is number => typeof fid === "number"))
+  );
+
+  if (parentIds.length > 0 || familyIds.length > 0) {
+    const linkConditions = [];
+    if (parentIds.length > 0) {
+      linkConditions.push(inArray(schema.people.parent1Id, parentIds));
+      linkConditions.push(inArray(schema.people.parent2Id, parentIds));
+      linkConditions.push(inArray(schema.people.parent3Id, parentIds));
+    }
+    if (familyIds.length > 0) {
+      linkConditions.push(inArray(schema.people.familyId, familyIds));
+    }
+
+    const linkedRows = await db
+      .select()
+      .from(schema.people)
+      .where(and(eq(schema.people.organizationId, org.id), or(...linkConditions)));
+
+    for (const row of linkedRows) {
+      if (!byId.has(row.id)) byId.set(row.id, row);
+    }
+  }
+
+  return Array.from(byId.values()).map((p) => ({
     id: extId(p),
     firstName: p.firstName || "",
     lastName: p.lastName || "",
+    fullName: p.fullName || `${p.firstName || ""} ${p.lastName || ""}`.trim(),
+    roles: p.roles || [],
     dateOfBirth: p.dateOfBirth || "Not Set",
     headshot: p.headshotUrl || null,
     address: p.address || "",

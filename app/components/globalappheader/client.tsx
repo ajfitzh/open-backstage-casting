@@ -31,6 +31,7 @@ import {
   RotateCcw,
   Loader2,
   Check,
+  Eye,
 } from 'lucide-react';
 
 export default function GlobalHeaderClient({
@@ -59,7 +60,11 @@ export default function GlobalHeaderClient({
   const [switchingToId, setSwitchingToId] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const { role: effectiveRole, productionRole, isSimulating } = useSimulation();
+  const { role: effectiveRole, productionRole, isSimulating, reset } = useSimulation();
+  const previewRoleLabel =
+    productionRole && productionRole !== 'None'
+      ? `${effectiveRole} · ${productionRole}`
+      : effectiveRole || 'Guest';
 
   const navRef = useRef<HTMLDivElement>(null);
   const contextRef = useRef<HTMLDivElement>(null);
@@ -493,7 +498,27 @@ export default function GlobalHeaderClient({
         </div>
 
         {/* RIGHT: TOOLS & PROFILE */}
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+          {isSimulating && (
+            <div
+              role="status"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold shadow-sm"
+            >
+              <Eye size={12} className="text-amber-400 shrink-0" />
+              <span className="max-w-[140px] sm:max-w-[220px] truncate">
+                Previewing as <strong className="text-amber-100">{previewRoleLabel}</strong>
+              </span>
+              <span className="text-amber-500/60" aria-hidden="true">•</span>
+              <button
+                type="button"
+                onClick={reset}
+                className="text-amber-200 hover:text-white underline underline-offset-2 font-black uppercase tracking-wider text-[10px] transition-colors shrink-0"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+
           <button
             onClick={() => setShowDebug(!showDebug)}
             className={`hidden md:block p-2 rounded-full transition-all ${

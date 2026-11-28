@@ -1,6 +1,7 @@
 // app/[tenant]/(main)/layout.tsx
 
 import React from 'react';
+import { cookies } from 'next/headers';
 import { auth } from "@/auth";
 import { 
   getUserProfile, 
@@ -8,6 +9,8 @@ import {
 } from "@/app/lib/baserow";
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
+import { isAdminRole } from "@/app/lib/permissions";
+import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import { SimulationProvider } from '@/app/context/SimulationContext';
 import { TenantProvider } from '@/app/components/TenantProvider';
 import GlobalHeader from '@/app/components/globalappheader/globalappheader';
@@ -53,11 +56,25 @@ export default async function MainLayout({
   const userGroups = typeof rawGroups === 'string' 
     ? rawGroups.split(',').map((g: string) => g.trim()).filter(Boolean) 
     : rawGroups;
+
+  const cookieStore = await cookies();
+  const canSimulate = isAdminRole(globalRole);
+  const initialSimGlobalRole = canSimulate
+    ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null
+    : null;
+  const initialSimProdRole = canSimulate
+    ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null
+    : null;
   
   return (
     <TenantProvider tenant={currentTenant}>
       <div className="flex h-[100dvh] bg-zinc-950 text-white overflow-hidden font-sans">
-        <SimulationProvider realGlobalRole={globalRole} realProductionRole={productionRole}>
+        <SimulationProvider
+          realGlobalRole={globalRole}
+          realProductionRole={productionRole}
+          initialSimGlobalRole={initialSimGlobalRole}
+          initialSimProdRole={initialSimProdRole}
+        >
             <SidebarShell>
               <StaffSidebar 
                 activeProductionId={activeId} 

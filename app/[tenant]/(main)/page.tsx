@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { auth } from "@/auth";
 import { 
-  Users, Calendar, BarChart3, 
+  Users, Calendar, 
   ChevronRight, Cat, 
   Theater, Waves, GraduationCap,
-  Ticket, Mic, Scissors, LayoutGrid
+  Ticket, Mic, Scissors, LayoutGrid, Heart
 } from 'lucide-react';
 import FamilyHubStudentCard from '@/app/components/casting/FamilyHubStudentCard';
 import FamilyConflictModal from '@/app/components/casting/FamilyConflictModal';
@@ -25,13 +26,16 @@ import {
 } from '@/app/lib/baserow';
 import { getSelectedProduction } from '@/app/lib/production-context';
 import { pickNextUpcomingShow } from '@/app/lib/show-switcher-helpers';
+import { evaluateHouseholdEligibility } from '@/app/lib/household-eligibility';
+import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from '@/app/lib/simulation-cookies';
+import { getFamilyMembers } from '@/app/actions/family';
 import { switchProduction } from '@/app/actions';
 import { isPostgresEnabled } from '@/db';
 import { getOrgLeadershipPg } from '@/app/lib/db/productions-repo';
 import { getProductionAssetsPg } from '@/app/lib/db/operations-repo';
 import { getTenantTableConfig } from '@/app/lib/tenant-config';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
-import { isStaffRole } from '@/app/lib/permissions';
+import { isAdminRole, isStaffRole } from '@/app/lib/permissions';
 
 import CreativeTeam from '@/app/components/dashboard/CreativeTeam';
 import SeasonContext from '@/app/components/dashboard/SeasonContext';
@@ -47,8 +51,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   
   const session = await auth();
   
-  // 1. Check the Role AND get the Email
-  const userRole = (session?.user as any)?.role || "Guest";
+  // 1. Check the Real Role AND get the Email
+  const realSessionRole = (session?.user as any)?.role || "Guest";
   const userEmail = session?.user?.email || "";
 
   // Respect the active_production_id cookie (historical/upcoming switcher), falling back to the active show
@@ -58,40 +62,69 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       return <div className="p-20 text-center text-zinc-500 font-bold uppercase tracking-widest">No Active Show Found</div>;
   }
 
-  // Check global role and show-specific production role using shared RBAC permissions
+  // Check real global role (also checking profile if session role is generic) and show-specific production role
   const sessionUserId = Number((session?.user as any)?.id);
-  let productionRole: string | null = null;
-  if (!isStaffRole(userRole) && !Number.isNaN(sessionUserId) && sessionUserId > 0) {
-      productionRole = await getUserProductionRole(tenant, sessionUserId, show.id);
-  }
-  const isStaff = isStaffRole(userRole, productionRole);
-  const tenantTables = await getTenantTableConfig(tenant).catch(() => null);
+  const [userProfile, realProductionRole, tenantTables, allShows] = await Promise.all([
+    userEmail ? getUserProfile(tenant, userEmail).catch(() => null) : Promise.resolve(null),
+    !isStaffRole(realSessionRole) && !Number.isNaN(sessionUserId) && sessionUserId > 0
+      ? getUserProductionRole(tenant, sessionUserId, show.id).catch(() => null)
+      : Promise.resolve(null),
+    getTenantTableConfig(tenant).catch(() => null),
+    getAllShows(tenant),
+  ]);
+
+  const realGlobalRole = userProfile?.role || realSessionRole || "Guest";
+  const canSimulate = isAdminRole(realGlobalRole);
+  const cookieStore = await cookies();
+  const simGlobalCookie = canSimulate ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null : null;
+  const simProdCookie = canSimulate ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null : null;
+
+  const effectiveGlobalRole = simGlobalCookie || realGlobalRole;
+  const effectiveProductionRole =
+    simProdCookie !== null
+      ? simProdCookie === "None"
+        ? null
+        : simProdCookie
+      : simGlobalCookie
+      ? null
+      : realProductionRole;
+
+  const isStaff = isStaffRole(effectiveGlobalRole, effectiveProductionRole);
   const tenantDisplayName = formatTenantDisplayName(tenant, tenantTables?.TENANT_NAME);
+
+  // Household context (used for Family Hub AND dual-role Staff/Admin parents)
+  const upcomingShow = pickNextUpcomingShow(allShows);
+  const [activeShowAuditions, upcomingShowAuditions, familyMembers] = userEmail
+    ? await Promise.all([
+        getExistingAuditions(tenant, userEmail, show.id)
+          .then((list: any[]) => list.map((a: any) => ({ ...a, _show: show })))
+          .catch(() => []),
+        upcomingShow && upcomingShow.id !== show.id
+          ? getExistingAuditions(tenant, userEmail, upcomingShow.id)
+              .then((list: any[]) => list.map((a: any) => ({ ...a, _show: upcomingShow })))
+              .catch(() => [])
+          : Promise.resolve([]),
+        getFamilyMembers(tenant, userEmail).catch(() => []),
+      ])
+    : [[], [], []];
+
+  const myAuditions = [...activeShowAuditions, ...upcomingShowAuditions];
+  const eligibility = evaluateHouseholdEligibility({
+    familyMembers,
+    activeAuditions: myAuditions,
+    upcomingShow,
+  });
 
   // ==========================================
   // 👨‍👩‍👧‍👦 THE FAMILY HUB (Parents & Students)
   // ==========================================
   if (!isStaff) {
-      // 1. Get all shows to find the next chronological Upcoming one
-      const allShows = await getAllShows(tenant);
-      const upcomingShow = pickNextUpcomingShow(allShows);
-
-      // 2. Fetch auditions for the ACTIVE show and attach the show context
-      let myAuditions = (await getExistingAuditions(tenant, userEmail, show.id)).map((a: any) => ({ ...a, _show: show }));
-
-      // 3. Fetch auditions for the UPCOMING show and combine them
-      if (upcomingShow && upcomingShow.id !== show.id) {
-          const upcomingAuditions = (await getExistingAuditions(tenant, userEmail, upcomingShow.id)).map((a: any) => ({ ...a, _show: upcomingShow }));
-          myAuditions = [...myAuditions, ...upcomingAuditions];
-      }
-
-      // 4. CHAIR LOGBOOK LOGIC: Check if this parent is a Committee Chair
-      const userProfile = await getUserProfile(tenant, userEmail);
+      // CHAIR LOGBOOK LOGIC: Check if this parent is a Committee Chair
       const myPersonId = userProfile?.id ? parseInt(userProfile.id) : null;
-      
       const allCommitteeData = await getCommitteeData(tenant, show.id);
-      // Find the row for this parent where isChair is true
       const chairRecord = allCommitteeData.find((c: any) => c.email === userEmail && c.isChair);
+      const showFamilyAuditionBanner =
+        Boolean(upcomingShow) && (eligibility.showAuditionBanner || !eligibility.hasAnyDobOnFile);
 
       return (
         <div className="min-h-screen bg-zinc-950 p-4 sm:p-6 pb-20">
@@ -152,7 +185,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
               </div>
 
               {/* UPCOMING SHOW BANNER FOR PARENTS */}
-              {upcomingShow && (
+              {upcomingShow && showFamilyAuditionBanner && (
                  <div className="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-500/30 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden group shadow-xl">
                     {upcomingShow.image && (
                       /* eslint-disable-next-line @next/next/no-img-element */
@@ -179,6 +212,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                             <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span> Upcoming Auditions
                          </h3>
                          <h2 className="text-2xl md:text-3xl font-black text-white italic tracking-tighter">{upcomingShow.title}</h2>
+                         {eligibility.eligibleChildNames.length > 0 && (
+                           <p className="text-xs text-blue-200/80 font-medium mt-1">
+                             Eligible in your household: {eligibility.eligibleChildNames.join(", ")}
+                           </p>
+                         )}
                        </div>
                     </div>
                     <Link 
@@ -206,7 +244,6 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     scenes,
     events,
     allSeasons,
-    allShows,
     committeeData,
     orgLeaders,
     showAssets
@@ -218,7 +255,6 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       getScenes(tenant, show.id).catch(()=>[]),
       getProductionEvents(tenant, show.id).catch(()=>[]),
       getSeasons(tenant),
-      getAllShows(tenant),
       getCommitteeData(tenant, show.id).catch(()=>[]),
       isPostgresEnabled() ? getOrgLeadershipPg(tenant, 4).catch(() => []) : Promise.resolve([]),
       isPostgresEnabled() ? getProductionAssetsPg(tenant, show.id).catch(() => []) : Promise.resolve([])
@@ -232,8 +268,6 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       url: String(a.link),
       type: String(a.type || "Photo"),
     }));
-  
-  const upcomingShow = pickNextUpcomingShow(allShows);
 
   // SMART PHASE DETECTION
   const uniqueCast = new Set(assignments.filter((a: any) => a.personId).map((a: any) => a.personId));
@@ -366,13 +400,82 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
         </div>
       </div>
 
+      {/* 1B. DUAL-ROLE STAFF PARENT STRIP: MY FAMILY & CAST */}
+      {eligibility.showCastHeader && myAuditions.length > 0 && (
+        <details className="group bg-zinc-900/70 border border-emerald-500/25 rounded-2xl overflow-hidden shadow-lg">
+          <summary className="list-none cursor-pointer px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-zinc-900 transition-colors">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <Heart size={15} className="text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-black uppercase tracking-widest text-white">
+                    My Family &amp; Cast
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black text-emerald-300">
+                    {myAuditions.length} {myAuditions.length === 1 ? "Student" : "Students"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                  {myAuditions.map((student: any) => (
+                    <span
+                      key={`pill-${student._show.id}-${student.id}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-950 border border-white/10 text-[11px] font-semibold text-zinc-300"
+                    >
+                      <span className="text-white font-bold">{student.name}</span>
+                      <span className="text-zinc-600">•</span>
+                      <span className={student.status === "Cast" ? "text-emerald-400" : "text-amber-300"}>
+                        {student.status === "Cast" ? student.role || "Cast" : student.status || "Auditioning"}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-zinc-400 group-hover:text-white transition-colors shrink-0">
+              <span className="group-open:hidden">View Tasks</span>
+              <span className="hidden group-open:inline">Hide</span>
+              <ChevronRight size={14} className="transition-transform duration-200 group-open:rotate-90" />
+            </div>
+          </summary>
+
+          <div className="px-5 pb-5 pt-3 border-t border-white/5 space-y-4 bg-zinc-950/40">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                Household Cast &amp; Audition Tasks
+              </p>
+              <FamilyConflictModal
+                tenant={tenant}
+                productionId={show.id}
+                students={myAuditions.map((s: any) => ({
+                  studentId: Number(s.studentId || s.id),
+                  name: String(s.name || "Student"),
+                }))}
+              />
+            </div>
+            <div className="grid gap-4">
+              {myAuditions.map((student: any) => (
+                <FamilyHubStudentCard
+                  key={`staff-family-${student._show.id}-${student.id}`}
+                  student={student}
+                  show={student._show}
+                  tenant={tenant}
+                  userEmail={userEmail}
+                />
+              ))}
+            </div>
+          </div>
+        </details>
+      )}
+
       {/* 2. COMPACT SHOW PROGRESS TIMELINE */}
       <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
          <WorkflowProgress status={workflowStatus} productionId={show.id} />
       </div>
 
-      {/* 3. SLIM UPCOMING AUDITIONS RIBBON */}
-      {upcomingShow && (
+      {/* 3. SLIM UPCOMING AUDITIONS RIBBON (Only when household has an eligible unregistered child) */}
+      {upcomingShow && eligibility.showAuditionBanner && (
         <div className="bg-gradient-to-r from-blue-900/35 to-indigo-900/35 border border-blue-500/25 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative overflow-hidden group shadow-lg">
            {upcomingShow.image && (
              /* eslint-disable-next-line @next/next/no-img-element */
@@ -403,6 +506,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping"></span> Upcoming Auditions
                  </div>
                  <h2 className="text-base md:text-lg font-black text-white italic tracking-tight truncate">{upcomingShow.title}</h2>
+                 {eligibility.eligibleChildNames.length > 0 && (
+                   <p className="text-[11px] text-blue-200/80 font-medium truncate">
+                     Eligible: {eligibility.eligibleChildNames.join(", ")}
+                   </p>
+                 )}
               </div>
            </div>
            
@@ -456,7 +564,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
           <div className="text-[10px] font-black uppercase tracking-[0.5em] text-zinc-700">Thespis</div>
           <div className="flex gap-2">
             <div className="px-3 py-1 bg-zinc-900 border border-white/5 rounded-full text-[9px] text-zinc-500 font-black uppercase tracking-widest">{tenantDisplayName}</div>
-            <div className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-[9px] text-blue-500 font-black uppercase tracking-widest">{userRole}</div>
+            <div className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-[9px] text-blue-500 font-black uppercase tracking-widest">{effectiveGlobalRole}</div>
           </div>
       </div>
     </div>

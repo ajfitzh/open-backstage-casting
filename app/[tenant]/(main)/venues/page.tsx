@@ -1,6 +1,6 @@
 import { isPostgresEnabled } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { getVenueExplorerDataPg } from "@/app/lib/db/phase3-repo";
+import { getVenueExplorerBundlePg } from "@/app/lib/db/phase3-repo";
 import VenueExplorerClient from "@/app/components/venues/VenueExplorerClient";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +20,8 @@ export default async function VenuesPage({
     );
   }
 
-  const [venues, org] = await Promise.all([
-    getVenueExplorerDataPg(tenant),
+  const [bundle, org] = await Promise.all([
+    getVenueExplorerBundlePg(tenant),
     getOrganizationBySlugPg(tenant),
   ]);
 
@@ -38,7 +38,9 @@ export default async function VenuesPage({
     <main className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
       <VenueExplorerClient
         tenant={tenant}
-        venues={venues}
+        venues={bundle.venues}
+        marketSummary={bundle.marketSummary}
+        householdZipCounts={bundle.householdZipCounts}
         initialCostEstimates={initialCostEstimates}
       />
     </main>

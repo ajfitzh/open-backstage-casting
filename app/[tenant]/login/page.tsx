@@ -204,9 +204,11 @@ export default function LoginPage() {
 
             <form onSubmit={handleCredentialsLogin} className="space-y-3">
                 <input 
-                    type="email"
-                    autoComplete="email"
-                    placeholder="Email Address" 
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    placeholder="Email or Username" 
                     className="w-full bg-zinc-950 border border-zinc-800 p-4 rounded-xl text-white focus:border-blue-500 outline-none transition-all placeholder:text-zinc-600"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

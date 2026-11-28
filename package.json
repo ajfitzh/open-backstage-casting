@@ -18,6 +18,7 @@
     "db:studio": "drizzle-kit studio",
     "db:import": "tsx scripts/import-baserow.ts",
     "db:sync-show-images": "tsx scripts/sync-show-images.ts",
+    "db:backfill-catalog": "tsx scripts/backfill-catalog.ts",
     "sync:cytfred": "tsx scripts/sync-cytfred-legacy.ts",
     "dump:cytfred-admin": "tsx scripts/cytfred-admin-dump.ts",
     "export:cytfred-admin": "tsx scripts/cytfred-admin-full-export.ts",

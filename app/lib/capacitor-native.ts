@@ -166,12 +166,11 @@ export async function unlockWithNativeBiometrics(reason?: string): Promise<{
       };
     }
 
-    const exchangeOrigin = window.location.host.includes("open-backstage.org")
-      ? "https://open-backstage.org"
-      : window.location.origin;
-
-    const res = await fetch(`${exchangeOrigin}/api/auth/biometric-exchange`, {
+    // Always post to the same origin to avoid WKWebView CORS preflight failures
+    // when unlocking from a tenant subdomain (e.g. cytfred.open-backstage.org).
+    const res = await fetch("/api/auth/biometric-exchange", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         token: authResult.token,
@@ -235,12 +234,10 @@ export async function startNativeAppleSignIn(tenant?: string): Promise<{
       };
     }
 
-    const exchangeOrigin = window.location.host.includes("open-backstage.org")
-      ? "https://open-backstage.org"
-      : window.location.origin;
-
-    const res = await fetch(`${exchangeOrigin}/api/auth/apple-native`, {
+    // Always post to the same origin to avoid WKWebView CORS failures on subdomains.
+    const res = await fetch("/api/auth/apple-native", {
       method: "POST",
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         identityToken: appleResult.identityToken,
@@ -310,7 +307,12 @@ export async function startNativeGoogleSignIn(
   if (!isNativeCapacitor()) return;
   const { Browser } = await import("@capacitor/browser");
 
-  const origin = window.location.origin;
+  // Always launch Google OAuth on the canonical production host (www.open-backstage.org)
+  // so every tenant uses one Authorized Redirect URI in Google Cloud Console and avoids
+  // apex->www 307 redirects. /api/auth/mobile-complete bounces back via openbackstage://.
+  const origin = window.location.host.includes("open-backstage.org")
+    ? "https://www.open-backstage.org"
+    : window.location.origin;
   const url = tenant
     ? `${origin}/api/auth/mobile-google?tenant=${encodeURIComponent(tenant)}`
     : `${origin}/api/auth/mobile-google`;
