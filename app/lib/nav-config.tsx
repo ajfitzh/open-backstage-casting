@@ -2,7 +2,7 @@
 import { 
   Users, Calendar, UserSquare2, AlertOctagon, BarChart3, VenetianMask, 
   Mic2, Megaphone, LayoutGrid, GraduationCap, Theater, Banknote, 
-  SlidersHorizontal, Sparkles, FilePlus, Home, 
+  SlidersHorizontal, Sparkles, FilePlus, Home, Mail,
   UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin
 } from 'lucide-react';
 
@@ -12,6 +12,7 @@ export const NAV_CONFIG = [
     color: "text-blue-400",
     items: [
       { label: "Family Hub", href: "/", icon: Home },
+      { label: "Mailbox", href: "/messages", icon: Mail, showUnreadBadge: true },
       { label: "Master Profile", href: "/settings/family", icon: UserCircle },
     ]
   },

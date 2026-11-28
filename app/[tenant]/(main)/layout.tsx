@@ -7,6 +7,7 @@ import {
   getUserProductionRole,
 } from "@/app/lib/baserow";
 import { getSelectedProduction } from "@/app/lib/production-context";
+import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
 import { SimulationProvider } from '@/app/context/SimulationContext';
 import { TenantProvider } from '@/app/components/TenantProvider';
 import GlobalHeader from '@/app/components/globalappheader/globalappheader';
@@ -28,8 +29,13 @@ export default async function MainLayout({
   const session = await auth();
   const email = session?.user?.email;
   
-  // 1. Resolve User Identity
-  const userProfile = email ? await getUserProfile(currentTenant, email) : null; 
+  // 1. Resolve User Identity & Unread Mailbox Count
+  const [userProfile, unreadMailboxCount] = email
+    ? await Promise.all([
+        getUserProfile(currentTenant, email),
+        getUnreadMailboxCountPg(currentTenant, email),
+      ])
+    : [null, 0]; 
 
   // Resolve selected production from active_production_id cookie, falling back to active show
   const { show: selectedProduction } = await getSelectedProduction(currentTenant);
@@ -56,6 +62,7 @@ export default async function MainLayout({
               <StaffSidebar 
                 activeProductionId={activeId} 
                 userGroups={userGroups} 
+                unreadMailboxCount={unreadMailboxCount}
               />
             </SidebarShell>
 

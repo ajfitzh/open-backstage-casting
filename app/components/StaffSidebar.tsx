@@ -14,9 +14,10 @@ import { useSidebar } from '@/app/components/SidebarShell';
 interface StaffSidebarProps {
   activeProductionId?: string | number;
   userGroups?: string[];
+  unreadMailboxCount?: number;
 }
 
-export default function StaffSidebar({ activeProductionId, userGroups = [] }: StaffSidebarProps) {
+export default function StaffSidebar({ activeProductionId, userGroups = [], unreadMailboxCount = 0 }: StaffSidebarProps) {
   const pathname = usePathname();
   const params = useParams(); 
   
@@ -209,7 +210,15 @@ export default function StaffSidebar({ activeProductionId, userGroups = [] }: St
                         }
 
                         return (
-                            <NavItem key={itemHref} href={itemHref} icon={<item.icon size={18}/>} label={item.label} active={isPathActive(item.href)} isCollapsed={isCollapsed} />
+                            <NavItem
+                                key={itemHref}
+                                href={itemHref}
+                                icon={<item.icon size={18}/>}
+                                label={item.label}
+                                active={isPathActive(item.href)}
+                                isCollapsed={isCollapsed}
+                                badge={item.showUnreadBadge && unreadMailboxCount > 0 ? unreadMailboxCount : undefined}
+                            />
                         );
                     })}
                 </div>
@@ -282,17 +291,29 @@ function FlyoutMenu({ label, icon: Icon, active, items, pathname }: any) {
     );
 }
 
-function NavItem({ href, icon, label, active, isCollapsed }: any) {
+function NavItem({ href, icon, label, active, isCollapsed, badge }: any) {
     return (
-        <SidebarTooltip text={label} isCollapsed={isCollapsed}>
+        <SidebarTooltip text={badge ? `${label} (${badge} unread)` : label} isCollapsed={isCollapsed}>
             <Link 
                 href={href} 
                 className={`flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all relative ${isCollapsed ? 'justify-center' : ''} ${active ? 'bg-zinc-800 text-white border border-white/5 shadow-sm' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent'}`}
             >
-                <div className="shrink-0">{icon}</div>
-                <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ease-in-out ${isCollapsed ? 'w-0 opacity-0 ml-0' : 'w-auto opacity-100 ml-3'}`}>
+                <div className="shrink-0 relative">
+                    {icon}
+                    {isCollapsed && badge ? (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-1 rounded-full bg-blue-500 text-white text-[9px] font-black flex items-center justify-center">
+                            {badge > 9 ? '9+' : badge}
+                        </span>
+                    ) : null}
+                </div>
+                <span className={`overflow-hidden whitespace-nowrap transition-all duration-300 ease-in-out ${isCollapsed ? 'w-0 opacity-0 ml-0' : 'w-auto opacity-100 ml-3 flex-1'}`}>
                     {label}
                 </span>
+                {!isCollapsed && badge ? (
+                    <span className="ml-2 px-1.5 py-0.5 rounded-full bg-blue-500 text-white text-[10px] font-black leading-none">
+                        {badge > 99 ? '99+' : badge}
+                    </span>
+                ) : null}
             </Link>
         </SidebarTooltip>
     )
