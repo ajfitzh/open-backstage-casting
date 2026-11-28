@@ -5,9 +5,11 @@ export interface HandoffPayload {
   name: string;
   tenant: string;
   exp: number;
+  purpose?: "handoff" | "biometric";
 }
 
 const DEFAULT_TTL_SECONDS = 60;
+const BIOMETRIC_TTL_SECONDS = 60 * 60 * 24 * 90; // 90 days
 
 function getHandoffSecret(): string {
   const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
@@ -25,7 +27,7 @@ function signPayload(encodedPayload: string, secret: string): string {
 }
 
 export function createHandoffToken(
-  input: { email: string; name?: string | null; tenant: string },
+  input: { email: string; name?: string | null; tenant: string; purpose?: "handoff" | "biometric" },
   options?: { secret?: string; ttlSeconds?: number; nowMs?: number }
 ): string {
   const secret = options?.secret ?? getHandoffSecret();
@@ -37,6 +39,7 @@ export function createHandoffToken(
     name: (input.name || "").trim(),
     tenant: input.tenant.trim().toLowerCase(),
     exp: Math.floor(nowMs / 1000) + ttlSeconds,
+    ...(input.purpose ? { purpose: input.purpose } : {}),
   };
 
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
@@ -47,7 +50,7 @@ export function createHandoffToken(
 export function verifyHandoffToken(
   token: string,
   expectedTenant: string,
-  options?: { secret?: string; nowMs?: number }
+  options?: { secret?: string; nowMs?: number; expectedPurpose?: "handoff" | "biometric" }
 ): HandoffPayload | null {
   if (!token || !expectedTenant) return null;
 
@@ -89,8 +92,39 @@ export function verifyHandoffToken(
       return null;
     }
 
+    const tokenPurpose = decoded.purpose ?? "handoff";
+    const requiredPurpose = options?.expectedPurpose ?? "handoff";
+    if (tokenPurpose !== requiredPurpose) {
+      return null;
+    }
+
     return decoded;
   } catch {
     return null;
   }
+}
+
+export function createBiometricToken(
+  input: { email: string; name?: string | null; tenant: string },
+  options?: { secret?: string; ttlSeconds?: number; nowMs?: number }
+): string {
+  return createHandoffToken(
+    { ...input, purpose: "biometric" },
+    {
+      secret: options?.secret,
+      ttlSeconds: options?.ttlSeconds ?? BIOMETRIC_TTL_SECONDS,
+      nowMs: options?.nowMs,
+    }
+  );
+}
+
+export function verifyBiometricToken(
+  token: string,
+  expectedTenant: string,
+  options?: { secret?: string; nowMs?: number }
+): HandoffPayload | null {
+  return verifyHandoffToken(token, expectedTenant, {
+    ...options,
+    expectedPurpose: "biometric",
+  });
 }

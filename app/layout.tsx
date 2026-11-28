@@ -26,10 +26,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Open Backstage',
+  title: 'Thespis',
   description: 'Open-source theater & performing arts production hub',
   icons: {
     icon: '/logo.svg',
+    apple: '/apple-touch-icon.png',
   },
 };
 

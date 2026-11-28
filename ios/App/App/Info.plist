@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Open Backstage</string>
+	<string>Thespis</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -74,9 +74,11 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Open Backstage uses your camera to scan QR passes for check-ins, track wardrobe/tech inventory, and record audition videos.</string>
+	<string>Thespis uses your camera to scan QR passes for check-ins, track wardrobe/tech inventory, and record audition videos.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Open Backstage uses your microphone to record audio during audition and callback video takes.</string>
+	<string>Thespis uses your microphone to record audio during audition and callback video takes.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Thespis uses Face ID to quickly and securely unlock your theater workspace.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 </dict>

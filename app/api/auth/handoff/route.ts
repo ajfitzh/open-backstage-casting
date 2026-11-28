@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { signIn } from "@/auth";
-import { extractTenantFromHost } from "@/app/lib/tenant-utils";
-import { verifyHandoffToken } from "@/app/lib/workspace-handoff";
+import { buildTenantUrl, extractTenantFromHost } from "@/app/lib/tenant-utils";
+import {
+  createHandoffToken,
+  verifyHandoffToken,
+} from "@/app/lib/workspace-handoff";
+import { findWorkspacesForEmail } from "@/app/lib/tenant-directory";
 
 function getRequestOrigin(req: NextRequest): string {
   const host = req.headers.get("host") || req.nextUrl.host;
@@ -15,6 +19,9 @@ export async function GET(req: NextRequest) {
   const origin = getRequestOrigin(req);
   const token = req.nextUrl.searchParams.get("token") || "";
   const host = req.headers.get("host") || "";
+  const proto =
+    req.headers.get("x-forwarded-proto") ||
+    (host.includes("localhost") ? "http" : "https");
   const tenant = extractTenantFromHost(host);
   const expectedScope = tenant || "__main__";
 
@@ -33,10 +40,39 @@ export async function GET(req: NextRequest) {
       redirect: false,
     });
 
-    // Main-domain handoff (from native iOS Google Sign-In) routes to /workspaces;
-    // tenant subdomain handoff routes directly to the workspace dashboard.
-    const destination = tenant ? `${origin}/` : `${origin}/workspaces`;
-    return NextResponse.redirect(destination);
+    // Tenant subdomain handoff routes directly to the workspace dashboard.
+    if (tenant) {
+      return NextResponse.redirect(`${origin}/`);
+    }
+
+    // Main-domain handoff (from native iOS Google Sign-In):
+    // If the user belongs to exactly 1 organization, skip the workspace picker
+    // and launch straight into their theater dashboard!
+    try {
+      const { matched } = await findWorkspacesForEmail(verified.email);
+      if (matched.length === 1) {
+        const onlyOrg = matched[0];
+        const tenantToken = createHandoffToken(
+          {
+            email: verified.email,
+            name: verified.name || onlyOrg.userName || verified.email,
+            tenant: onlyOrg.slug,
+          },
+          { ttlSeconds: 60 }
+        );
+        const directUrl = buildTenantUrl(
+          onlyOrg.slug,
+          host,
+          proto,
+          `/api/auth/handoff?token=${encodeURIComponent(tenantToken)}`
+        );
+        return NextResponse.redirect(directUrl);
+      }
+    } catch (lookupError) {
+      console.warn("[api/auth/handoff] Workspace auto-route fallback:", lookupError);
+    }
+
+    return NextResponse.redirect(`${origin}/workspaces`);
   } catch (error) {
     console.error("[api/auth/handoff] Sign-in handoff failed:", error);
     return NextResponse.redirect(`${origin}/login?error=HandoffFailed`);

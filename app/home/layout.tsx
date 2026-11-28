@@ -1,6 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import { Theater } from 'lucide-react';
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,15 +8,17 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       <header className="fixed top-0 w-full border-b border-white/10 bg-zinc-950/85 backdrop-blur-md z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
           <Link href="/home" className="flex items-center gap-2.5 sm:gap-3 group shrink-0 min-h-[44px]">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 border border-blue-500/20 group-hover:bg-blue-600 group-hover:text-white transition-colors shrink-0">
-              <Theater size={20} />
-            </div>
+            <img
+              src="/logo.svg"
+              alt="Thespis"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shadow-sm shrink-0"
+            />
             <div className="flex flex-col">
               <span className="font-bold tracking-tight text-base sm:text-xl leading-none whitespace-nowrap">
-                OPEN<span className="text-zinc-400 group-hover:text-blue-400 transition-colors">BACKSTAGE</span>
+                THESPIS
               </span>
               <span className="text-[10px] font-semibold text-blue-400 uppercase tracking-widest mt-0.5">
-                Platform
+                Backstage Platform
               </span>
             </div>
           </Link>
@@ -52,7 +53,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 
       {/* FOOTER */}
       <footer className="border-t border-white/10 bg-zinc-950 py-8 px-4 text-center text-xs font-medium text-zinc-400">
-        &copy; {new Date().getFullYear()} Open Backstage. Open-Source Theater Management.
+        &copy; {new Date().getFullYear()} Thespis. Open-Source Theater Management.
       </footer>
     </div>
   );

@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { Database, GraduationCap, ArrowRight, Server, ShieldCheck } from 'lucide-react';
+import NativeAppEntryGate from '@/app/components/NativeAppEntryGate';
 
 export default function MarketingPage() {
   return (
     <div className="flex flex-col items-center justify-center overflow-x-hidden">
+      <NativeAppEntryGate />
       {/* HERO SECTION */}
       <section className="relative w-full max-w-6xl mx-auto px-4 sm:px-6 py-24 md:py-36 flex flex-col items-center text-center">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-blue-300 text-xs font-semibold tracking-wide mb-8">
@@ -17,7 +19,7 @@ export default function MarketingPage() {
         </h1>
 
         <p className="text-base sm:text-lg text-zinc-300 font-normal max-w-2xl mb-10 leading-relaxed">
-          Open Backstage unifies auditions, multi-judge scoring, casting matrices, rehearsal
+          Thespis unifies auditions, multi-judge scoring, casting matrices, rehearsal
           schedules, box office ticketing, and academy classes in one open-source workspace.
         </p>
 

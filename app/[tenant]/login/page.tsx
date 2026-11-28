@@ -4,10 +4,13 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
-import { Lock, Loader2, AlertCircle, Chrome } from 'lucide-react';
+import { Lock, Loader2, AlertCircle, Chrome, ScanFace, Fingerprint } from 'lucide-react';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
 import {
+  type BiometricStatus,
+  checkNativeBiometrics,
   startNativeGoogleSignIn,
+  unlockWithNativeBiometrics,
   useIsNativeCapacitor,
 } from '@/app/lib/capacitor-native';
 
@@ -18,6 +21,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isBiometricLoading, setIsBiometricLoading] = useState(false);
+  const [bioStatus, setBioStatus] = useState<BiometricStatus | null>(null);
   const [error, setError] = useState('');
   const isNativeApp = useIsNativeCapacitor();
   const router = useRouter();
@@ -35,7 +40,38 @@ export default function LoginPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!isNativeApp) return;
+    let active = true;
+    void checkNativeBiometrics().then((status) => {
+      if (active) setBioStatus(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isNativeApp]);
+
   const orgName = formatTenantDisplayName(tenant);
+  const canUseFaceIdForTenant =
+    isNativeApp &&
+    Boolean(bioStatus?.hasSavedSession) &&
+    bioStatus?.savedTenant?.toLowerCase() === tenant.toLowerCase();
+
+  const handleBiometricLogin = async () => {
+    setIsBiometricLoading(true);
+    setError('');
+    const result = await unlockWithNativeBiometrics(`Sign in to ${orgName}`);
+    if (result.success && result.launchUrl) {
+      window.location.replace(result.launchUrl);
+      return;
+    }
+    setIsBiometricLoading(false);
+    if (!result.cancelled && result.error) {
+      setError(result.error);
+      const refreshed = await checkNativeBiometrics();
+      setBioStatus(refreshed);
+    }
+  };
 
   // 1. Handle Google Login (uses in-app SFSafariViewController + deep-link handoff on iOS)
   const handleGoogleLogin = () => {
@@ -92,6 +128,28 @@ export default function LoginPage() {
         )}
 
         <div className="space-y-4">
+            {canUseFaceIdForTenant && (
+              <button
+                onClick={handleBiometricLogin}
+                type="button"
+                disabled={isBiometricLoading || isLoading}
+                className="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl hover:bg-blue-500 transition-colors flex items-center justify-center gap-3 active:scale-95 shadow-lg disabled:opacity-50"
+              >
+                {isBiometricLoading ? (
+                  <Loader2 size={20} className="animate-spin" />
+                ) : bioStatus?.biometryType === "touchId" ? (
+                  <Fingerprint size={20} />
+                ) : (
+                  <ScanFace size={20} />
+                )}
+                {isBiometricLoading
+                  ? "Unlocking..."
+                  : bioStatus?.biometryType === "touchId"
+                    ? "Sign in with Touch ID"
+                    : "Sign in with Face ID"}
+              </button>
+            )}
+
             <button 
                 onClick={handleGoogleLogin}
                 type="button"

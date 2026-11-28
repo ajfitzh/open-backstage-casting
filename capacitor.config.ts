@@ -4,7 +4,7 @@ const serverUrl = process.env.CAPACITOR_SERVER_URL || "https://open-backstage.or
 
 const config: CapacitorConfig = {
   appId: "org.openbackstage.app",
-  appName: "Open Backstage",
+  appName: "Thespis",
   webDir: "capacitor-web",
   server: {
     url: serverUrl,
@@ -18,12 +18,12 @@ const config: CapacitorConfig = {
   ios: {
     contentInset: "never",
     allowsLinkPreview: false,
-    backgroundColor: "#09090b",
+    backgroundColor: "#081124",
   },
   plugins: {
     StatusBar: {
       style: "DARK",
-      backgroundColor: "#09090b",
+      backgroundColor: "#081124",
       overlaysWebView: false,
     },
   },

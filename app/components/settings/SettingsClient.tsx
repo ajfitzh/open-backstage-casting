@@ -17,6 +17,7 @@ import {
   updateProductionDetails,
 } from '@/app/actions/admin-crud';
 import { sendAdminInviteAction } from '@/app/actions/password-reset';
+import { clearNativeBiometricSession } from '@/app/lib/capacitor-native';
 import ShowLaunchPanel, {
   type AuditionSlotSummary,
   type ShowTeamMemberSummary,
@@ -403,7 +404,10 @@ export default function SettingsClient({
 
         <div className="mt-auto pt-6 px-4">
           <button
-            onClick={() => signOut({ callbackUrl: '/' })}
+            onClick={async () => {
+              await clearNativeBiometricSession();
+              await signOut({ callbackUrl: '/' });
+            }}
             className="flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold text-red-400 bg-red-500/5 hover:bg-red-500/10 border border-red-500/10 transition-all w-full text-left"
           >
             <LogOut size={16} /> Sign Out

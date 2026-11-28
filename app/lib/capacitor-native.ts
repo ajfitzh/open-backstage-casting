@@ -1,7 +1,42 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+export interface BiometricStatus {
+  available: boolean;
+  biometryType: "faceId" | "touchId" | "opticId" | "biometrics" | "none";
+  hasSavedSession: boolean;
+  savedTenant: string;
+  savedOrgName: string;
+  savedEmail: string;
+}
+
+interface BiometricAuthResult {
+  success: boolean;
+  token?: string;
+  tenant?: string;
+  orgName?: string;
+  email?: string;
+  cancelled?: boolean;
+  error?: string;
+}
+
+interface ThespisAuthPluginInterface {
+  checkBiometrics(): Promise<BiometricStatus>;
+  saveSession(options: {
+    token: string;
+    tenant: string;
+    orgName: string;
+    email: string;
+  }): Promise<{ saved: boolean }>;
+  authenticateWithBiometrics(options: {
+    reason?: string;
+  }): Promise<BiometricAuthResult>;
+  clearSession(): Promise<{ cleared: boolean }>;
+}
+
+const ThespisAuth = registerPlugin<ThespisAuthPluginInterface>("ThespisAuth");
 
 export function isNativeCapacitor(): boolean {
   try {
@@ -23,7 +58,7 @@ export async function initNativeStatusBar(): Promise<void> {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.setStyle({ style: Style.Dark });
     if (Capacitor.getPlatform() === "android") {
-      await StatusBar.setBackgroundColor({ color: "#09090b" });
+      await StatusBar.setBackgroundColor({ color: "#081124" });
     }
   } catch {
     // Ignore when running outside native shell
@@ -47,6 +82,118 @@ export async function triggerHaptic(
     }
   } catch {
     // Ignore when haptics are unavailable
+  }
+}
+
+export async function checkNativeBiometrics(): Promise<BiometricStatus | null> {
+  if (!isNativeCapacitor()) return null;
+  try {
+    return await ThespisAuth.checkBiometrics();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Silently mints a 90-day biometric device token for the active tenant session
+ * and stores it in the iOS Keychain so future launches unlock straight into the
+ * workspace with Face ID.
+ */
+export async function enrollNativeBiometricSession(): Promise<boolean> {
+  if (!isNativeCapacitor()) return false;
+  try {
+    const res = await fetch("/api/auth/native-token", {
+      method: "POST",
+      credentials: "include",
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      token?: string;
+      tenant?: string;
+      orgName?: string;
+      email?: string;
+    };
+    if (!data.token || !data.tenant) return false;
+
+    await ThespisAuth.saveSession({
+      token: data.token,
+      tenant: data.tenant,
+      orgName: data.orgName || data.tenant,
+      email: data.email || "",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Prompts Face ID / Touch ID / Passcode, reads the Keychain device token, and
+ * exchanges it over HTTPS POST for a fresh 60-second workspace handoff URL.
+ */
+export async function unlockWithNativeBiometrics(reason?: string): Promise<{
+  success: boolean;
+  launchUrl?: string;
+  cancelled?: boolean;
+  error?: string;
+}> {
+  if (!isNativeCapacitor()) {
+    return { success: false, error: "Not running in native app." };
+  }
+
+  try {
+    const authResult = await ThespisAuth.authenticateWithBiometrics({
+      reason: reason || "Unlock your Thespis workspace",
+    });
+
+    if (!authResult.success || !authResult.token || !authResult.tenant) {
+      return {
+        success: false,
+        cancelled: authResult.cancelled,
+        error: authResult.error || "Biometric authentication failed.",
+      };
+    }
+
+    const exchangeOrigin = window.location.host.includes("open-backstage.org")
+      ? "https://open-backstage.org"
+      : window.location.origin;
+
+    const res = await fetch(`${exchangeOrigin}/api/auth/biometric-exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        token: authResult.token,
+        tenant: authResult.tenant,
+      }),
+    });
+
+    const payload = (await res.json()) as { launchUrl?: string; error?: string };
+    if (!res.ok || !payload.launchUrl) {
+      if (res.status === 401 || res.status === 403) {
+        await clearNativeBiometricSession();
+      }
+      return {
+        success: false,
+        error: payload.error || "Saved session expired. Please sign in again.",
+      };
+    }
+
+    await triggerHaptic("success");
+    return { success: true, launchUrl: payload.launchUrl };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Could not unlock with Face ID.",
+    };
+  }
+}
+
+export async function clearNativeBiometricSession(): Promise<void> {
+  if (!isNativeCapacitor()) return;
+  try {
+    await ThespisAuth.clearSession();
+  } catch {
+    // Ignore
   }
 }
 
@@ -78,7 +225,7 @@ export async function startNativeGoogleSignIn(
   await Browser.open({
     url,
     presentationStyle: "popover",
-    toolbarColor: "#09090b",
+    toolbarColor: "#081124",
   });
 }
 

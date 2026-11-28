@@ -39,7 +39,7 @@ export function formatTenantDisplayName(slug: string, registryName?: string | nu
 
   const normalized = (slug || '').trim().toLowerCase();
   if (!normalized || normalized === 'sandbox' || normalized === 'default') {
-    return 'Open Backstage';
+    return 'Thespis';
   }
   if (normalized === 'cytfred') {
     return 'CYT Fredericksburg';

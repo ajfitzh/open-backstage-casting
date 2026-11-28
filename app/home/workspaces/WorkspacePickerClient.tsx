@@ -19,6 +19,7 @@ import {
   submitOrganizationRequest,
 } from "@/app/actions/onboarding";
 import { createWorkspaceLaunchUrl } from "@/app/actions/workspace-handoff";
+import { clearNativeBiometricSession } from "@/app/lib/capacitor-native";
 import { toast } from "@/app/components/ToastProvider";
 
 export interface PickerWorkspace {
@@ -134,7 +135,7 @@ export default function WorkspacePickerClient({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-blue-400 mb-2">
-            <Sparkles size={12} /> Open Backstage
+            <Sparkles size={12} /> Thespis
           </span>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-white">
             Choose Your Workspace
@@ -160,7 +161,10 @@ export default function WorkspacePickerClient({
           {isSignedIn && (
             <button
               type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={async () => {
+                await clearNativeBiometricSession();
+                await signOut({ callbackUrl: "/login" });
+              }}
               className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-zinc-900 border border-white/10 text-xs font-bold text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors"
             >
               <LogOut size={14} /> Sign Out
@@ -382,7 +386,7 @@ export default function WorkspacePickerClient({
             <div>
               <h2 className="text-xs font-black uppercase tracking-widest text-zinc-400">
                 {matchedWorkspaces.length > 0
-                  ? "Other Organizations on Open Backstage"
+                  ? "Other Organizations on Thespis"
                   : "Available Organizations"}
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">
