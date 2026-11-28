@@ -7,6 +7,7 @@ import {
   type BiometricStatus,
   checkNativeBiometrics,
   clearNativeBiometricSession,
+  startNativeAppleSignIn,
   startNativeGoogleSignIn,
   unlockWithNativeBiometrics,
   useIsNativeCapacitor,
@@ -17,6 +18,7 @@ export default function NativeAppEntryGate() {
   const [status, setStatus] = useState<BiometricStatus | null>(null);
   const [checking, setChecking] = useState(true);
   const [unlocking, setUnlocking] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const autoPromptedRef = useRef(false);
@@ -82,6 +84,20 @@ export default function NativeAppEntryGate() {
     setError(null);
     const refreshed = await checkNativeBiometrics();
     setStatus(refreshed);
+  };
+
+  const handleAppleSignIn = async () => {
+    setAppleLoading(true);
+    setError(null);
+    const result = await startNativeAppleSignIn();
+    if (result.success && result.launchUrl) {
+      window.location.replace(result.launchUrl);
+      return;
+    }
+    setAppleLoading(false);
+    if (!result.cancelled && result.error) {
+      setError(result.error);
+    }
   };
 
   const handleGoogleSignIn = () => {
@@ -180,7 +196,23 @@ export default function NativeAppEntryGate() {
 
             <button
               type="button"
-              disabled={googleLoading}
+              disabled={appleLoading || googleLoading}
+              onClick={handleAppleSignIn}
+              className="w-full py-3.5 px-4 bg-black hover:bg-zinc-900 active:scale-[0.98] text-white border border-white/20 font-bold text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 shadow-lg disabled:opacity-50"
+            >
+              {appleLoading ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                </svg>
+              )}
+              Continue with Apple
+            </button>
+
+            <button
+              type="button"
+              disabled={googleLoading || appleLoading}
               onClick={handleGoogleSignIn}
               className="w-full py-3.5 px-4 bg-white hover:bg-zinc-200 active:scale-[0.98] text-black font-black uppercase text-xs tracking-widest rounded-2xl transition-all flex items-center justify-center gap-3 shadow-lg disabled:opacity-50"
             >

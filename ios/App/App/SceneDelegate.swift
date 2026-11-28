@@ -2,6 +2,7 @@ import UIKit
 import Capacitor
 import LocalAuthentication
 import Security
+import AuthenticationServices
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -33,19 +34,21 @@ class ThespisBridgeViewController: CAPBridgeViewController {
     }
 }
 
-// MARK: - Native Face ID + iOS Keychain Plugin
+// MARK: - Native Face ID + iOS Keychain + Sign in with Apple Plugin
 
 @objc(ThespisAuthPlugin)
-public class ThespisAuthPlugin: CAPPlugin, CAPBridgedPlugin {
+public class ThespisAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     public let identifier = "ThespisAuthPlugin"
     public let jsName = "ThespisAuth"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "checkBiometrics", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "authenticateWithBiometrics", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "signInWithApple", returnType: CAPPluginReturnPromise)
     ]
 
+    private var pendingAppleSignInCall: CAPPluginCall?
     private let keychainService = "org.openbackstage.app.thespis-auth"
     private let keychainAccount = "biometric-device-token"
     private let defaultsTenantKey = "thespis_saved_tenant"
@@ -172,6 +175,94 @@ public class ThespisAuthPlugin: CAPPlugin, CAPBridgedPlugin {
         UserDefaults.standard.removeObject(forKey: defaultsOrgNameKey)
         UserDefaults.standard.removeObject(forKey: defaultsEmailKey)
         call.resolve(["cleared": true])
+    }
+
+    // MARK: - Native Sign in with Apple
+
+    @objc public func signInWithApple(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let existing = self.pendingAppleSignInCall {
+                existing.resolve([
+                    "success": false,
+                    "cancelled": true
+                ])
+            }
+            self.pendingAppleSignInCall = call
+
+            let provider = ASAuthorizationAppleIDProvider()
+            let request = provider.createRequest()
+            request.requestedScopes = [.fullName, .email]
+
+            let controller = ASAuthorizationController(authorizationRequests: [request])
+            controller.delegate = self
+            controller.presentationContextProvider = self
+            controller.performRequests()
+        }
+    }
+
+    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        if let window = self.bridge?.webView?.window {
+            return window
+        }
+        if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+           let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first {
+            return window
+        }
+        return UIWindow()
+    }
+
+    public func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithAuthorization authorization: ASAuthorization
+    ) {
+        guard let call = self.pendingAppleSignInCall else { return }
+        self.pendingAppleSignInCall = nil
+
+        guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let tokenData = credential.identityToken,
+              let identityToken = String(data: tokenData, encoding: .utf8),
+              !identityToken.isEmpty else {
+            call.resolve([
+                "success": false,
+                "cancelled": false,
+                "error": "Apple did not return an identity token."
+            ])
+            return
+        }
+
+        let authCode = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        var fullName = ""
+        if let nameComponents = credential.fullName {
+            let formatter = PersonNameComponentsFormatter()
+            fullName = formatter.string(from: nameComponents).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        call.resolve([
+            "success": true,
+            "identityToken": identityToken,
+            "authorizationCode": authCode,
+            "user": credential.user,
+            "email": credential.email ?? "",
+            "fullName": fullName
+        ])
+    }
+
+    public func authorizationController(
+        controller: ASAuthorizationController,
+        didCompleteWithError error: Error
+    ) {
+        guard let call = self.pendingAppleSignInCall else { return }
+        self.pendingAppleSignInCall = nil
+
+        let nsError = error as NSError
+        let cancelled = nsError.domain == ASAuthorizationError.errorDomain &&
+            nsError.code == ASAuthorizationError.canceled.rawValue
+
+        call.resolve([
+            "success": false,
+            "cancelled": cancelled,
+            "error": cancelled ? "" : nsError.localizedDescription
+        ])
     }
 
     // MARK: - Keychain Helpers

@@ -4,21 +4,25 @@ import React, { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Theater, ArrowRight, Loader2, Mail, Building2 } from "lucide-react";
+import { Theater, ArrowRight, Loader2, Mail, Building2, AlertCircle } from "lucide-react";
 import {
+  startNativeAppleSignIn,
   startNativeGoogleSignIn,
   useIsNativeCapacitor,
 } from "@/app/lib/capacitor-native";
 
 export default function MainDomainLoginPage() {
   const [email, setEmail] = useState("");
+  const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const isNativeApp = useIsNativeCapacitor();
   const router = useRouter();
 
   useEffect(() => {
     const resetLoading = () => {
+      setIsAppleLoading(false);
       setIsGoogleLoading(false);
       setIsLookingUp(false);
     };
@@ -33,8 +37,27 @@ export default function MainDomainLoginPage() {
     };
   }, []);
 
+  const handleAppleSignIn = async () => {
+    setIsAppleLoading(true);
+    setError(null);
+    if (isNativeApp) {
+      const result = await startNativeAppleSignIn();
+      if (result.success && result.launchUrl) {
+        window.location.replace(result.launchUrl);
+        return;
+      }
+      setIsAppleLoading(false);
+      if (!result.cancelled && result.error) {
+        setError(result.error);
+      }
+      return;
+    }
+    void signIn("apple", { callbackUrl: "/workspaces" });
+  };
+
   const handleGoogleSignIn = () => {
     setIsGoogleLoading(true);
+    setError(null);
     if (isNativeApp) {
       void startNativeGoogleSignIn(undefined, () => setIsGoogleLoading(false));
       return;
@@ -61,16 +84,40 @@ export default function MainDomainLoginPage() {
             Find Your Workspace
           </h1>
           <p className="text-xs text-zinc-400 font-medium leading-relaxed">
-            Sign in with Google or enter your email and we&apos;ll route you straight to your theater or school portal.
+            Sign in with Apple or Google, or enter your email and we&apos;ll route you straight to your theater or school portal.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleGoogleSignIn}
-          disabled={isGoogleLoading}
-          className="w-full py-3.5 bg-white hover:bg-zinc-200 text-black font-black uppercase text-xs tracking-widest rounded-xl transition-all flex items-center justify-center gap-3 shadow-lg disabled:opacity-50"
-        >
+        {error && (
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-300 text-xs font-medium flex items-center gap-2">
+            <AlertCircle size={15} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={handleAppleSignIn}
+            disabled={isAppleLoading || isGoogleLoading}
+            className="w-full py-3.5 bg-black hover:bg-zinc-950 text-white border border-white/20 font-bold text-sm rounded-xl transition-all flex items-center justify-center gap-2.5 shadow-lg disabled:opacity-50"
+          >
+            {isAppleLoading ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+              </svg>
+            )}
+            Continue with Apple
+          </button>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={isGoogleLoading || isAppleLoading}
+            className="w-full py-3.5 bg-white hover:bg-zinc-200 text-black font-black uppercase text-xs tracking-widest rounded-xl transition-all flex items-center justify-center gap-3 shadow-lg disabled:opacity-50"
+          >
           {isGoogleLoading ? (
             <Loader2 size={16} className="animate-spin" />
           ) : (
@@ -94,7 +141,8 @@ export default function MainDomainLoginPage() {
             </svg>
           )}
           Continue with Google
-        </button>
+          </button>
+        </div>
 
         <div className="relative flex py-1 items-center">
           <div className="flex-grow border-t border-white/10" />

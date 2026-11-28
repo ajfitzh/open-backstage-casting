@@ -49,12 +49,23 @@ export default async function TicketOrderConfirmationPage({
   if (data.order.status === "pending" && process.env.STRIPE_SECRET_KEY) {
     try {
       const stripe = getStripeClient();
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
-      if (session.payment_status === "paid") {
-        const paymentIntentId =
+      let isPaid = false;
+      let paymentIntentId: string | null = null;
+
+      if (sessionId.startsWith("pi_")) {
+        const pi = await stripe.paymentIntents.retrieve(sessionId);
+        isPaid = pi.status === "succeeded";
+        paymentIntentId = pi.id;
+      } else {
+        const session = await stripe.checkout.sessions.retrieve(sessionId);
+        isPaid = session.payment_status === "paid";
+        paymentIntentId =
           typeof session.payment_intent === "string"
             ? session.payment_intent
             : session.payment_intent?.id || null;
+      }
+
+      if (isPaid) {
         const fulfilled = await fulfillTicketOrderPg(tenant, data.order.id, paymentIntentId);
         if (fulfilled.success) {
           if (!fulfilled.alreadyFulfilled && !fulfilled.order.emailSentAt) {

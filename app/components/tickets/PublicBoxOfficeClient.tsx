@@ -19,6 +19,8 @@ import {
   type PublicSeatItem,
 } from "@/app/lib/seat-picker-helpers";
 import PublicSeatPicker from "@/app/components/tickets/PublicSeatPicker";
+import ApplePayTicketButton from "@/app/components/tickets/ApplePayTicketButton";
+import { openNativeCheckoutUrl } from "@/app/lib/capacitor-native";
 
 interface PerformanceOption {
   id: number;
@@ -230,7 +232,8 @@ export default function PublicBoxOfficeClient({
       if (!data.url) {
         throw new Error(data.error || "Unable to start Stripe Checkout.");
       }
-      window.location.assign(data.url);
+      // On native iOS, opens Stripe Checkout in SFSafariViewController so native Apple Pay works.
+      await openNativeCheckoutUrl(data.url, () => setSubmitting(false));
     } catch (err: any) {
       setError(err?.message || "Something went wrong. Please try again.");
       setSubmitting(false);
@@ -552,6 +555,22 @@ export default function PublicBoxOfficeClient({
                       </span>
                     </div>
 
+                    <ApplePayTicketButton
+                      tenant={tenant}
+                      performanceId={selectedPerf.perf.id}
+                      label={`${selectedPerf.show.title} (${effectiveQuantity})`}
+                      quantity={effectiveQuantity}
+                      totalCents={Math.round(totalPrice * 100)}
+                      seatIds={seatMap.hasSeatingMap ? selectedSeatIds : undefined}
+                      buyerName={buyerName}
+                      buyerEmail={buyerEmail}
+                      referredByPersonId={referredByPersonId ? Number(referredByPersonId) : null}
+                      promoCode={promoCode}
+                      disabled={submitting || (seatMap.hasSeatingMap && selectedSeatIds.length === 0)}
+                      onError={(msg) => setError(msg)}
+                      onSeatConflict={() => setSeatRefreshNonce((n) => n + 1)}
+                    />
+
                     <button
                       type="submit"
                       disabled={submitting || (seatMap.hasSeatingMap && selectedSeatIds.length === 0)}
@@ -564,6 +583,10 @@ export default function PublicBoxOfficeClient({
                       )}
                       {submitting ? "Processing..." : "Checkout"}
                     </button>
+
+                    <p className="text-[11px] text-center text-zinc-500 font-medium">
+                      Apple Pay, Google Pay &amp; major credit cards accepted
+                    </p>
                   </div>
                 </>
               )}

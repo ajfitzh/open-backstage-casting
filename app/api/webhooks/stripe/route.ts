@@ -73,6 +73,54 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // 1B. EXPRESS APPLE PAY / PAYMENT INTENT FULFILLMENT (Tickets)
+  if (event.type === 'payment_intent.succeeded') {
+    const paymentIntent = event.data.object as Stripe.PaymentIntent;
+    const ticketMeta = parseTicketOrderMetadata(paymentIntent.metadata);
+    if (!ticketMeta) {
+      return NextResponse.json({ received: true, skipped: 'non_ticket_payment_intent' });
+    }
+    if (!isPostgresEnabled()) {
+      return NextResponse.json({ error: 'PostgreSQL required for ticket fulfillment.' }, { status: 500 });
+    }
+
+    const fulfilled = await fulfillTicketOrderPg(
+      ticketMeta.tenant,
+      ticketMeta.orderId,
+      paymentIntent.id
+    );
+    if (!fulfilled.success) {
+      console.error('[Stripe Webhook] Apple Pay ticket fulfillment failed:', fulfilled.error);
+      return NextResponse.json({ error: fulfilled.error }, { status: 500 });
+    }
+
+    if (!fulfilled.alreadyFulfilled && !fulfilled.order.emailSentAt) {
+      await sendTicketConfirmationEmail({
+        orderId: fulfilled.order.id,
+        orgName: fulfilled.orgName,
+        orgSlug: fulfilled.orgSlug,
+        productionTitle: fulfilled.productionTitle,
+        productionLocation: fulfilled.productionLocation,
+        performanceLabel: fulfilled.performanceLabel,
+        performanceDate: fulfilled.performanceDate,
+        buyerName: fulfilled.order.buyerName,
+        buyerEmail: fulfilled.order.buyerEmail,
+        totalCents: fulfilled.order.totalCents,
+        stripeSessionId: fulfilled.order.stripeSessionId,
+        tickets: fulfilled.tickets.map((t) => ({ code: t.code, holderName: t.holderName })),
+      });
+    }
+
+    return NextResponse.json({
+      received: true,
+      fulfilledTicketOrder: {
+        tenant: ticketMeta.tenant,
+        orderId: ticketMeta.orderId,
+        ticketCount: fulfilled.tickets.length,
+      },
+    });
+  }
+
   // 2. CHECKOUT SESSION COMPLETION (SaaS Subscription OR Cast Production Fee)
   if (
     event.type === 'checkout.session.completed' ||

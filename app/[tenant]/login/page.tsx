@@ -9,6 +9,7 @@ import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
 import {
   type BiometricStatus,
   checkNativeBiometrics,
+  startNativeAppleSignIn,
   startNativeGoogleSignIn,
   unlockWithNativeBiometrics,
   useIsNativeCapacitor,
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [isBiometricLoading, setIsBiometricLoading] = useState(false);
   const [bioStatus, setBioStatus] = useState<BiometricStatus | null>(null);
   const [error, setError] = useState('');
@@ -73,7 +75,26 @@ export default function LoginPage() {
     }
   };
 
-  // 1. Handle Google Login (uses in-app SFSafariViewController + deep-link handoff on iOS)
+  // 1. Handle Apple Login (native iOS sheet on Capacitor, NextAuth OAuth on Web)
+  const handleAppleLogin = async () => {
+    setIsAppleLoading(true);
+    setError('');
+    if (isNativeApp) {
+      const result = await startNativeAppleSignIn(tenant);
+      if (result.success && result.launchUrl) {
+        window.location.replace(result.launchUrl);
+        return;
+      }
+      setIsAppleLoading(false);
+      if (!result.cancelled && result.error) {
+        setError(result.error);
+      }
+      return;
+    }
+    void signIn("apple", { callbackUrl: `/` });
+  };
+
+  // 2. Handle Google Login (uses in-app SFSafariViewController + deep-link handoff on iOS)
   const handleGoogleLogin = () => {
     setIsLoading(true);
     setError('');
@@ -150,10 +171,26 @@ export default function LoginPage() {
               </button>
             )}
 
+            <button
+                onClick={handleAppleLogin}
+                type="button"
+                disabled={isAppleLoading || isLoading || isBiometricLoading}
+                className="w-full bg-black text-white border border-white/20 font-bold py-3.5 rounded-xl hover:bg-zinc-950 transition-colors flex items-center justify-center gap-2.5 active:scale-95 shadow-md disabled:opacity-50"
+            >
+                {isAppleLoading ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+                  </svg>
+                )}
+                Sign in with Apple
+            </button>
+
             <button 
                 onClick={handleGoogleLogin}
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || isAppleLoading || isBiometricLoading}
                 className="w-full bg-white text-black font-bold py-3.5 rounded-xl hover:bg-zinc-200 transition-colors flex items-center justify-center gap-3 active:scale-95 shadow-md disabled:opacity-50"
             >
                 {isLoading ? <Loader2 size={20} className="animate-spin text-blue-600" /> : <Chrome size={20} className="text-blue-600" />}

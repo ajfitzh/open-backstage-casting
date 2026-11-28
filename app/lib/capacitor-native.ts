@@ -22,6 +22,17 @@ interface BiometricAuthResult {
   error?: string;
 }
 
+interface NativeAppleSignInResult {
+  success: boolean;
+  identityToken?: string;
+  authorizationCode?: string;
+  user?: string;
+  email?: string;
+  fullName?: string;
+  cancelled?: boolean;
+  error?: string;
+}
+
 interface ThespisAuthPluginInterface {
   checkBiometrics(): Promise<BiometricStatus>;
   saveSession(options: {
@@ -34,6 +45,7 @@ interface ThespisAuthPluginInterface {
     reason?: string;
   }): Promise<BiometricAuthResult>;
   clearSession(): Promise<{ cleared: boolean }>;
+  signInWithApple(): Promise<NativeAppleSignInResult>;
 }
 
 const ThespisAuth = registerPlugin<ThespisAuthPluginInterface>("ThespisAuth");
@@ -195,6 +207,95 @@ export async function clearNativeBiometricSession(): Promise<void> {
   } catch {
     // Ignore
   }
+}
+
+/**
+ * Triggers Apple's native iOS Sign in with Apple sheet (ASAuthorizationAppleIDProvider)
+ * and exchanges the verified Apple identityToken for a workspace handoff URL.
+ */
+export async function startNativeAppleSignIn(tenant?: string): Promise<{
+  success: boolean;
+  launchUrl?: string;
+  cancelled?: boolean;
+  error?: string;
+}> {
+  if (!isNativeCapacitor()) {
+    return { success: false, error: "Not running in native iOS app." };
+  }
+
+  try {
+    const appleResult = await ThespisAuth.signInWithApple();
+    if (!appleResult.success || !appleResult.identityToken) {
+      return {
+        success: false,
+        cancelled: appleResult.cancelled,
+        error: appleResult.cancelled
+          ? undefined
+          : appleResult.error || "Sign in with Apple failed.",
+      };
+    }
+
+    const exchangeOrigin = window.location.host.includes("open-backstage.org")
+      ? "https://open-backstage.org"
+      : window.location.origin;
+
+    const res = await fetch(`${exchangeOrigin}/api/auth/apple-native`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        identityToken: appleResult.identityToken,
+        fullName: appleResult.fullName || undefined,
+        tenant: tenant || undefined,
+      }),
+    });
+
+    const payload = (await res.json().catch(() => ({}))) as {
+      launchUrl?: string;
+      error?: string;
+    };
+
+    if (!res.ok || !payload.launchUrl) {
+      return {
+        success: false,
+        error: payload.error || "Could not complete Sign in with Apple.",
+      };
+    }
+
+    await triggerHaptic("success");
+    return { success: true, launchUrl: payload.launchUrl };
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Sign in with Apple failed.",
+    };
+  }
+}
+
+/**
+ * Opens an external checkout URL (such as Stripe Checkout) in Apple's in-app
+ * SFSafariViewController so native Apple Pay is available on iOS (WKWebView blocks Apple Pay).
+ */
+export async function openNativeCheckoutUrl(
+  url: string,
+  onClosed?: () => void
+): Promise<void> {
+  if (!isNativeCapacitor()) {
+    window.location.assign(url);
+    return;
+  }
+  const { Browser } = await import("@capacitor/browser");
+  let listenerHandle: { remove: () => Promise<void> } | null = null;
+  if (onClosed) {
+    listenerHandle = await Browser.addListener("browserFinished", () => {
+      onClosed();
+      void listenerHandle?.remove();
+    });
+  }
+  await Browser.open({
+    url,
+    presentationStyle: "popover",
+    toolbarColor: "#081124",
+  });
 }
 
 /**

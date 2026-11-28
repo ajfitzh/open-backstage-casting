@@ -1,5 +1,6 @@
 // auth.ts
 import NextAuth from "next-auth"
+import Apple from "next-auth/providers/apple"
 import Credentials from "next-auth/providers/credentials"
 import Google from "next-auth/providers/google"
 import { headers } from "next/headers"
@@ -9,6 +10,7 @@ import { authConfig } from "@/auth.config"
 // Use the updated standalone functions from our refactored baserow.ts
 import { findUserByEmail, createGoogleUser } from "@/app/lib/baserow"
 import { verifyHandoffToken } from "@/app/lib/workspace-handoff"
+import { resolveAppleClientSecret } from "@/app/lib/apple-auth"
 
 // --- TENANT HELPER ---
 // Dynamically extracts the tenant so auth knows which database to query
@@ -43,6 +45,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       clientId: process.env.GOOGLE_CLIENT_ID,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     }),
+
+    ...(process.env.APPLE_ID
+      ? [
+          Apple({
+            clientId: process.env.APPLE_ID,
+            clientSecret: resolveAppleClientSecret() || "",
+          }),
+        ]
+      : []),
 
     Credentials({
       name: "Casting Portal",
@@ -138,9 +149,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.callbacks,
 
     async signIn({ user, account }) {
-      if (account?.provider === "google") {
+      if (account?.provider === "google" || account?.provider === "apple") {
         const tenant = await getTenantContext(); 
-        // On the main platform domain (open-backstage.org), allow Google sign-in
+        // On the main platform domain (open-backstage.org), allow OAuth sign-in
         // so /workspaces can look up all organizations matching the user's email.
         if (!tenant) return true; 
 
@@ -153,8 +164,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return true; 
         } else {
           try {
-            console.log(`🆕 New Google User: ${email}. Auto-registering to ${tenant}...`);
-            await createGoogleUser(tenant, user);
+            console.log(`🆕 New ${account.provider} User: ${email}. Auto-registering to ${tenant}...`);
+            await createGoogleUser(tenant, {
+              ...user,
+              name: user.name || email.split("@")[0] || "Member",
+            });
             return true; 
           } catch (error) {
             console.error("❌ Auto-registration failed:", error);
@@ -170,7 +184,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.id = user.id;
         token.role = (user as any).role;
         
-        if (account?.provider === "google" && !token.role) {
+        if ((account?.provider === "google" || account?.provider === "apple") && !token.role) {
             const tenant = await getTenantContext(); 
             if (tenant) {
               const baserowUser = await findUserByEmail(tenant, user.email || "");
