@@ -9,13 +9,17 @@ import {
 } from "@/app/lib/baserow";
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
-import { isAdminRole } from "@/app/lib/permissions";
+import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { canAccessIntercom, canPageDownstairs, isAdminRole } from "@/app/lib/permissions";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
+import { and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { SimulationProvider } from '@/app/context/SimulationContext';
 import { TenantProvider } from '@/app/components/TenantProvider';
 import GlobalHeader from '@/app/components/globalappheader/globalappheader';
 import StaffSidebar from '@/app/components/StaffSidebar';
 import SidebarShell from '@/app/components/SidebarShell';
+import IntercomMiniBar from '@/app/components/intercom/IntercomMiniBar';
 
 export default async function MainLayout({ 
   children,
@@ -65,10 +69,36 @@ export default async function MainLayout({
   const initialSimProdRole = canSimulate
     ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null
     : null;
+
+  let isOnShowTeam = false;
+  if (email && userProfile?.id && !canPageDownstairs(globalRole, productionRole)) {
+    const numericId = Number(userProfile.id);
+    if (!Number.isNaN(numericId) && numericId > 0) {
+      const org = await getOrganizationBySlugPg(currentTenant).catch(() => null);
+      if (org) {
+        const db = getDb();
+        const rows = await db
+          .select({ id: schema.showTeam.id })
+          .from(schema.showTeam)
+          .where(
+            and(
+              eq(schema.showTeam.organizationId, org.id),
+              eq(schema.showTeam.personId, numericId)
+            )
+          )
+          .limit(1)
+          .catch(() => []);
+        isOnShowTeam = rows.length > 0;
+      }
+    }
+  }
+
+  const showIntercomBar =
+    Boolean(email) && canAccessIntercom(globalRole, productionRole, isOnShowTeam);
   
   return (
     <TenantProvider tenant={currentTenant}>
-      <div className="flex h-[100dvh] bg-zinc-950 text-white overflow-hidden font-sans">
+      <div className="flex h-[100dvh] w-full max-w-[100vw] bg-zinc-950 text-white overflow-hidden font-sans">
         <SimulationProvider
           realGlobalRole={globalRole}
           realProductionRole={productionRole}
@@ -83,15 +113,22 @@ export default async function MainLayout({
               />
             </SidebarShell>
 
-            <div className="flex-1 flex flex-col min-w-0 relative">
+            <div className="flex-1 flex flex-col min-w-0 max-w-full relative">
               <div className="shrink-0 z-30">
                 <GlobalHeader tenant={currentTenant} />
               </div>
-              <main className="flex-1 overflow-y-auto relative custom-scrollbar bg-zinc-950 safe-bottom">
+              <main className="flex-1 overflow-y-auto overflow-x-hidden relative custom-scrollbar bg-zinc-950 safe-bottom">
                 {children}
               </main>
               {modal}
             </div>
+
+            {showIntercomBar && (
+              <IntercomMiniBar
+                tenantSlug={currentTenant}
+                isOnShowTeam={isOnShowTeam}
+              />
+            )}
         </SimulationProvider>
       </div>
     </TenantProvider>

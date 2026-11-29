@@ -35,6 +35,7 @@ export interface PersonCardPreview {
 interface PersonProfileModalProps {
   person: PersonCardPreview;
   tenant?: string;
+  productionId?: number | null;
   onClose: () => void;
 }
 
@@ -48,10 +49,14 @@ function computeInitials(name: string): string {
 export default function PersonProfileModal({
   person,
   tenant: tenantProp,
+  productionId: productionIdProp,
   onClose,
 }: PersonProfileModalProps) {
   const params = useParams();
   const tenant = tenantProp || (params?.tenant as string) || "";
+  const urlProdId = params?.id ? parseInt(String(params.id), 10) : NaN;
+  const resolvedProductionId =
+    productionIdProp ?? (Number.isInteger(urlProdId) && urlProdId > 0 ? urlProdId : null);
 
   const [profile, setProfile] = useState<PersonProfileData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,11 +69,15 @@ export default function PersonProfileModal({
       setLoading(true);
       try {
         if (!tenant) return;
-        const res = await getPersonProfileAction(tenant, {
-          personId: person.personId ?? null,
-          name: person.name,
-          email: person.email ?? null,
-        });
+        const res = await getPersonProfileAction(
+          tenant,
+          {
+            personId: person.personId ?? null,
+            name: person.name,
+            email: person.email ?? null,
+          },
+          resolvedProductionId
+        );
         if (active && res.ok && res.profile) {
           setProfile(res.profile);
         }
@@ -79,7 +88,7 @@ export default function PersonProfileModal({
     return () => {
       active = false;
     };
-  }, [tenant, person.personId, person.name, person.email]);
+  }, [tenant, person.personId, person.name, person.email, resolvedProductionId]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -94,8 +103,9 @@ export default function PersonProfileModal({
     (u): u is string => Boolean(u && u !== failedSrc)
   );
   const headshot = candidateHeadshots[0] || null;
-  const email = profile?.email || person.email || "";
-  const phone = profile?.phone || person.phone || "";
+  const email = (profile ? profile.email : person.email || "").trim();
+  const phone = (profile ? profile.phone : person.phone || "").trim();
+  const hasContactInfo = Boolean(email || phone);
   const initials = person.initials || computeInitials(displayName);
   const avatarBg = person.color || "bg-blue-600";
 
@@ -182,7 +192,7 @@ export default function PersonProfileModal({
         {/* BODY */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
           {/* CONTACT ACTIONS */}
-          {(email || phone) && (
+          {hasContactInfo && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {email && (
                 <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-zinc-900 border border-white/5">

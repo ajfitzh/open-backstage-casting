@@ -217,7 +217,7 @@ export async function getPersonProfilePg(
     name: displayName,
     firstName: person.firstName || "",
     lastName: person.lastName || "",
-    email: person.email || "",
+    email: includePrivateFields ? person.email || "" : "",
     secondaryEmail: includePrivateFields ? person.secondaryEmail || "" : "",
     phone: includePrivateFields ? person.phone || "" : "",
     headshotUrl: person.headshotUrl || null,

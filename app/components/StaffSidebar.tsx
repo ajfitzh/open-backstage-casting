@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useParams } from 'next/navigation';
 import { Settings, ChevronDown, ChevronRight, Home, Layers } from 'lucide-react';
-import { hasPermission, Permission } from '@/app/lib/permissions'; 
+import { hasPermission, isAdminRole, isStaffRole, Permission } from '@/app/lib/permissions'; 
 import { useSimulation } from '@/app/context/SimulationContext'; 
 import { NAV_CONFIG } from '@/app/lib/nav-config'; 
 import { useSidebar } from '@/app/components/SidebarShell';
@@ -24,8 +24,8 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
   const { role: globalRole, productionRole, isSimulating } = useSimulation();
   const { isCollapsed } = useSidebar(); 
 
-  const staffRoles = ["Admin", "Director", "Staff", "Teacher", "SuperAdmin"];
-  const isStaff = staffRoles.includes(globalRole);
+  const isStaff = isStaffRole(globalRole, productionRole);
+  const canSeeSystemSettings = isAdminRole(globalRole);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
@@ -227,9 +227,11 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
         })}
       </div>
 
-      <div className="p-3 border-t border-white/5">
-        <NavItem href="/settings" icon={<Settings size={18}/>} label="System Settings" active={isPathActive('/settings')} isCollapsed={isCollapsed} />
-      </div>
+      {canSeeSystemSettings && (
+        <div className="p-3 border-t border-white/5">
+          <NavItem href="/settings" icon={<Settings size={18}/>} label="System Settings" active={isPathActive('/settings')} isCollapsed={isCollapsed} />
+        </div>
+      )}
     </nav>
   );
 }

@@ -93,7 +93,7 @@ export function CastingProvider({ children, tenant = 'cytfred' }: { children: Re
       console.log(`Audition record created for performer ${performerId}`);
     } catch (e) {
       console.error("Failed to save audition record:", e);
-      toast.error("Error saving to Baserow. Check console.");
+      toast.error("Error saving audition record. Please try again.");
     }
   };
 

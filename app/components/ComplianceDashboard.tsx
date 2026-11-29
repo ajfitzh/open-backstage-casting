@@ -47,6 +47,7 @@ export interface Student {
   measurementsTaken: boolean;
 
   // Audition Form Data
+  castRoles?: string[];
   auditionNumber?: string;
   timeSlot?: string;
   height?: string;
@@ -297,6 +298,9 @@ export default function ComplianceDashboard({
     }
   };
 
+  const castCount = students.filter((s) => s.status === "Cast").length;
+  const isMajorityCast = students.length > 0 && castCount > students.length / 2;
+
   const missingNumbersCount = students.filter(
     (s) => !s.auditionNumber || s.auditionNumber.trim() === "" || s.auditionNumber === "N/A"
   ).length;
@@ -322,7 +326,7 @@ export default function ComplianceDashboard({
               </button>
             )}
 
-            {missingNumbersCount > 0 && (
+            {missingNumbersCount > 0 && !isMajorityCast && (
               <div className="bg-amber-900/20 border border-amber-500/30 px-5 py-2.5 rounded-2xl flex flex-col justify-center items-center shrink-0">
                 <div className="text-[10px] text-amber-500 uppercase font-black tracking-widest mb-1.5 flex items-center gap-1">
                   <AlertCircle size={12} /> {missingNumbersCount} Missing #s
@@ -468,15 +472,55 @@ export default function ComplianceDashboard({
                             <span className="text-zinc-200 group-hover:text-white transition-colors text-base block">
                               {student.name}
                             </span>
-                            <span
-                              className={`text-[10px] uppercase tracking-widest font-bold ${
-                                !student.auditionNumber || student.auditionNumber === "N/A"
-                                  ? "text-amber-500"
-                                  : "text-zinc-500"
-                              }`}
-                            >
-                              #{student.auditionNumber || "N/A"} • {student.timeSlot || "No Slot"}
-                            </span>
+                            {Array.isArray(student.castRoles) && student.castRoles.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {student.castRoles.map((role) => (
+                                  <span
+                                    key={role}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-bold tracking-wide"
+                                  >
+                                    {role}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {(() => {
+                              const hasNumber = Boolean(
+                                student.auditionNumber &&
+                                  student.auditionNumber.trim() !== "" &&
+                                  student.auditionNumber !== "N/A"
+                              );
+                              const hasSlot = Boolean(
+                                student.timeSlot &&
+                                  student.timeSlot.trim() !== "" &&
+                                  student.timeSlot !== "No Slot"
+                              );
+                              const isUncastAuditioner =
+                                (!student.castRoles || student.castRoles.length === 0) &&
+                                student.status !== "Cast" &&
+                                student.status !== "Dropped" &&
+                                student.status !== "Not Cast";
+
+                              if (!hasNumber && !hasSlot && !isUncastAuditioner) {
+                                return null;
+                              }
+
+                              const parts: string[] = [];
+                              if (hasNumber) parts.push(`#${student.auditionNumber}`);
+                              else if (isUncastAuditioner) parts.push("#N/A");
+                              if (hasSlot) parts.push(student.timeSlot!);
+                              else if (isUncastAuditioner) parts.push("No Slot");
+
+                              return (
+                                <span
+                                  className={`block mt-0.5 text-[10px] uppercase tracking-widest font-bold ${
+                                    !hasNumber && isUncastAuditioner ? "text-amber-500" : "text-zinc-500"
+                                  }`}
+                                >
+                                  {parts.join(" • ")}
+                                </span>
+                              );
+                            })()}
                           </div>
                         </td>
 

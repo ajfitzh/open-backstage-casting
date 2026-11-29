@@ -41,7 +41,10 @@ const GLOBAL_ROLES: Record<string, Permission[]> = {
   // Generic Staff
   'Staff': [
       'view_cast_list', 'manage_casting', 'edit_compliance', 'view_auditions', 'view_checkin'
-  ], 
+  ],
+  'Director': [
+      'manage_casting', 'view_cast_list', 'view_sensitive_reports', 'view_auditions'
+  ],
 // 🟢 ADD THIS: Give Contractors a baseline view so the dashboard doesn't look broken
 'Contractor': [
     'view_cast_list' 
@@ -49,6 +52,9 @@ const GLOBAL_ROLES: Record<string, Permission[]> = {
   // 🛡️ THE NEW HYPER-FOCUSED ROLE 🛡️
   'Committee Team': [
       'manage_committees'
+  ],
+  'Check In Team': [
+      'view_checkin'
   ],
   
   // Parents
@@ -104,6 +110,62 @@ export function isStaffRole(
   const roles = parseRoles(globalRole);
   if (roles.includes('SuperAdmin') || roles.includes('Teacher')) return true;
   return STAFF_PERMISSIONS.some((perm) => hasPermission(globalRole || '', productionRole, perm));
+}
+
+export function canViewContactInfo(
+  userRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null
+): boolean {
+  return isStaffRole(userRole, productionRole);
+}
+
+const INTERCOM_FULL_ROLES = new Set([
+  'Admin',
+  'Executive Director',
+  'SuperAdmin',
+  'Director',
+  'Staff',
+  'Production Coordinator',
+  'Education Coordinator',
+  'Finance Manager',
+]);
+
+const INTERCOM_CREW_ONLY_ROLES = new Set([
+  'Check In Team',
+]);
+
+function hasProductionStaffRole(productionRole: string | string[] | null | undefined): boolean {
+  const prodRoles = parseRoles(productionRole);
+  return prodRoles.some((r) => Boolean(PRODUCTION_ROLES[r]));
+}
+
+export function canPageDownstairs(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  if (isOnShowTeam) return true;
+  if (hasProductionStaffRole(productionRole)) return true;
+  const roles = parseRoles(globalRole);
+  return roles.some((r) => INTERCOM_FULL_ROLES.has(r));
+}
+
+export function canAccessIntercom(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  if (canPageDownstairs(globalRole, productionRole, isOnShowTeam)) return true;
+  const roles = parseRoles(globalRole);
+  return roles.some((r) => INTERCOM_CREW_ONLY_ROLES.has(r));
+}
+
+export function canAccessIntercomBridge(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  return canPageDownstairs(globalRole, productionRole, isOnShowTeam);
 }
 
 export function hasPermission(

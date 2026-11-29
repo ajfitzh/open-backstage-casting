@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import {
   User, Shield, Monitor, Lock,
   LogOut, Mail, CheckCircle2, Users,
   CreditCard, ChevronRight, Phone, MapPin,
-  Save, Loader2, Upload, Search, UserCog, X, ChevronUp, Rocket, Plus, Trash2, Edit2
+  Save, Loader2, Upload, Search, UserCog, X, ChevronUp, Rocket, Plus, Trash2, Edit2, Camera
 } from 'lucide-react';
 import { switchProduction } from '@/app/actions';
 import { updateMyProfile, updateUserRoles, setProductionStatus } from '@/app/actions/admin';
@@ -105,6 +105,16 @@ export default function SettingsClient({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [profileNotice, setProfileNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const avatarSectionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#avatar') {
+      const timer = setTimeout(() => {
+        avatarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+      return () => clearTimeout(timer);
+    }
+  }, []);
 
   // Admin: Team & Roles + People Directory CRUD state
   const [peopleList, setPeopleList] = useState<DirectoryPerson[]>(directoryPeople);
@@ -441,10 +451,18 @@ export default function SettingsClient({
               </div>
             )}
 
-            <div className="flex items-center gap-6 pb-8 border-b border-white/5">
-              <div className="w-24 h-24 rounded-2xl bg-zinc-800 border border-white/10 flex items-center justify-center text-3xl font-black text-zinc-500 shadow-2xl relative overflow-hidden">
+            <div id="avatar" ref={avatarSectionRef} className="flex items-center gap-6 pb-8 border-b border-white/5 scroll-mt-24">
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => photoInputRef.current?.click()}
+                aria-label="Change profile photo"
+                title="Tap to change profile photo"
+                className="group relative w-24 h-24 rounded-2xl bg-zinc-800 border border-white/10 hover:border-blue-500/60 focus:outline-none focus:ring-2 focus:ring-blue-500 flex items-center justify-center text-3xl font-black text-zinc-500 shadow-2xl overflow-hidden cursor-pointer transition-all disabled:opacity-60 shrink-0"
+              >
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt={fullName || 'Profile'} className="w-full h-full object-cover" />
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img src={avatarUrl} alt={fullName || 'Profile'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
                 ) : fullName ? (
                   fullName
                     .split(' ')
@@ -455,7 +473,21 @@ export default function SettingsClient({
                 ) : (
                   'OB'
                 )}
-              </div>
+                <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                  {uploadingPhoto ? (
+                    <Loader2 size={22} className="text-white animate-spin" />
+                  ) : (
+                    <Camera size={22} className="text-white drop-shadow" />
+                  )}
+                </div>
+                <span className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-zinc-950/90 border border-white/20 text-white flex items-center justify-center shadow-lg group-hover:bg-blue-600 group-hover:border-blue-400 transition-colors">
+                  {uploadingPhoto ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <Camera size={13} />
+                  )}
+                </span>
+              </button>
               <div className="space-y-2">
                 <input
                   ref={photoInputRef}
@@ -465,6 +497,7 @@ export default function SettingsClient({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) handlePhotoUpload(file);
+                    e.target.value = '';
                   }}
                 />
                 <button
@@ -476,7 +509,7 @@ export default function SettingsClient({
                   {uploadingPhoto ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
                   {uploadingPhoto ? 'Uploading...' : 'Upload New Photo'}
                 </button>
-                <p className="text-[11px] text-zinc-500">JPG, PNG, or WebP.</p>
+                <p className="text-[11px] text-zinc-500">Tap your photo or button to upload (JPG, PNG, or WebP).</p>
               </div>
             </div>
 

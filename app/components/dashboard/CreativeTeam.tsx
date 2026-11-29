@@ -17,7 +17,13 @@ interface TeamMember {
   color: string;
 }
 
-export default function CreativeTeam({ team }: { team: TeamMember[] }) {
+export default function CreativeTeam({
+  team,
+  productionId,
+}: {
+  team: TeamMember[];
+  productionId?: number | null;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState<PersonCardPreview | null>(null);
 
@@ -177,6 +183,7 @@ export default function CreativeTeam({ team }: { team: TeamMember[] }) {
       {selectedPerson && (
         <PersonProfileModal
           person={selectedPerson}
+          productionId={productionId ?? null}
           onClose={() => setSelectedPerson(null)}
         />
       )}

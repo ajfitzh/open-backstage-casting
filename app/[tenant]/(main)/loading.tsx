@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react';
 
 export default function Loading() {
   return (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-zinc-950">
+    <div className="w-full max-w-[100vw] min-h-[60vh] flex flex-col items-center justify-center text-center px-4 bg-zinc-950">
       <div className="flex flex-col items-center gap-6">
         
         {/* Spinning Icon */}
@@ -17,7 +17,7 @@ export default function Loading() {
             Loading Data
           </h2>
           <p className="text-[10px] font-bold text-zinc-600 uppercase tracking-[0.3em]">
-            Syncing with Baserow...
+            Loading workspace...
           </p>
         </div>
 

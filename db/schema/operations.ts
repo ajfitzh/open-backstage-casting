@@ -14,6 +14,59 @@ import { organizations, people } from "./core.ts";
 import { productions } from "./productions.ts";
 import { assignments } from "./casting.ts";
 
+export interface BlockingStageConfig {
+  widthFt: number;
+  depthFt: number;
+  showGrid: boolean;
+  showApron: boolean;
+}
+
+export interface BlockingSetPiece {
+  id: string;
+  label: string;
+  shape: "rect" | "circle" | "block";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation?: number;
+  color?: string;
+}
+
+export type StageZoneKey =
+  | "USL"
+  | "USC"
+  | "USR"
+  | "CSL"
+  | "CS"
+  | "CSR"
+  | "DSL"
+  | "DSC"
+  | "DSR";
+
+export interface BlockingBeat {
+  id: string;
+  order: number;
+  label: string;
+  pageRef?: string;
+  cueLine?: string;
+  notes?: string;
+  lightingCue?: string;
+  soundCueNumber?: string;
+  soundCueTitle?: string;
+  audioUrl?: string;
+  lightingZones?: Partial<Record<StageZoneKey, string>>;
+  positions: Record<string, { x: number; y: number }>;
+}
+
+export interface SceneBlockingData {
+  shareWithCast?: boolean;
+  stageConfig?: BlockingStageConfig;
+  setPieces: BlockingSetPiece[];
+  beats: BlockingBeat[];
+  micAssignments?: Record<string, number>;
+}
+
 export const events = pgTable(
   "events",
   {
@@ -67,6 +120,7 @@ export const scenes = pgTable(
     blockingLoad: real("blocking_load"),
     pages: text("pages"),
     blueprintRoleIds: integer("blueprint_role_ids").array().notNull().default([]),
+    blockingData: jsonb("blocking_data").$type<SceneBlockingData>().default({} as SceneBlockingData),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

@@ -1,8 +1,11 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { isPostgresEnabled } from "@/db";
-import { isStaffRole } from "@/app/lib/permissions";
+import { canViewContactInfo, isAdminRole } from "@/app/lib/permissions";
+import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
+import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import {
   getPersonProfilePg,
   type PersonProfileData,
@@ -10,7 +13,13 @@ import {
 
 export async function getPersonProfileAction(
   tenant: string,
-  lookup: { personId?: number | null; name?: string | null; email?: string | null }
+  lookup: {
+    personId?: number | null;
+    name?: string | null;
+    email?: string | null;
+    productionId?: number | null;
+  },
+  productionId?: number | null
 ): Promise<{ ok: boolean; profile?: PersonProfileData | null; error?: string }> {
   const session = await auth();
   if (!session?.user) {
@@ -21,8 +30,33 @@ export async function getPersonProfileAction(
     return { ok: true, profile: null };
   }
 
-  const userRole = (session.user as { role?: string } | undefined)?.role || "Student";
-  const includePrivateFields = isStaffRole(userRole);
+  const sessionUser = session.user as { id?: string | number; role?: string; email?: string | null };
+  const realSessionRole = sessionUser.role || "Student";
+  const userProfile = sessionUser.email
+    ? await getUserProfile(tenant, sessionUser.email).catch(() => null)
+    : null;
+  const realGlobalRole = userProfile?.role || realSessionRole;
+
+  const canSimulate = isAdminRole(realGlobalRole);
+  const cookieStore = await cookies();
+  const simGlobalCookie = canSimulate ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null : null;
+  const simProdCookie = canSimulate ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null : null;
+
+  const effectiveGlobalRole = simGlobalCookie || realGlobalRole;
+
+  const resolvedProdId = productionId ?? lookup.productionId ?? null;
+  let effectiveProductionRole: string | null = null;
+
+  if (simProdCookie !== null) {
+    effectiveProductionRole = simProdCookie === "None" ? null : simProdCookie;
+  } else if (!simGlobalCookie && !canViewContactInfo(effectiveGlobalRole)) {
+    const numericUserId = Number(userProfile?.id || sessionUser.id);
+    if (resolvedProdId && Number.isFinite(resolvedProdId) && resolvedProdId > 0 && Number.isFinite(numericUserId) && numericUserId > 0) {
+      effectiveProductionRole = await getUserProductionRole(tenant, numericUserId, resolvedProdId).catch(() => null);
+    }
+  }
+
+  const includePrivateFields = canViewContactInfo(effectiveGlobalRole, effectiveProductionRole);
 
   try {
     const profile = await getPersonProfilePg(tenant, lookup, includePrivateFields);

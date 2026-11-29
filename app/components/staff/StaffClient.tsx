@@ -227,7 +227,7 @@ export default function StaffClient({ productionId, productionTitle, productionT
             <div className="h-full flex flex-col items-center justify-center text-zinc-500">
                <Users size={48} className="mb-4 opacity-20" />
                <p>No cast members found in this production.</p>
-               <p className="text-xs mt-2">Check the &quot;Assignments&quot; table in Baserow.</p>
+               <p className="text-xs mt-2">Assign cast members in the Casting Suite to populate this roster.</p>
             </div>
          ) : (
            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6 pb-20">

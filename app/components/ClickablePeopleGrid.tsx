@@ -22,10 +22,12 @@ function getInitials(name: string) {
 
 export default function ClickablePeopleGrid({
   tenant,
+  productionId,
   people,
   roleColorClass = "text-emerald-400",
 }: {
   tenant: string;
+  productionId?: number | null;
   people: ClickablePersonItem[];
   roleColorClass?: string;
 }) {
@@ -79,6 +81,7 @@ export default function ClickablePeopleGrid({
       {selected && (
         <PersonProfileModal
           tenant={tenant}
+          productionId={productionId ?? null}
           person={selected}
           onClose={() => setSelected(null)}
         />

@@ -2,13 +2,14 @@
 "use client";
 
 import React, { useState } from "react";
-import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, CalendarPlus } from "lucide-react";
+import Link from "next/link";
+import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, CalendarPlus, MapPin } from "lucide-react";
 import AcceptRoleModal from "./AcceptRoleModal";
 import EditAuditionForm from "./EditAuditionForm"; // 🟢 NEW IMPORT
 import StudentQrPassModal from "./StudentQrPassModal";
 import { saveStudentBio, saveCongratsAd, saveTicketsSold } from "@/app/actions/auditions"; 
 
-export default function FamilyHubStudentCard({ student, show, tenant, userEmail }: any) {
+export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditingAudition, setIsEditingAudition] = useState(false); // 🟢 NEW STATE
   const [isQrPassOpen, setIsQrPassOpen] = useState(false);
@@ -102,7 +103,16 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail 
             <p className="text-xs font-bold text-zinc-500 uppercase tracking-widest truncate">{show.title}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {hasSharedBlocking && (
+            <Link
+              href={`/production/${show.id}/blocking`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase tracking-widest transition-colors"
+              title="View Shared Stage Blocking"
+            >
+              <MapPin size={13} /> View Blocking
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setIsQrPassOpen(true)}

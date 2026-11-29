@@ -1,5 +1,6 @@
 import { BaserowClient } from "@/app/lib/BaserowClient";
 import {
+  getAssignments,
   getAuditionees,
   getAuditionSlots,
   getPeople,
@@ -36,12 +37,13 @@ export default async function RosterPage({
     );
   }
 
-  const [production, castRoster, auditioners, auditionSlots, directoryPeople] = await Promise.all([
+  const [production, castRoster, auditioners, auditionSlots, directoryPeople, assignments] = await Promise.all([
     BaserowClient.getProduction(tenant, showId),
     BaserowClient.getRosterForShow(tenant, showId).catch(() => []),
     getAuditionees(tenant, showId).catch(() => []),
     getAuditionSlots(tenant, showId).catch(() => []),
     getPeople(tenant).catch(() => []),
+    getAssignments(tenant, showId).catch(() => []),
   ]);
 
   if (!production) {
@@ -58,7 +60,41 @@ export default async function RosterPage({
     );
   }
 
-  const combinedRoster = [...(castRoster || [])];
+  const rolesByPersonId = new Map<number, string[]>();
+  const rolesByPersonName = new Map<string, string[]>();
+
+  (assignments || []).forEach((a: any) => {
+    const roleLabel = typeof a.assignment === "string" ? a.assignment.trim() : "";
+    if (!roleLabel || roleLabel === "Unknown Role") return;
+
+    const pid = Number(a.personId);
+    if (Number.isFinite(pid) && pid > 0) {
+      const list = rolesByPersonId.get(pid) || [];
+      if (!list.includes(roleLabel)) list.push(roleLabel);
+      rolesByPersonId.set(pid, list);
+    }
+
+    const pname = typeof a.personName === "string" ? a.personName.trim().toLowerCase() : "";
+    if (pname) {
+      const list = rolesByPersonName.get(pname) || [];
+      if (!list.includes(roleLabel)) list.push(roleLabel);
+      rolesByPersonName.set(pname, list);
+    }
+  });
+
+  const resolveCastRoles = (student: any): string[] => {
+    const byPerformerId = student.performerId ? rolesByPersonId.get(Number(student.performerId)) : undefined;
+    if (byPerformerId && byPerformerId.length > 0) return byPerformerId;
+    const byId = student.id ? rolesByPersonId.get(Number(student.id)) : undefined;
+    if (byId && byId.length > 0) return byId;
+    const nameKey = typeof student.name === "string" ? student.name.trim().toLowerCase() : "";
+    return (nameKey ? rolesByPersonName.get(nameKey) : undefined) || [];
+  };
+
+  const combinedRoster = [...(castRoster || [])].map((s: any) => ({
+    ...s,
+    castRoles: resolveCastRoles(s),
+  }));
   const castNames = new Set(combinedRoster.map((s: any) => s.name));
 
   (auditioners || []).forEach((auditioner: any) => {
@@ -67,6 +103,7 @@ export default async function RosterPage({
         ...auditioner,
         role: auditioner.role || "Auditionee",
         isCast: false,
+        castRoles: resolveCastRoles(auditioner),
       });
     }
   });

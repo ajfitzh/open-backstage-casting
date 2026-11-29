@@ -32,6 +32,7 @@ import {
   Loader2,
   Check,
   Eye,
+  Camera,
 } from 'lucide-react';
 
 export default function GlobalHeaderClient({
@@ -218,24 +219,24 @@ export default function GlobalHeaderClient({
 
   return (
     <>
-      <header className="safe-header bg-zinc-950 border-b border-zinc-800 flex items-center justify-between px-4 shrink-0 relative z-50">
+      <header className="safe-header w-full max-w-[100vw] bg-zinc-950 border-b border-zinc-800 flex items-center justify-between gap-2 px-4 shrink-0 relative z-50">
         {/* LEFT: NAV & CONTEXT */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
           <button
             onClick={() => setIsNavOpen(!isNavOpen)}
-            className="p-2 -ml-2 text-zinc-400 md:hidden"
+            className="p-2 -ml-2 text-zinc-400 md:hidden shrink-0"
             aria-label="Toggle navigation"
           >
             {isNavOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
 
-          <div className="relative min-w-0" ref={contextRef}>
+          <div className="relative flex-1 min-w-0" ref={contextRef}>
             <button
               type="button"
               onClick={openContextMenu}
               aria-expanded={isContextOpen}
               aria-haspopup="listbox"
-              className={`flex flex-col items-start px-2.5 py-1.5 rounded-xl border transition-all text-left ${
+              className={`flex flex-col items-start max-w-full min-w-0 px-2.5 py-1.5 rounded-xl border transition-all text-left ${
                 isViewingHistorical
                   ? 'bg-blue-950/40 border-blue-500/30 hover:bg-blue-950/60'
                   : isContextOpen
@@ -243,28 +244,28 @@ export default function GlobalHeaderClient({
                   : 'border-transparent hover:bg-zinc-900/70 hover:border-zinc-800'
               }`}
             >
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">
+              <div className="flex items-center gap-1.5 max-w-full min-w-0">
+                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest shrink-0">
                   Production
                 </span>
                 {isViewingHistorical ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-500/30 text-[9px] font-black uppercase tracking-wider text-blue-300">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-500/30 text-[9px] font-black uppercase tracking-wider text-blue-300 shrink-0">
                     <History size={9} /> Historical
                   </span>
                 ) : activeBucket === 'upcoming' ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider text-amber-300 shrink-0">
                     Upcoming
                   </span>
                 ) : (
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                 )}
               </div>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-sm font-bold text-white max-w-[165px] truncate sm:max-w-[260px] md:max-w-[340px]">
+              <div className="flex items-center gap-2 mt-0.5 w-full min-w-0">
+                <span className="text-sm font-bold text-white min-w-0 truncate sm:max-w-[260px] md:max-w-[340px]">
                   {activeShow.title}
                 </span>
                 {activeShow.season && (
-                  <span className="hidden sm:inline text-[11px] font-semibold text-zinc-400">
+                  <span className="hidden sm:inline text-[11px] font-semibold text-zinc-400 shrink-0">
                     ({activeShow.season})
                   </span>
                 )}
@@ -568,6 +569,13 @@ export default function GlobalHeaderClient({
                   </p>
                 </div>
                 <Link
+                  href="/settings#avatar"
+                  onClick={() => setIsProfileOpen(false)}
+                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-zinc-400 hover:bg-zinc-800 hover:text-white rounded-lg transition-colors"
+                >
+                  <Camera size={14} /> Change Photo
+                </Link>
+                <Link
                   href="/settings"
                   onClick={() => setIsProfileOpen(false)}
                   className="flex items-center gap-2 w-full p-2 text-xs font-bold text-zinc-400 hover:bg-zinc-800 hover:text-white rounded-lg transition-colors"
@@ -613,6 +621,19 @@ export default function GlobalHeaderClient({
                   return null;
                 if (section.title === 'Dashboard') return null;
 
+                const visibleItems = section.items.filter((item: any) => {
+                  if (item.permission && !hasPermission(effectiveRole, productionRole, item.permission as any))
+                    return false;
+                  if (item.isCollapsible && item.children) {
+                    return item.children.some(
+                      (child: any) =>
+                        !child.permission || hasPermission(effectiveRole, productionRole, child.permission as any)
+                    );
+                  }
+                  return true;
+                });
+                if (visibleItems.length === 0) return null;
+
                 return (
                   <div key={section.title}>
                     <div
@@ -623,9 +644,7 @@ export default function GlobalHeaderClient({
                       {section.title}
                     </div>
                     <div className="space-y-1">
-                      {section.items.map((item: any) => {
-                        if (item.permission && !hasPermission(effectiveRole, productionRole, item.permission as any))
-                          return null;
+                      {visibleItems.map((item: any) => {
 
                         if (item.isCollapsible && item.children) {
                           return (
@@ -719,15 +738,15 @@ function MenuLink({ href, icon, label, active, onClick }: any) {
     <Link
       href={href}
       onClick={onClick}
-      className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all ${
+      className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all min-w-0 ${
         active
           ? 'bg-emerald-600 text-white shadow-lg'
           : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
       }`}
     >
-      {icon}
-      <span className="font-bold text-sm">{label}</span>
-      {active && <ChevronRight size={14} className="ml-auto opacity-50" />}
+      <span className="shrink-0">{icon}</span>
+      <span className="font-bold text-sm min-w-0 flex-1 truncate">{label}</span>
+      {active && <ChevronRight size={14} className="ml-auto opacity-50 shrink-0" />}
     </Link>
   );
 }

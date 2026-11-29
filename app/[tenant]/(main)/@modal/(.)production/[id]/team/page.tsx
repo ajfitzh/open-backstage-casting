@@ -1,5 +1,9 @@
 import React from 'react';
-import { getCreativeTeam, getShowById } from '@/app/lib/baserow';
+import { cookies } from 'next/headers';
+import { auth } from '@/auth';
+import { getCreativeTeam, getShowById, getUserProductionRole, getUserProfile } from '@/app/lib/baserow';
+import { canViewContactInfo, isAdminRole } from '@/app/lib/permissions';
+import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from '@/app/lib/simulation-cookies';
 import Modal from '@/app/components/Modal';
 import ClickablePeopleGrid from '@/app/components/ClickablePeopleGrid';
 
@@ -10,11 +14,34 @@ export default async function InterceptedTeamPage({
 }) {
   const { tenant, id } = await params;
   const productionId = parseInt(id, 10);
+  const session = await auth();
+  const realSessionRole = (session?.user as { role?: string } | undefined)?.role || 'Guest';
+  const sessionUserId = Number((session?.user as { id?: string | number } | undefined)?.id);
 
-  const [show, team] = await Promise.all([
+  const [show, team, userProfile] = await Promise.all([
     getShowById(tenant, productionId),
     getCreativeTeam(tenant, productionId),
+    session?.user?.email ? getUserProfile(tenant, session.user.email).catch(() => null) : Promise.resolve(null),
   ]);
+
+  const realGlobalRole = userProfile?.role || realSessionRole;
+  const canSimulate = isAdminRole(realGlobalRole);
+  const cookieStore = await cookies();
+  const simGlobalCookie = canSimulate ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null : null;
+  const simProdCookie = canSimulate ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null : null;
+  const effectiveGlobalRole = simGlobalCookie || realGlobalRole;
+
+  let effectiveProductionRole: string | null = null;
+  if (simProdCookie !== null) {
+    effectiveProductionRole = simProdCookie === 'None' ? null : simProdCookie;
+  } else if (!simGlobalCookie && !canViewContactInfo(effectiveGlobalRole)) {
+    const numericUserId = Number(userProfile?.id || sessionUserId);
+    if (Number.isFinite(numericUserId) && numericUserId > 0 && Number.isFinite(productionId) && productionId > 0) {
+      effectiveProductionRole = await getUserProductionRole(tenant, numericUserId, productionId).catch(() => null);
+    }
+  }
+
+  const canSeeContact = canViewContactInfo(effectiveGlobalRole, effectiveProductionRole);
 
   const teamList = (team || []).map((member: any) => {
     const extractString = (val: any) => {
@@ -51,8 +78,12 @@ export default async function InterceptedTeamPage({
       name: extractedName || 'Unknown Team Member',
       roleName: extractedRole || 'Unknown Role',
       headshot: headshotUrl,
-      email: extractString(member.email || member.Email),
-      phone: extractString(member.phone || member.Phone),
+      ...(canSeeContact
+        ? {
+            email: extractString(member.email || member.Email),
+            phone: extractString(member.phone || member.Phone),
+          }
+        : {}),
     };
   });
 
@@ -68,6 +99,7 @@ export default async function InterceptedTeamPage({
 
         <ClickablePeopleGrid
           tenant={tenant}
+          productionId={productionId}
           people={teamList}
           roleColorClass="text-emerald-400"
         />

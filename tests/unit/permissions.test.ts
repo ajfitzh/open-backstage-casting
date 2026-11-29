@@ -4,6 +4,9 @@ import {
   hasPermission,
   isAdminRole,
   isStaffRole,
+  canAccessIntercom,
+  canPageDownstairs,
+  canAccessIntercomBridge,
   ASSIGNABLE_GLOBAL_ROLES,
   type Permission,
 } from '../../app/lib/permissions.ts';
@@ -40,6 +43,22 @@ describe('hasPermission', () => {
     assert.equal(hasPermission('Parent/Guardian', null, 'view_billing'), true);
     assert.equal(hasPermission('Parent/Guardian', null, 'view_cast_list'), false);
     assert.equal(hasPermission('Parent/Guardian', null, 'view_auditions'), false);
+  });
+
+  it('grants Check In Team check-in access only and hides casting/financials', () => {
+    assert.equal(hasPermission('Check In Team', null, 'view_checkin'), true);
+    assert.equal(hasPermission('Check In Team', null, 'manage_casting'), false);
+    assert.equal(hasPermission('Check In Team', null, 'view_financials'), false);
+    assert.equal(hasPermission('Check In Team', null, 'view_cast_list'), false);
+    assert.equal(isAdminRole('Check In Team'), false);
+  });
+
+  it('grants global Director creative permissions without financials or admin', () => {
+    assert.equal(hasPermission('Director', null, 'view_cast_list'), true);
+    assert.equal(hasPermission('Director', null, 'view_auditions'), true);
+    assert.equal(hasPermission('Director', null, 'manage_casting'), true);
+    assert.equal(hasPermission('Director', null, 'view_financials'), false);
+    assert.equal(isAdminRole('Director'), false);
   });
 
   it('supports comma-separated multi-role strings', () => {
@@ -101,5 +120,33 @@ describe('isAdminRole & isStaffRole', () => {
     assert.ok(ASSIGNABLE_GLOBAL_ROLES.includes('Admin'));
     assert.ok(ASSIGNABLE_GLOBAL_ROLES.includes('Committee Team'));
     assert.ok(ASSIGNABLE_GLOBAL_ROLES.includes('Parent/Guardian'));
+  });
+});
+
+describe('Intercom & 70V Bridge permissions', () => {
+  it('allows Admin, Director, Staff, and show_team to access crew-comms, page-downstairs, and bridge', () => {
+    for (const role of ['Admin', 'Director', 'Staff', 'Executive Director']) {
+      assert.equal(canAccessIntercom(role, null), true);
+      assert.equal(canPageDownstairs(role, null), true);
+      assert.equal(canAccessIntercomBridge(role, null), true);
+    }
+
+    assert.equal(canAccessIntercom('Parent/Guardian', 'Music Director'), true);
+    assert.equal(canPageDownstairs('Parent/Guardian', 'Music Director'), true);
+    assert.equal(canAccessIntercomBridge('Parent/Guardian', null, true), true);
+  });
+
+  it('allows Check In Team on crew-comms only and blocks page-downstairs and bridge', () => {
+    assert.equal(canAccessIntercom('Check In Team', null), true);
+    assert.equal(canPageDownstairs('Check In Team', null), false);
+    assert.equal(canAccessIntercomBridge('Check In Team', null), false);
+  });
+
+  it('rejects Parent/Guardian, Student, and unauthenticated roles from all intercom channels', () => {
+    for (const role of ['Parent/Guardian', 'Student', 'Guest', '']) {
+      assert.equal(canAccessIntercom(role, null), false);
+      assert.equal(canPageDownstairs(role, null), false);
+      assert.equal(canAccessIntercomBridge(role, null), false);
+    }
   });
 });

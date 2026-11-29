@@ -1,11 +1,31 @@
 "use client";
 
 import React, { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { updateSceneStatus } from '@/app/lib/actions'; 
-import { Search, Loader2 } from 'lucide-react';
+import { Search, Loader2, Clapperboard, Users, User, ExternalLink } from 'lucide-react';
 
-export default function DashboardClient({ scenes, demographics }: any) {
+export interface ShowHubCastMember {
+  id: number | string;
+  name: string;
+  avatar: string | null;
+  roles: string[];
+  status?: string;
+}
+
+export default function DashboardClient({
+  scenes,
+  castMembers = [],
+  productionId,
+}: {
+  scenes: any[];
+  demographics?: any;
+  castMembers?: ShowHubCastMember[];
+  productionId?: number;
+}) {
+  const [activeTab, setActiveTab] = useState<'scenes' | 'cast'>('scenes');
   const [filter, setFilter] = useState('');
+  const [castFilter, setCastFilter] = useState('');
   
   // Filter scenes based on search
   const filteredScenes = scenes.filter((s: any) => 
@@ -13,52 +33,167 @@ export default function DashboardClient({ scenes, demographics }: any) {
     s.id.toString().includes(filter)
   );
 
+  // Filter cast members by name or role
+  const filteredCast = castMembers.filter((m) => {
+    const q = castFilter.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.roles.some((r) => r.toLowerCase().includes(q))
+    );
+  });
+
   return (
     <div className="space-y-6">
-       
-       {/* 1. SEARCH BAR */}
-       <div className="flex gap-4 mb-6">
-          <div className="relative flex-1">
-             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={18} />
-             <input 
-               type="text" 
-               placeholder="Search scenes..." 
-               value={filter}
-               onChange={(e) => setFilter(e.target.value)}
-               className="w-full bg-zinc-900 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white focus:outline-none focus:border-blue-500 transition-colors"
-             />
+       {/* TAB SWITCHER */}
+       <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex gap-1.5 bg-zinc-900 p-1.5 rounded-2xl border border-white/10">
+             <button
+               type="button"
+               onClick={() => setActiveTab('scenes')}
+               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                 activeTab === 'scenes'
+                   ? 'bg-blue-600 text-white shadow-lg'
+                   : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+               }`}
+             >
+               <Clapperboard size={14} />
+               Scene Outline
+               <span className="px-1.5 py-0.5 rounded bg-black/25 text-[10px]">
+                 {scenes.length}
+               </span>
+             </button>
+             <button
+               type="button"
+               onClick={() => setActiveTab('cast')}
+               className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                 activeTab === 'cast'
+                   ? 'bg-indigo-600 text-white shadow-lg'
+                   : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+               }`}
+             >
+               <Users size={14} />
+               Cast &amp; Roster
+               <span className="px-1.5 py-0.5 rounded bg-black/25 text-[10px]">
+                 {castMembers.length}
+               </span>
+             </button>
           </div>
-       </div>
 
-       {/* 2. THE SCENE LIST */}
-       <div className="bg-zinc-900/50 border border-white/10 rounded-2xl overflow-hidden">
-          <div className="w-full overflow-x-auto custom-scrollbar">
-          <table className="w-full min-w-[540px] text-left border-collapse">
-             <thead>
-                <tr className="border-b border-white/10 text-xs font-bold text-zinc-400 uppercase tracking-wider">
-                   <th className="p-4 w-16 text-center">#</th>
-                   <th className="p-4">Scene Name</th>
-                   <th className="p-4 text-center w-32">Music</th>
-                   <th className="p-4 text-center w-32">Dance</th>
-                   <th className="p-4 text-center w-32">Block</th>
-                </tr>
-             </thead>
-             <tbody className="divide-y divide-white/5">
-                {filteredScenes.map((scene: any) => (
-                   <SceneRow key={scene.id} scene={scene} />
-                ))}
-             </tbody>
-          </table>
-          </div>
-          
-          {filteredScenes.length === 0 && (
-             <div className="p-10 text-center text-zinc-400 text-sm">
-                {filter.trim()
-                  ? `No scenes found matching "${filter.trim()}".`
-                  : "No scenes added to this production yet."}
-             </div>
+          {productionId && (
+            <Link
+              href={`/production/${productionId}/roster`}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-200 hover:text-white transition-colors"
+            >
+              Master Roster <ExternalLink size={13} />
+            </Link>
           )}
        </div>
+
+       {activeTab === 'scenes' ? (
+         <>
+           {/* 1. SEARCH BAR */}
+           <div className="flex gap-4 mb-6">
+              <div className="relative flex-1">
+                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={18} />
+                 <input 
+                   type="text" 
+                   placeholder="Search scenes..." 
+                   value={filter}
+                   onChange={(e) => setFilter(e.target.value)}
+                   className="w-full bg-zinc-900 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                 />
+              </div>
+           </div>
+
+           {/* 2. THE SCENE LIST */}
+           <div className="bg-zinc-900/50 border border-white/10 rounded-2xl overflow-hidden">
+              <div className="w-full overflow-x-auto custom-scrollbar">
+              <table className="w-full min-w-[540px] text-left border-collapse">
+                 <thead>
+                    <tr className="border-b border-white/10 text-xs font-bold text-zinc-400 uppercase tracking-wider">
+                       <th className="p-4 w-16 text-center">#</th>
+                       <th className="p-4">Scene Name</th>
+                       <th className="p-4 text-center w-32">Music</th>
+                       <th className="p-4 text-center w-32">Dance</th>
+                       <th className="p-4 text-center w-32">Block</th>
+                    </tr>
+                 </thead>
+                 <tbody className="divide-y divide-white/5">
+                    {filteredScenes.map((scene: any) => (
+                       <SceneRow key={scene.id} scene={scene} />
+                    ))}
+                 </tbody>
+              </table>
+              </div>
+              
+              {filteredScenes.length === 0 && (
+                 <div className="p-10 text-center text-zinc-400 text-sm">
+                    {filter.trim()
+                      ? `No scenes found matching "${filter.trim()}".`
+                      : "No scenes added to this production yet."}
+                 </div>
+              )}
+           </div>
+         </>
+       ) : (
+         <div className="space-y-4">
+           {/* CAST SEARCH */}
+           <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={18} />
+              <input
+                type="text"
+                placeholder="Search cast by performer or role..."
+                value={castFilter}
+                onChange={(e) => setCastFilter(e.target.value)}
+                className="w-full bg-zinc-900 border border-white/10 rounded-xl py-3 pl-12 pr-4 text-white focus:outline-none focus:border-indigo-500 transition-colors"
+              />
+           </div>
+
+           {filteredCast.length === 0 ? (
+             <div className="p-10 text-center border border-dashed border-white/10 rounded-2xl bg-zinc-900/30 text-zinc-400 text-sm">
+               {castFilter.trim()
+                 ? `No cast members matching "${castFilter.trim()}".`
+                 : 'No cast assignments recorded for this production yet.'}
+             </div>
+           ) : (
+             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+               {filteredCast.map((member) => (
+                 <div
+                   key={member.id}
+                   className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-zinc-900/60 border border-white/10 hover:border-indigo-500/40 transition-colors"
+                 >
+                   <div className="w-11 h-11 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-500 overflow-hidden shrink-0">
+                     {member.avatar ? (
+                       /* eslint-disable-next-line @next/next/no-img-element */
+                       <img src={member.avatar} alt={member.name} className="w-full h-full object-cover" />
+                     ) : (
+                       <User size={18} />
+                     )}
+                   </div>
+                   <div className="min-w-0 flex-1">
+                     <div className="text-sm font-bold text-white truncate">{member.name}</div>
+                     <div className="flex flex-wrap gap-1 mt-1">
+                       {member.roles.length > 0 ? (
+                         member.roles.map((role) => (
+                           <span
+                             key={role}
+                             className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-bold tracking-wide"
+                           >
+                             {role}
+                           </span>
+                         ))
+                       ) : (
+                         <span className="text-[11px] text-zinc-500">Cast Member</span>
+                       )}
+                     </div>
+                   </div>
+                 </div>
+               ))}
+             </div>
+           )}
+         </div>
+       )}
     </div>
   );
 }

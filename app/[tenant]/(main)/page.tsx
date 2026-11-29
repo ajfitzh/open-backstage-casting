@@ -33,9 +33,10 @@ import { switchProduction } from '@/app/actions';
 import { isPostgresEnabled } from '@/db';
 import { getOrgLeadershipPg } from '@/app/lib/db/productions-repo';
 import { getProductionAssetsPg } from '@/app/lib/db/operations-repo';
+import { getSharedBlockingProductionIdsPg } from '@/app/lib/db/blocking-repo';
 import { getTenantTableConfig } from '@/app/lib/tenant-config';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
-import { isAdminRole, isStaffRole } from '@/app/lib/permissions';
+import { canViewContactInfo, isAdminRole, isStaffRole } from '@/app/lib/permissions';
 
 import CreativeTeam from '@/app/components/dashboard/CreativeTeam';
 import SeasonContext from '@/app/components/dashboard/SeasonContext';
@@ -90,6 +91,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       : realProductionRole;
 
   const isStaff = isStaffRole(effectiveGlobalRole, effectiveProductionRole);
+  const canSeeContact = canViewContactInfo(effectiveGlobalRole, effectiveProductionRole);
   const tenantDisplayName = formatTenantDisplayName(tenant, tenantTables?.TENANT_NAME);
 
   // Household context (used for Family Hub AND dual-role Staff/Admin parents)
@@ -109,6 +111,14 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     : [[], [], []];
 
   const myAuditions = [...activeShowAuditions, ...upcomingShowAuditions];
+  const myShowIds = Array.from(
+    new Set(myAuditions.map((a: any) => Number(a._show?.id)).filter((id) => Number.isFinite(id) && id > 0))
+  );
+  const sharedBlockingShowIds = new Set<number>(
+    myShowIds.length > 0 && isPostgresEnabled()
+      ? await getSharedBlockingProductionIdsPg(tenant, myShowIds).catch(() => [])
+      : []
+  );
   const eligibility = evaluateHouseholdEligibility({
     familyMembers,
     activeAuditions: myAuditions,
@@ -177,7 +187,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                              student={student} 
                              show={student._show} 
                              tenant={tenant} 
-                             userEmail={userEmail} 
+                             userEmail={userEmail}
+                             hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
                           />
                        ))}
                     </div>
@@ -384,7 +395,20 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                 </div>
 
                 <div className="hidden xl:block w-px h-7 bg-white/10"></div>
-                {creativeTeam && <CreativeTeam team={creativeTeam as any} />}
+                {creativeTeam && (
+                  <CreativeTeam
+                    productionId={show.id}
+                    team={(creativeTeam as any[]).map((member: any) =>
+                      canSeeContact
+                        ? member
+                        : {
+                            ...member,
+                            email: undefined,
+                            phone: undefined,
+                          }
+                    )}
+                  />
+                )}
             </div>
           </div>
           {show?.image && (
@@ -462,6 +486,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                   show={student._show}
                   tenant={tenant}
                   userEmail={userEmail}
+                  hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
                 />
               ))}
             </div>
@@ -537,7 +562,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
         <div className="space-y-2.5">
              <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-amber-500" /> Academy &amp; Season</h3>
              <ActionCard href="/education" title="Class Manager" desc="Weekly attendance status and enrollment" icon={<GraduationCap size={18} className="text-pink-400"/>} color="bg-pink-400"/>
-             <ActionCard href="/season" title="Season Planner" desc="Plan multi-show seasons, staffing & reports" icon={<LayoutGrid size={18} className="text-purple-400"/>} color="bg-purple-400"/>
+             <ActionCard href="/season-planner" title="Season Planner" desc="Plan multi-show seasons, staffing & reports" icon={<LayoutGrid size={18} className="text-purple-400"/>} color="bg-purple-400"/>
         </div>
       </div>
 

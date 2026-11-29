@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { hasPermission, isAdminRole, isStaffRole, type Permission } from "@/app/lib/permissions";
-import { getUserProductionRole } from "@/app/lib/baserow";
+import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
 
 export interface AuthenticatedUser {
   id: string;
@@ -45,10 +45,21 @@ export async function requirePermission(
     return { ok: true, user };
   }
 
+  let effectiveRole = user.role;
+  if (user.email) {
+    const profile = await getUserProfile(tenant, user.email).catch(() => null);
+    if (profile?.role) {
+      effectiveRole = profile.role;
+      if (hasPermission(effectiveRole, null, permission)) {
+        return { ok: true, user: { ...user, role: effectiveRole } };
+      }
+    }
+  }
+
   if (productionId && user.id && !Number.isNaN(Number(user.id))) {
     const prodRole = await getUserProductionRole(tenant, Number(user.id), productionId);
-    if (hasPermission(user.role, prodRole, permission)) {
-      return { ok: true, user };
+    if (hasPermission(effectiveRole, prodRole, permission)) {
+      return { ok: true, user: { ...user, role: effectiveRole } };
     }
   }
 

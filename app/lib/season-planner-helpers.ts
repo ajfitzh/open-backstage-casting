@@ -223,7 +223,11 @@ export function matchesCatalogFilter(show: CatalogShow, filter: CatalogFilterKey
     case "high_brand":
       return (show.brandStrength ?? 0) >= 4;
     case "vocal_easy":
-      return show.vocalDifficulty !== null && show.vocalDifficulty <= 3;
+      return (
+        show.vocalDifficulty !== null &&
+        show.vocalDifficulty > 0 &&
+        show.vocalDifficulty <= 3
+      );
     default:
       return true;
   }
