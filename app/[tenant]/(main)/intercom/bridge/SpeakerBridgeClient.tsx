@@ -177,16 +177,30 @@ export default function SpeakerBridgeClient({
         }
       };
 
+      const attachAudioTrack = (track: RemoteTrack) => {
+        if (track.kind !== Track.Kind.Audio) return;
+        const container = audioContainerRef.current;
+        if (!container) return;
+        if (track.sid && container.querySelector(`[data-lk-track="${track.sid}"]`)) {
+          return;
+        }
+        const el = track.attach();
+        el.autoplay = true;
+        el.setAttribute("playsinline", "true");
+        if (track.sid) {
+          el.setAttribute("data-lk-track", track.sid);
+        }
+        container.appendChild(el);
+        const playPromise = el.play();
+        if (playPromise) {
+          playPromise.catch(() => {});
+        }
+      };
+
       room
         .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: TrackPublication, participant: Participant) => {
           if (track.kind !== Track.Kind.Audio) return;
-          const container = audioContainerRef.current;
-          if (container) {
-            const el = track.attach();
-            el.autoplay = true;
-            el.setAttribute("playsinline", "true");
-            container.appendChild(el);
-          }
+          attachAudioTrack(track);
           if (!pub.isMuted) {
             handlePageStart(participant.name || participant.identity);
           }
@@ -243,6 +257,14 @@ export default function SpeakerBridgeClient({
       });
       await room.startAudio().catch(() => {});
 
+      room.remoteParticipants.forEach((p) => {
+        p.audioTrackPublications.forEach((pub) => {
+          if (pub.track && pub.track.kind === Track.Kind.Audio) {
+            attachAudioTrack(pub.track as RemoteTrack);
+          }
+        });
+      });
+
       roomRef.current = room;
       checkActivePagings();
     } catch (err) {
@@ -270,7 +292,12 @@ export default function SpeakerBridgeClient({
   }, [connectBridge, ensureAudioContext]);
 
   useEffect(() => {
+    const handleBeforeUnload = () => {
+      void roomRef.current?.disconnect();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
     return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
       void stopBridge();
       if (audioCtxRef.current) {
         void audioCtxRef.current.close().catch(() => {});

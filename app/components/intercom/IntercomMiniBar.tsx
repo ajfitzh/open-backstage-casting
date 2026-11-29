@@ -16,6 +16,8 @@ import {
   PhoneOff,
   Loader2,
   Volume2,
+  VolumeX,
+  Users,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -28,6 +30,13 @@ interface IntercomMiniBarProps {
 }
 
 type ConnectionState = "disconnected" | "connecting" | "connected" | "reconnecting";
+
+interface RosterMember {
+  identity: string;
+  name: string;
+  isLocal: boolean;
+  isSpeaking: boolean;
+}
 
 const EXCLUDED_PATH_SEGMENTS = [
   "/login",
@@ -45,6 +54,13 @@ function isExcludedPath(pathname: string | null): boolean {
   return EXCLUDED_PATH_SEGMENTS.some(
     (segment) => pathname === segment || pathname.includes(segment)
   );
+}
+
+function cleanParticipantName(p: Participant): string {
+  const name = p.name?.trim();
+  if (name) return name;
+  // Strip trailing -channel-shortId suffix from identity if name is absent
+  return p.identity.replace(/-(crew-comms|page-downstairs|bridge)-[a-f0-9]{8}$/i, "") || "Crew Member";
 }
 
 interface TokenResponse {
@@ -69,6 +85,8 @@ async function fetchIntercomToken(
   }
   return (await res.json()) as TokenResponse;
 }
+
+const METER_BAR_THRESHOLDS = [0.06, 0.16, 0.3, 0.48, 0.68];
 
 export default function IntercomMiniBar({
   tenantSlug,
@@ -96,8 +114,11 @@ export default function IntercomMiniBar({
   const [pageReady, setPageReady] = useState(false);
   const [isTalkingCrew, setIsTalkingCrew] = useState(false);
   const [isPaging, setIsPaging] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
   const [activeSpeaker, setActiveSpeaker] = useState<string | null>(null);
-  const [participantCount, setParticipantCount] = useState<number>(1);
+  const [roster, setRoster] = useState<RosterMember[]>([]);
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
 
@@ -107,6 +128,95 @@ export default function IntercomMiniBar({
   const holdingCrewRef = useRef(false);
   const holdingPageRef = useRef(false);
 
+  // Web Audio Analyser refs for local outgoing mic level meter
+  const meterAudioCtxRef = useRef<AudioContext | null>(null);
+  const meterSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const meterAnalyserRef = useRef<AnalyserNode | null>(null);
+  const meterRafRef = useRef<number | null>(null);
+
+  const stopMicMeter = useCallback(() => {
+    if (meterRafRef.current !== null) {
+      window.cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    if (meterSourceRef.current) {
+      try {
+        meterSourceRef.current.disconnect();
+      } catch {
+        // Ignore
+      }
+      meterSourceRef.current = null;
+    }
+    if (meterAnalyserRef.current) {
+      try {
+        meterAnalyserRef.current.disconnect();
+      } catch {
+        // Ignore
+      }
+      meterAnalyserRef.current = null;
+    }
+    setMicLevel(0);
+  }, []);
+
+  const startMicMeterFromRoom = useCallback(
+    (room: Room | null) => {
+      stopMicMeter();
+      if (!room) return;
+
+      const micPub = room.localParticipant.getTrackPublication(
+        Track.Source.Microphone
+      );
+      const mediaStreamTrack = micPub?.track?.mediaStreamTrack;
+      if (!mediaStreamTrack) return;
+
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      try {
+        if (!meterAudioCtxRef.current || meterAudioCtxRef.current.state === "closed") {
+          meterAudioCtxRef.current = new AudioCtx();
+        }
+        const ctx = meterAudioCtxRef.current;
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => {});
+        }
+
+        const stream = new MediaStream([mediaStreamTrack]);
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.5;
+        source.connect(analyser);
+
+        meterSourceRef.current = source;
+        meterAnalyserRef.current = analyser;
+
+        const data = new Uint8Array(analyser.fftSize);
+        const tick = () => {
+          if (!meterAnalyserRef.current) return;
+          meterAnalyserRef.current.getByteTimeDomainData(data);
+          let sumSquares = 0;
+          for (let i = 0; i < data.length; i += 1) {
+            const norm = (data[i] - 128) / 128;
+            sumSquares += norm * norm;
+          }
+          const rms = Math.sqrt(sumSquares / data.length);
+          // Boost speech RMS so normal talking fills 0..1 cleanly
+          const scaled = Math.min(1, rms * 3.5);
+          setMicLevel(scaled);
+          meterRafRef.current = window.requestAnimationFrame(tick);
+        };
+        meterRafRef.current = window.requestAnimationFrame(tick);
+      } catch {
+        // Fallback silently if AnalyserNode cannot attach
+      }
+    },
+    [stopMicMeter]
+  );
+
   const detachAllAudioElements = useCallback(() => {
     const container = audioContainerRef.current;
     if (!container) return;
@@ -115,14 +225,51 @@ export default function IntercomMiniBar({
     }
   }, []);
 
+  const syncRosterFromRoom = useCallback((room: Room | null) => {
+    if (!room) {
+      setRoster([]);
+      setActiveSpeaker(null);
+      return;
+    }
+    const local = room.localParticipant;
+    const members: RosterMember[] = [
+      {
+        identity: local.identity,
+        name: cleanParticipantName(local),
+        isLocal: true,
+        isSpeaking: local.isSpeaking,
+      },
+    ];
+
+    let remoteSpeakerName: string | null = null;
+    room.remoteParticipants.forEach((p) => {
+      const display = cleanParticipantName(p);
+      if (p.isSpeaking && !remoteSpeakerName) {
+        remoteSpeakerName = display;
+      }
+      members.push({
+        identity: p.identity,
+        name: display,
+        isLocal: false,
+        isSpeaking: p.isSpeaking,
+      });
+    });
+
+    setRoster(members);
+    setActiveSpeaker(remoteSpeakerName);
+  }, []);
+
   const disconnectAll = useCallback(async () => {
     holdingCrewRef.current = false;
     holdingPageRef.current = false;
+    stopMicMeter();
     setIsTalkingCrew(false);
     setIsPaging(false);
     setActiveSpeaker(null);
+    setRoster([]);
+    setRosterOpen(false);
+    setAudioBlocked(false);
     setPageReady(false);
-    setParticipantCount(1);
 
     const crewRoom = crewRoomRef.current;
     const pageRoom = pageRoomRef.current;
@@ -136,7 +283,7 @@ export default function IntercomMiniBar({
 
     detachAllAudioElements();
     setConnState("disconnected");
-  }, [detachAllAudioElements]);
+  }, [detachAllAudioElements, stopMicMeter]);
 
   // Disconnect if user loses permission (e.g. role simulation) or navigates to an excluded route
   useEffect(() => {
@@ -145,10 +292,20 @@ export default function IntercomMiniBar({
     }
   }, [shouldRender, disconnectAll]);
 
-  // Cleanup on unmount
+  // Ensure clean disconnect on unmount or browser tab close so no stale participants remain
   useEffect(() => {
+    const handleBeforeUnload = () => {
+      void crewRoomRef.current?.disconnect();
+      void pageRoomRef.current?.disconnect();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
     return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
       void disconnectAll();
+      if (meterAudioCtxRef.current && meterAudioCtxRef.current.state !== "closed") {
+        void meterAudioCtxRef.current.close().catch(() => {});
+        meterAudioCtxRef.current = null;
+      }
     };
   }, [disconnectAll]);
 
@@ -190,6 +347,7 @@ export default function IntercomMiniBar({
     if (connState !== "disconnected" || !available) return;
     setConnState("connecting");
     setStatusNote(null);
+    setAudioBlocked(false);
 
     try {
       const crewTokenPromise = fetchIntercomToken(tenantSlug, "crew-comms");
@@ -216,10 +374,23 @@ export default function IntercomMiniBar({
         if (track.kind !== Track.Kind.Audio) return;
         const container = audioContainerRef.current;
         if (!container) return;
+        // Avoid duplicate audio elements for the same track SID
+        if (track.sid && container.querySelector(`[data-lk-track="${track.sid}"]`)) {
+          return;
+        }
         const el = track.attach();
         el.autoplay = true;
         el.setAttribute("playsinline", "true");
+        if (track.sid) {
+          el.setAttribute("data-lk-track", track.sid);
+        }
         container.appendChild(el);
+        const playPromise = el.play();
+        if (playPromise) {
+          playPromise.catch(() => {
+            setAudioBlocked(true);
+          });
+        }
       };
 
       const detachAudioTrack = (track: RemoteTrack) => {
@@ -227,42 +398,88 @@ export default function IntercomMiniBar({
         track.detach().forEach((el) => el.remove());
       };
 
-      const updateSpeakers = (speakers: Participant[]) => {
+      const handleSpeakersChanged = (speakers: Participant[]) => {
+        const speakingIds = new Set(speakers.map((s) => s.identity));
         const remote = speakers.find(
           (p) => p.identity !== crewRoom.localParticipant.identity
         );
-        setActiveSpeaker(remote ? remote.name || remote.identity : null);
-      };
+        setActiveSpeaker(remote ? cleanParticipantName(remote) : null);
 
-      const updateCount = () => {
-        setParticipantCount(crewRoom.remoteParticipants.size + 1);
+        const local = crewRoom.localParticipant;
+        const nextMembers: RosterMember[] = [
+          {
+            identity: local.identity,
+            name: cleanParticipantName(local),
+            isLocal: true,
+            isSpeaking: speakingIds.has(local.identity),
+          },
+        ];
+        crewRoom.remoteParticipants.forEach((p) => {
+          nextMembers.push({
+            identity: p.identity,
+            name: cleanParticipantName(p),
+            isLocal: false,
+            isSpeaking: speakingIds.has(p.identity),
+          });
+        });
+        setRoster(nextMembers);
       };
 
       crewRoom
         .on(RoomEvent.TrackSubscribed, attachAudioTrack)
         .on(RoomEvent.TrackUnsubscribed, detachAudioTrack)
-        .on(RoomEvent.ActiveSpeakersChanged, updateSpeakers)
-        .on(RoomEvent.ParticipantConnected, updateCount)
-        .on(RoomEvent.ParticipantDisconnected, updateCount)
+        .on(RoomEvent.ActiveSpeakersChanged, handleSpeakersChanged)
+        .on(RoomEvent.ParticipantConnected, () => syncRosterFromRoom(crewRoom))
+        .on(RoomEvent.ParticipantDisconnected, () => syncRosterFromRoom(crewRoom))
+        .on(RoomEvent.AudioPlaybackStatusChanged, () => {
+          setAudioBlocked(!crewRoom.canPlaybackAudio);
+        })
         .on(RoomEvent.Reconnecting, () => setConnState("reconnecting"))
-        .on(RoomEvent.Reconnected, () => setConnState("connected"))
+        .on(RoomEvent.Reconnected, () => {
+          setConnState("connected");
+          syncRosterFromRoom(crewRoom);
+        })
         .on(RoomEvent.Disconnected, () => {
+          stopMicMeter();
+          holdingCrewRef.current = false;
+          holdingPageRef.current = false;
           setConnState("disconnected");
           setActiveSpeaker(null);
+          setRoster([]);
+          setRosterOpen(false);
+          setAudioBlocked(false);
           setIsTalkingCrew(false);
           setIsPaging(false);
           setPageReady(false);
           detachAllAudioElements();
+          // Also tear down companion page-downstairs room if crew-comms disconnects
+          if (pageRoomRef.current) {
+            const pr = pageRoomRef.current;
+            pageRoomRef.current = null;
+            void pr.disconnect().catch(() => {});
+          }
         });
 
       await crewRoom.connect(crewAuth.url, crewAuth.token, {
         autoSubscribe: true,
       });
       // Unlock audio playback within the user click gesture (critical on iOS Safari / WKWebView)
-      await crewRoom.startAudio().catch(() => {});
+      await crewRoom.startAudio().catch(() => {
+        setAudioBlocked(true);
+      });
+      setAudioBlocked(!crewRoom.canPlaybackAudio);
+
+      // Attach any remote audio tracks that were already subscribed during connect
+      crewRoom.remoteParticipants.forEach((p) => {
+        p.audioTrackPublications.forEach((pub) => {
+          if (pub.track && pub.track.kind === Track.Kind.Audio) {
+            attachAudioTrack(pub.track as RemoteTrack);
+          }
+        });
+      });
 
       crewRoomRef.current = crewRoom;
-      updateCount();
+      syncRosterFromRoom(crewRoom);
 
       // Pre-connect page-downstairs room (autoSubscribe: false, muted) for zero-lag Hold-to-Page
       if (canPage && pageAuth) {
@@ -279,6 +496,10 @@ export default function IntercomMiniBar({
         pageRoom.on(RoomEvent.Disconnected, () => {
           setPageReady(false);
           setIsPaging(false);
+          if (holdingPageRef.current) {
+            holdingPageRef.current = false;
+            stopMicMeter();
+          }
         });
 
         try {
@@ -299,7 +520,23 @@ export default function IntercomMiniBar({
       await disconnectAll();
       setStatusNote("Could not connect");
     }
-  }, [available, canPage, connState, detachAllAudioElements, disconnectAll, tenantSlug]);
+  }, [
+    available,
+    canPage,
+    connState,
+    detachAllAudioElements,
+    disconnectAll,
+    stopMicMeter,
+    syncRosterFromRoom,
+    tenantSlug,
+  ]);
+
+  const handleResumeAudio = useCallback(async () => {
+    const room = crewRoomRef.current;
+    if (!room) return;
+    await room.startAudio().catch(() => {});
+    setAudioBlocked(!room.canPlaybackAudio);
+  }, []);
 
   const startCrewTalk = useCallback(
     async (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -312,31 +549,37 @@ export default function IntercomMiniBar({
       }
       holdingCrewRef.current = true;
       setIsTalkingCrew(true);
+      setStatusNote(null);
       try {
         await crewRoomRef.current.localParticipant.setMicrophoneEnabled(true);
         // Guard against release occurring before mic finished enabling
         if (!holdingCrewRef.current && crewRoomRef.current) {
           await crewRoomRef.current.localParticipant.setMicrophoneEnabled(false);
+          stopMicMeter();
+          return;
         }
+        startMicMeterFromRoom(crewRoomRef.current);
       } catch {
         holdingCrewRef.current = false;
         setIsTalkingCrew(false);
+        stopMicMeter();
         setStatusNote("Mic permission required");
       }
     },
-    [connState]
+    [connState, startMicMeterFromRoom, stopMicMeter]
   );
 
   const stopCrewTalk = useCallback(async () => {
     if (!holdingCrewRef.current) return;
     holdingCrewRef.current = false;
     setIsTalkingCrew(false);
+    stopMicMeter();
     if (crewRoomRef.current) {
       await crewRoomRef.current.localParticipant
         .setMicrophoneEnabled(false)
         .catch(() => {});
     }
-  }, []);
+  }, [stopMicMeter]);
 
   const startDownstairsPage = useCallback(
     async (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -349,6 +592,7 @@ export default function IntercomMiniBar({
       }
       holdingPageRef.current = true;
       setIsPaging(true);
+      setStatusNote(null);
       try {
         // Ensure crew-comms is muted while paging downstairs
         if (crewRoomRef.current && holdingCrewRef.current) {
@@ -359,30 +603,38 @@ export default function IntercomMiniBar({
         await pageRoomRef.current.localParticipant.setMicrophoneEnabled(true);
         if (!holdingPageRef.current && pageRoomRef.current) {
           await pageRoomRef.current.localParticipant.setMicrophoneEnabled(false);
+          stopMicMeter();
+          return;
         }
+        startMicMeterFromRoom(pageRoomRef.current);
       } catch {
         holdingPageRef.current = false;
         setIsPaging(false);
+        stopMicMeter();
         setStatusNote("Mic permission required");
       }
     },
-    [connState, pageReady]
+    [connState, pageReady, startMicMeterFromRoom, stopMicMeter]
   );
 
   const stopDownstairsPage = useCallback(async () => {
     if (!holdingPageRef.current) return;
     holdingPageRef.current = false;
     setIsPaging(false);
+    stopMicMeter();
     if (pageRoomRef.current) {
       await pageRoomRef.current.localParticipant
         .setMicrophoneEnabled(false)
         .catch(() => {});
     }
-  }, []);
+  }, [stopMicMeter]);
 
   if (!shouldRender) {
     return null;
   }
+
+  const isTransmitting = isTalkingCrew || isPaging;
+  const participantCount = Math.max(1, roster.length);
 
   return (
     <>
@@ -390,7 +642,59 @@ export default function IntercomMiniBar({
       <div ref={audioContainerRef} className="hidden" aria-hidden="true" />
 
       <div className="fixed bottom-0 inset-x-0 z-40 pointer-events-none max-w-[100vw] overflow-x-hidden px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto max-w-2xl flex justify-end md:justify-center">
+        <div className="mx-auto max-w-2xl flex flex-col items-end md:items-center relative">
+          {/* Channel Roster Popover */}
+          {rosterOpen && (connState === "connected" || connState === "reconnecting") && (
+            <div className="pointer-events-auto mb-2 w-full max-w-xs self-start md:self-center rounded-xl border border-zinc-800 bg-zinc-950/95 backdrop-blur-md shadow-2xl shadow-black/70 overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2 border-b border-zinc-800/80 bg-zinc-900/70">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Crew Channel ({participantCount})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRosterOpen(false)}
+                  className="text-[11px] text-zinc-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-zinc-800"
+                >
+                  Close
+                </button>
+              </div>
+              <ul className="max-h-44 overflow-y-auto divide-y divide-zinc-800/60">
+                {roster.map((member) => (
+                  <li
+                    key={member.identity}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${
+                      member.isSpeaking ? "bg-sky-950/40 text-sky-200" : "text-zinc-200"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${
+                          member.isSpeaking
+                            ? "bg-sky-400 animate-pulse"
+                            : "bg-emerald-500/80"
+                        }`}
+                      />
+                      <span className="truncate font-medium">
+                        {member.name}
+                        {member.isLocal && (
+                          <span className="ml-1 text-[10px] font-normal text-zinc-400">
+                            (You)
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    {member.isSpeaking && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/20 border border-sky-500/40 px-2 py-0.5 text-[10px] font-semibold text-sky-300 shrink-0">
+                        <Volume2 className="w-3 h-3" />
+                        Speaking
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Disconnected State */}
           {connState === "disconnected" && (
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/95 backdrop-blur-md px-3 py-1.5 shadow-xl shadow-black/60 max-w-full">
@@ -447,52 +751,105 @@ export default function IntercomMiniBar({
             <div className="pointer-events-auto w-full rounded-2xl border border-zinc-800 bg-zinc-950/95 backdrop-blur-md shadow-2xl shadow-black/70 overflow-hidden">
               {/* Top Status Row */}
               <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800/80 bg-zinc-900/60">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full shrink-0 ${
-                      connState === "reconnecting"
-                        ? "bg-amber-400 animate-pulse"
-                        : isPaging
-                        ? "bg-red-500 animate-pulse"
-                        : isTalkingCrew
-                        ? "bg-emerald-400 animate-pulse"
-                        : activeSpeaker
-                        ? "bg-sky-400 animate-pulse"
-                        : "bg-emerald-500"
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  {/* Tappable Roster Count Pill */}
+                  <button
+                    type="button"
+                    onClick={() => setRosterOpen((o) => !o)}
+                    aria-expanded={rosterOpen}
+                    aria-label="Toggle crew channel roster"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors shrink-0 ${
+                      rosterOpen
+                        ? "border-emerald-500/60 bg-emerald-950/60 text-emerald-200"
+                        : "border-zinc-700/80 bg-zinc-900 hover:bg-zinc-800 text-zinc-200"
                     }`}
-                  />
-                  <div className="min-w-0 flex items-center gap-1.5 text-xs">
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full shrink-0 ${
+                        connState === "reconnecting"
+                          ? "bg-amber-400 animate-pulse"
+                          : isPaging
+                          ? "bg-red-500 animate-pulse"
+                          : isTalkingCrew
+                          ? "bg-emerald-400 animate-pulse"
+                          : activeSpeaker
+                          ? "bg-sky-400 animate-pulse"
+                          : "bg-emerald-500"
+                      }`}
+                    />
+                    <Users className="w-3 h-3 text-zinc-400 shrink-0" />
+                    <span>Crew ({participantCount})</span>
+                  </button>
+
+                  {/* Live Voice Traffic / TX LIVE + Mic Meter */}
+                  <div className="min-w-0 flex items-center gap-2 text-xs overflow-hidden">
                     {connState === "reconnecting" ? (
                       <span className="font-medium text-amber-300 truncate">
                         Reconnecting…
                       </span>
-                    ) : isPaging ? (
-                      <span className="font-semibold text-red-400 truncate">
-                        PAGING DOWNSTAIRS LIVE
-                      </span>
-                    ) : isTalkingCrew ? (
-                      <span className="font-semibold text-emerald-400 truncate">
-                        Transmitting to Crew…
-                      </span>
+                    ) : isTransmitting ? (
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wider uppercase shrink-0 ${
+                            isPaging
+                              ? "bg-red-600 text-white"
+                              : "bg-emerald-600 text-white"
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                          TX LIVE
+                        </span>
+                        {/* Animated 5-bar outgoing mic level meter */}
+                        <div
+                          className="flex items-end gap-0.5 h-3.5 shrink-0"
+                          aria-label="Outgoing microphone level"
+                        >
+                          {METER_BAR_THRESHOLDS.map((threshold, idx) => {
+                            const active = micLevel >= threshold;
+                            const heights = ["h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
+                            const activeColor = isPaging
+                              ? "bg-red-400"
+                              : idx >= 4
+                              ? "bg-amber-400"
+                              : "bg-emerald-400";
+                            return (
+                              <span
+                                key={threshold}
+                                className={`w-1 rounded-full transition-all duration-75 ${
+                                  heights[idx]
+                                } ${active ? activeColor : "bg-zinc-700"}`}
+                              />
+                            );
+                          })}
+                        </div>
+                      </div>
                     ) : activeSpeaker ? (
-                      <span className="flex items-center gap-1 font-medium text-sky-300 truncate">
-                        <Volume2 className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{activeSpeaker}</span>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/40 bg-sky-950/60 px-2 py-0.5 text-[11px] font-semibold text-sky-200 truncate">
+                        <Volume2 className="w-3 h-3 text-sky-400 shrink-0 animate-pulse" />
+                        <span className="truncate">Speaking: {activeSpeaker}</span>
+                      </span>
+                    ) : audioBlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleResumeAudio()}
+                        className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-950/60 px-2 py-0.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-900/60 shrink-0"
+                      >
+                        <VolumeX className="w-3 h-3 shrink-0" />
+                        <span>Tap to Unmute Audio</span>
+                      </button>
+                    ) : statusNote ? (
+                      <span className="text-[11px] text-amber-400 truncate">
+                        {statusNote}
                       </span>
                     ) : (
-                      <span className="font-medium text-zinc-300 truncate">
-                        Crew Comms ({participantCount})
+                      <span className="text-[11px] text-zinc-400 truncate">
+                        Ready
                       </span>
                     )}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {statusNote && (
-                    <span className="text-[11px] text-amber-400 mr-1 truncate max-w-[120px]">
-                      {statusNote}
-                    </span>
-                  )}
                   <button
                     type="button"
                     onClick={() => setMinimized((m) => !m)}

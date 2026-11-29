@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { AccessToken } from "livekit-server-sdk";
 import { getDb, schema } from "@/db";
@@ -141,10 +142,21 @@ export async function POST(request: NextRequest) {
     canSubscribe = true;
   }
 
-  const baseIdentity = String(userProfile?.id || user.id || user.email).trim();
-  const identity = channel === "bridge" ? `bridge-${baseIdentity}` : baseIdentity;
+  const rawBase =
+    (typeof user.email === "string" && user.email.trim()) ||
+    (typeof user.id === "string" && user.id.trim()) ||
+    (userProfile?.id !== undefined && userProfile?.id !== null && String(userProfile.id).trim()) ||
+    "crew";
+  const safeBase =
+    rawBase
+      .toLowerCase()
+      .replace(/[^a-z0-9._@-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "crew";
+  const shortId = randomUUID().slice(0, 8);
+  const identity = `${safeBase}-${channel}-${shortId}`;
   const displayName =
-    userProfile?.name?.trim() || user.name?.trim() || user.email || "Crew Member";
+    userProfile?.name?.trim() || user.name?.trim() || user.email?.trim() || "Crew Member";
 
   const at = new AccessToken(apiKey, apiSecret, {
     identity,
