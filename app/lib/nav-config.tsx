@@ -3,7 +3,7 @@ import {
   Users, Calendar, UserSquare2, AlertOctagon, BarChart3, VenetianMask, 
   Mic2, Megaphone, LayoutGrid, GraduationCap, Theater, Banknote, 
   SlidersHorizontal, Sparkles, FilePlus, Home, Mail,
-  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin
+  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video
 } from 'lucide-react';
 
 export const NAV_CONFIG = [
@@ -49,6 +49,12 @@ export const NAV_CONFIG = [
       { label: "Conflict Matrix", href: "/production/active/conflicts", icon: AlertOctagon, permission: "view_cast_list" },
       { label: "Costume Wardrobe", href: "/production/active/costumes", icon: Scissors, permission: "view_cast_list" },
       { label: "Tech Gear & QR", href: "/inventory", icon: Wrench, permission: "view_cast_list" },
+      {
+        label: "Live Monitors",
+        href: "/stage-feed",
+        icon: Video,
+        requiresLiveMonitors: true
+      },
       {
         label: "Box Office & QR",
         href: "/box-office",

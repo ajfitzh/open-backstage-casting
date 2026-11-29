@@ -184,6 +184,71 @@ export function canViewRunnerAlerts(
   return canAccessIntercom(globalRole, productionRole, isOnShowTeam);
 }
 
+export const LIVE_FEED_CHANNELS = ["stage", "lobby", "exterior"] as const;
+export type FeedKey = (typeof LIVE_FEED_CHANNELS)[number];
+
+export interface LiveFeedProductionSettings {
+  allowParentStageFeed?: boolean;
+  allowCheckInStageFeed?: boolean;
+}
+
+export function isValidFeedKey(value: unknown): value is FeedKey {
+  return (
+    typeof value === "string" &&
+    (LIVE_FEED_CHANNELS as readonly string[]).includes(value)
+  );
+}
+
+export function canPublishLiveFeed(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  return canPageDownstairs(globalRole, productionRole, isOnShowTeam);
+}
+
+export function getAllowedWatchFeeds(
+  globalRole: string | string[] | null | undefined,
+  productionSettings?: LiveFeedProductionSettings | null,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): FeedKey[] {
+  if (canPublishLiveFeed(globalRole, productionRole, isOnShowTeam)) {
+    return ["stage", "lobby", "exterior"];
+  }
+
+  const roles = parseRoles(globalRole);
+  if (roles.some((r) => INTERCOM_CREW_ONLY_ROLES.has(r))) {
+    return productionSettings?.allowCheckInStageFeed
+      ? ["stage", "lobby", "exterior"]
+      : ["lobby", "exterior"];
+  }
+
+  if (
+    productionSettings?.allowParentStageFeed &&
+    roles.some((r) => r === "Parent/Guardian" || r === "Student")
+  ) {
+    return ["stage"];
+  }
+
+  return [];
+}
+
+export function canWatchLiveFeed(
+  globalRole: string | string[] | null | undefined,
+  feedKey: FeedKey,
+  productionSettings?: LiveFeedProductionSettings | null,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  return getAllowedWatchFeeds(
+    globalRole,
+    productionSettings,
+    productionRole,
+    isOnShowTeam
+  ).includes(feedKey);
+}
+
 export function hasPermission(
   globalRole: string | string[], 
   productionRole: string | string[] | null, 

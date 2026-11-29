@@ -7,6 +7,11 @@ import {
   canAccessIntercom,
   canPageDownstairs,
   canAccessIntercomBridge,
+  LIVE_FEED_CHANNELS,
+  isValidFeedKey,
+  canPublishLiveFeed,
+  getAllowedWatchFeeds,
+  canWatchLiveFeed,
   ASSIGNABLE_GLOBAL_ROLES,
   type Permission,
 } from '../../app/lib/permissions.ts';
@@ -150,3 +155,63 @@ describe('Intercom & 70V Bridge permissions', () => {
     }
   });
 });
+
+describe('Live Video Feed RBAC (Stage, Lobby, Exterior)', () => {
+  it('defines stage, lobby, and exterior as valid feed keys', () => {
+    assert.deepEqual([...LIVE_FEED_CHANNELS], ['stage', 'lobby', 'exterior']);
+    assert.equal(isValidFeedKey('stage'), true);
+    assert.equal(isValidFeedKey('lobby'), true);
+    assert.equal(isValidFeedKey('exterior'), true);
+    assert.equal(isValidFeedKey('backstage'), false);
+    assert.equal(isValidFeedKey(''), false);
+    assert.equal(isValidFeedKey(null), false);
+  });
+
+  it('allows Admin, Director, Staff, and show_team to publish and watch all feeds', () => {
+    for (const role of ['Admin', 'Director', 'Staff', 'Executive Director']) {
+      assert.equal(canPublishLiveFeed(role), true);
+      assert.deepEqual(getAllowedWatchFeeds(role), ['stage', 'lobby', 'exterior']);
+      assert.equal(canWatchLiveFeed(role, 'stage'), true);
+      assert.equal(canWatchLiveFeed(role, 'lobby'), true);
+      assert.equal(canWatchLiveFeed(role, 'exterior'), true);
+    }
+
+    assert.equal(canPublishLiveFeed('Parent/Guardian', 'Stage Manager'), true);
+    assert.equal(canPublishLiveFeed('Parent/Guardian', null, true), true);
+    assert.deepEqual(getAllowedWatchFeeds('Parent/Guardian', null, null, true), [
+      'stage',
+      'lobby',
+      'exterior',
+    ]);
+  });
+
+  it('restricts Check In Team to watching lobby and exterior by default (and blocks publishing)', () => {
+    assert.equal(canPublishLiveFeed('Check In Team'), false);
+    assert.deepEqual(getAllowedWatchFeeds('Check In Team'), ['lobby', 'exterior']);
+    assert.equal(canWatchLiveFeed('Check In Team', 'lobby'), true);
+    assert.equal(canWatchLiveFeed('Check In Team', 'exterior'), true);
+    assert.equal(canWatchLiveFeed('Check In Team', 'stage'), false);
+
+    assert.deepEqual(
+      getAllowedWatchFeeds('Check In Team', { allowCheckInStageFeed: true }),
+      ['stage', 'lobby', 'exterior']
+    );
+  });
+
+  it('blocks Parent/Guardian and Student by default, allowing stage only when allowParentStageFeed is true', () => {
+    for (const role of ['Parent/Guardian', 'Student']) {
+      assert.equal(canPublishLiveFeed(role), false);
+      assert.deepEqual(getAllowedWatchFeeds(role), []);
+      assert.equal(canWatchLiveFeed(role, 'stage'), false);
+
+      assert.deepEqual(getAllowedWatchFeeds(role, { allowParentStageFeed: true }), ['stage']);
+      assert.equal(canWatchLiveFeed(role, 'stage', { allowParentStageFeed: true }), true);
+      assert.equal(canWatchLiveFeed(role, 'lobby', { allowParentStageFeed: true }), false);
+      assert.equal(canWatchLiveFeed(role, 'exterior', { allowParentStageFeed: true }), false);
+    }
+
+    assert.deepEqual(getAllowedWatchFeeds('', { allowParentStageFeed: true }), []);
+    assert.deepEqual(getAllowedWatchFeeds(null, { allowParentStageFeed: true }), []);
+  });
+});
+

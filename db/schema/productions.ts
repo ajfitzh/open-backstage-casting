@@ -202,6 +202,7 @@ export const productions = pgTable(
     castListHtml: text("cast_list_html"),
     castPublishedAt: timestamp("cast_published_at", { withTimezone: true }),
     allowResellers: boolean("allow_resellers").default(false),
+    allowParentStageFeed: boolean("allow_parent_stage_feed").notNull().default(false),
     historicalCastSize: integer("historical_cast_size"),
     workflowOverrides: text("workflow_overrides").array().notNull().default([]),
 

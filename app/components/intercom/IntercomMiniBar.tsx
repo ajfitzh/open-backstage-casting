@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Room,
@@ -20,9 +21,15 @@ import {
   Users,
   ChevronDown,
   ChevronUp,
+  Video,
 } from "lucide-react";
 import { useSimulation } from "@/app/context/SimulationContext";
-import { canAccessIntercom, canPageDownstairs } from "@/app/lib/permissions";
+import {
+  canAccessIntercom,
+  canPageDownstairs,
+  getAllowedWatchFeeds,
+  type FeedKey,
+} from "@/app/lib/permissions";
 
 interface IntercomMiniBarProps {
   tenantSlug: string;
@@ -121,6 +128,17 @@ export default function IntercomMiniBar({
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [activeFeeds, setActiveFeeds] = useState<FeedKey[]>([]);
+
+  const allowedWatchFeeds = useMemo(
+    () => getAllowedWatchFeeds(role, null, productionRole, effectiveShowTeam),
+    [role, productionRole, effectiveShowTeam]
+  );
+
+  const visibleActiveFeedCount = useMemo(
+    () => activeFeeds.filter((f) => allowedWatchFeeds.includes(f)).length,
+    [activeFeeds, allowedWatchFeeds]
+  );
 
   const crewRoomRef = useRef<Room | null>(null);
   const pageRoomRef = useRef<Room | null>(null);
@@ -342,6 +360,39 @@ export default function IntercomMiniBar({
       window.clearInterval(timer);
     };
   }, [shouldRender, connState]);
+
+  // Poll active live camera feeds every 20s so the mini-bar can show "Live Feeds (N)"
+  useEffect(() => {
+    if (!shouldRender || allowedWatchFeeds.length === 0) return;
+
+    let cancelled = false;
+
+    const checkActiveFeeds = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      try {
+        const res = await fetch(
+          `/api/intercom/feeds?tenantSlug=${encodeURIComponent(tenantSlug)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { activeFeeds?: FeedKey[] };
+        if (!cancelled && Array.isArray(data.activeFeeds)) {
+          setActiveFeeds(data.activeFeeds);
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    const initTimer = window.setTimeout(() => void checkActiveFeeds(), 0);
+    const interval = window.setInterval(() => void checkActiveFeeds(), 20000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+    };
+  }, [shouldRender, allowedWatchFeeds.length, tenantSlug]);
 
   const handleConnect = useCallback(async () => {
     if (connState !== "disconnected" || !available) return;
@@ -698,6 +749,15 @@ export default function IntercomMiniBar({
           {/* Disconnected State */}
           {connState === "disconnected" && (
             <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/95 backdrop-blur-md px-3 py-1.5 shadow-xl shadow-black/60 max-w-full">
+              {visibleActiveFeedCount > 0 && (
+                <Link
+                  href={`/${tenantSlug}/stage-feed`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/50 bg-sky-950/70 hover:bg-sky-900/70 px-2.5 py-1 text-[11px] font-bold text-sky-200 transition-colors shrink-0"
+                >
+                  <Video className="w-3 h-3 text-emerald-400 animate-pulse shrink-0" />
+                  <span>Live Feeds ({visibleActiveFeedCount})</span>
+                </Link>
+              )}
               {available === false ? (
                 <div
                   className="flex items-center gap-2 text-xs text-zinc-500 select-none"
@@ -850,6 +910,16 @@ export default function IntercomMiniBar({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  {visibleActiveFeedCount > 0 && (
+                    <Link
+                      href={`/${tenantSlug}/stage-feed`}
+                      className="inline-flex items-center gap-1 rounded-full border border-sky-500/50 bg-sky-950/70 hover:bg-sky-900/70 px-2 py-0.5 text-[11px] font-bold text-sky-200 transition-colors shrink-0 mr-1"
+                    >
+                      <Video className="w-3 h-3 text-emerald-400 animate-pulse shrink-0" />
+                      <span className="hidden sm:inline">Live Feeds</span>
+                      <span>({visibleActiveFeedCount})</span>
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={() => setMinimized((m) => !m)}

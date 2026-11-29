@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useParams } from 'next/navigation';
 import { Settings, ChevronDown, ChevronRight, Home, Layers } from 'lucide-react';
-import { hasPermission, isAdminRole, isStaffRole, Permission } from '@/app/lib/permissions'; 
+import { getAllowedWatchFeeds, hasPermission, isAdminRole, isStaffRole, Permission } from '@/app/lib/permissions'; 
 import { useSimulation } from '@/app/context/SimulationContext'; 
 import { NAV_CONFIG } from '@/app/lib/nav-config'; 
 import { useSidebar } from '@/app/components/SidebarShell';
@@ -58,6 +58,9 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
   }, [params?.id, activeProductionId]);
 
   const canSee = (entity: any) => {
+      if (entity.requiresLiveMonitors) {
+        return getAllowedWatchFeeds(globalRole, null, productionRole).length > 0;
+      }
       if (!entity.permission && !entity.group) return true;
       if (entity.permission && hasPermission(globalRole, productionRole, entity.permission as Permission)) return true;
       if (entity.group && userGroups.includes(entity.group)) return true;

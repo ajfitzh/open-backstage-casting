@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { AccessToken } from "livekit-server-sdk";
 import { getDb, schema } from "@/db";
 import { getAuthenticatedUser } from "@/app/lib/auth-guard";
@@ -10,17 +10,28 @@ import {
   canAccessIntercom,
   canAccessIntercomBridge,
   canPageDownstairs,
+  canPublishLiveFeed,
+  canWatchLiveFeed,
   isAdminRole,
+  isValidFeedKey,
+  type FeedKey,
 } from "@/app/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
-type IntercomChannel = "crew-comms" | "page-downstairs" | "bridge";
+type IntercomChannel =
+  | "crew-comms"
+  | "page-downstairs"
+  | "bridge"
+  | "feed-publish"
+  | "feed-watch";
 
 const VALID_CHANNELS = new Set<IntercomChannel>([
   "crew-comms",
   "page-downstairs",
   "bridge",
+  "feed-publish",
+  "feed-watch",
 ]);
 
 function isValidTenantSlug(slug: string): boolean {
@@ -46,6 +57,56 @@ async function isPersonOnShowTeam(orgId: number, personId: number): Promise<bool
   }
 }
 
+async function resolveAllowParentStageFeed(
+  orgId: number,
+  productionIdInput: unknown
+): Promise<boolean> {
+  try {
+    const db = getDb();
+    const numericProdId =
+      typeof productionIdInput === "number"
+        ? productionIdInput
+        : typeof productionIdInput === "string" && productionIdInput.trim()
+        ? Number(productionIdInput)
+        : NaN;
+
+    if (Number.isInteger(numericProdId) && numericProdId > 0) {
+      const rows = await db
+        .select({ allowParentStageFeed: schema.productions.allowParentStageFeed })
+        .from(schema.productions)
+        .where(
+          and(
+            eq(schema.productions.organizationId, orgId),
+            or(
+              eq(schema.productions.id, numericProdId),
+              eq(schema.productions.baserowId, numericProdId)
+            )
+          )
+        )
+        .limit(1);
+      if (rows[0]) {
+        return Boolean(rows[0].allowParentStageFeed);
+      }
+    }
+
+    const activeRows = await db
+      .select({ allowParentStageFeed: schema.productions.allowParentStageFeed })
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, orgId),
+          eq(schema.productions.status, "Active")
+        )
+      )
+      .orderBy(desc(schema.productions.updatedAt))
+      .limit(1);
+
+    return Boolean(activeRows[0]?.allowParentStageFeed);
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: NextRequest) {
   const livekitUrl = process.env.LIVEKIT_URL?.trim();
   const apiKey = process.env.LIVEKIT_API_KEY?.trim();
@@ -58,9 +119,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let body: { tenantSlug?: unknown; channel?: unknown };
+  let body: {
+    tenantSlug?: unknown;
+    channel?: unknown;
+    feedKey?: unknown;
+    productionId?: unknown;
+  };
   try {
-    body = (await request.json()) as { tenantSlug?: unknown; channel?: unknown };
+    body = (await request.json()) as {
+      tenantSlug?: unknown;
+      channel?: unknown;
+      feedKey?: unknown;
+      productionId?: unknown;
+    };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
@@ -68,7 +139,9 @@ export async function POST(request: NextRequest) {
   const tenantSlug =
     typeof body.tenantSlug === "string" ? body.tenantSlug.trim().toLowerCase() : "";
   const channel =
-    typeof body.channel === "string" ? (body.channel.trim() as IntercomChannel) : ("" as IntercomChannel);
+    typeof body.channel === "string"
+      ? (body.channel.trim() as IntercomChannel)
+      : ("" as IntercomChannel);
 
   if (!isValidTenantSlug(tenantSlug)) {
     return NextResponse.json({ error: "Invalid tenantSlug." }, { status: 400 });
@@ -76,6 +149,19 @@ export async function POST(request: NextRequest) {
 
   if (!VALID_CHANNELS.has(channel)) {
     return NextResponse.json({ error: "Invalid intercom channel." }, { status: 400 });
+  }
+
+  let validatedFeedKey: FeedKey | null = null;
+  if (channel === "feed-publish" || channel === "feed-watch") {
+    const rawFeedKey =
+      typeof body.feedKey === "string" ? body.feedKey.trim().toLowerCase() : body.feedKey;
+    if (!isValidFeedKey(rawFeedKey)) {
+      return NextResponse.json(
+        { error: "Invalid feedKey. Expected one of: stage, lobby, exterior." },
+        { status: 400 }
+      );
+    }
+    validatedFeedKey = rawFeedKey;
   }
 
   const user = await getAuthenticatedUser();
@@ -107,39 +193,71 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  if (!canAccessIntercom(effectiveRole, null, onShowTeam)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   let roomName: string;
   let canPublish: boolean;
   let canSubscribe: boolean;
 
-  if (channel === "crew-comms") {
-    roomName = `${tenantSlug}-crew-comms`;
-    canPublish = true;
-    canSubscribe = true;
-  } else if (channel === "page-downstairs") {
-    if (!canPageDownstairs(effectiveRole, null, onShowTeam)) {
+  if (channel === "feed-publish") {
+    if (!canPublishLiveFeed(effectiveRole, null, onShowTeam)) {
       return NextResponse.json(
-        { error: "Forbidden: paging downstairs requires Admin, Director, or Staff role." },
+        { error: "Forbidden: broadcasting live feeds requires Admin, Director, or Staff role." },
         { status: 403 }
       );
     }
-    roomName = `${tenantSlug}-page-downstairs`;
+    roomName = `${tenantSlug}-feed-${validatedFeedKey}`;
     canPublish = true;
     canSubscribe = false;
-  } else {
-    // bridge
-    if (!canAccessIntercomBridge(effectiveRole, null, onShowTeam)) {
+  } else if (channel === "feed-watch") {
+    const allowParentStageFeed = await resolveAllowParentStageFeed(org.id, body.productionId);
+    if (
+      !validatedFeedKey ||
+      !canWatchLiveFeed(
+        effectiveRole,
+        validatedFeedKey,
+        { allowParentStageFeed },
+        null,
+        onShowTeam
+      )
+    ) {
       return NextResponse.json(
-        { error: "Forbidden: speaker bridge requires Admin, Director, or Staff role." },
+        { error: `Forbidden: your role is not authorized to watch the ${validatedFeedKey} feed.` },
         { status: 403 }
       );
     }
-    roomName = `${tenantSlug}-page-downstairs`;
+    roomName = `${tenantSlug}-feed-${validatedFeedKey}`;
     canPublish = false;
     canSubscribe = true;
+  } else {
+    if (!canAccessIntercom(effectiveRole, null, onShowTeam)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    if (channel === "crew-comms") {
+      roomName = `${tenantSlug}-crew-comms`;
+      canPublish = true;
+      canSubscribe = true;
+    } else if (channel === "page-downstairs") {
+      if (!canPageDownstairs(effectiveRole, null, onShowTeam)) {
+        return NextResponse.json(
+          { error: "Forbidden: paging downstairs requires Admin, Director, or Staff role." },
+          { status: 403 }
+        );
+      }
+      roomName = `${tenantSlug}-page-downstairs`;
+      canPublish = true;
+      canSubscribe = false;
+    } else {
+      // bridge
+      if (!canAccessIntercomBridge(effectiveRole, null, onShowTeam)) {
+        return NextResponse.json(
+          { error: "Forbidden: speaker bridge requires Admin, Director, or Staff role." },
+          { status: 403 }
+        );
+      }
+      roomName = `${tenantSlug}-page-downstairs`;
+      canPublish = false;
+      canSubscribe = true;
+    }
   }
 
   const rawBase =
@@ -154,7 +272,8 @@ export async function POST(request: NextRequest) {
       .replace(/^-+|-+$/g, "")
       .slice(0, 48) || "crew";
   const shortId = randomUUID().slice(0, 8);
-  const identity = `${safeBase}-${channel}-${shortId}`;
+  const channelSegment = validatedFeedKey ? `${channel}-${validatedFeedKey}` : channel;
+  const identity = `${safeBase}-${channelSegment}-${shortId}`;
   const displayName =
     userProfile?.name?.trim() || user.name?.trim() || user.email?.trim() || "Crew Member";
 

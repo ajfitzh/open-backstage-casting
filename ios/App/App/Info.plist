@@ -74,7 +74,7 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Thespis uses your camera to scan QR passes for check-ins, track wardrobe/tech inventory, and record audition videos.</string>
+	<string>Thespis uses your camera to broadcast live stage, lobby, and exterior production feeds, scan QR passes for check-ins, track wardrobe/tech inventory, and record audition videos.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Thespis uses your microphone for backstage crew intercom communications, downstairs paging, and audition video takes.</string>
 	<key>NSFaceIDUsageDescription</key>
