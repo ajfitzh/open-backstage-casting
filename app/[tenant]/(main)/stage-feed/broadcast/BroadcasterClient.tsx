@@ -80,10 +80,16 @@ export default function BroadcasterClient({
   const localAudioTrackRef = useRef<LocalAudioTrack | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const statusRef = useRef<BroadcastStatus>("idle");
+  const audioEnabledRef = useRef<boolean>(audioEnabled);
+  const trackGuardCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
+
+  useEffect(() => {
+    audioEnabledRef.current = audioEnabled;
+  }, [audioEnabled]);
 
   const releaseWakeLock = useCallback(async () => {
     const sentinel = wakeLockRef.current;
@@ -174,6 +180,10 @@ export default function BroadcasterClient({
   }, [requestWakeLock]);
 
   const stopTracksAndRoom = useCallback(async () => {
+    if (trackGuardCleanupRef.current) {
+      trackGuardCleanupRef.current();
+      trackGuardCleanupRef.current = null;
+    }
     const vTrack = localVideoTrackRef.current;
     const aTrack = localAudioTrackRef.current;
     const room = roomRef.current;
@@ -212,7 +222,12 @@ export default function BroadcasterClient({
   }, [releaseWakeLock]);
 
   useEffect(() => {
+    const handlePageHide = () => {
+      void stopTracksAndRoom();
+    };
+    window.addEventListener("pagehide", handlePageHide);
     return () => {
+      window.removeEventListener("pagehide", handlePageHide);
       void stopTracksAndRoom();
     };
   }, [stopTracksAndRoom]);
@@ -337,6 +352,16 @@ export default function BroadcasterClient({
         .on(RoomEvent.Reconnected, () => {
           setStatus("live");
           syncViewers();
+          // Re-sync local audio mute state and screen wake lock after Wi-Fi roam
+          const aTrack = localAudioTrackRef.current;
+          if (aTrack) {
+            if (audioEnabledRef.current) {
+              void aTrack.unmute().catch(() => {});
+            } else {
+              void aTrack.mute().catch(() => {});
+            }
+          }
+          void requestWakeLock();
         })
         .on(RoomEvent.Disconnected, () => {
           if (roomRef.current === room) {
@@ -352,6 +377,37 @@ export default function BroadcasterClient({
       if (audioTrack) {
         await room.localParticipant.publishTrack(audioTrack);
       }
+
+      // Guard against OS/iOS camera or mic track interruption (incoming call, screen lock)
+      const cleanups: Array<() => void> = [];
+      const vMediaTrack = videoTrack.mediaStreamTrack;
+      if (vMediaTrack) {
+        const onVideoEnded = () => {
+          if (roomRef.current === room) {
+            void stopTracksAndRoom();
+            setErrorMessage("Camera interrupted by device — tap Start Broadcast to resume.");
+          }
+        };
+        vMediaTrack.addEventListener("ended", onVideoEnded);
+        cleanups.push(() => vMediaTrack.removeEventListener("ended", onVideoEnded));
+      }
+      const aMediaTrack = audioTrack?.mediaStreamTrack;
+      if (aMediaTrack) {
+        const onAudioInterrupted = () => {
+          if (roomRef.current === room) {
+            setAudioEnabled(false);
+          }
+        };
+        aMediaTrack.addEventListener("ended", onAudioInterrupted);
+        aMediaTrack.addEventListener("mute", onAudioInterrupted);
+        cleanups.push(() => {
+          aMediaTrack.removeEventListener("ended", onAudioInterrupted);
+          aMediaTrack.removeEventListener("mute", onAudioInterrupted);
+        });
+      }
+      trackGuardCleanupRef.current = () => {
+        cleanups.forEach((fn) => fn());
+      };
 
       roomRef.current = room;
       syncViewers();

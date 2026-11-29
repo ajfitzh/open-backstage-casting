@@ -146,6 +146,14 @@ export default function IntercomMiniBar({
   const audioContainerRef = useRef<HTMLDivElement | null>(null);
   const holdingCrewRef = useRef(false);
   const holdingPageRef = useRef(false);
+  const micGuardCleanupRef = useRef<(() => void) | null>(null);
+
+  const clearMicInterruptionGuard = useCallback(() => {
+    if (micGuardCleanupRef.current) {
+      micGuardCleanupRef.current();
+      micGuardCleanupRef.current = null;
+    }
+  }, []);
 
   // Web Audio Analyser refs for local outgoing mic level meter
   const meterAudioCtxRef = useRef<AudioContext | null>(null);
@@ -279,6 +287,7 @@ export default function IntercomMiniBar({
   }, []);
 
   const disconnectAll = useCallback(async () => {
+    clearMicInterruptionGuard();
     holdingCrewRef.current = false;
     holdingPageRef.current = false;
     stopMicMeter();
@@ -302,7 +311,7 @@ export default function IntercomMiniBar({
 
     detachAllAudioElements();
     setConnState("disconnected");
-  }, [detachAllAudioElements, stopMicMeter]);
+  }, [clearMicInterruptionGuard, detachAllAudioElements, stopMicMeter]);
 
   // Disconnect if user loses permission (e.g. role simulation) or navigates to an excluded route
   useEffect(() => {
@@ -311,15 +320,17 @@ export default function IntercomMiniBar({
     }
   }, [shouldRender, disconnectAll]);
 
-  // Ensure clean disconnect on unmount or browser tab close so no stale participants remain
+  // Ensure clean disconnect on unmount, tab close, or iOS pagehide so no zombie connections linger
   useEffect(() => {
-    const handleBeforeUnload = () => {
+    const handlePageExit = () => {
       void crewRoomRef.current?.disconnect();
       void pageRoomRef.current?.disconnect();
     };
-    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("beforeunload", handlePageExit);
+    window.addEventListener("pagehide", handlePageExit);
     return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("beforeunload", handlePageExit);
+      window.removeEventListener("pagehide", handlePageExit);
       void disconnectAll();
       if (meterAudioCtxRef.current && meterAudioCtxRef.current.state !== "closed") {
         void meterAudioCtxRef.current.close().catch(() => {});
@@ -486,10 +497,33 @@ export default function IntercomMiniBar({
         .on(RoomEvent.AudioPlaybackStatusChanged, () => {
           setAudioBlocked(!crewRoom.canPlaybackAudio);
         })
-        .on(RoomEvent.Reconnecting, () => setConnState("reconnecting"))
+        .on(RoomEvent.Reconnecting, () => {
+          setConnState("reconnecting");
+          // Reset active PTT state cleanly so UI never gets stuck "TX LIVE" during Wi-Fi roam
+          if (holdingCrewRef.current) {
+            clearMicInterruptionGuard();
+            holdingCrewRef.current = false;
+            setIsTalkingCrew(false);
+            stopMicMeter();
+          }
+        })
         .on(RoomEvent.Reconnected, () => {
           setConnState("connected");
           syncRosterFromRoom(crewRoom);
+          // Re-sync remote audio tracks & enforce muted mic unless actively holding PTT
+          crewRoom.remoteParticipants.forEach((p) => {
+            p.audioTrackPublications.forEach((pub) => {
+              if (pub.track && pub.track.kind === Track.Kind.Audio) {
+                attachAudioTrack(pub.track as RemoteTrack);
+              }
+            });
+          });
+          if (!holdingCrewRef.current) {
+            void crewRoom.localParticipant
+              .setMicrophoneEnabled(false)
+              .catch(() => {});
+          }
+          setAudioBlocked(!crewRoom.canPlaybackAudio);
         })
         .on(RoomEvent.Disconnected, () => {
           stopMicMeter();
@@ -545,14 +579,33 @@ export default function IntercomMiniBar({
           },
         });
 
-        pageRoom.on(RoomEvent.Disconnected, () => {
-          setPageReady(false);
-          setIsPaging(false);
-          if (holdingPageRef.current) {
-            holdingPageRef.current = false;
-            stopMicMeter();
-          }
-        });
+        pageRoom
+          .on(RoomEvent.Reconnecting, () => {
+            setPageReady(false);
+            if (holdingPageRef.current) {
+              clearMicInterruptionGuard();
+              holdingPageRef.current = false;
+              setIsPaging(false);
+              stopMicMeter();
+            }
+          })
+          .on(RoomEvent.Reconnected, () => {
+            setPageReady(true);
+            if (!holdingPageRef.current) {
+              void pageRoom.localParticipant
+                .setMicrophoneEnabled(false)
+                .catch(() => {});
+            }
+          })
+          .on(RoomEvent.Disconnected, () => {
+            setPageReady(false);
+            setIsPaging(false);
+            if (holdingPageRef.current) {
+              clearMicInterruptionGuard();
+              holdingPageRef.current = false;
+              stopMicMeter();
+            }
+          });
 
         try {
           await pageRoom.connect(pageAuth.url, pageAuth.token, {
@@ -575,6 +628,7 @@ export default function IntercomMiniBar({
   }, [
     available,
     canPage,
+    clearMicInterruptionGuard,
     connState,
     detachAllAudioElements,
     disconnectAll,
@@ -589,6 +643,43 @@ export default function IntercomMiniBar({
     await room.startAudio().catch(() => {});
     setAudioBlocked(!room.canPlaybackAudio);
   }, []);
+
+  const attachMicInterruptionGuard = useCallback(
+    (room: Room | null, onInterrupted: () => void) => {
+      clearMicInterruptionGuard();
+      if (!room) return;
+      const micPub = room.localParticipant.getTrackPublication(
+        Track.Source.Microphone
+      );
+      const track = micPub?.track?.mediaStreamTrack;
+      if (!track) return;
+
+      const handleInterrupt = () => {
+        onInterrupted();
+      };
+      track.addEventListener("ended", handleInterrupt);
+      track.addEventListener("mute", handleInterrupt);
+      micGuardCleanupRef.current = () => {
+        track.removeEventListener("ended", handleInterrupt);
+        track.removeEventListener("mute", handleInterrupt);
+      };
+    },
+    [clearMicInterruptionGuard]
+  );
+
+  const stopCrewTalk = useCallback(async () => {
+    if (!holdingCrewRef.current) return;
+    clearMicInterruptionGuard();
+    holdingCrewRef.current = false;
+    setIsTalkingCrew(false);
+    stopMicMeter();
+    hapticLight();
+    if (crewRoomRef.current) {
+      await crewRoomRef.current.localParticipant
+        .setMicrophoneEnabled(false)
+        .catch(() => {});
+    }
+  }, [clearMicInterruptionGuard, stopMicMeter]);
 
   const startCrewTalk = useCallback(
     async (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -612,28 +703,41 @@ export default function IntercomMiniBar({
           return;
         }
         startMicMeterFromRoom(crewRoomRef.current);
+        attachMicInterruptionGuard(crewRoomRef.current, () => {
+          setStatusNote("Mic interrupted — hold again to talk");
+          void stopCrewTalk();
+        });
       } catch {
+        clearMicInterruptionGuard();
         holdingCrewRef.current = false;
         setIsTalkingCrew(false);
         stopMicMeter();
         setStatusNote("Mic permission required");
       }
     },
-    [connState, startMicMeterFromRoom, stopMicMeter]
+    [
+      attachMicInterruptionGuard,
+      clearMicInterruptionGuard,
+      connState,
+      startMicMeterFromRoom,
+      stopCrewTalk,
+      stopMicMeter,
+    ]
   );
 
-  const stopCrewTalk = useCallback(async () => {
-    if (!holdingCrewRef.current) return;
-    holdingCrewRef.current = false;
-    setIsTalkingCrew(false);
+  const stopDownstairsPage = useCallback(async () => {
+    if (!holdingPageRef.current) return;
+    clearMicInterruptionGuard();
+    holdingPageRef.current = false;
+    setIsPaging(false);
     stopMicMeter();
     hapticLight();
-    if (crewRoomRef.current) {
-      await crewRoomRef.current.localParticipant
+    if (pageRoomRef.current) {
+      await pageRoomRef.current.localParticipant
         .setMicrophoneEnabled(false)
         .catch(() => {});
     }
-  }, [stopMicMeter]);
+  }, [clearMicInterruptionGuard, stopMicMeter]);
 
   const startDownstairsPage = useCallback(
     async (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -662,28 +766,45 @@ export default function IntercomMiniBar({
           return;
         }
         startMicMeterFromRoom(pageRoomRef.current);
+        attachMicInterruptionGuard(pageRoomRef.current, () => {
+          setStatusNote("Mic interrupted — hold again to page");
+          void stopDownstairsPage();
+        });
       } catch {
+        clearMicInterruptionGuard();
         holdingPageRef.current = false;
         setIsPaging(false);
         stopMicMeter();
         setStatusNote("Mic permission required");
       }
     },
-    [connState, pageReady, startMicMeterFromRoom, stopMicMeter]
+    [
+      attachMicInterruptionGuard,
+      clearMicInterruptionGuard,
+      connState,
+      pageReady,
+      startMicMeterFromRoom,
+      stopDownstairsPage,
+      stopMicMeter,
+    ]
   );
 
-  const stopDownstairsPage = useCallback(async () => {
-    if (!holdingPageRef.current) return;
-    holdingPageRef.current = false;
-    setIsPaging(false);
-    stopMicMeter();
-    hapticLight();
-    if (pageRoomRef.current) {
-      await pageRoomRef.current.localParticipant
-        .setMicrophoneEnabled(false)
-        .catch(() => {});
-    }
-  }, [stopMicMeter]);
+  // Release active PTT cleanly if the iPhone locks, receives a call, or switches apps
+  useEffect(() => {
+    const releaseAllPtt = () => {
+      if (holdingCrewRef.current) void stopCrewTalk();
+      if (holdingPageRef.current) void stopDownstairsPage();
+    };
+    const handleVisibility = () => {
+      if (document.hidden) releaseAllPtt();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("blur", releaseAllPtt);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("blur", releaseAllPtt);
+    };
+  }, [stopCrewTalk, stopDownstairsPage]);
 
   if (!shouldRender) {
     return null;

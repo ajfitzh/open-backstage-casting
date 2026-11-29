@@ -114,9 +114,9 @@ function FeedVideoTile({
   const audioContainerRef = useRef<HTMLDivElement | null>(null);
   const roomRef = useRef<Room | null>(null);
 
-  const [connStatus, setConnStatus] = useState<"connecting" | "connected" | "error">(
-    "connecting"
-  );
+  const [connStatus, setConnStatus] = useState<
+    "connecting" | "connected" | "reconnecting" | "error"
+  >("connecting");
   const [hasVideo, setHasVideo] = useState(false);
   const [hasAudioTrack, setHasAudioTrack] = useState(false);
   const [muted, setMuted] = useState<boolean>(feedKey !== "stage" || compact);
@@ -249,9 +249,33 @@ function FeedVideoTile({
           }
         };
 
+        const syncAllRemoteTracks = () => {
+          room.remoteParticipants.forEach((p) => {
+            p.videoTrackPublications.forEach((pub) => {
+              if (pub.track && pub.track.kind === Track.Kind.Video) {
+                attachTrack(pub.track as RemoteTrack);
+              }
+            });
+            p.audioTrackPublications.forEach((pub) => {
+              if (pub.track && pub.track.kind === Track.Kind.Audio) {
+                attachTrack(pub.track as RemoteTrack);
+              }
+            });
+          });
+        };
+
         room
           .on(RoomEvent.TrackSubscribed, attachTrack)
           .on(RoomEvent.TrackUnsubscribed, detachTrack)
+          .on(RoomEvent.Reconnecting, () => {
+            if (!cancelled) setConnStatus("reconnecting");
+          })
+          .on(RoomEvent.Reconnected, () => {
+            if (!cancelled) {
+              setConnStatus("connected");
+              syncAllRemoteTracks();
+            }
+          })
           .on(RoomEvent.Disconnected, () => {
             setHasVideo(false);
             setHasAudioTrack(false);
@@ -268,22 +292,20 @@ function FeedVideoTile({
         setConnStatus("connected");
 
         // Attach already-published remote tracks
-        room.remoteParticipants.forEach((p) => {
-          p.videoTrackPublications.forEach((pub) => {
-            if (pub.track && pub.track.kind === Track.Kind.Video) {
-              attachTrack(pub.track as RemoteTrack);
-            }
-          });
-          p.audioTrackPublications.forEach((pub) => {
-            if (pub.track && pub.track.kind === Track.Kind.Audio) {
-              attachTrack(pub.track as RemoteTrack);
-            }
-          });
-        });
+        syncAllRemoteTracks();
       } catch {
         if (!cancelled) setConnStatus("error");
       }
     };
+
+    const handlePageHide = () => {
+      const room = roomRef.current;
+      roomRef.current = null;
+      if (room) {
+        void room.disconnect().catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
 
     const startTimer = window.setTimeout(() => {
       void connectRoom();
@@ -291,6 +313,7 @@ function FeedVideoTile({
 
     return () => {
       cancelled = true;
+      window.removeEventListener("pagehide", handlePageHide);
       window.clearTimeout(startTimer);
       const room = roomRef.current;
       roomRef.current = null;
@@ -400,6 +423,13 @@ function FeedVideoTile({
           />
           {FEED_LABELS[feedKey]} {hasVideo ? "LIVE" : "OFFLINE"}
         </span>
+
+        {connStatus === "reconnecting" && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-950/90 border border-amber-500/60 px-2.5 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-md">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            Reconnecting…
+          </span>
+        )}
 
         {audioBlocked && !muted && (
           <button
