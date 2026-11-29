@@ -3,7 +3,7 @@ import {
   Users, Calendar, UserSquare2, AlertOctagon, BarChart3, VenetianMask, 
   Mic2, Megaphone, LayoutGrid, GraduationCap, Theater, Banknote, 
   SlidersHorizontal, Sparkles, FilePlus, Home, Mail,
-  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video
+  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera
 } from 'lucide-react';
 
 export const NAV_CONFIG = [
@@ -54,6 +54,12 @@ export const NAV_CONFIG = [
         href: "/stage-feed",
         icon: Video,
         requiresLiveMonitors: true
+      },
+      {
+        label: "Broadcast Camera",
+        href: "/stage-feed/broadcast",
+        icon: Camera,
+        requiresLiveBroadcast: true
       },
       {
         label: "Box Office & QR",

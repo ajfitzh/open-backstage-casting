@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useParams } from 'next/navigation';
 import { Settings, ChevronDown, ChevronRight, Home, Layers } from 'lucide-react';
-import { getAllowedWatchFeeds, hasPermission, isAdminRole, isStaffRole, Permission } from '@/app/lib/permissions'; 
+import { canPublishLiveFeed, getAllowedWatchFeeds, hasPermission, isAdminRole, isStaffRole, Permission } from '@/app/lib/permissions'; 
 import { useSimulation } from '@/app/context/SimulationContext'; 
 import { NAV_CONFIG } from '@/app/lib/nav-config'; 
 import { useSidebar } from '@/app/components/SidebarShell';
@@ -15,9 +15,10 @@ interface StaffSidebarProps {
   activeProductionId?: string | number;
   userGroups?: string[];
   unreadMailboxCount?: number;
+  isOnShowTeam?: boolean;
 }
 
-export default function StaffSidebar({ activeProductionId, userGroups = [], unreadMailboxCount = 0 }: StaffSidebarProps) {
+export default function StaffSidebar({ activeProductionId, userGroups = [], unreadMailboxCount = 0, isOnShowTeam = false }: StaffSidebarProps) {
   const pathname = usePathname();
   const params = useParams(); 
   
@@ -57,9 +58,17 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
     }
   }, [params?.id, activeProductionId]);
 
+  const effectiveShowTeam = isSimulating ? false : isOnShowTeam;
+
   const canSee = (entity: any) => {
       if (entity.requiresLiveMonitors) {
-        return getAllowedWatchFeeds(globalRole, null, productionRole).length > 0;
+        return (
+          getAllowedWatchFeeds(globalRole, null, productionRole, effectiveShowTeam).length > 0 ||
+          (!isSimulating && userGroups.includes("Check In Team"))
+        );
+      }
+      if (entity.requiresLiveBroadcast) {
+        return canPublishLiveFeed(globalRole, productionRole, effectiveShowTeam);
       }
       if (!entity.permission && !entity.group) return true;
       if (entity.permission && hasPermission(globalRole, productionRole, entity.permission as Permission)) return true;
@@ -279,6 +288,7 @@ function FlyoutMenu({ label, icon: Icon, active, items, pathname }: any) {
                                 <Link 
                                     key={child.href}
                                     href={child.href}
+                                    prefetch
                                     onClick={() => setIsOpen(false)}
                                     className={`flex items-center gap-3 px-3 py-2 rounded-md text-xs font-medium transition-colors ${isActive ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'}`}
                                 >
@@ -301,6 +311,7 @@ function NavItem({ href, icon, label, active, isCollapsed, badge }: any) {
         <SidebarTooltip text={badge ? `${label} (${badge} unread)` : label} isCollapsed={isCollapsed}>
             <Link 
                 href={href} 
+                prefetch
                 className={`flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all relative ${isCollapsed ? 'justify-center' : ''} ${active ? 'bg-zinc-800 text-white border border-white/5 shadow-sm' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent'}`}
             >
                 <div className="shrink-0 relative">
@@ -328,6 +339,7 @@ function SubNavItem({ href, icon, label, active, isCollapsed }: any) {
     return (
         <Link 
             href={href} 
+            prefetch
             className={`flex items-center px-3 py-2 rounded-lg text-xs font-medium transition-all relative ${isCollapsed ? 'justify-center w-full' : ''} ${active ? 'text-white bg-white/5' : 'text-zinc-500 hover:text-zinc-300'}`}
         >
             <div className="shrink-0">{icon}</div>

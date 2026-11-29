@@ -13,6 +13,7 @@ import {
   findNextKeyframeIndex,
   type SceneScriptLineDto,
 } from "@/app/lib/blocking-script";
+import { hapticLight } from "@/app/lib/haptics";
 
 interface CueScrubberBarProps {
   lines: SceneScriptLineDto[];
@@ -36,6 +37,13 @@ export default function CueScrubberBar({
   const pillRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeLine = lines[activeLineIndex] ?? null;
   const nextMoveIndex = findNextKeyframeIndex(lines, activeLineIndex);
+
+  const handleSelectWithHaptic = (idx: number) => {
+    if (lines[idx]?.blockingState !== null && lines[idx]?.blockingState !== undefined) {
+      hapticLight();
+    }
+    onSelectLine(idx);
+  };
 
   useEffect(() => {
     const el = pillRefs.current[activeLineIndex];
@@ -121,13 +129,13 @@ export default function CueScrubberBar({
       </div>
 
       {/* Controls Row: Prev / Next / Jump to Next Move */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 select-none [-webkit-touch-callout:none]">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => onSelectLine(Math.max(0, activeLineIndex - 1))}
+            onClick={() => handleSelectWithHaptic(Math.max(0, activeLineIndex - 1))}
             disabled={activeLineIndex <= 0}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-800 disabled:opacity-35 transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-800 disabled:opacity-35 transition select-none touch-manipulation [-webkit-touch-callout:none]"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Prev</span>
@@ -135,10 +143,10 @@ export default function CueScrubberBar({
           <button
             type="button"
             onClick={() =>
-              onSelectLine(Math.min(lines.length - 1, activeLineIndex + 1))
+              handleSelectWithHaptic(Math.min(lines.length - 1, activeLineIndex + 1))
             }
             disabled={activeLineIndex >= lines.length - 1}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-800 disabled:opacity-35 transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-800 disabled:opacity-35 transition select-none touch-manipulation [-webkit-touch-callout:none]"
           >
             <span>Next</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -149,11 +157,11 @@ export default function CueScrubberBar({
           type="button"
           onClick={() => {
             if (nextMoveIndex !== null) {
-              onSelectLine(nextMoveIndex);
+              handleSelectWithHaptic(nextMoveIndex);
             }
           }}
           disabled={nextMoveIndex === null}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 disabled:opacity-35 transition"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 disabled:opacity-35 transition select-none touch-manipulation [-webkit-touch-callout:none]"
           title={
             nextMoveIndex !== null
               ? `Jump to line #${nextMoveIndex + 1}`
@@ -167,7 +175,7 @@ export default function CueScrubberBar({
 
       {/* Horizontal iOS-style swipe/scroll cue scrubber */}
       <div
-        className="flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory pb-1.5 -mx-1 px-1"
+        className="flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory pb-1.5 -mx-1 px-1 select-none [-webkit-touch-callout:none]"
         style={{ WebkitOverflowScrolling: "touch" }}
         aria-label="Script Cue Scrubber"
       >
@@ -186,8 +194,8 @@ export default function CueScrubberBar({
                 pillRefs.current[idx] = el;
               }}
               type="button"
-              onClick={() => onSelectLine(idx)}
-              className={`snap-center shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] border transition max-w-[230px] ${
+              onClick={() => handleSelectWithHaptic(idx)}
+              className={`snap-center shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] border transition max-w-[230px] select-none touch-manipulation [-webkit-touch-callout:none] ${
                 isActive
                   ? "bg-amber-500 text-zinc-950 border-amber-400 font-bold shadow-sm"
                   : hasMove

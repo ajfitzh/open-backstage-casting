@@ -17,7 +17,7 @@ import { toggleAttendance } from '@/app/actions/attendance';
 import { toast } from '@/app/components/ToastProvider';
 import CameraQrScanner from './CameraQrScanner';
 import { parseStudentQrPayload } from '@/app/lib/features-helpers';
-import { triggerHaptic } from '@/app/lib/capacitor-native';
+import { hapticLight } from '@/app/lib/haptics';
 import {
     applyOptimisticAttendanceMutation,
     mergeOfflineAttendanceQueue,
@@ -225,7 +225,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
             persistSnapshot(effectiveCastList, next);
             return next;
         });
-        void triggerHaptic("success");
+        hapticLight();
 
         // If browser is offline, queue immediately without waiting for network timeout
         if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -284,7 +284,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     const queuedCount = pendingQueue.length;
 
     return (
-        <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in">
+        <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in pb-[calc(env(safe-area-inset-bottom)+5.5rem)]">
             
             {/* KIOSK HEADER */}
             <div className="bg-blue-600 rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row items-center justify-between gap-5 shadow-xl text-white">
@@ -404,14 +404,14 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                                         <button 
                                             onClick={() => handleAction(actor.personId, "IN")}
                                             disabled={isProcessing}
-                                            className="col-span-2 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-black text-sm uppercase tracking-widest active:scale-95 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-50"
+                                            className="col-span-2 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-black text-sm uppercase tracking-widest active:scale-95 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-50 select-none touch-manipulation [-webkit-touch-callout:none]"
                                         >
                                             <UserCheck size={18} /> Tap In
                                         </button>
                                         <button 
                                             onClick={() => handleAction(actor.personId, "ABSENT")}
                                             disabled={isProcessing}
-                                            className="col-span-2 py-3 mt-1 bg-zinc-950 border border-zinc-800 hover:border-red-500 text-zinc-500 hover:text-red-500 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all"
+                                            className="col-span-2 py-3 mt-1 bg-zinc-950 border border-zinc-800 hover:border-red-500 text-zinc-500 hover:text-red-500 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all select-none touch-manipulation [-webkit-touch-callout:none]"
                                         >
                                             Mark Absent
                                         </button>
@@ -422,7 +422,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                                     <button 
                                         onClick={() => handleAction(actor.personId, "OUT")}
                                         disabled={isProcessing}
-                                        className="col-span-2 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black text-sm uppercase tracking-widest active:scale-95 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-50"
+                                        className="col-span-2 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black text-sm uppercase tracking-widest active:scale-95 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-50 select-none touch-manipulation [-webkit-touch-callout:none]"
                                     >
                                         <LogOut size={18} /> Tap Out
                                     </button>

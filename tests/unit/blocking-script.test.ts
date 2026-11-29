@@ -7,6 +7,7 @@ import {
   parseScriptText,
   type ScriptLineBlockingState,
 } from "../../app/lib/blocking-script.ts";
+import { assertSoftLatencyBudget } from "../helpers/timing.ts";
 
 describe("resolveBlockingAtLine", () => {
   const defaultState: ScriptLineBlockingState = {
@@ -162,5 +163,59 @@ Because you never listen.
 
   it("returns empty array for blank input", () => {
     assert.deepEqual(parseScriptText("   \n\n  "), []);
+  });
+});
+
+describe("blocking-script performance guardrails", () => {
+  it("resolves sparse keyframes across 500 lines well within latency budget", () => {
+    const defaultState: ScriptLineBlockingState = {
+      tokens: [{ id: "1", personId: 1, label: "LIZ", x: 10, y: 50 }],
+    };
+    const bigLines = Array.from({ length: 500 }, (_, i) => ({
+      blockingState:
+        i % 25 === 0
+          ? {
+              tokens: [
+                {
+                  id: "1",
+                  personId: 1,
+                  label: "LIZ",
+                  x: (i % 90) + 5,
+                  y: 50,
+                },
+              ],
+            }
+          : null,
+    }));
+
+    const { result } = assertSoftLatencyBudget(
+      "resolveBlockingAtLine (500 lines x 500 lookups)",
+      50,
+      () => {
+        let lastResolved = resolveBlockingAtLine(bigLines, 0, defaultState);
+        for (let idx = 0; idx < bigLines.length; idx += 1) {
+          lastResolved = resolveBlockingAtLine(bigLines, idx, defaultState);
+        }
+        return lastResolved;
+      }
+    );
+
+    assert.equal(result.keyframeLineIndex, 475);
+  });
+
+  it("parses a 500-line script well within latency budget", () => {
+    const rawScript = Array.from({ length: 500 }, (_, i) =>
+      i % 10 === 0
+        ? `(Actor ${i} crosses downstage center)`
+        : `CHARLIE ${i % 5}: This is dialogue line number ${i + 1} for rehearsal.`
+    ).join("\n");
+
+    const { result } = assertSoftLatencyBudget(
+      "parseScriptText (500 lines)",
+      75,
+      () => parseScriptText(rawScript)
+    );
+
+    assert.equal(result.length, 500);
   });
 });

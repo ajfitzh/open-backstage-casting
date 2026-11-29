@@ -30,6 +30,7 @@ import {
   getAllowedWatchFeeds,
   type FeedKey,
 } from "@/app/lib/permissions";
+import { hapticLight } from "@/app/lib/haptics";
 
 interface IntercomMiniBarProps {
   tenantSlug: string;
@@ -601,6 +602,7 @@ export default function IntercomMiniBar({
       holdingCrewRef.current = true;
       setIsTalkingCrew(true);
       setStatusNote(null);
+      hapticLight();
       try {
         await crewRoomRef.current.localParticipant.setMicrophoneEnabled(true);
         // Guard against release occurring before mic finished enabling
@@ -625,6 +627,7 @@ export default function IntercomMiniBar({
     holdingCrewRef.current = false;
     setIsTalkingCrew(false);
     stopMicMeter();
+    hapticLight();
     if (crewRoomRef.current) {
       await crewRoomRef.current.localParticipant
         .setMicrophoneEnabled(false)
@@ -644,6 +647,7 @@ export default function IntercomMiniBar({
       holdingPageRef.current = true;
       setIsPaging(true);
       setStatusNote(null);
+      hapticLight();
       try {
         // Ensure crew-comms is muted while paging downstairs
         if (crewRoomRef.current && holdingCrewRef.current) {
@@ -673,6 +677,7 @@ export default function IntercomMiniBar({
     holdingPageRef.current = false;
     setIsPaging(false);
     stopMicMeter();
+    hapticLight();
     if (pageRoomRef.current) {
       await pageRoomRef.current.localParticipant
         .setMicrophoneEnabled(false)

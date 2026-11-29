@@ -9,6 +9,7 @@ import {
   canPublishLiveFeed,
   getAllowedWatchFeeds,
   isAdminRole,
+  isValidFeedKey,
 } from "@/app/lib/permissions";
 import StageFeedMonitorClient from "./StageFeedMonitorClient";
 
@@ -16,10 +17,17 @@ export const dynamic = "force-dynamic";
 
 export default async function StageFeedMonitorPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenant: string }> | { tenant: string };
+  searchParams?: Promise<{ kiosk?: string; feed?: string }> | { kiosk?: string; feed?: string };
 }) {
   const { tenant } = await params;
+  const resolvedSearch = searchParams ? await searchParams : {};
+  const kioskMode = resolvedSearch?.kiosk === "1";
+  const requestedFeed = isValidFeedKey(resolvedSearch?.feed)
+    ? resolvedSearch.feed
+    : null;
   const session = await auth();
   const email = session?.user?.email;
   const sessionRole = (session?.user as { role?: string } | undefined)?.role || "";
@@ -123,6 +131,8 @@ export default async function StageFeedMonitorPage({
       initialAllowedFeeds={allowedFeeds}
       allowParentStageFeed={allowParentStageFeed}
       isOnShowTeam={isOnShowTeam}
+      initialKioskMode={kioskMode}
+      initialFeed={requestedFeed}
     />
   );
 }

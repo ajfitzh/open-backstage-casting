@@ -18,6 +18,7 @@ import {
   Mic,
   MicOff,
   Monitor,
+  Moon,
   Radio,
   RefreshCw,
   ShieldCheck,
@@ -69,6 +70,7 @@ export default function BroadcasterClient({
   const [status, setStatus] = useState<BroadcastStatus>("idle");
   const [viewerCount, setViewerCount] = useState<number>(0);
   const [wakeLockActive, setWakeLockActive] = useState<boolean>(false);
+  const [screenDimmed, setScreenDimmed] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [previewActive, setPreviewActive] = useState<boolean>(false);
 
@@ -204,6 +206,7 @@ export default function BroadcasterClient({
       await room.disconnect().catch(() => {});
     }
     await releaseWakeLock();
+    setScreenDimmed(false);
     setViewerCount(0);
     setStatus("idle");
   }, [releaseWakeLock]);
@@ -614,16 +617,29 @@ export default function BroadcasterClient({
           </div>
 
           {/* Primary Start / Stop CTA */}
-          <div className="pt-2">
+          <div className="pt-2 space-y-2.5">
             {isBroadcasting ? (
-              <button
-                type="button"
-                onClick={() => void stopTracksAndRoom()}
-                className="w-full flex items-center justify-center gap-2.5 rounded-2xl bg-red-600 hover:bg-red-500 active:bg-red-700 text-white py-4 text-base font-black tracking-wide shadow-xl shadow-red-950/60 transition-colors"
-              >
-                <Square className="w-5 h-5 fill-current" />
-                Stop Broadcast
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void requestWakeLock();
+                    setScreenDimmed(true);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 rounded-2xl border border-zinc-700 bg-zinc-950 hover:bg-zinc-800 text-zinc-200 py-3 text-sm font-bold tracking-wide transition-colors select-none [-webkit-touch-callout:none]"
+                >
+                  <Moon className="w-4 h-4 text-amber-300" />
+                  Dim Screen (Save Battery)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void stopTracksAndRoom()}
+                  className="w-full flex items-center justify-center gap-2.5 rounded-2xl bg-red-600 hover:bg-red-500 active:bg-red-700 text-white py-4 text-base font-black tracking-wide shadow-xl shadow-red-950/60 transition-colors select-none [-webkit-touch-callout:none]"
+                >
+                  <Square className="w-5 h-5 fill-current" />
+                  Stop Broadcast
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -647,6 +663,26 @@ export default function BroadcasterClient({
           </div>
         </div>
       </div>
+
+      {/* Screen-Dim Battery Saver Overlay while Live */}
+      {isBroadcasting && screenDimmed && (
+        <button
+          type="button"
+          onClick={() => setScreenDimmed(false)}
+          aria-label="Wake broadcaster screen"
+          className="fixed inset-0 z-[100] bg-black/98 flex flex-col items-center justify-center gap-3 text-center px-6 select-none [-webkit-touch-callout:none] cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full border border-red-900/60 bg-red-950/40 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-red-400">
+            <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+            LIVE — Tap to Wake
+          </span>
+          <span className="text-[11px] font-medium text-zinc-600">
+            {FEED_LABELS[feedKey]} Feed • {viewerCount}{" "}
+            {viewerCount === 1 ? "viewer" : "viewers"}
+            {wakeLockActive ? " • Wake Lock Active" : ""}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

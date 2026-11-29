@@ -21,6 +21,7 @@ import StaffSidebar from '@/app/components/StaffSidebar';
 import SidebarShell from '@/app/components/SidebarShell';
 import IntercomMiniBar from '@/app/components/intercom/IntercomMiniBar';
 import LiveShowBanner from '@/app/components/show-week/LiveShowBanner';
+import KioskChromeGate from '@/app/components/KioskChromeGate';
 
 export default async function MainLayout({ 
   children,
@@ -99,44 +100,55 @@ export default async function MainLayout({
   
   return (
     <TenantProvider tenant={currentTenant}>
-      <div className="flex h-[100dvh] w-full max-w-[100vw] bg-zinc-950 text-white overflow-hidden font-sans">
+      <div className="app-shell-lock flex h-[100dvh] w-full max-w-[100vw] bg-zinc-950 text-white overflow-hidden font-sans">
         <SimulationProvider
           realGlobalRole={globalRole}
           realProductionRole={productionRole}
           initialSimGlobalRole={initialSimGlobalRole}
           initialSimProdRole={initialSimProdRole}
         >
-            <SidebarShell>
-              <StaffSidebar 
-                activeProductionId={activeId} 
-                userGroups={userGroups} 
-                unreadMailboxCount={unreadMailboxCount}
-              />
-            </SidebarShell>
+            <KioskChromeGate>
+              <SidebarShell>
+                <StaffSidebar 
+                  activeProductionId={activeId} 
+                  userGroups={userGroups} 
+                  unreadMailboxCount={unreadMailboxCount}
+                  isOnShowTeam={isOnShowTeam}
+                />
+              </SidebarShell>
+            </KioskChromeGate>
 
             <div className="flex-1 flex flex-col min-w-0 max-w-full relative">
-              <div className="shrink-0 z-30">
-                <GlobalHeader tenant={currentTenant} />
-              </div>
-              {Boolean(email) && activeId && Number(activeId) > 0 && (
-                <LiveShowBanner
-                  tenantSlug={currentTenant}
-                  productionId={Number(activeId)}
-                  isOnShowTeam={isOnShowTeam}
-                  variant="workspace"
-                />
-              )}
-              <main className="flex-1 overflow-y-auto overflow-x-hidden relative custom-scrollbar bg-zinc-950 safe-bottom">
+              <KioskChromeGate>
+                <div className="shrink-0 z-30">
+                  <GlobalHeader
+                    tenant={currentTenant}
+                    userGroups={userGroups}
+                    isOnShowTeam={isOnShowTeam}
+                  />
+                </div>
+                {Boolean(email) && activeId && Number(activeId) > 0 && (
+                  <LiveShowBanner
+                    tenantSlug={currentTenant}
+                    productionId={Number(activeId)}
+                    isOnShowTeam={isOnShowTeam}
+                    variant="workspace"
+                  />
+                )}
+              </KioskChromeGate>
+              <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-zinc-950 safe-bottom">
                 {children}
               </main>
               {modal}
             </div>
 
             {showIntercomBar && (
-              <IntercomMiniBar
-                tenantSlug={currentTenant}
-                isOnShowTeam={isOnShowTeam}
-              />
+              <KioskChromeGate>
+                <IntercomMiniBar
+                  tenantSlug={currentTenant}
+                  isOnShowTeam={isOnShowTeam}
+                />
+              </KioskChromeGate>
             )}
         </SimulationProvider>
       </div>

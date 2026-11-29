@@ -28,6 +28,7 @@ import {
   type ShowCallerSceneOption,
 } from "@/app/lib/show-week-types";
 import { toast } from "@/app/components/ToastProvider";
+import { hapticMedium } from "@/app/lib/haptics";
 
 interface ShowCallerDrawerProps {
   tenant: string;
@@ -139,6 +140,7 @@ export default function ShowCallerDrawer({
     });
 
     if (res.success && res.state) {
+      hapticMedium();
       setLiveState(res.state);
       dispatchLiveStateUpdated(res.state);
       toast.success("Live stage cues updated.");
@@ -220,6 +222,7 @@ export default function ShowCallerDrawer({
       selectedLocation
     );
     if (res.success && res.state) {
+      hapticMedium();
       setLiveState(res.state);
       dispatchLiveStateUpdated(res.state);
       setActorQuery("");
@@ -300,7 +303,7 @@ export default function ShowCallerDrawer({
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-5 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] space-y-6 custom-scrollbar overscroll-y-contain">
               {/* SECTION 1: ON DECK / PLACES CUE CONTROLLER */}
               <section className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-4">
                 <div className="flex items-center justify-between gap-2">

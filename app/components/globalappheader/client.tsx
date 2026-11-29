@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useParams, useRouter } from 'next/navigation';
 import { switchProductionDirect } from '@/app/actions';
 import { useSimulation } from '@/app/context/SimulationContext';
-import { hasPermission } from '@/app/lib/permissions';
+import { canPublishLiveFeed, getAllowedWatchFeeds, hasPermission } from '@/app/lib/permissions';
 import { NAV_CONFIG } from '@/app/lib/nav-config';
 import {
   classifyShowBucket,
@@ -41,12 +41,16 @@ export default function GlobalHeaderClient({
   activeId,
   defaultActiveShowId,
   user,
+  userGroups = [],
+  isOnShowTeam = false,
 }: {
   tenant?: string;
   shows: SwitcherShow[];
   activeId: number;
   defaultActiveShowId?: number;
   user?: any;
+  userGroups?: string[];
+  isOnShowTeam?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -615,20 +619,34 @@ export default function GlobalHeaderClient({
                 <X size={18} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-6">
+            <div className="flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-6">
               {NAV_CONFIG.map((section) => {
-                if (section.permission && !hasPermission(effectiveRole, productionRole, section.permission as any))
-                  return null;
+                const effectiveShowTeam = isSimulating ? false : isOnShowTeam;
+                const canSeeMobileEntity = (entity: any) => {
+                  if (entity.requiresLiveMonitors) {
+                    return (
+                      getAllowedWatchFeeds(effectiveRole, null, productionRole, effectiveShowTeam).length > 0 ||
+                      (!isSimulating && userGroups.includes('Check In Team'))
+                    );
+                  }
+                  if (entity.requiresLiveBroadcast) {
+                    return canPublishLiveFeed(effectiveRole, productionRole, effectiveShowTeam);
+                  }
+                  if (!entity.permission && !entity.group) return true;
+                  if (entity.permission && hasPermission(effectiveRole, productionRole, entity.permission as any)) {
+                    return true;
+                  }
+                  if (entity.group && userGroups.includes(entity.group)) return true;
+                  return false;
+                };
+
+                if (!canSeeMobileEntity(section)) return null;
                 if (section.title === 'Dashboard') return null;
 
                 const visibleItems = section.items.filter((item: any) => {
-                  if (item.permission && !hasPermission(effectiveRole, productionRole, item.permission as any))
-                    return false;
+                  if (!canSeeMobileEntity(item)) return false;
                   if (item.isCollapsible && item.children) {
-                    return item.children.some(
-                      (child: any) =>
-                        !child.permission || hasPermission(effectiveRole, productionRole, child.permission as any)
-                    );
+                    return item.children.some((child: any) => canSeeMobileEntity(child));
                   }
                   return true;
                 });
@@ -737,8 +755,9 @@ function MenuLink({ href, icon, label, active, onClick }: any) {
   return (
     <Link
       href={href}
+      prefetch
       onClick={onClick}
-      className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all min-w-0 ${
+      className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all min-w-0 select-none [-webkit-touch-callout:none] ${
         active
           ? 'bg-emerald-600 text-white shadow-lg'
           : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'

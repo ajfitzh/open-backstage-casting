@@ -43,6 +43,8 @@ interface StageFeedMonitorClientProps {
   initialAllowedFeeds: FeedKey[];
   allowParentStageFeed: boolean;
   isOnShowTeam: boolean;
+  initialKioskMode?: boolean;
+  initialFeed?: FeedKey | null;
 }
 
 const FEED_LABELS: Record<FeedKey, string> = {
@@ -91,6 +93,7 @@ interface FeedVideoTileProps {
   feedKey: FeedKey;
   productionId: number | null;
   compact: boolean;
+  kioskMode?: boolean;
   liveState: ProductionLiveStateDto | null;
   showRunnerAlerts: boolean;
   onFocusFeed?: (feed: FeedKey) => void;
@@ -101,6 +104,7 @@ function FeedVideoTile({
   feedKey,
   productionId,
   compact,
+  kioskMode = false,
   liveState,
   showRunnerAlerts,
   onFocusFeed,
@@ -332,12 +336,14 @@ function FeedVideoTile({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full bg-black overflow-hidden border border-zinc-800 shadow-2xl ${
-        isFullscreen
+      className={`relative w-full bg-black overflow-hidden ${
+        kioskMode
+          ? "h-[100dvh] w-[100vw] rounded-none border-none"
+          : isFullscreen
           ? "h-screen w-screen rounded-none border-none"
           : compact
-          ? "aspect-video rounded-2xl"
-          : "min-h-[55vh] sm:min-h-[68vh] rounded-2xl"
+          ? "aspect-video rounded-2xl border border-zinc-800 shadow-2xl"
+          : "min-h-[55vh] sm:min-h-[68vh] rounded-2xl border border-zinc-800 shadow-2xl"
       }`}
     >
       {/* Hidden audio elements for remote house audio */}
@@ -536,6 +542,8 @@ export default function StageFeedMonitorClient({
   initialAllowedFeeds,
   allowParentStageFeed,
   isOnShowTeam,
+  initialKioskMode = false,
+  initialFeed = null,
 }: StageFeedMonitorClientProps) {
   const { role, productionRole, isSimulating } = useSimulation();
   const effectiveShowTeam = isSimulating ? false : isOnShowTeam;
@@ -567,15 +575,20 @@ export default function StageFeedMonitorClient({
     [role, productionRole, effectiveShowTeam]
   );
 
-  const defaultFeed: FeedKey = allowedFeeds.includes("stage")
-    ? "stage"
-    : allowedFeeds[0] || "stage";
+  const defaultFeed: FeedKey =
+    initialFeed && allowedFeeds.includes(initialFeed)
+      ? initialFeed
+      : allowedFeeds.includes("stage")
+      ? "stage"
+      : allowedFeeds[0] || "stage";
 
   const [viewMode, setViewMode] = useState<"single" | "grid">("single");
   const [selectedFeed, setSelectedFeed] = useState<FeedKey>(defaultFeed);
   const [activeFeeds, setActiveFeeds] = useState<FeedKey[]>([]);
   const [liveState, setLiveState] = useState<ProductionLiveStateDto | null>(null);
-  const [chimeEnabled, setChimeEnabled] = useState<boolean>(false);
+  const [chimeEnabled, setChimeEnabled] = useState<boolean>(
+    Boolean(initialKioskMode && allowedFeeds.includes("stage"))
+  );
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const prevOnDeckRef = useRef<string | null>(null);
@@ -671,6 +684,37 @@ export default function StageFeedMonitorClient({
     };
   }, [allowedFeeds, applyCueState, productionId, tenantSlug]);
 
+  // In TV Kiosk mode (?kiosk=1), auto-attempt Web Audio unlock on mount (and on first remote/tap gesture)
+  useEffect(() => {
+    if (!initialKioskMode) return;
+
+    const tryUnlockAudio = () => {
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext })
+            .webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+          audioCtxRef.current = new AudioCtx();
+        }
+        if (audioCtxRef.current.state === "suspended") {
+          void audioCtxRef.current.resume().catch(() => {});
+        }
+      } catch {
+        // Ignore browser autoplay restrictions until first interaction
+      }
+    };
+
+    tryUnlockAudio();
+    window.addEventListener("pointerdown", tryUnlockAudio, { once: true });
+    window.addEventListener("keydown", tryUnlockAudio, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", tryUnlockAudio);
+      window.removeEventListener("keydown", tryUnlockAudio);
+    };
+  }, [initialKioskMode]);
+
   useEffect(() => {
     return () => {
       if (audioCtxRef.current) {
@@ -697,6 +741,24 @@ export default function StageFeedMonitorClient({
             Your current role does not have access to live production camera feeds.
           </p>
         </div>
+      </div>
+    );
+  }
+
+  // Dedicated TV Kiosk Mode (?kiosk=1): full-bleed fullscreen video with burned-in cue overlay
+  if (initialKioskMode) {
+    return (
+      <div className="fixed inset-0 z-[90] h-[100dvh] w-[100vw] bg-black overflow-hidden">
+        <FeedVideoTile
+          key={effectiveSelectedFeed}
+          tenantSlug={tenantSlug}
+          feedKey={effectiveSelectedFeed}
+          productionId={productionId}
+          compact={false}
+          kioskMode
+          liveState={liveState}
+          showRunnerAlerts={showRunnerAlerts}
+        />
       </div>
     );
   }

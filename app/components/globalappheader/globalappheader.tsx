@@ -3,7 +3,15 @@ import { auth } from "@/auth";
 import { getActiveProduction, getAllShows } from '@/app/lib/baserow';
 import GlobalHeaderClient from './client';
 
-export default async function GlobalHeader({ tenant }: { tenant: string }) {
+export default async function GlobalHeader({
+  tenant,
+  userGroups = [],
+  isOnShowTeam = false,
+}: {
+  tenant: string;
+  userGroups?: string[];
+  isOnShowTeam?: boolean;
+}) {
   const [session, cookieStore, shows, activeProduction] = await Promise.all([
     auth(),
     cookies(),
@@ -25,6 +33,8 @@ export default async function GlobalHeader({ tenant }: { tenant: string }) {
       activeId={activeId}
       defaultActiveShowId={activeProduction?.id || 0}
       user={session?.user}
+      userGroups={userGroups}
+      isOnShowTeam={isOnShowTeam}
     />
   );
 }

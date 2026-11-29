@@ -43,6 +43,7 @@ import type {
   SceneBlockingData,
   StageZoneKey,
 } from "@/db/schema/operations";
+import { hapticLight } from "@/app/lib/haptics";
 import type {
   BlockingCastMember,
   BlockingSceneItem,
@@ -1159,10 +1160,14 @@ export default function BlockingBoardClient({
 
   const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragState) return;
+    const droppedKind = dragState.kind;
     if (svgRef.current?.hasPointerCapture?.(e.pointerId)) {
       svgRef.current.releasePointerCapture(e.pointerId);
     }
     setDragState(null);
+    if (droppedKind === "actor") {
+      hapticLight();
+    }
     if (scriptDragDirtyRef.current) {
       const pendingState = scriptDragDirtyRef.current;
       scriptDragDirtyRef.current = null;
@@ -1182,6 +1187,7 @@ export default function BlockingBoardClient({
     const personId = e.dataTransfer.getData("text/x-blocking-person-id");
     if (!personId) return;
     const pt = clientToStage(e.clientX, e.clientY);
+    hapticLight();
     placeActorOnStage(personId, pt);
   };
 
@@ -1435,7 +1441,7 @@ export default function BlockingBoardClient({
   ).length;
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:pb-4">
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-4">
       {/* Hidden shared audio player for Virtual Tech Demo */}
       <audio
         ref={audioRef}
@@ -1904,8 +1910,9 @@ export default function BlockingBoardClient({
             <svg
               ref={svgRef}
               viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`}
-              className="w-full h-auto block select-none"
+              className="w-full h-auto block select-none no-touch-callout"
               style={{ touchAction: "none" }}
+              onContextMenu={(e) => e.preventDefault()}
               onPointerMove={handleSvgPointerMove}
               onPointerUp={handleSvgPointerUp}
               onPointerCancel={handleSvgPointerUp}
