@@ -35,6 +35,14 @@
 ### 7. Rehearsal Reference Track Links on Lyric Lines
 - **Scope:** Allow Music Director to attach an unlisted YouTube or DigitalOcean Spaces MP3 reference link to `lyric` lines in `scene_script_lines` so cast can hear vocal parts in `CastScriptDrawer` without per-student audio uploads.
 
+### 8. New Works & Staged Reading / Table Read Mode (One-Act Play Festival)
+- **Scope:** Extend `scene_script_lines` and `production_live_state` to support live table reads and staged readings of original student/local one-act plays:
+  - **Live "Follow the Room" Sync:** Stage manager or playwright taps **Next Line** on their controller and every cast member's music-stand tablet/phone auto-scrolls to the active line with their character highlighted so performers never lose their place.
+  - **Rainbow-Page Revision Badges (`REV 2`):** Highlight lines changed since the previous script version in soft blue so actors see rewrites immediately without reprinting binders.
+  - **Stage Directions Reader Flag:** Mark stage directions as **`Read Aloud`** (for a designated narrator/stage manager) vs. **`Silent / Actor Note`** so performers never stumble over whether to speak parentheticals.
+  - **Line-Anchored Playwright Notes:** Tap any line during a table read to record a timestamped pacing/rewrite note and export a clean revision summary afterward.
+  - **Festival Weekend Anthology Grouping:** Group 4–6 short one-act plays sharing one weekend, check-in desk, and overlapping cast so **Show Caller** rolls seamlessly from one play to the next.
+
 ---
 
 ## Priority Tier 3: Icebox / Explicitly Out of Scope (For Now)
