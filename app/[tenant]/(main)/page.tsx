@@ -5,7 +5,7 @@ import {
   Users, Calendar, 
   ChevronRight, Cat, 
   Theater, Waves, GraduationCap,
-  Ticket, Mic, Scissors, LayoutGrid, Heart
+  Ticket, Mic, Scissors, LayoutGrid, Heart, BookOpen
 } from 'lucide-react';
 import FamilyHubStudentCard from '@/app/components/casting/FamilyHubStudentCard';
 import FamilyConflictModal from '@/app/components/casting/FamilyConflictModal';
@@ -38,7 +38,8 @@ import { getProductionLiveStatePg, getStudentShowPlotsForFamilyPg } from '@/app/
 import FamilyPickupBanner from '@/app/components/show-week/FamilyPickupBanner';
 import { getTenantTableConfig } from '@/app/lib/tenant-config';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
-import { canViewContactInfo, isAdminRole, isStaffRole } from '@/app/lib/permissions';
+import { canAccessShowScript, canViewContactInfo, isAdminRole, isStaffRole } from '@/app/lib/permissions';
+import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
 
 import CreativeTeam from '@/app/components/dashboard/CreativeTeam';
 import SeasonContext from '@/app/components/dashboard/SeasonContext';
@@ -135,6 +136,22 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       : Promise.resolve(null),
   ]);
   const sharedBlockingShowIds = new Set<number>(sharedBlockingIdsArr);
+  const uniqueMyShows = Array.from(
+    new Map(
+      myAuditions
+        .filter((a: any) => a._show?.id != null)
+        .map((a: any) => [Number(a._show.id), a._show])
+    ).values()
+  );
+  const scriptChecks = await Promise.all(
+    uniqueMyShows.map(async (s: any) => {
+      const res = await resolveScriptForProduction(s).catch(() => null);
+      return res?.script ? Number(s.id) : null;
+    })
+  );
+  const scriptAvailableShowIds = new Set<number>(
+    scriptChecks.filter((id): id is number => typeof id === 'number' && Number.isFinite(id))
+  );
   const showPlotLookup = new Map<string, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>();
   for (const plot of familyShowPlots) {
     const val = {
@@ -236,6 +253,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                              tenant={tenant} 
                              userEmail={userEmail}
                              hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
+                             hasScript={scriptAvailableShowIds.has(Number(student._show.id))}
                              showPlot={resolveFamilyShowPlot(student)}
                           />
                        ))}
@@ -358,6 +376,25 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   };
 
   const theme = getShowTheme(show?.title);
+  const scriptDriveFallback = (showAssets || []).find((a: any) => {
+    const link = String(a?.link || '').trim();
+    if (!/^https?:\/\//i.test(link)) return false;
+    const hay = `${a?.name || ''} ${a?.type || ''}`.toLowerCase();
+    return hay.includes('script') || hay.includes('libretto') || link.includes('drive.google.com');
+  })?.link || '';
+  const resolvedShowScript = await resolveScriptForProduction(show, null, scriptDriveFallback);
+  const hasScriptOrFallback = Boolean(
+    resolvedShowScript.script || resolvedShowScript.fallbackDriveUrl
+  );
+  const canViewScript = canAccessShowScript({
+    isAuthenticated: Boolean(session?.user),
+    globalRole: effectiveGlobalRole,
+    productionRole: effectiveProductionRole,
+    isCastForProduction: myAuditions.some(
+      (a: any) => Number(a._show?.id) === Number(show.id) && String(a.status || '').toLowerCase() === 'cast'
+    ),
+  });
+  const showSlug = buildShowSlug(show);
 
   return (
     <div className="min-h-screen bg-zinc-950 p-5 md:p-6 pb-20 overflow-y-auto custom-scrollbar space-y-5">
@@ -420,16 +457,53 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
             <h1 className="text-3xl md:text-5xl font-black uppercase italic tracking-tighter text-white mb-5 drop-shadow-2xl max-w-3xl leading-[0.95]">{show?.title}</h1>
             <div className="flex flex-col xl:flex-row xl:items-center gap-4 xl:gap-6">
                 
-                <div className="flex flex-wrap gap-2 shrink-0">
-                    <Link 
-                        href={`/production/${show.id}/cast`}
-                        className="group flex items-center gap-2 px-3.5 py-1.5 bg-black/30 rounded-full border border-white/10 backdrop-blur-xl shadow-lg hover:bg-black/50 hover:scale-105 transition-all cursor-pointer"
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div
+                        data-testid="show-hub-info-links"
+                        className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-black/30 rounded-full border border-white/10 backdrop-blur-xl shadow-lg"
                     >
-                        <Users size={15} className="text-zinc-400 group-hover:text-white transition-colors"/>
-                        <span className="text-xs font-black text-white group-hover:underline decoration-white/30 underline-offset-4">
-                            {displayCount} {displayLabel}
-                        </span>
-                    </Link>
+                        <Link 
+                            href={`/production/${show.id}/cast`}
+                            className="group inline-flex items-center gap-1.5 text-xs font-black text-white hover:text-blue-300 transition-colors"
+                        >
+                            <Users size={14} className="text-zinc-400 group-hover:text-white transition-colors"/>
+                            <span className="group-hover:underline decoration-white/30 underline-offset-4">
+                                {displayCount} {displayLabel}
+                            </span>
+                        </Link>
+                        <span className="text-white/25 text-xs select-none" aria-hidden="true">•</span>
+                        <Link
+                            href={`/production/${show.id}/team`}
+                            className="text-xs font-black text-zinc-200 hover:text-white hover:underline decoration-white/30 underline-offset-4 transition-colors"
+                        >
+                            Team
+                        </Link>
+                        {canViewScript && hasScriptOrFallback && (
+                            <>
+                                <span className="text-white/25 text-xs select-none" aria-hidden="true">•</span>
+                                <Link
+                                    href={`/shows/${showSlug}/script`}
+                                    data-testid="show-hub-script-link"
+                                    className="inline-flex items-center gap-1 text-xs font-black text-emerald-300 hover:text-emerald-200 hover:underline decoration-emerald-400/40 underline-offset-4 transition-colors"
+                                >
+                                    <BookOpen size={13} />
+                                    Script &amp; Songs
+                                </Link>
+                            </>
+                        )}
+                        {canViewScript && !hasScriptOrFallback && isStaff && (
+                            <>
+                                <span className="text-white/25 text-xs select-none" aria-hidden="true">•</span>
+                                <span
+                                    data-testid="show-hub-script-pending"
+                                    aria-disabled="true"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-bold text-zinc-500 cursor-not-allowed select-none"
+                                >
+                                    Script (Pending)
+                                </span>
+                            </>
+                        )}
+                    </div>
 
                     <Link 
                         href={isStaff ? `/box-office` : `/tickets?show=${show.id}`}
@@ -535,6 +609,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                   tenant={tenant}
                   userEmail={userEmail}
                   hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
+                  hasScript={scriptAvailableShowIds.has(Number(student._show.id))}
                   showPlot={resolveFamilyShowPlot(student)}
                 />
               ))}

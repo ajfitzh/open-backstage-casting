@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "1.0.0",
+  "productionId": "charlie-brown-christmas-2026",
+  "showTitle": "A Charlie Brown Christmas (Template)",
+  "licenseStatus": "licensed",
+  "fallbackDriveUrl": "",
+  "characters": [
+    { "id": "charlie-brown", "scriptName": "CHARLIE BROWN", "badgeColor": "#eab308" },
+    { "id": "linus", "scriptName": "LINUS", "badgeColor": "#3b82f6" },
+    { "id": "lucy", "scriptName": "LUCY", "badgeColor": "#ec4899" },
+    { "id": "snoopy", "scriptName": "SNOOPY", "badgeColor": "#94a3b8" },
+    { "id": "sally", "scriptName": "SALLY", "badgeColor": "#a855f7" },
+    { "id": "schroeder", "scriptName": "SCHROEDER", "badgeColor": "#f97316" },
+    { "id": "ensemble", "scriptName": "ENSEMBLE", "badgeColor": "#10b981" }
+  ],
+  "scenes": [
+    {
+      "id": "act1-sc1",
+      "act": 1,
+      "sceneNumber": 1,
+      "title": "The Frozen Pond — Opening",
+      "setting": "A snowy neighborhood pond; kids skating in circles.",
+      "castCharacterIds": ["charlie-brown", "linus", "snoopy", "ensemble"],
+      "elements": [
+        {
+          "id": "sc1-el001",
+          "type": "musical_cue",
+          "text": "MUSIC CUE #1: WINTER SKATING THEME (UP & UNDER)",
+          "pageNumber": 1,
+          "musicAttachment": {
+            "assetId": "christmas-time-sample",
+            "title": "Winter Skating Theme (Sample)",
+            "defaultBpm": 120,
+            "originalKey": "C Major",
+            "minTranspose": -6,
+            "maxTranspose": 6,
+            "parts": [
+              { "id": "P1", "label": "Melody", "midiChannel": 0 }
+            ]
+          }
+        },
+        {
+          "id": "sc1-el002",
+          "type": "stage_direction",
+          "text": "Lights up. ENSEMBLE skates across stage while CHARLIE BROWN and LINUS lean on a low brick wall.",
+          "pageNumber": 1
+        },
+        {
+          "id": "sc1-el003",
+          "type": "dialogue",
+          "characterIds": ["charlie-brown"],
+          "parenthetical": "sighing heavily",
+          "text": "[TEMPLATE] Everyone looks thrilled that December is here, Linus, and I just can't figure out why I still feel stuck in a slump.",
+          "pageNumber": 1
+        },
+        {
+          "id": "sc1-el004",
+          "type": "dialogue",
+          "characterIds": ["linus"],
+          "parenthetical": "adjusting his blanket",
+          "text": "[TEMPLATE] Maybe you're overthinking the whole season, Charlie Brown. Try focusing on the simple stuff first.",
+          "pageNumber": 1
+        },
+        {
+          "id": "sc1-el005",
+          "type": "stage_direction",
+          "text": "SNOOPY slides across the stage on his paws, grabs LINUS's blanket, and spins him around.",
+          "pageNumber": 1
+        }
+      ]
+    },
+    {
+      "id": "act1-sc2",
+      "act": 1,
+      "sceneNumber": 2,
+      "title": "The Advice Booth",
+      "setting": "Downstage right; LUCY sits behind a wooden booth with a 5-cent sign.",
+      "castCharacterIds": ["charlie-brown", "lucy", "sally"],
+      "elements": [
+        {
+          "id": "sc2-el001",
+          "type": "stage_direction",
+          "text": "CHARLIE BROWN drops a nickel into the tin can on LUCY's counter.",
+          "pageNumber": 2
+        },
+        {
+          "id": "sc2-el002",
+          "type": "dialogue",
+          "characterIds": ["lucy"],
+          "parenthetical": "clinking the coin",
+          "text": "[TEMPLATE] The doctor is officially in. Tell me what's bothering you and we'll fix it in sixty seconds flat.",
+          "pageNumber": 2
+        },
+        {
+          "id": "sc2-el003",
+          "type": "dialogue",
+          "characterIds": ["charlie-brown"],
+          "text": "[TEMPLATE] I feel like the holidays have turned into one giant shopping list and nobody remembers what we're celebrating.",
+          "pageNumber": 2
+        },
+        {
+          "id": "sc2-el004",
+          "type": "dialogue",
+          "characterIds": ["lucy"],
+          "parenthetical": "standing up decisively",
+          "text": "[TEMPLATE] You need a project! You're directing the neighborhood Christmas play—and I'm putting you in charge right now.",
+          "pageNumber": 2
+        },
+        {
+          "id": "sc2-el005",
+          "type": "dialogue",
+          "characterIds": ["sally"],
+          "parenthetical": "entering with a long scroll",
+          "text": "[TEMPLATE] Big brother, before you direct anything, can you help me write a very polite, very expensive letter to Santa?",
+          "pageNumber": 2
+        }
+      ]
+    },
+    {
+      "id": "act1-sc3",
+      "act": 1,
+      "sceneNumber": 3,
+      "title": "Auditorium Rehearsal & The Small Tree",
+      "setting": "Center stage; SCHROEDER plays a toy piano while the cast dances.",
+      "castCharacterIds": ["charlie-brown", "linus", "lucy", "schroeder", "ensemble"],
+      "elements": [
+        {
+          "id": "sc3-el001",
+          "type": "musical_cue",
+          "text": "MUSIC CUE #2: JAZZ PIANO REHEARSAL GROOVE",
+          "pageNumber": 3
+        },
+        {
+          "id": "sc3-el002",
+          "type": "dialogue",
+          "characterIds": ["schroeder"],
+          "parenthetical": "playing energetically",
+          "text": "[TEMPLATE] Give me four bars of intro and let's take it from the top of the pageant!",
+          "pageNumber": 3
+        },
+        {
+          "id": "sc3-el003",
+          "type": "stage_direction",
+          "text": "CHARLIE BROWN enters carrying a tiny, drooping pine tree. The music screeches to a halt.",
+          "pageNumber": 3
+        },
+        {
+          "id": "sc3-el004",
+          "type": "dialogue",
+          "characterIds": ["lucy", "ensemble"],
+          "parenthetical": "in unison, laughing",
+          "text": "[TEMPLATE] That's the tree you picked out for the big finale?!",
+          "pageNumber": 3
+        },
+        {
+          "id": "sc3-el005",
+          "type": "dialogue",
+          "characterIds": ["charlie-brown"],
+          "parenthetical": "stepping forward",
+          "text": "[TEMPLATE] Doesn't anyone know what Christmas is actually all about?",
+          "pageNumber": 3
+        }
+      ]
+    },
+    {
+      "id": "act1-sc4",
+      "act": 1,
+      "sceneNumber": 4,
+      "title": "Spotlight & Finale",
+      "setting": "Center stage spotlight, transitioning into a warm starry-night wash.",
+      "castCharacterIds": ["linus", "charlie-brown", "lucy", "snoopy", "sally", "schroeder", "ensemble"],
+      "elements": [
+        {
+          "id": "sc4-el001",
+          "type": "dialogue",
+          "characterIds": ["linus"],
+          "parenthetical": "stepping into the center spotlight",
+          "text": "[TEMPLATE] Sure, Charlie Brown—I can tell you. Lights, please.",
+          "pageNumber": 4
+        },
+        {
+          "id": "sc4-el002",
+          "type": "stage_direction",
+          "text": "LINUS delivers the center-stage monologue, then drops his blanket at the base of the small tree. The ENSEMBLE gathers quietly to decorate it.",
+          "pageNumber": 4
+        },
+        {
+          "id": "sc4-el003",
+          "type": "musical_cue",
+          "text": "MUSIC CUE #3: FINALE CAROL (FULL CAST)",
+          "pageNumber": 4
+        },
+        {
+          "id": "sc4-el004",
+          "type": "lyric",
+          "characterIds": ["charlie-brown", "linus", "lucy", "sally", "schroeder", "ensemble"],
+          "text": "[TEMPLATE] Merry Christmas, Charlie Brown! (Full cast joins in the closing carol as lights fade to black.)",
+          "pageNumber": 4
+        }
+      ]
+    }
+  ]
+}

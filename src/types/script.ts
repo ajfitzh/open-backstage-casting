@@ -1,0 +1,77 @@
+export type ScriptLicenseStatus = "pending" | "licensed" | "public_domain";
+
+export type ScriptElementType =
+  | "dialogue"
+  | "lyric"
+  | "stage_direction"
+  | "musical_cue"
+  | "transition";
+
+export interface ScriptCharacter {
+  id: string;
+  scriptName: string;
+  badgeColor: string;
+  blueprintRoleId?: number | string;
+}
+
+export interface ScriptMusicPart {
+  id: string;
+  label: string;
+  midiChannel?: number;
+}
+
+export interface ScriptMusicAttachment {
+  assetId: string;
+  title: string;
+  defaultBpm: number;
+  originalKey?: string;
+  minTranspose?: number;
+  maxTranspose?: number;
+  parts?: ScriptMusicPart[];
+}
+
+export interface ScriptElement {
+  id: string;
+  type: ScriptElementType;
+  text: string;
+  characterIds?: string[];
+  parenthetical?: string;
+  pageNumber?: number;
+  musicAttachment?: ScriptMusicAttachment;
+}
+
+export interface ScriptScene {
+  id: string;
+  act: number;
+  sceneNumber: number;
+  title: string;
+  setting?: string;
+  castCharacterIds?: string[];
+  elements: ScriptElement[];
+}
+
+export interface ShowScriptDocument {
+  schemaVersion: string;
+  productionId: string;
+  showTitle: string;
+  licenseStatus: ScriptLicenseStatus;
+  fallbackDriveUrl?: string;
+  characters: ScriptCharacter[];
+  scenes: ScriptScene[];
+}
+
+export interface CastAttributionActor {
+  personId?: number | string | null;
+  actorName: string;
+  avatar?: string | null;
+  roleName: string;
+}
+
+export interface CharacterCastAttribution {
+  characterId: string;
+  scriptName: string;
+  badgeColor: string;
+  actors: CastAttributionActor[];
+}
+
+export type CharacterCastAttributionMap = Record<string, CharacterCastAttribution>;

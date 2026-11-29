@@ -1,9 +1,12 @@
+import Link from 'next/link';
+import { BookOpen } from 'lucide-react';
 import { auth } from '@/auth';
 import { getScenes, getCastDemographics, getAuditionees, getAssignments, getProductionEvents, getUserProfile, getUserProductionRole } from '@/app/lib/baserow';
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getSelectedProduction } from '@/app/lib/production-context';
 import { getShowCallerBootstrapPg, getStudentShowPlotsPg } from '@/app/lib/db/show-week-repo';
-import { canControlShowWeek, isAdminRole } from '@/app/lib/permissions';
+import { canAccessShowScript, canControlShowWeek, isAdminRole, isStaffRole } from '@/app/lib/permissions';
+import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
 import DashboardClient, { type ShowHubCastMember } from '@/app/components/dashboard/DashboardClient';
 import WorkflowProgress from '@/app/components/dashboard/WorkflowProgress';
 import ShowCallerDrawer from '@/app/components/show-week/ShowCallerDrawer';
@@ -120,12 +123,52 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
       hasSchedule: events.length > 0 || hasOverride('Scheduling')
   };
 
+  const isStaff = isStaffRole(effectiveGlobalRole, prodRole);
+  const resolvedScript = await resolveScriptForProduction(production);
+  const hasScriptOrFallback = Boolean(resolvedScript.script || resolvedScript.fallbackDriveUrl);
+  const canViewScript = canAccessShowScript({
+    isAuthenticated: Boolean(session?.user),
+    globalRole: effectiveGlobalRole,
+    productionRole: prodRole,
+  });
+  const showSlug = buildShowSlug(production);
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 bg-zinc-950 min-h-full text-white pb-24">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-6 sm:mb-8">
-         <div>
+         <div className="space-y-2">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{production.title} Production Hub</h1>
-            <p className="text-zinc-400 text-sm mt-1">Real-time status tracking and analytics</p>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-zinc-400">
+              <Link href={`/production/${production.id}/cast`} className="hover:text-white transition-colors">
+                Cast
+              </Link>
+              <span className="text-zinc-700" aria-hidden="true">•</span>
+              <Link href={`/production/${production.id}/team`} className="hover:text-white transition-colors">
+                Team
+              </Link>
+              {canViewScript && hasScriptOrFallback && (
+                <>
+                  <span className="text-zinc-700" aria-hidden="true">•</span>
+                  <Link
+                    href={`/shows/${showSlug}/script`}
+                    className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 transition-colors"
+                  >
+                    <BookOpen size={12} /> Script
+                  </Link>
+                </>
+              )}
+              {canViewScript && !hasScriptOrFallback && isStaff && (
+                <>
+                  <span className="text-zinc-700" aria-hidden="true">•</span>
+                  <span
+                    aria-disabled="true"
+                    className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-900 border border-white/10 text-[10px] font-bold text-zinc-500 cursor-not-allowed select-none"
+                  >
+                    Script (Pending)
+                  </span>
+                </>
+              )}
+            </div>
          </div>
          {showCallerData && (
            <ShowCallerDrawer

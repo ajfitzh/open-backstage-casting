@@ -52,3 +52,15 @@ node_modules/
 # Repomix exports
 repomix-output*.xml
 scripts/.cytfred-*
+
+# Licensed scripts (local only)
+cbscript*.pdf
+src/data/scripts/*.json
+!src/data/scripts/*.template.json
+scripts/*-review.txt
+
+# Licensed rehearsal scores (local only)
+src/data/scripts/music/*.musicxml
+src/data/scripts/music/*.mxl
+!src/data/scripts/music/*.template.musicxml
+omr-test/

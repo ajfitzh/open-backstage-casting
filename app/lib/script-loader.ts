@@ -1,0 +1,220 @@
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import type { ShowScriptDocument } from "../../src/types/script.ts";
+import { readPrivateSpacesText } from "./spaces-private.ts";
+import {
+  sanitizeMusicAssetId,
+  slugifyShowTitle,
+} from "./script-helpers.ts";
+
+export {
+  buildCastAttributionMap,
+  buildShowSlug,
+  extractProductionIdFromSlug,
+  findAssignedCharacterIdsForUser,
+  formatTransposeSemitones,
+  getBpmRange,
+  getMyLinesEntries,
+  sanitizeMusicAssetId,
+  slugifyShowTitle,
+  type MyLineEntry,
+  type RawCastAssignment,
+  type RawRosterEntry,
+} from "./script-helpers.ts";
+
+export type ScriptAssetSource = "local" | "spaces" | "template" | "none";
+
+export interface ResolvedShowScript {
+  script: ShowScriptDocument | null;
+  fallbackDriveUrl: string;
+  isTemplate: boolean;
+  source: ScriptAssetSource;
+}
+
+export interface StorageLoaderDeps {
+  readLocalFile?: (filePath: string) => Promise<string | null>;
+  readSpacesFile?: (objectKey: string) => Promise<string | null>;
+  cwd?: string;
+}
+
+async function defaultReadLocalFile(filePath: string): Promise<string | null> {
+  try {
+    return await fs.readFile(filePath, "utf-8");
+  } catch {
+    return null;
+  }
+}
+
+function isCharlieBrownMatch(value: string | null | undefined): boolean {
+  const normalized = (value || "").toLowerCase();
+  return (
+    normalized.includes("charlie brown") ||
+    normalized.includes("charlie-brown") ||
+    normalized.includes("peanuts")
+  );
+}
+
+/**
+ * Resolves the canonical script file slug (e.g. `charlie-brown-christmas`) from a production
+ * record or route slug hint, strictly sanitized for filesystem & Spaces keys.
+ */
+export function resolveScriptSlugForProduction(
+  production: { id?: number | string | null; title?: string | null } | null,
+  slugHint?: string | null
+): string | null {
+  if (isCharlieBrownMatch(production?.title) || isCharlieBrownMatch(slugHint)) {
+    return "charlie-brown-christmas";
+  }
+
+  const fromTitle = production?.title ? slugifyShowTitle(production.title) : "";
+  if (fromTitle && sanitizeMusicAssetId(fromTitle)) {
+    return fromTitle;
+  }
+
+  const cleanHint = (slugHint || "")
+    .trim()
+    .replace(/-\d+$/, "");
+  const fromHint = slugifyShowTitle(cleanHint);
+  if (fromHint && sanitizeMusicAssetId(fromHint)) {
+    return fromHint;
+  }
+
+  return null;
+}
+
+function parseScriptJson(raw: string | null): ShowScriptDocument | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as ShowScriptDocument;
+    if (!parsed || !Array.isArray(parsed.scenes) || !Array.isArray(parsed.characters)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the structured script JSON for a production in strict priority order:
+ *  1. Local disk (dev): `src/data/scripts/${slug}.json`
+ *  2. Private DigitalOcean Spaces (Vercel/prod): `scripts/${slug}.json`
+ *  3. Template fallback: `src/data/scripts/${slug}.template.json`
+ */
+export async function resolveScriptForProduction(
+  production: { id?: number | string | null; title?: string | null } | null,
+  slugHint?: string | null,
+  fallbackDriveUrl?: string | null,
+  deps?: StorageLoaderDeps
+): Promise<ResolvedShowScript> {
+  const cleanFallback = (fallbackDriveUrl || "").trim();
+  const scriptSlug = resolveScriptSlugForProduction(production, slugHint);
+
+  if (!scriptSlug) {
+    return {
+      script: null,
+      fallbackDriveUrl: cleanFallback,
+      isTemplate: false,
+      source: "none",
+    };
+  }
+
+  const readLocal = deps?.readLocalFile ?? defaultReadLocalFile;
+  const readSpaces = deps?.readSpacesFile ?? readPrivateSpacesText;
+  const baseDir = path.join(deps?.cwd ?? process.cwd(), "src", "data", "scripts");
+
+  // 1. Local disk (dev)
+  const localRaw = await readLocal(path.join(baseDir, `${scriptSlug}.json`));
+  const localDoc = parseScriptJson(localRaw);
+  if (localDoc) {
+    return {
+      script: {
+        ...localDoc,
+        fallbackDriveUrl: localDoc.fallbackDriveUrl || cleanFallback,
+      },
+      fallbackDriveUrl: localDoc.fallbackDriveUrl || cleanFallback,
+      isTemplate: false,
+      source: "local",
+    };
+  }
+
+  // 2. Private DigitalOcean Spaces (Vercel/prod)
+  const spacesRaw = await readSpaces(`scripts/${scriptSlug}.json`);
+  const spacesDoc = parseScriptJson(spacesRaw);
+  if (spacesDoc) {
+    return {
+      script: {
+        ...spacesDoc,
+        fallbackDriveUrl: spacesDoc.fallbackDriveUrl || cleanFallback,
+      },
+      fallbackDriveUrl: spacesDoc.fallbackDriveUrl || cleanFallback,
+      isTemplate: false,
+      source: "spaces",
+    };
+  }
+
+  // 3. Template fallback
+  const templateRaw = await readLocal(path.join(baseDir, `${scriptSlug}.template.json`));
+  const templateDoc = parseScriptJson(templateRaw);
+  if (templateDoc) {
+    return {
+      script: {
+        ...templateDoc,
+        fallbackDriveUrl: templateDoc.fallbackDriveUrl || cleanFallback,
+      },
+      fallbackDriveUrl: templateDoc.fallbackDriveUrl || cleanFallback,
+      isTemplate: true,
+      source: "template",
+    };
+  }
+
+  return {
+    script: null,
+    fallbackDriveUrl: cleanFallback,
+    isTemplate: false,
+    source: "none",
+  };
+}
+
+export interface ResolvedMusicXml {
+  xml: string;
+  source: Exclude<ScriptAssetSource, "none">;
+}
+
+/**
+ * Resolves a MusicXML score by sanitized `assetId` in strict priority order:
+ *  1. Local disk (dev): `src/data/scripts/music/${assetId}.musicxml`
+ *  2. Private DigitalOcean Spaces (Vercel/prod): `scripts/music/${assetId}.musicxml`
+ *  3. Template fallback: `src/data/scripts/music/${assetId}.template.musicxml`
+ */
+export async function resolveMusicXmlAsset(
+  assetId: string,
+  deps?: StorageLoaderDeps
+): Promise<ResolvedMusicXml | null> {
+  const cleanAssetId = sanitizeMusicAssetId(assetId);
+  if (!cleanAssetId) return null;
+
+  const readLocal = deps?.readLocalFile ?? defaultReadLocalFile;
+  const readSpaces = deps?.readSpacesFile ?? readPrivateSpacesText;
+  const musicDir = path.join(deps?.cwd ?? process.cwd(), "src", "data", "scripts", "music");
+
+  // 1. Local disk (dev)
+  const localXml = await readLocal(path.join(musicDir, `${cleanAssetId}.musicxml`));
+  if (localXml !== null) {
+    return { xml: localXml, source: "local" };
+  }
+
+  // 2. Private DigitalOcean Spaces (Vercel/prod)
+  const spacesXml = await readSpaces(`scripts/music/${cleanAssetId}.musicxml`);
+  if (spacesXml !== null) {
+    return { xml: spacesXml, source: "spaces" };
+  }
+
+  // 3. Template fallback
+  const templateXml = await readLocal(path.join(musicDir, `${cleanAssetId}.template.musicxml`));
+  if (templateXml !== null) {
+    return { xml: templateXml, source: "template" };
+  }
+
+  return null;
+}

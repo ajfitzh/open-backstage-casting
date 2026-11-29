@@ -60,7 +60,8 @@
     "recharts": "^3.6.0",
     "resend": "^6.12.2",
     "stripe": "^22.1.1",
-    "tailwind-merge": "^2.2.1"
+    "tailwind-merge": "^2.2.1",
+    "verovio": "^6.4.1"
   },
   "devDependencies": {
     "@babel/plugin-transform-private-methods": "^7.28.6",
@@ -74,6 +75,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
+    "pdfjs-dist": "^6.5.438",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

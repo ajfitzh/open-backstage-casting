@@ -25,7 +25,8 @@ export const NAV_CONFIG = [
       // 🟢 Production-aware routing
       { label: "Scheduler", href: "/production/active/schedule", icon: Calendar },
       { label: "Blocking Board", href: "/production/active/blocking", icon: MapPin, permission: "view_cast_list" },
-      { label: "Nightly Report", href: "/production/active/report", icon: BookOpen, permission: "manage_casting" },
+      { label: "Script & Songs", href: "/production/active/script", icon: BookOpen, permission: "view_cast_list" },
+      { label: "Nightly Report", href: "/production/active/report", icon: ClipboardList, permission: "manage_casting" },
       { label: "Show Calibration", href: "/production/active/analysis", icon: SlidersHorizontal, permission: "manage_casting" },
       { 
         label: "Casting Suite", 

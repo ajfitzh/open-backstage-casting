@@ -3,14 +3,15 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, CalendarPlus, MapPin, Mic, Package, Shirt, Sparkles } from "lucide-react";
+import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, CalendarPlus, MapPin, Mic, Package, Shirt, Sparkles, BookOpen } from "lucide-react";
 import AcceptRoleModal from "./AcceptRoleModal";
 import EditAuditionForm from "./EditAuditionForm"; // 🟢 NEW IMPORT
 import StudentQrPassModal from "./StudentQrPassModal";
 import { saveStudentBio, saveCongratsAd, saveTicketsSold } from "@/app/actions/auditions";
 import { hasPopulatedShowPlot } from "@/app/lib/show-week-types";
+import { buildShowSlug } from "@/app/lib/script-helpers";
 
-export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, showPlot = null }: any) {
+export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, hasScript = false, showPlot = null }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditingAudition, setIsEditingAudition] = useState(false); // 🟢 NEW STATE
   const [isQrPassOpen, setIsQrPassOpen] = useState(false);
@@ -107,6 +108,15 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isCast && hasScript && (
+            <Link
+              href={`/shows/${buildShowSlug(show)}/script`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase tracking-widest transition-colors"
+              title="Open Rehearsal Script & My Lines"
+            >
+              <BookOpen size={13} /> Script
+            </Link>
+          )}
           {hasSharedBlocking && (
             <Link
               href={`/production/${show.id}/blocking`}

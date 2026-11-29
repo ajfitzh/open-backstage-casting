@@ -249,6 +249,28 @@ export function canWatchLiveFeed(
   ).includes(feedKey);
 }
 
+export interface ShowScriptAccessOptions {
+  isAuthenticated: boolean;
+  globalRole?: string | string[] | null;
+  productionRole?: string | string[] | null;
+  isOnShowTeam?: boolean;
+  isCastForProduction?: boolean;
+}
+
+/**
+ * RBAC gate for Show Hub Script link & /shows/[slug]/script route.
+ * Hidden from unauthenticated visitors; accessible only to authenticated
+ * Cast (for that production), Staff, Show Team, and Admin users.
+ */
+export function canAccessShowScript(opts: ShowScriptAccessOptions): boolean {
+  if (!opts.isAuthenticated) return false;
+  if (opts.isOnShowTeam) return true;
+  if (isAdminRole(opts.globalRole)) return true;
+  if (isStaffRole(opts.globalRole, opts.productionRole ?? null)) return true;
+  if (opts.isCastForProduction) return true;
+  return false;
+}
+
 export function hasPermission(
   globalRole: string | string[], 
   productionRole: string | string[] | null, 
