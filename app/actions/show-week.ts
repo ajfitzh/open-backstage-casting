@@ -1,0 +1,251 @@
+"use server";
+
+import { randomUUID } from "crypto";
+import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
+import { getDb, schema } from "@/db";
+import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
+import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import {
+  getProductionLiveStatePg,
+  upsertProductionLiveStatePg,
+  upsertStudentShowPlotPg,
+} from "@/app/lib/db/show-week-repo";
+import {
+  canControlShowWeek,
+  canViewRunnerAlerts,
+  isAdminRole,
+} from "@/app/lib/permissions";
+import type {
+  ProductionLiveStateDto,
+  RunnerAlert,
+  StudentShowPlotDto,
+} from "@/app/lib/show-week-types";
+
+interface ResolvedShowWeekActor {
+  displayName: string;
+  email: string;
+  canControl: boolean;
+  canViewAlerts: boolean;
+}
+
+async function resolveShowWeekActor(
+  tenant: string,
+  productionId: number
+): Promise<{ ok: true; actor: ResolvedShowWeekActor } | { ok: false; error: string }> {
+  const session = await auth();
+  const sessionUser = session?.user as
+    | { id?: string | number; email?: string | null; name?: string | null; role?: string }
+    | undefined;
+  const email = sessionUser?.email?.trim() || "";
+  if (!email) {
+    return { ok: false, error: "Unauthorized: please sign in." };
+  }
+
+  const sessionRole = sessionUser?.role || "";
+  const profile = await getUserProfile(tenant, email).catch(() => null);
+  const globalRole = profile?.role || (isAdminRole(sessionRole) ? sessionRole : "");
+  const numericId = Number(profile?.id ?? sessionUser?.id);
+
+  let productionRole: string | null = null;
+  if (Number.isFinite(numericId) && numericId > 0 && Number.isFinite(productionId) && productionId > 0) {
+    productionRole = await getUserProductionRole(tenant, numericId, productionId).catch(() => null);
+  }
+
+  let isOnShowTeam = false;
+  if (
+    !canControlShowWeek(globalRole, productionRole) &&
+    Number.isFinite(numericId) &&
+    numericId > 0
+  ) {
+    const org = await getOrganizationBySlugPg(tenant).catch(() => null);
+    if (org) {
+      const db = getDb();
+      const rows = await db
+        .select({ id: schema.showTeam.id })
+        .from(schema.showTeam)
+        .where(
+          and(
+            eq(schema.showTeam.organizationId, org.id),
+            eq(schema.showTeam.personId, numericId)
+          )
+        )
+        .limit(1)
+        .catch(() => []);
+      isOnShowTeam = rows.length > 0;
+    }
+  }
+
+  const displayName =
+    profile?.name?.trim() || sessionUser?.name?.trim() || email.split("@")[0] || "Staff";
+
+  return {
+    ok: true,
+    actor: {
+      displayName,
+      email,
+      canControl: canControlShowWeek(globalRole, productionRole, isOnShowTeam),
+      canViewAlerts: canViewRunnerAlerts(globalRole, productionRole, isOnShowTeam),
+    },
+  };
+}
+
+export async function updateLiveShowCuesAction(
+  tenant: string,
+  productionId: number,
+  payload: {
+    currentSceneId: number | null;
+    currentSceneLabel: string | null;
+    onDeckSceneId: number | null;
+    onDeckSceneLabel: string | null;
+    onDeckCastNames: string[];
+  }
+): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const resolved = await resolveShowWeekActor(tenant, productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return { success: false, error: "Forbidden: Show Caller controls require Staff, Director, or Admin access." };
+  }
+
+  try {
+    const cleanNames = Array.from(
+      new Set(
+        (payload.onDeckCastNames || [])
+          .map((n) => (typeof n === "string" ? n.trim() : ""))
+          .filter(Boolean)
+      )
+    ).slice(0, 60);
+
+    const state = await upsertProductionLiveStatePg(tenant, productionId, {
+      currentSceneId: payload.currentSceneId ?? null,
+      currentSceneLabel: payload.currentSceneLabel?.trim() || null,
+      onDeckSceneId: payload.onDeckSceneId ?? null,
+      onDeckSceneLabel: payload.onDeckSceneLabel?.trim() || null,
+      onDeckCastNames: cleanNames,
+    });
+    return { success: true, state };
+  } catch (err) {
+    console.error("updateLiveShowCuesAction error:", err);
+    return { success: false, error: "Failed to update live cues." };
+  }
+}
+
+export async function toggleRehearsalDismissedAction(
+  tenant: string,
+  productionId: number,
+  dismissed: boolean
+): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const resolved = await resolveShowWeekActor(tenant, productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return { success: false, error: "Forbidden: Dismissal status requires Staff, Director, or Admin access." };
+  }
+
+  try {
+    const state = await upsertProductionLiveStatePg(tenant, productionId, {
+      rehearsalDismissed: Boolean(dismissed),
+    });
+    revalidatePath(`/${tenant}`);
+    return { success: true, state };
+  } catch (err) {
+    console.error("toggleRehearsalDismissedAction error:", err);
+    return { success: false, error: "Failed to update dismissal status." };
+  }
+}
+
+export async function triggerRunnerAlertAction(
+  tenant: string,
+  productionId: number,
+  actorName: string,
+  location: string
+): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const resolved = await resolveShowWeekActor(tenant, productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return { success: false, error: "Forbidden: Paging a runner requires Staff, Director, or Admin access." };
+  }
+
+  const cleanActor = actorName.trim().slice(0, 80);
+  const cleanLocation = location.trim().slice(0, 60);
+  if (!cleanActor || !cleanLocation) {
+    return { success: false, error: "Actor name and location are required." };
+  }
+
+  try {
+    const existing = await getProductionLiveStatePg(tenant, productionId);
+    const newAlert: RunnerAlert = {
+      id: randomUUID().slice(0, 12),
+      actorName: cleanActor,
+      location: cleanLocation,
+      createdAt: new Date().toISOString(),
+      createdBy: resolved.actor.displayName,
+    };
+
+    // Keep most recent 15 active alerts
+    const nextAlerts = [newAlert, ...existing.activeRunnerAlerts].slice(0, 15);
+    const state = await upsertProductionLiveStatePg(tenant, productionId, {
+      activeRunnerAlerts: nextAlerts,
+    });
+    return { success: true, state };
+  } catch (err) {
+    console.error("triggerRunnerAlertAction error:", err);
+    return { success: false, error: "Failed to trigger runner alert." };
+  }
+}
+
+export async function clearRunnerAlertAction(
+  tenant: string,
+  productionId: number,
+  alertId: string
+): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const resolved = await resolveShowWeekActor(tenant, productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canViewAlerts) {
+    return { success: false, error: "Forbidden: only backstage staff and check-in team can clear runner alerts." };
+  }
+
+  try {
+    const existing = await getProductionLiveStatePg(tenant, productionId);
+    const nextAlerts = existing.activeRunnerAlerts.filter((a) => a.id !== alertId);
+    const state = await upsertProductionLiveStatePg(tenant, productionId, {
+      activeRunnerAlerts: nextAlerts,
+    });
+    return { success: true, state };
+  } catch (err) {
+    console.error("clearRunnerAlertAction error:", err);
+    return { success: false, error: "Failed to clear runner alert." };
+  }
+}
+
+export async function saveStudentShowPlotAction(
+  tenant: string,
+  productionId: number,
+  personId: number,
+  data: {
+    micNumber?: string | null;
+    personalProps?: string | null;
+    quickChanges?: string | null;
+  }
+): Promise<{ success: boolean; plot?: StudentShowPlotDto; error?: string }> {
+  const resolved = await resolveShowWeekActor(tenant, productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return { success: false, error: "Forbidden: Tech Plot editing requires Staff, Director, or Admin access." };
+  }
+
+  if (!Number.isFinite(personId) || personId <= 0) {
+    return { success: false, error: "Invalid student ID." };
+  }
+
+  try {
+    const plot = await upsertStudentShowPlotPg(tenant, productionId, personId, data);
+    revalidatePath(`/${tenant}`);
+    revalidatePath(`/${tenant}/production`);
+    revalidatePath(`/${tenant}/production/${productionId}/roster`);
+    return { success: true, plot };
+  } catch (err) {
+    console.error("saveStudentShowPlotAction error:", err);
+    return { success: false, error: "Failed to save Tech Plot." };
+  }
+}

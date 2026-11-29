@@ -1,20 +1,190 @@
 // app/components/production/CheckInKioskClient.tsx
 "use client";
 
-import React, { useMemo, useState } from 'react';
-import { Search, UserCheck, UserMinus, LogOut, Clock, CheckCircle2, Camera } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    Search,
+    UserCheck,
+    UserMinus,
+    LogOut,
+    Clock,
+    CheckCircle2,
+    Camera,
+    WifiOff,
+    RefreshCw,
+} from 'lucide-react';
 import { toggleAttendance } from '@/app/actions/attendance';
 import { toast } from '@/app/components/ToastProvider';
 import CameraQrScanner from './CameraQrScanner';
 import { parseStudentQrPayload } from '@/app/lib/features-helpers';
 import { triggerHaptic } from '@/app/lib/capacitor-native';
+import {
+    applyOptimisticAttendanceMutation,
+    mergeOfflineAttendanceQueue,
+    type OfflineCheckInMutation,
+} from '@/app/lib/show-week-types';
+
+interface CachedKioskSnapshot {
+    castList: any[];
+    attendance: any[];
+    updatedAt: string;
+}
 
 export default function CheckInKioskClient({ tenant, productionId, event, castList, initialAttendance }: any) {
+    const cacheKey = `ob:checkin:v1:${tenant}:${event.id}`;
+    const queueKey = `ob:checkin:queue:v1:${tenant}:${event.id}`;
+
     const [search, setSearch] = useState("");
+    const [effectiveCastList, setEffectiveCastList] = useState<any[]>(castList || []);
     const [localAttendance, setLocalAttendance] = useState<any[]>(initialAttendance || []);
+    const [pendingQueue, setPendingQueue] = useState<OfflineCheckInMutation[]>([]);
+    const [isOnline, setIsOnline] = useState<boolean>(true);
+    const [isFlushing, setIsFlushing] = useState<boolean>(false);
     const [processingId, setProcessingId] = useState<number | null>(null);
     const [scannerOpen, setScannerOpen] = useState(false);
     const [lastScanBanner, setLastScanBanner] = useState<string | null>(null);
+
+    const queueRef = useRef<OfflineCheckInMutation[]>([]);
+    const flushingRef = useRef<boolean>(false);
+
+    const persistSnapshot = useCallback(
+        (roster: any[], attendance: any[]) => {
+            try {
+                const payload: CachedKioskSnapshot = {
+                    castList: roster,
+                    attendance,
+                    updatedAt: new Date().toISOString(),
+                };
+                window.localStorage.setItem(cacheKey, JSON.stringify(payload));
+            } catch {
+                // Ignore quota / storage errors
+            }
+        },
+        [cacheKey]
+    );
+
+    const persistQueue = useCallback(
+        (nextQueue: OfflineCheckInMutation[]) => {
+            queueRef.current = nextQueue;
+            setPendingQueue(nextQueue);
+            try {
+                window.localStorage.setItem(queueKey, JSON.stringify(nextQueue));
+            } catch {
+                // Ignore storage errors
+            }
+        },
+        [queueKey]
+    );
+
+    const flushOfflineQueue = useCallback(async () => {
+        if (flushingRef.current) return;
+        if (typeof navigator !== "undefined" && !navigator.onLine) return;
+        const currentQueue = queueRef.current;
+        if (currentQueue.length === 0) return;
+
+        flushingRef.current = true;
+        setIsFlushing(true);
+
+        const remaining: OfflineCheckInMutation[] = [];
+        let flushedCount = 0;
+
+        for (let i = 0; i < currentQueue.length; i++) {
+            const item = currentQueue[i];
+            try {
+                const res = await toggleAttendance(
+                    tenant,
+                    productionId,
+                    item.personId,
+                    event.id,
+                    item.action
+                );
+                if (res.success) {
+                    flushedCount += 1;
+                } else {
+                    // Stop and keep this + subsequent mutations in order for next retry
+                    remaining.push(...currentQueue.slice(i));
+                    break;
+                }
+            } catch {
+                remaining.push(...currentQueue.slice(i));
+                break;
+            }
+        }
+
+        persistQueue(remaining);
+        flushingRef.current = false;
+        setIsFlushing(false);
+
+        if (flushedCount > 0 && remaining.length === 0) {
+            toast.success(
+                `Synced ${flushedCount} queued check-in${flushedCount === 1 ? "" : "s"}!`
+            );
+        }
+    }, [event.id, persistQueue, productionId, tenant]);
+
+    // Hydrate cache + queued mutations on mount and wire online/offline listeners
+    useEffect(() => {
+        const initTimer = window.setTimeout(() => {
+            setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+
+            let hydratedRoster = castList || [];
+            let hydratedAttendance = initialAttendance || [];
+            let savedQueue: OfflineCheckInMutation[] = [];
+
+            try {
+                const rawQueue = window.localStorage.getItem(queueKey);
+                if (rawQueue) {
+                    const parsedQueue = JSON.parse(rawQueue);
+                    if (Array.isArray(parsedQueue)) {
+                        savedQueue = parsedQueue.filter(
+                            (q): q is OfflineCheckInMutation =>
+                                Boolean(q && typeof q.id === "string" && typeof q.personId === "number")
+                        );
+                    }
+                }
+
+                const rawCache = window.localStorage.getItem(cacheKey);
+                if (rawCache) {
+                    const parsedCache = JSON.parse(rawCache) as Partial<CachedKioskSnapshot>;
+                    if (hydratedRoster.length === 0 && Array.isArray(parsedCache.castList)) {
+                        hydratedRoster = parsedCache.castList;
+                    }
+                    if (hydratedAttendance.length === 0 && Array.isArray(parsedCache.attendance)) {
+                        hydratedAttendance = parsedCache.attendance;
+                    }
+                }
+            } catch {
+                // Ignore malformed cache
+            }
+
+            const mergedAttendance = mergeOfflineAttendanceQueue(hydratedAttendance, savedQueue);
+            setEffectiveCastList(hydratedRoster);
+            setLocalAttendance(mergedAttendance);
+            queueRef.current = savedQueue;
+            setPendingQueue(savedQueue);
+            persistSnapshot(hydratedRoster, mergedAttendance);
+
+            if (savedQueue.length > 0 && (typeof navigator === "undefined" || navigator.onLine)) {
+                void flushOfflineQueue();
+            }
+        }, 0);
+
+        const handleOnline = () => {
+            setIsOnline(true);
+            void flushOfflineQueue();
+        };
+        const handleOffline = () => {
+            setIsOnline(false);
+        };
+
+        window.addEventListener("online", handleOnline);
+        window.addEventListener("offline", handleOffline);
+        return () => {
+            window.clearTimeout(initTimer);
+            window.removeEventListener("online", handleOnline);
+            window.removeEventListener("offline", handleOffline);
+        };
+    }, [cacheKey, castList, flushOfflineQueue, initialAttendance, persistSnapshot, queueKey]);
 
     const presentCount = useMemo(
         () => localAttendance.filter((a) => Boolean(a.checkIn) && !a.checkOut && a.status !== "Unexcused Absence").length,
@@ -22,7 +192,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     );
 
     // Filter cast list based on search (to quickly find kids in a 100-person cast)
-    const filteredCast = castList.filter((c: any) => 
+    const filteredCast = effectiveCastList.filter((c: any) =>
         c.name.toLowerCase().includes(search.toLowerCase())
     );
 
@@ -31,38 +201,54 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
         return localAttendance.find(a => a.personId === personId);
     };
 
+    const enqueueOfflineMutation = useCallback(
+        (personId: number, action: "IN" | "OUT" | "ABSENT", timestamp: string) => {
+            const mutation: OfflineCheckInMutation = {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                personId,
+                action,
+                timestamp,
+            };
+            const nextQueue = [...queueRef.current, mutation];
+            persistQueue(nextQueue);
+        },
+        [persistQueue]
+    );
+
     const handleAction = async (personId: number, action: "IN" | "OUT" | "ABSENT") => {
+        const now = new Date().toISOString();
         setProcessingId(personId);
-        
-        const res = await toggleAttendance(tenant, productionId, personId, event.id, action);
-        
-        if (res.success) {
-            void triggerHaptic("success");
-            // Optimistically update the UI so the Parent Monitor doesn't have to wait for a refresh
-            const now = new Date().toISOString();
-            setLocalAttendance(prev => {
-                const existing = prev.find(p => p.personId === personId);
-                if (existing) {
-                    return prev.map(p => p.personId === personId ? {
-                        ...p,
-                        checkIn: action === "IN" ? now : p.checkIn,
-                        checkOut: action === "OUT" ? now : p.checkOut,
-                        status: action === "ABSENT" ? "Unexcused Absence" : "Present"
-                    } : p);
-                } else {
-                    return [...prev, {
-                        personId,
-                        checkIn: action === "IN" ? now : null,
-                        checkOut: action === "OUT" ? now : null,
-                        status: action === "ABSENT" ? "Unexcused Absence" : "Present"
-                    }];
-                }
-            });
-        } else {
-            void triggerHaptic("error");
-            toast.error("Failed to record attendance. Please try again.");
+
+        // Apply instantaneous optimistic update and persist to localStorage immediately
+        setLocalAttendance((prev) => {
+            const next = applyOptimisticAttendanceMutation(prev, personId, action, now);
+            persistSnapshot(effectiveCastList, next);
+            return next;
+        });
+        void triggerHaptic("success");
+
+        // If browser is offline, queue immediately without waiting for network timeout
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+            setIsOnline(false);
+            enqueueOfflineMutation(personId, action, now);
+            toast.info("Saved offline — will sync automatically when back online.");
+            setProcessingId(null);
+            return;
         }
-        setProcessingId(null);
+
+        try {
+            const res = await toggleAttendance(tenant, productionId, personId, event.id, action);
+            if (!res.success) {
+                // Queue for retry instead of losing the check-in tap
+                enqueueOfflineMutation(personId, action, now);
+                toast.info("Connection hiccup — check-in queued for auto-sync.");
+            }
+        } catch {
+            enqueueOfflineMutation(personId, action, now);
+            toast.info("Offline — check-in queued for auto-sync.");
+        } finally {
+            setProcessingId(null);
+        }
     };
 
     const handleQrScan = async (decoded: string) => {
@@ -72,7 +258,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
             toast.error(`Unrecognized QR pass: "${decoded}"`);
             return;
         }
-        const actor = castList.find((c: any) => Number(c.personId) === parsed.studentId);
+        const actor = effectiveCastList.find((c: any) => Number(c.personId) === parsed.studentId);
         if (!actor) {
             toast.error(`Student ID #${parsed.studentId} is not on this show's cast list.`);
             return;
@@ -95,6 +281,8 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
         toast.success(`${actor.name} ${verb}!`);
     };
 
+    const queuedCount = pendingQueue.length;
+
     return (
         <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in">
             
@@ -106,8 +294,27 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                             Live Kiosk Mode
                         </span>
                         <span className="px-3 py-1 bg-emerald-500/25 border border-emerald-300/30 rounded-full text-[10px] font-black uppercase tracking-widest">
-                            {presentCount} / {castList.length} In Building
+                            {presentCount} / {effectiveCastList.length} In Building
                         </span>
+                        {(!isOnline || queuedCount > 0) && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-500/25 border border-amber-300/50 text-amber-100 rounded-full text-[10px] font-black uppercase tracking-widest">
+                                <WifiOff size={12} />
+                                {!isOnline
+                                    ? `Offline — ${queuedCount} queued`
+                                    : isFlushing
+                                    ? `Syncing ${queuedCount} queued...`
+                                    : `${queuedCount} queued`}
+                            </span>
+                        )}
+                        {isOnline && queuedCount > 0 && !isFlushing && (
+                            <button
+                                type="button"
+                                onClick={() => void flushOfflineQueue()}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-[10px] font-black uppercase tracking-widest transition-colors"
+                            >
+                                <RefreshCw size={11} /> Sync Now
+                            </button>
+                        )}
                     </div>
                     <h1 className="text-3xl md:text-4xl font-black uppercase italic tracking-tighter text-center lg:text-left leading-none mb-1">
                         {event.name}

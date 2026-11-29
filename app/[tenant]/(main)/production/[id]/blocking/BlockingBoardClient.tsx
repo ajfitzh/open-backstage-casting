@@ -60,6 +60,8 @@ import {
   serializeSceneBlockingJson,
 } from "@/app/lib/blocking-export";
 import { saveSceneBlockingAction } from "@/app/actions/blocking";
+import ShowCallerDrawer from "@/app/components/show-week/ShowCallerDrawer";
+import type { ShowCallerBootstrapDto } from "@/app/lib/show-week-types";
 
 interface BlockingBoardClientProps {
   tenant: string;
@@ -69,6 +71,7 @@ interface BlockingBoardClientProps {
   cast: BlockingCastMember[];
   canEdit: boolean;
   highlightedPersonIds: number[];
+  showCallerData?: ShowCallerBootstrapDto | null;
 }
 
 const VIEWBOX_W = 100;
@@ -253,6 +256,7 @@ export default function BlockingBoardClient({
   cast,
   canEdit,
   highlightedPersonIds,
+  showCallerData = null,
 }: BlockingBoardClientProps) {
   const highlightedSet = useMemo(
     () => new Set(highlightedPersonIds.map((id) => String(id))),
@@ -1306,10 +1310,21 @@ export default function BlockingBoardClient({
             )}
           </div>
 
-          {/* Right: AI / JSON + Export for Booth + Share + Save + Panel Toggle */}
+          {/* Right: Show Caller + AI / JSON + Export for Booth + Share + Save + Panel Toggle */}
           <div className="flex items-center gap-1.5">
             {canEdit && (
               <>
+                {showCallerData && (
+                  <ShowCallerDrawer
+                    tenant={tenant}
+                    productionId={productionId}
+                    productionTitle={productionTitle}
+                    scenes={showCallerData.scenes}
+                    cast={showCallerData.cast}
+                    initialLiveState={showCallerData.liveState}
+                    compactTrigger
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => {

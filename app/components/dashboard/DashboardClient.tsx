@@ -3,7 +3,8 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { updateSceneStatus } from '@/app/lib/actions'; 
-import { Search, Loader2, Clapperboard, Users, User, ExternalLink } from 'lucide-react';
+import { Search, Loader2, Clapperboard, Users, User, ExternalLink, Mic } from 'lucide-react';
+import TechPlotModal, { type TechPlotTarget } from '@/app/components/show-week/TechPlotModal';
 
 export interface ShowHubCastMember {
   id: number | string;
@@ -11,21 +12,34 @@ export interface ShowHubCastMember {
   avatar: string | null;
   roles: string[];
   status?: string;
+  showPlot?: {
+    micNumber: string | null;
+    personalProps: string | null;
+    quickChanges: string | null;
+  } | null;
 }
 
 export default function DashboardClient({
   scenes,
   castMembers = [],
   productionId,
+  tenant = '',
+  canEditTechPlot = false,
 }: {
   scenes: any[];
   demographics?: any;
   castMembers?: ShowHubCastMember[];
   productionId?: number;
+  tenant?: string;
+  canEditTechPlot?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<'scenes' | 'cast'>('scenes');
   const [filter, setFilter] = useState('');
   const [castFilter, setCastFilter] = useState('');
+  const [techPlotTarget, setTechPlotTarget] = useState<TechPlotTarget | null>(null);
+  const [localPlots, setLocalPlots] = useState<
+    Record<string, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>
+  >({});
   
   // Filter scenes based on search
   const filteredScenes = scenes.filter((s: any) => 
@@ -158,41 +172,110 @@ export default function DashboardClient({
              </div>
            ) : (
              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-               {filteredCast.map((member) => (
-                 <div
-                   key={member.id}
-                   className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-zinc-900/60 border border-white/10 hover:border-indigo-500/40 transition-colors"
-                 >
-                   <div className="w-11 h-11 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-500 overflow-hidden shrink-0">
-                     {member.avatar ? (
-                       /* eslint-disable-next-line @next/next/no-img-element */
-                       <img src={member.avatar} alt={member.name} className="w-full h-full object-cover" />
-                     ) : (
-                       <User size={18} />
+               {filteredCast.map((member) => {
+                 const activePlot = localPlots[String(member.id)] ?? member.showPlot ?? null;
+                 const numericPersonId = Number(member.id);
+                 const canEditThisMember =
+                   canEditTechPlot &&
+                   Boolean(tenant) &&
+                   Boolean(productionId) &&
+                   Number.isFinite(numericPersonId) &&
+                   numericPersonId > 0;
+                 return (
+                   <div
+                     key={member.id}
+                     className="flex flex-col gap-2.5 p-3.5 rounded-2xl bg-zinc-900/60 border border-white/10 hover:border-indigo-500/40 transition-colors"
+                   >
+                     <div className="flex items-center gap-3.5">
+                       <div className="w-11 h-11 rounded-full bg-zinc-800 border border-white/10 flex items-center justify-center text-zinc-500 overflow-hidden shrink-0">
+                         {member.avatar ? (
+                           /* eslint-disable-next-line @next/next/no-img-element */
+                           <img src={member.avatar} alt={member.name} className="w-full h-full object-cover" />
+                         ) : (
+                           <User size={18} />
+                         )}
+                       </div>
+                       <div className="min-w-0 flex-1">
+                         <div className="text-sm font-bold text-white truncate">{member.name}</div>
+                         <div className="flex flex-wrap gap-1 mt-1">
+                           {member.roles.length > 0 ? (
+                             member.roles.map((role) => (
+                               <span
+                                 key={role}
+                                 className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-bold tracking-wide"
+                               >
+                                 {role}
+                               </span>
+                             ))
+                           ) : (
+                             <span className="text-[11px] text-zinc-500">Cast Member</span>
+                           )}
+                         </div>
+                       </div>
+                     </div>
+
+                     {(activePlot?.micNumber || canEditThisMember) && (
+                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5">
+                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                           {activePlot?.micNumber ? (
+                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[10px] font-bold truncate">
+                               <Mic size={10} /> {activePlot.micNumber}
+                             </span>
+                           ) : (
+                             <span className="text-[10px] text-zinc-500">No mic assigned</span>
+                           )}
+                         </div>
+                         {canEditThisMember && (
+                           <button
+                             type="button"
+                             onClick={() =>
+                               setTechPlotTarget({
+                                 personId: numericPersonId,
+                                 name: member.name,
+                                 roles: member.roles,
+                                 micNumber: activePlot?.micNumber ?? null,
+                                 personalProps: activePlot?.personalProps ?? null,
+                                 quickChanges: activePlot?.quickChanges ?? null,
+                               })
+                             }
+                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-200 shrink-0"
+                           >
+                             <Mic size={10} className="text-blue-400" /> Tech Plot
+                           </button>
+                         )}
+                       </div>
                      )}
                    </div>
-                   <div className="min-w-0 flex-1">
-                     <div className="text-sm font-bold text-white truncate">{member.name}</div>
-                     <div className="flex flex-wrap gap-1 mt-1">
-                       {member.roles.length > 0 ? (
-                         member.roles.map((role) => (
-                           <span
-                             key={role}
-                             className="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[10px] font-bold tracking-wide"
-                           >
-                             {role}
-                           </span>
-                         ))
-                       ) : (
-                         <span className="text-[11px] text-zinc-500">Cast Member</span>
-                       )}
-                     </div>
-                   </div>
-                 </div>
-               ))}
+                 );
+               })}
              </div>
            )}
          </div>
+       )}
+
+       {tenant && productionId && (
+         <TechPlotModal
+           isOpen={Boolean(techPlotTarget)}
+           onClose={() => setTechPlotTarget(null)}
+           tenant={tenant}
+           productionId={productionId}
+           target={techPlotTarget}
+           onSaved={(saved) => {
+             setLocalPlots((prev) => ({
+               ...prev,
+               [String(saved.personId)]: {
+                 micNumber: saved.micNumber,
+                 personalProps: saved.personalProps,
+                 quickChanges: saved.quickChanges,
+               },
+               [String(saved.externalPersonId)]: {
+                 micNumber: saved.micNumber,
+                 personalProps: saved.personalProps,
+                 quickChanges: saved.quickChanges,
+               },
+             }));
+           }}
+         />
        )}
     </div>
   );

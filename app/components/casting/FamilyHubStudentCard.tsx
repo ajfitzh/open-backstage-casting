@@ -3,13 +3,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, CalendarPlus, MapPin } from "lucide-react";
+import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, CalendarPlus, MapPin, Mic, Package, Shirt, Sparkles } from "lucide-react";
 import AcceptRoleModal from "./AcceptRoleModal";
 import EditAuditionForm from "./EditAuditionForm"; // 🟢 NEW IMPORT
 import StudentQrPassModal from "./StudentQrPassModal";
-import { saveStudentBio, saveCongratsAd, saveTicketsSold } from "@/app/actions/auditions"; 
+import { saveStudentBio, saveCongratsAd, saveTicketsSold } from "@/app/actions/auditions";
+import { hasPopulatedShowPlot } from "@/app/lib/show-week-types";
 
-export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false }: any) {
+export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, showPlot = null }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditingAudition, setIsEditingAudition] = useState(false); // 🟢 NEW STATE
   const [isQrPassOpen, setIsQrPassOpen] = useState(false);
@@ -37,6 +38,8 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
   const hasSignedLegal = student.signatures?.includes("S") && student.signatures?.includes("P");
   const isFeePaid = Boolean(student.paidFees || student.productionFeeStatus === "Paid");
   const productionFeeAmount = Number(show?.productionFee ?? 0);
+  const resolvedShowPlot = showPlot || student.showPlot || null;
+  const showGoBagCard = hasPopulatedShowPlot(resolvedShowPlot);
 
   const handlePayProductionFee = async () => {
      setIsStartingCheckout(true);
@@ -131,6 +134,52 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
           </a>
         </div>
       </div>
+
+      {/* SHOW-WEEK GO-BAG / SHOW CARD */}
+      {showGoBagCard && resolvedShowPlot && (
+        <div className="mb-4 bg-gradient-to-br from-indigo-950/60 via-zinc-950 to-zinc-950 border border-indigo-500/30 rounded-2xl p-4 space-y-3 shadow-inner">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="font-black text-[10px] uppercase tracking-widest text-indigo-300 flex items-center gap-1.5">
+              <Sparkles size={12} className="text-amber-400" /> Show Card
+            </h4>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              Show-Week Go-Bag
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {resolvedShowPlot.micNumber && (
+              <div className="rounded-xl bg-zinc-900/90 border border-white/5 p-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-blue-400 flex items-center gap-1 mb-1">
+                  <Mic size={11} /> Mic #
+                </p>
+                <p className="text-sm font-bold text-white break-words">
+                  {resolvedShowPlot.micNumber}
+                </p>
+              </div>
+            )}
+            {resolvedShowPlot.personalProps && (
+              <div className="rounded-xl bg-zinc-900/90 border border-white/5 p-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-400 flex items-center gap-1 mb-1">
+                  <Package size={11} /> Personal Props
+                </p>
+                <p className="text-xs font-medium text-zinc-200 whitespace-pre-wrap break-words">
+                  {resolvedShowPlot.personalProps}
+                </p>
+              </div>
+            )}
+            {resolvedShowPlot.quickChanges && (
+              <div className="rounded-xl bg-zinc-900/90 border border-white/5 p-3">
+                <p className="text-[10px] font-black uppercase tracking-widest text-purple-400 flex items-center gap-1 mb-1">
+                  <Shirt size={11} /> Quick-Changes
+                </p>
+                <p className="text-xs font-medium text-zinc-200 whitespace-pre-wrap break-words">
+                  {resolvedShowPlot.quickChanges}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 🟢 NEW PRE-CASTING / AUDITION PHASE UI */}
       {!isCast && (

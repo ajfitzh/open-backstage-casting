@@ -23,8 +23,10 @@ import {
   Loader2,
   RefreshCw,
   X,
+  Mic,
 } from "lucide-react";
 import ActorProfileModal from "./ActorProfileModal";
+import TechPlotModal, { type TechPlotTarget } from "./show-week/TechPlotModal";
 import {
   addWalkInAudition,
   dropOrSwapCastMember,
@@ -128,6 +130,12 @@ export default function ComplianceDashboard({
   const [swapTarget, setSwapTarget] = useState<Student | null>(null);
   const [replacementPersonId, setReplacementPersonId] = useState("");
   const [swapping, setSwapping] = useState(false);
+
+  // Tech Plot (Mic / Props / Quick-Change) Modal
+  const [techPlotTarget, setTechPlotTarget] = useState<TechPlotTarget | null>(null);
+  const [localPlots, setLocalPlots] = useState<
+    Record<string, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>
+  >({});
 
   const openExpandRow = (student: Student) => {
     if (expandedRowId === student.id) {
@@ -571,6 +579,40 @@ export default function ComplianceDashboard({
 
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            {tenant && productionId > 0 && (() => {
+                              const resolvedPersonId = Number(
+                                student.performerId ?? student.studentId ?? student.id
+                              );
+                              if (!Number.isFinite(resolvedPersonId) || resolvedPersonId <= 0) {
+                                return null;
+                              }
+                              const activePlot =
+                                localPlots[String(resolvedPersonId)] ?? student.showPlot ?? null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTechPlotTarget({
+                                      personId: resolvedPersonId,
+                                      name: student.name,
+                                      roles: student.castRoles || [],
+                                      micNumber: activePlot?.micNumber ?? null,
+                                      personalProps: activePlot?.personalProps ?? null,
+                                      quickChanges: activePlot?.quickChanges ?? null,
+                                    })
+                                  }
+                                  className={`inline-flex items-center gap-1 font-bold uppercase tracking-widest text-[10px] px-2.5 py-2 rounded-lg transition-colors border shadow-sm ${
+                                    activePlot?.micNumber || activePlot?.personalProps || activePlot?.quickChanges
+                                      ? "bg-blue-500/15 border-blue-500/35 text-blue-300 hover:bg-blue-500/25"
+                                      : "text-zinc-400 hover:text-white bg-zinc-900 border-zinc-800 hover:border-zinc-600"
+                                  }`}
+                                  title="Edit Tech Plot (Mic / Props / Quick-Change)"
+                                >
+                                  <Mic size={11} />
+                                  {activePlot?.micNumber ? activePlot.micNumber : "Tech Plot"}
+                                </button>
+                              );
+                            })()}
                             <button
                               onClick={() => setSelectedStudent(student)}
                               className="text-zinc-400 font-bold uppercase tracking-widest hover:text-white text-[10px] hover:bg-zinc-800 px-3 py-2 rounded-lg transition-colors border border-zinc-800 hover:border-zinc-600 shadow-sm"
@@ -1064,6 +1106,31 @@ export default function ComplianceDashboard({
           actor={selectedStudent}
           grades={selectedStudent.grades}
           onClose={() => setSelectedStudent(null)}
+        />
+      )}
+
+      {tenant && productionId > 0 && (
+        <TechPlotModal
+          isOpen={Boolean(techPlotTarget)}
+          onClose={() => setTechPlotTarget(null)}
+          tenant={tenant}
+          productionId={productionId}
+          target={techPlotTarget}
+          onSaved={(saved) => {
+            setLocalPlots((prev) => ({
+              ...prev,
+              [String(saved.personId)]: {
+                micNumber: saved.micNumber,
+                personalProps: saved.personalProps,
+                quickChanges: saved.quickChanges,
+              },
+              [String(saved.externalPersonId)]: {
+                micNumber: saved.micNumber,
+                personalProps: saved.personalProps,
+                quickChanges: saved.quickChanges,
+              },
+            }));
+          }}
         />
       )}
     </div>

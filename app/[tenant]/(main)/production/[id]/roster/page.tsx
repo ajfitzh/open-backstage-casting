@@ -12,6 +12,7 @@ import {
   assignMissingAuditionNumbersPg,
   changeAuditionTimeSlotPg,
 } from "@/app/lib/db/operations-repo";
+import { getStudentShowPlotsPg } from "@/app/lib/db/show-week-repo";
 
 export const dynamic = "force-dynamic";
 
@@ -37,14 +38,26 @@ export default async function RosterPage({
     );
   }
 
-  const [production, castRoster, auditioners, auditionSlots, directoryPeople, assignments] = await Promise.all([
+  const [production, castRoster, auditioners, auditionSlots, directoryPeople, assignments, showPlots] = await Promise.all([
     BaserowClient.getProduction(tenant, showId),
     BaserowClient.getRosterForShow(tenant, showId).catch(() => []),
     getAuditionees(tenant, showId).catch(() => []),
     getAuditionSlots(tenant, showId).catch(() => []),
     getPeople(tenant).catch(() => []),
     getAssignments(tenant, showId).catch(() => []),
+    getStudentShowPlotsPg(tenant, showId).catch(() => []),
   ]);
+
+  const plotByPersonId = new Map<number, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>();
+  for (const plot of showPlots) {
+    const val = {
+      micNumber: plot.micNumber,
+      personalProps: plot.personalProps,
+      quickChanges: plot.quickChanges,
+    };
+    plotByPersonId.set(plot.personId, val);
+    plotByPersonId.set(plot.externalPersonId, val);
+  }
 
   if (!production) {
     return (
@@ -91,9 +104,19 @@ export default async function RosterPage({
     return (nameKey ? rolesByPersonName.get(nameKey) : undefined) || [];
   };
 
+  const resolveShowPlot = (student: any) => {
+    const byPerformerId = student.performerId ? plotByPersonId.get(Number(student.performerId)) : undefined;
+    if (byPerformerId) return byPerformerId;
+    const byStudentId = student.studentId ? plotByPersonId.get(Number(student.studentId)) : undefined;
+    if (byStudentId) return byStudentId;
+    const byId = student.id ? plotByPersonId.get(Number(student.id)) : undefined;
+    return byId ?? null;
+  };
+
   const combinedRoster = [...(castRoster || [])].map((s: any) => ({
     ...s,
     castRoles: resolveCastRoles(s),
+    showPlot: resolveShowPlot(s),
   }));
   const castNames = new Set(combinedRoster.map((s: any) => s.name));
 
@@ -104,6 +127,7 @@ export default async function RosterPage({
         role: auditioner.role || "Auditionee",
         isCast: false,
         castRoles: resolveCastRoles(auditioner),
+        showPlot: resolveShowPlot(auditioner),
       });
     }
   });

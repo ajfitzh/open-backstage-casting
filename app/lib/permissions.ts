@@ -168,6 +168,22 @@ export function canAccessIntercomBridge(
   return canPageDownstairs(globalRole, productionRole, isOnShowTeam);
 }
 
+export function canControlShowWeek(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  return canPageDownstairs(globalRole, productionRole, isOnShowTeam);
+}
+
+export function canViewRunnerAlerts(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  return canAccessIntercom(globalRole, productionRole, isOnShowTeam);
+}
+
 export function hasPermission(
   globalRole: string | string[], 
   productionRole: string | string[] | null, 

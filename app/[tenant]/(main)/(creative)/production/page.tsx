@@ -1,8 +1,12 @@
-import { getScenes, getCastDemographics, getAuditionees, getAssignments, getProductionEvents } from '@/app/lib/baserow';
+import { auth } from '@/auth';
+import { getScenes, getCastDemographics, getAuditionees, getAssignments, getProductionEvents, getUserProfile, getUserProductionRole } from '@/app/lib/baserow';
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getSelectedProduction } from '@/app/lib/production-context';
+import { getShowCallerBootstrapPg, getStudentShowPlotsPg } from '@/app/lib/db/show-week-repo';
+import { canControlShowWeek, isAdminRole } from '@/app/lib/permissions';
 import DashboardClient, { type ShowHubCastMember } from '@/app/components/dashboard/DashboardClient';
 import WorkflowProgress from '@/app/components/dashboard/WorkflowProgress';
+import ShowCallerDrawer from '@/app/components/show-week/ShowCallerDrawer';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,15 +17,45 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   
   if (!production) return <div className="p-10 text-zinc-500">No Active Production</div>;
 
+  const session = await auth();
+  const userEmail = session?.user?.email || '';
+  const sessionRole = (session?.user as { role?: string } | undefined)?.role || '';
+
   // 🟢 4. Pass the tenant string to ALL the parallel fetchers
-  const [scenes, demographics, auditionees, assignments, events, roster] = await Promise.all([
+  const [scenes, demographics, auditionees, assignments, events, roster, showPlots, userProfile] = await Promise.all([
       getScenes(tenant, production.id),
       getCastDemographics(tenant),
       getAuditionees(tenant, production.id),
       getAssignments(tenant, production.id),
       getProductionEvents(tenant, production.id),
       BaserowClient.getRosterForShow(tenant, production.id).catch(() => []),
+      getStudentShowPlotsPg(tenant, production.id).catch(() => []),
+      userEmail ? getUserProfile(tenant, userEmail).catch(() => null) : Promise.resolve(null),
   ]);
+
+  const effectiveGlobalRole = userProfile?.role || (isAdminRole(sessionRole) ? sessionRole : '');
+  const prodRole =
+    userProfile?.id && Number.isFinite(Number(userProfile.id))
+      ? await getUserProductionRole(tenant, Number(userProfile.id), production.id).catch(() => null)
+      : null;
+  const canControlCues = canControlShowWeek(effectiveGlobalRole, prodRole);
+  const showCallerData = canControlCues
+    ? await getShowCallerBootstrapPg(tenant, production.id).catch(() => null)
+    : null;
+
+  const plotByPersonId = new Map<number, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>();
+  for (const plot of showPlots) {
+    plotByPersonId.set(plot.personId, {
+      micNumber: plot.micNumber,
+      personalProps: plot.personalProps,
+      quickChanges: plot.quickChanges,
+    });
+    plotByPersonId.set(plot.externalPersonId, {
+      micNumber: plot.micNumber,
+      personalProps: plot.personalProps,
+      quickChanges: plot.quickChanges,
+    });
+  }
 
   // Build deduplicated cast list with headshots and roles for the Show Hub Cast & Roster tab
   const rosterById = new Map<number, any>();
@@ -53,12 +87,19 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
       }
     } else {
       const rawAvatar = matchedRoster?.headshotSubmitted ? matchedRoster?.avatar : matchedRoster?.auditionInfo?.avatar ?? null;
+      const resolvedId = Number.isFinite(pid) && pid > 0 ? pid : matchedRoster?.id ?? key;
+      const numericResolvedId = Number(resolvedId);
+      const matchedPlot =
+        Number.isFinite(numericResolvedId) && numericResolvedId > 0
+          ? plotByPersonId.get(numericResolvedId) ?? null
+          : null;
       castMap.set(key, {
-        id: Number.isFinite(pid) && pid > 0 ? pid : matchedRoster?.id ?? key,
+        id: resolvedId,
         name: matchedRoster?.name || pname || 'Unknown Actor',
         avatar: rawAvatar || null,
         roles: roleLabel && roleLabel !== 'Unknown Role' ? [roleLabel] : [],
         status: matchedRoster?.status || 'Cast',
+        showPlot: matchedPlot,
       });
     }
   });
@@ -81,11 +122,21 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 bg-zinc-950 min-h-full text-white pb-24">
-      <div className="flex justify-between items-center mb-6 sm:mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-6 sm:mb-8">
          <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{production.title} Production Hub</h1>
             <p className="text-zinc-400 text-sm mt-1">Real-time status tracking and analytics</p>
          </div>
+         {showCallerData && (
+           <ShowCallerDrawer
+             tenant={tenant}
+             productionId={production.id}
+             productionTitle={production.title}
+             scenes={showCallerData.scenes}
+             cast={showCallerData.cast}
+             initialLiveState={showCallerData.liveState}
+           />
+         )}
       </div>
 
       <DashboardClient 
@@ -93,6 +144,8 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
         demographics={demographics}
         castMembers={castMembers}
         productionId={production.id}
+        tenant={tenant}
+        canEditTechPlot={canControlCues}
       />
       
       <div className="mt-12 pt-10 border-t border-white/10">

@@ -10,9 +10,11 @@ import {
   type TrackPublication,
 } from "livekit-client";
 import { Volume2, Radio, Loader2, Power, BellRing, AlertTriangle } from "lucide-react";
+import LiveShowBanner from "@/app/components/show-week/LiveShowBanner";
 
 interface SpeakerBridgeClientProps {
   tenantSlug: string;
+  productionId?: number | null;
 }
 
 type BridgeStatus = "idle" | "connecting" | "listening" | "incoming" | "reconnecting";
@@ -25,6 +27,7 @@ interface TokenResponse {
 
 export default function SpeakerBridgeClient({
   tenantSlug,
+  productionId = null,
 }: SpeakerBridgeClientProps) {
   const [status, setStatus] = useState<BridgeStatus>("idle");
   const [callerName, setCallerName] = useState<string | null>(null);
@@ -309,6 +312,14 @@ export default function SpeakerBridgeClient({
   return (
     <div className="min-h-[calc(100dvh-4rem)] w-full max-w-[100vw] overflow-x-hidden bg-zinc-950 text-white flex flex-col items-center justify-center p-6">
       <div ref={audioContainerRef} className="hidden" aria-hidden="true" />
+
+      {productionId && productionId > 0 && (
+        <LiveShowBanner
+          tenantSlug={tenantSlug}
+          productionId={productionId}
+          variant="bridge"
+        />
+      )}
 
       <div className="w-full max-w-xl rounded-3xl border border-zinc-800 bg-zinc-900/80 p-8 shadow-2xl space-y-8 text-center">
         {/* Header */}

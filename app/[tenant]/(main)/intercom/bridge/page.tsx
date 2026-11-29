@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { getDb, schema } from "@/db";
 import { getUserProfile } from "@/app/lib/baserow";
+import { getSelectedProduction } from "@/app/lib/production-context";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { canAccessIntercomBridge, isAdminRole } from "@/app/lib/permissions";
 import SpeakerBridgeClient from "./SpeakerBridgeClient";
@@ -71,5 +72,12 @@ export default async function IntercomBridgePage({
     );
   }
 
-  return <SpeakerBridgeClient tenantSlug={tenant} />;
+  const { show: selectedProduction } = await getSelectedProduction(tenant).catch(() => ({ show: null }));
+
+  return (
+    <SpeakerBridgeClient
+      tenantSlug={tenant}
+      productionId={selectedProduction?.id ? Number(selectedProduction.id) : null}
+    />
+  );
 }

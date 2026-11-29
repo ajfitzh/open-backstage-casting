@@ -1,0 +1,524 @@
+import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { getDb, isPostgresEnabled, schema } from "@/db";
+import type { RunnerAlert } from "@/db/schema/operations";
+import { getOrganizationBySlugPg } from "./core-repo";
+import {
+  createEmptyLiveState,
+  type ProductionLiveStateDto,
+  type ShowCallerBootstrapDto,
+  type ShowCallerCastOption,
+  type ShowCallerSceneOption,
+  type StudentShowPlotDto,
+} from "@/app/lib/show-week-types";
+
+function extId(row: { id: number; baserowId?: number | null }): number {
+  return row.baserowId ?? row.id;
+}
+
+async function resolveProductionRow(orgId: number, productionId: number) {
+  const db = getDb();
+  const [prod] = await db
+    .select({
+      id: schema.productions.id,
+      baserowId: schema.productions.baserowId,
+      title: schema.productions.title,
+    })
+    .from(schema.productions)
+    .where(
+      and(
+        eq(schema.productions.organizationId, orgId),
+        or(
+          eq(schema.productions.id, productionId),
+          eq(schema.productions.baserowId, productionId)
+        )
+      )
+    )
+    .limit(1);
+  return prod ?? null;
+}
+
+async function resolvePersonRow(orgId: number, personId: number) {
+  const db = getDb();
+  const [person] = await db
+    .select({
+      id: schema.people.id,
+      baserowId: schema.people.baserowId,
+      fullName: schema.people.fullName,
+    })
+    .from(schema.people)
+    .where(
+      and(
+        eq(schema.people.organizationId, orgId),
+        or(eq(schema.people.id, personId), eq(schema.people.baserowId, personId))
+      )
+    )
+    .limit(1);
+  return person ?? null;
+}
+
+function normalizeLiveStateRow(
+  productionId: number,
+  row: typeof schema.productionLiveState.$inferSelect | undefined
+): ProductionLiveStateDto {
+  if (!row) return createEmptyLiveState(productionId);
+  const alerts = Array.isArray(row.activeRunnerAlerts)
+    ? row.activeRunnerAlerts.filter(
+        (a): a is RunnerAlert =>
+          Boolean(a && typeof a.id === "string" && typeof a.actorName === "string")
+      )
+    : [];
+  const castNames = Array.isArray(row.onDeckCastNames)
+    ? row.onDeckCastNames.filter((n): n is string => typeof n === "string" && Boolean(n.trim()))
+    : [];
+  return {
+    productionId,
+    currentSceneId: row.currentSceneId ?? null,
+    currentSceneLabel: row.currentSceneLabel ?? null,
+    onDeckSceneId: row.onDeckSceneId ?? null,
+    onDeckSceneLabel: row.onDeckSceneLabel ?? null,
+    onDeckCastNames: castNames,
+    activeRunnerAlerts: alerts,
+    rehearsalDismissed: Boolean(row.rehearsalDismissed),
+    updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+  };
+}
+
+export async function getProductionLiveStatePg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ProductionLiveStateDto> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return createEmptyLiveState(productionId);
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return createEmptyLiveState(productionId);
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return createEmptyLiveState(productionId);
+
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(schema.productionLiveState)
+    .where(
+      and(
+        eq(schema.productionLiveState.organizationId, org.id),
+        eq(schema.productionLiveState.productionId, prod.id)
+      )
+    )
+    .limit(1);
+
+  return normalizeLiveStateRow(productionId, row);
+}
+
+export async function upsertProductionLiveStatePg(
+  tenantSlug: string,
+  productionId: number,
+  patch: {
+    currentSceneId?: number | null;
+    currentSceneLabel?: string | null;
+    onDeckSceneId?: number | null;
+    onDeckSceneLabel?: string | null;
+    onDeckCastNames?: string[];
+    activeRunnerAlerts?: RunnerAlert[];
+    rehearsalDismissed?: boolean;
+  }
+): Promise<ProductionLiveStateDto> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) throw new Error("Production not found");
+
+  const db = getDb();
+  const existing = await getProductionLiveStatePg(tenantSlug, productionId);
+  const now = new Date();
+
+  const nextValues = {
+    currentSceneId:
+      patch.currentSceneId !== undefined ? patch.currentSceneId : existing.currentSceneId,
+    currentSceneLabel:
+      patch.currentSceneLabel !== undefined
+        ? patch.currentSceneLabel
+        : existing.currentSceneLabel,
+    onDeckSceneId:
+      patch.onDeckSceneId !== undefined ? patch.onDeckSceneId : existing.onDeckSceneId,
+    onDeckSceneLabel:
+      patch.onDeckSceneLabel !== undefined
+        ? patch.onDeckSceneLabel
+        : existing.onDeckSceneLabel,
+    onDeckCastNames:
+      patch.onDeckCastNames !== undefined ? patch.onDeckCastNames : existing.onDeckCastNames,
+    activeRunnerAlerts:
+      patch.activeRunnerAlerts !== undefined
+        ? patch.activeRunnerAlerts
+        : existing.activeRunnerAlerts,
+    rehearsalDismissed:
+      patch.rehearsalDismissed !== undefined
+        ? patch.rehearsalDismissed
+        : existing.rehearsalDismissed,
+    updatedAt: now,
+  };
+
+  const [saved] = await db
+    .insert(schema.productionLiveState)
+    .values({
+      organizationId: org.id,
+      productionId: prod.id,
+      ...nextValues,
+    })
+    .onConflictDoUpdate({
+      target: [
+        schema.productionLiveState.organizationId,
+        schema.productionLiveState.productionId,
+      ],
+      set: nextValues,
+    })
+    .returning();
+
+  return normalizeLiveStateRow(productionId, saved);
+}
+
+export async function getShowCallerBootstrapPg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ShowCallerBootstrapDto | null> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return null;
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return null;
+
+  const db = getDb();
+  const [sceneRows, sceneAssignRows, assignmentRows, liveState] = await Promise.all([
+    db
+      .select()
+      .from(schema.scenes)
+      .where(
+        and(
+          eq(schema.scenes.organizationId, org.id),
+          eq(schema.scenes.productionId, prod.id)
+        )
+      )
+      .orderBy(asc(schema.scenes.sortOrder), asc(schema.scenes.id)),
+    db
+      .select({
+        sceneId: schema.sceneAssignments.sceneId,
+        personId: schema.sceneAssignments.personId,
+        fullName: schema.people.fullName,
+      })
+      .from(schema.sceneAssignments)
+      .leftJoin(schema.people, eq(schema.sceneAssignments.personId, schema.people.id))
+      .where(
+        and(
+          eq(schema.sceneAssignments.organizationId, org.id),
+          eq(schema.sceneAssignments.productionId, prod.id)
+        )
+      ),
+    db
+      .select({
+        personId: schema.assignments.personId,
+        roleId: schema.assignments.roleId,
+        roleName: schema.blueprintRoles.roleName,
+        blueprintRoleId: schema.blueprintRoles.id,
+        blueprintRoleBaserowId: schema.blueprintRoles.baserowId,
+        personBaserowId: schema.people.baserowId,
+        personFullName: schema.people.fullName,
+      })
+      .from(schema.assignments)
+      .leftJoin(
+        schema.blueprintRoles,
+        eq(schema.assignments.roleId, schema.blueprintRoles.id)
+      )
+      .leftJoin(schema.people, eq(schema.assignments.personId, schema.people.id))
+      .where(
+        and(
+          eq(schema.assignments.organizationId, org.id),
+          eq(schema.assignments.productionId, prod.id)
+        )
+      ),
+    getProductionLiveStatePg(tenantSlug, productionId),
+  ]);
+
+  // Build person name lookups (by internal id and external baserowId) and blueprintRole -> person names
+  const nameByAnyPersonId = new Map<number, string>();
+  const namesByBlueprintRoleId = new Map<number, Set<string>>();
+  const castMap = new Map<number, ShowCallerCastOption>();
+
+  for (const row of assignmentRows) {
+    if (!row.personId || !row.personFullName) continue;
+    const cleanName = row.personFullName.trim();
+    if (!cleanName) continue;
+
+    nameByAnyPersonId.set(row.personId, cleanName);
+    if (row.personBaserowId) {
+      nameByAnyPersonId.set(row.personBaserowId, cleanName);
+    }
+
+    if (row.blueprintRoleId) {
+      const set = namesByBlueprintRoleId.get(row.blueprintRoleId) ?? new Set<string>();
+      set.add(cleanName);
+      namesByBlueprintRoleId.set(row.blueprintRoleId, set);
+    }
+    if (row.blueprintRoleBaserowId) {
+      const set = namesByBlueprintRoleId.get(row.blueprintRoleBaserowId) ?? new Set<string>();
+      set.add(cleanName);
+      namesByBlueprintRoleId.set(row.blueprintRoleBaserowId, set);
+    }
+
+    const externalPersonId = row.personBaserowId ?? row.personId;
+    const existing = castMap.get(externalPersonId);
+    const cleanRole = row.roleName?.trim() || "";
+    if (existing) {
+      if (cleanRole && !existing.roles.includes(cleanRole)) {
+        existing.roles.push(cleanRole);
+      }
+    } else {
+      castMap.set(externalPersonId, {
+        personId: externalPersonId,
+        name: cleanName,
+        roles: cleanRole ? [cleanRole] : [],
+      });
+    }
+  }
+
+  // Scene assignments grouped by internal sceneId
+  const assignedNamesByScene = new Map<number, Set<string>>();
+  for (const sa of sceneAssignRows) {
+    if (!sa.sceneId || !sa.fullName?.trim()) continue;
+    const set = assignedNamesByScene.get(sa.sceneId) ?? new Set<string>();
+    set.add(sa.fullName.trim());
+    assignedNamesByScene.set(sa.sceneId, set);
+  }
+
+  const scenes: ShowCallerSceneOption[] = sceneRows.map((scene, idx) => {
+    const names = new Set<string>();
+
+    // 1. Direct scene_assignments
+    const direct = assignedNamesByScene.get(scene.id);
+    if (direct) {
+      for (const n of direct) names.add(n);
+    }
+
+    // 2. Blocking beats positions (keys are personIds)
+    const beats = Array.isArray(scene.blockingData?.beats) ? scene.blockingData.beats : [];
+    for (const beat of beats) {
+      if (!beat?.positions || typeof beat.positions !== "object") continue;
+      for (const actorKey of Object.keys(beat.positions)) {
+        const numericKey = Number(actorKey);
+        if (Number.isFinite(numericKey) && nameByAnyPersonId.has(numericKey)) {
+          names.add(nameByAnyPersonId.get(numericKey)!);
+        }
+      }
+    }
+
+    // 3. Blueprint role IDs mapped to cast assignments
+    if (Array.isArray(scene.blueprintRoleIds)) {
+      for (const bpId of scene.blueprintRoleIds) {
+        const bpNames = namesByBlueprintRoleId.get(bpId);
+        if (bpNames) {
+          for (const n of bpNames) names.add(n);
+        }
+      }
+    }
+
+    return {
+      id: extId(scene),
+      name: scene.sceneName,
+      act: scene.act || "",
+      order: scene.sortOrder ?? idx + 1,
+      castNames: Array.from(names).sort((a, b) => a.localeCompare(b)),
+    };
+  });
+
+  const cast = Array.from(castMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+
+  return {
+    productionId,
+    productionTitle: prod.title,
+    scenes,
+    cast,
+    liveState,
+  };
+}
+
+export async function getStudentShowPlotsPg(
+  tenantSlug: string,
+  productionId: number
+): Promise<StudentShowPlotDto[]> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return [];
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return [];
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      personId: schema.studentShowPlots.personId,
+      personBaserowId: schema.people.baserowId,
+      micNumber: schema.studentShowPlots.micNumber,
+      personalProps: schema.studentShowPlots.personalProps,
+      quickChanges: schema.studentShowPlots.quickChanges,
+      updatedAt: schema.studentShowPlots.updatedAt,
+    })
+    .from(schema.studentShowPlots)
+    .leftJoin(schema.people, eq(schema.studentShowPlots.personId, schema.people.id))
+    .where(
+      and(
+        eq(schema.studentShowPlots.organizationId, org.id),
+        eq(schema.studentShowPlots.productionId, prod.id)
+      )
+    );
+
+  return rows.map((r) => ({
+    personId: r.personId,
+    externalPersonId: r.personBaserowId ?? r.personId,
+    productionId,
+    micNumber: r.micNumber ?? null,
+    personalProps: r.personalProps ?? null,
+    quickChanges: r.quickChanges ?? null,
+    updatedAt: r.updatedAt ? r.updatedAt.toISOString() : null,
+  }));
+}
+
+export async function getStudentShowPlotsForFamilyPg(
+  tenantSlug: string,
+  productionIds: number[],
+  personIds: number[]
+): Promise<StudentShowPlotDto[]> {
+  if (!isPostgresEnabled() || productionIds.length === 0 || personIds.length === 0) {
+    return [];
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const db = getDb();
+  const [prodRows, peopleRows] = await Promise.all([
+    db
+      .select({ id: schema.productions.id, baserowId: schema.productions.baserowId })
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, org.id),
+          or(
+            inArray(schema.productions.id, productionIds),
+            inArray(schema.productions.baserowId, productionIds)
+          )
+        )
+      ),
+    db
+      .select({ id: schema.people.id, baserowId: schema.people.baserowId })
+      .from(schema.people)
+      .where(
+        and(
+          eq(schema.people.organizationId, org.id),
+          or(
+            inArray(schema.people.id, personIds),
+            inArray(schema.people.baserowId, personIds)
+          )
+        )
+      ),
+  ]);
+
+  if (prodRows.length === 0 || peopleRows.length === 0) return [];
+
+  const internalProdIds = prodRows.map((p) => p.id);
+  const internalPersonIds = peopleRows.map((p) => p.id);
+  const extProdByInternal = new Map<number, number>(
+    prodRows.map((p) => [p.id, extId(p)])
+  );
+  const extPersonByInternal = new Map<number, number>(
+    peopleRows.map((p) => [p.id, extId(p)])
+  );
+
+  const rows = await db
+    .select()
+    .from(schema.studentShowPlots)
+    .where(
+      and(
+        eq(schema.studentShowPlots.organizationId, org.id),
+        inArray(schema.studentShowPlots.productionId, internalProdIds),
+        inArray(schema.studentShowPlots.personId, internalPersonIds)
+      )
+    );
+
+  return rows.map((r) => ({
+    personId: r.personId,
+    externalPersonId: extPersonByInternal.get(r.personId) ?? r.personId,
+    productionId: extProdByInternal.get(r.productionId) ?? r.productionId,
+    micNumber: r.micNumber ?? null,
+    personalProps: r.personalProps ?? null,
+    quickChanges: r.quickChanges ?? null,
+    updatedAt: r.updatedAt ? r.updatedAt.toISOString() : null,
+  }));
+}
+
+export async function upsertStudentShowPlotPg(
+  tenantSlug: string,
+  productionId: number,
+  personId: number,
+  data: {
+    micNumber?: string | null;
+    personalProps?: string | null;
+    quickChanges?: string | null;
+  }
+): Promise<StudentShowPlotDto> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const [prod, person] = await Promise.all([
+    resolveProductionRow(org.id, productionId),
+    resolvePersonRow(org.id, personId),
+  ]);
+  if (!prod) throw new Error("Production not found");
+  if (!person) throw new Error("Student/person not found");
+
+  const clean = (val: string | null | undefined, maxLen: number): string | null => {
+    if (typeof val !== "string") return null;
+    const trimmed = val.trim();
+    return trimmed ? trimmed.slice(0, maxLen) : null;
+  };
+
+  const values = {
+    micNumber: clean(data.micNumber, 60),
+    personalProps: clean(data.personalProps, 400),
+    quickChanges: clean(data.quickChanges, 500),
+    updatedAt: new Date(),
+  };
+
+  const db = getDb();
+  const [saved] = await db
+    .insert(schema.studentShowPlots)
+    .values({
+      organizationId: org.id,
+      productionId: prod.id,
+      personId: person.id,
+      ...values,
+    })
+    .onConflictDoUpdate({
+      target: [
+        schema.studentShowPlots.organizationId,
+        schema.studentShowPlots.productionId,
+        schema.studentShowPlots.personId,
+      ],
+      set: values,
+    })
+    .returning();
+
+  return {
+    personId: person.id,
+    externalPersonId: extId(person),
+    productionId,
+    micNumber: saved.micNumber ?? null,
+    personalProps: saved.personalProps ?? null,
+    quickChanges: saved.quickChanges ?? null,
+    updatedAt: saved.updatedAt ? saved.updatedAt.toISOString() : null,
+  };
+}

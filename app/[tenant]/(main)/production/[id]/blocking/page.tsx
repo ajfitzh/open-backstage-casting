@@ -8,7 +8,8 @@ import {
 } from "@/app/lib/baserow";
 import { getFamilyMembers } from "@/app/actions/family";
 import { getBlockingBoardDataPg } from "@/app/lib/db/blocking-repo";
-import { hasPermission, isAdminRole, isStaffRole } from "@/app/lib/permissions";
+import { getShowCallerBootstrapPg } from "@/app/lib/db/show-week-repo";
+import { canControlShowWeek, hasPermission, isAdminRole, isStaffRole } from "@/app/lib/permissions";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import BlockingBoardClient from "./BlockingBoardClient";
 
@@ -93,6 +94,10 @@ export default async function BlockingBoardPage({
   const canEdit =
     hasPermission(effectiveGlobalRole, effectiveProductionRole, "view_cast_list") ||
     isStaffRole(effectiveGlobalRole, effectiveProductionRole);
+  const canControlCues = canControlShowWeek(effectiveGlobalRole, effectiveProductionRole);
+  const showCallerData = canControlCues
+    ? await getShowCallerBootstrapPg(tenant, show.id).catch(() => null)
+    : null;
 
   if (!boardData) {
     return (
@@ -157,6 +162,7 @@ export default async function BlockingBoardPage({
         cast={boardData.cast}
         canEdit={canEdit}
         highlightedPersonIds={Array.from(highlightedIds)}
+        showCallerData={showCallerData}
       />
     </main>
   );

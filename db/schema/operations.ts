@@ -67,6 +67,14 @@ export interface SceneBlockingData {
   micAssignments?: Record<string, number>;
 }
 
+export interface RunnerAlert {
+  id: string;
+  actorName: string;
+  location: string;
+  createdAt: string;
+  createdBy: string;
+}
+
 export const events = pgTable(
   "events",
   {
@@ -325,5 +333,61 @@ export const committeeReports = pgTable(
   (table) => [
     uniqueIndex("committee_reports_org_baserow_uidx").on(table.organizationId, table.baserowId),
     index("committee_reports_org_prod_idx").on(table.organizationId, table.productionId),
+  ]
+);
+
+export const productionLiveState = pgTable(
+  "production_live_state",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    productionId: integer("production_id")
+      .notNull()
+      .references(() => productions.id, { onDelete: "cascade" }),
+    currentSceneId: integer("current_scene_id"),
+    currentSceneLabel: text("current_scene_label"),
+    onDeckSceneId: integer("on_deck_scene_id"),
+    onDeckSceneLabel: text("on_deck_scene_label"),
+    onDeckCastNames: jsonb("on_deck_cast_names").$type<string[]>().notNull().default([]),
+    activeRunnerAlerts: jsonb("active_runner_alerts").$type<RunnerAlert[]>().notNull().default([]),
+    rehearsalDismissed: boolean("rehearsal_dismissed").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("production_live_state_org_prod_uidx").on(
+      table.organizationId,
+      table.productionId
+    ),
+    index("production_live_state_org_idx").on(table.organizationId),
+  ]
+);
+
+export const studentShowPlots = pgTable(
+  "student_show_plots",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    productionId: integer("production_id")
+      .notNull()
+      .references(() => productions.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    micNumber: text("mic_number"),
+    personalProps: text("personal_props"),
+    quickChanges: text("quick_changes"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("student_show_plots_org_prod_person_uidx").on(
+      table.organizationId,
+      table.productionId,
+      table.personId
+    ),
+    index("student_show_plots_org_prod_idx").on(table.organizationId, table.productionId),
   ]
 );

@@ -34,6 +34,8 @@ import { isPostgresEnabled } from '@/db';
 import { getOrgLeadershipPg } from '@/app/lib/db/productions-repo';
 import { getProductionAssetsPg } from '@/app/lib/db/operations-repo';
 import { getSharedBlockingProductionIdsPg } from '@/app/lib/db/blocking-repo';
+import { getProductionLiveStatePg, getStudentShowPlotsForFamilyPg } from '@/app/lib/db/show-week-repo';
+import FamilyPickupBanner from '@/app/components/show-week/FamilyPickupBanner';
 import { getTenantTableConfig } from '@/app/lib/tenant-config';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
 import { canViewContactInfo, isAdminRole, isStaffRole } from '@/app/lib/permissions';
@@ -114,11 +116,47 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   const myShowIds = Array.from(
     new Set(myAuditions.map((a: any) => Number(a._show?.id)).filter((id) => Number.isFinite(id) && id > 0))
   );
-  const sharedBlockingShowIds = new Set<number>(
-    myShowIds.length > 0 && isPostgresEnabled()
-      ? await getSharedBlockingProductionIdsPg(tenant, myShowIds).catch(() => [])
-      : []
+  const myStudentPersonIds = Array.from(
+    new Set(
+      myAuditions
+        .flatMap((a: any) => [Number(a.studentId), Number(a.personId), Number(a.id)])
+        .filter((id) => Number.isFinite(id) && id > 0)
+    )
   );
+  const [sharedBlockingIdsArr, familyShowPlots, activeLiveState] = await Promise.all([
+    myShowIds.length > 0 && isPostgresEnabled()
+      ? getSharedBlockingProductionIdsPg(tenant, myShowIds).catch(() => [])
+      : Promise.resolve([]),
+    myShowIds.length > 0 && myStudentPersonIds.length > 0 && isPostgresEnabled()
+      ? getStudentShowPlotsForFamilyPg(tenant, myShowIds, myStudentPersonIds).catch(() => [])
+      : Promise.resolve([]),
+    isPostgresEnabled()
+      ? getProductionLiveStatePg(tenant, show.id).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const sharedBlockingShowIds = new Set<number>(sharedBlockingIdsArr);
+  const showPlotLookup = new Map<string, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>();
+  for (const plot of familyShowPlots) {
+    const val = {
+      micNumber: plot.micNumber,
+      personalProps: plot.personalProps,
+      quickChanges: plot.quickChanges,
+    };
+    showPlotLookup.set(`${plot.productionId}:${plot.personId}`, val);
+    showPlotLookup.set(`${plot.productionId}:${plot.externalPersonId}`, val);
+  }
+  const resolveFamilyShowPlot = (student: any) => {
+    const prodId = Number(student._show?.id);
+    if (!Number.isFinite(prodId) || prodId <= 0) return null;
+    for (const candidate of [student.studentId, student.personId, student.id]) {
+      const cid = Number(candidate);
+      if (Number.isFinite(cid) && cid > 0) {
+        const hit = showPlotLookup.get(`${prodId}:${cid}`);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  };
   const eligibility = evaluateHouseholdEligibility({
     familyMembers,
     activeAuditions: myAuditions,
@@ -149,6 +187,15 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                     {tenantDisplayName}
                  </span>
               </div>
+
+              {/* LIVE REHEARSAL DISMISSAL / READY FOR PICKUP BANNER */}
+              <FamilyPickupBanner
+                tenantSlug={tenant}
+                productionId={show.id}
+                productionTitle={show.title}
+                initialDismissed={Boolean(activeLiveState?.rehearsalDismissed)}
+                initialUpdatedAt={activeLiveState?.updatedAt ?? null}
+              />
 
               {/* THE CHAIR LOGBOOK (Only renders if they are a Chair!) */}
               {chairRecord && myPersonId && (
@@ -189,6 +236,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                              tenant={tenant} 
                              userEmail={userEmail}
                              hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
+                             showPlot={resolveFamilyShowPlot(student)}
                           />
                        ))}
                     </div>
@@ -487,6 +535,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                   tenant={tenant}
                   userEmail={userEmail}
                   hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
+                  showPlot={resolveFamilyShowPlot(student)}
                 />
               ))}
             </div>
