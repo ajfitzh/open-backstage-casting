@@ -1,12 +1,20 @@
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type {
   BlockingBeat,
   BlockingSetPiece,
   BlockingStageConfig,
   SceneBlockingData,
+  ScriptLineBlockingState,
+  ScriptLineType,
   StageZoneKey,
 } from "@/db/schema/operations";
+import {
+  normalizeScriptLineBlockingState,
+  normalizeScriptLineType,
+  type ParsedScriptLineInput,
+  type SceneScriptLineDto,
+} from "@/app/lib/blocking-script";
 import { getOrganizationBySlugPg } from "./core-repo";
 
 const VALID_STAGE_ZONES = new Set<StageZoneKey>([
@@ -37,6 +45,7 @@ export interface BlockingSceneItem {
   pages: string;
   shareWithCast: boolean;
   blockingData: SceneBlockingData;
+  scriptLines: SceneScriptLineDto[];
 }
 
 export interface BlockingCastMember {
@@ -279,18 +288,56 @@ export async function getBlockingBoardDataPg(
       ),
   ]);
 
+  const internalSceneIds = sceneRows.map((s) => s.id);
+  const scriptLineRows =
+    internalSceneIds.length > 0
+      ? await db
+          .select()
+          .from(schema.sceneScriptLines)
+          .where(
+            and(
+              eq(schema.sceneScriptLines.organizationId, org.id),
+              inArray(schema.sceneScriptLines.sceneId, internalSceneIds)
+            )
+          )
+          .orderBy(
+            asc(schema.sceneScriptLines.sortOrder),
+            asc(schema.sceneScriptLines.id)
+          )
+          .catch(() => [])
+      : [];
+
+  const linesByInternalSceneId = new Map<number, SceneScriptLineDto[]>();
+  for (const row of scriptLineRows) {
+    const list = linesByInternalSceneId.get(row.sceneId) ?? [];
+    list.push({
+      id: row.id,
+      sceneId: row.sceneId,
+      sortOrder: row.sortOrder,
+      lineType: normalizeScriptLineType(row.lineType),
+      characterName: row.characterName ?? null,
+      lineText: row.lineText,
+      blockingState: normalizeScriptLineBlockingState(row.blockingState),
+      updatedAt: row.updatedAt ? row.updatedAt.toISOString() : undefined,
+    });
+    linesByInternalSceneId.set(row.sceneId, list);
+  }
+
   const scenes: BlockingSceneItem[] = sceneRows
     .map((row) => {
       const normalized = normalizeBlockingData(row.blockingData);
+      const externalSceneId = extId(row);
+      const rawLines = linesByInternalSceneId.get(row.id) ?? [];
       return {
-        id: extId(row),
-        name: row.sceneName || `Scene ${extId(row)}`,
+        id: externalSceneId,
+        name: row.sceneName || `Scene ${externalSceneId}`,
         act: row.act || "Act 1",
         type: row.sceneType || "Scene",
-        order: row.sortOrder ?? extId(row),
+        order: row.sortOrder ?? externalSceneId,
         pages: row.pages || "",
         shareWithCast: Boolean(normalized.shareWithCast),
         blockingData: normalized,
+        scriptLines: rawLines.map((line) => ({ ...line, sceneId: externalSceneId })),
       };
     })
     .sort((a, b) => a.order - b.order);
@@ -429,4 +476,351 @@ export async function getSharedBlockingProductionIdsPg(
   }
 
   return Array.from(shared);
+}
+
+async function resolveSceneRow(
+  orgId: number,
+  prodId: number,
+  externalSceneId: number
+) {
+  const db = getDb();
+  const [sceneRow] = await db
+    .select()
+    .from(schema.scenes)
+    .where(
+      and(
+        eq(schema.scenes.organizationId, orgId),
+        eq(schema.scenes.productionId, prodId),
+        or(
+          eq(schema.scenes.baserowId, externalSceneId),
+          eq(schema.scenes.id, externalSceneId)
+        )
+      )
+    )
+    .limit(1);
+  return sceneRow ?? null;
+}
+
+function mapScriptLineRow(
+  row: typeof schema.sceneScriptLines.$inferSelect,
+  externalSceneId: number
+): SceneScriptLineDto {
+  return {
+    id: row.id,
+    sceneId: externalSceneId,
+    sortOrder: row.sortOrder,
+    lineType: normalizeScriptLineType(row.lineType),
+    characterName: row.characterName ?? null,
+    lineText: row.lineText,
+    blockingState: normalizeScriptLineBlockingState(row.blockingState),
+    updatedAt: row.updatedAt ? row.updatedAt.toISOString() : undefined,
+  };
+}
+
+export async function bulkImportSceneScriptPg(
+  tenantSlug: string,
+  externalProdId: number,
+  externalSceneId: number,
+  parsedLines: ParsedScriptLineInput[],
+  mode: "replace" | "append" = "replace"
+): Promise<{ ok: true; lines: SceneScriptLineDto[] } | { ok: false; error: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ok: false, error: "Organization not found." };
+
+  const prod = await resolveProductionRow(org.id, externalProdId);
+  if (!prod) return { ok: false, error: "Production not found." };
+
+  const sceneRow = await resolveSceneRow(org.id, prod.id, externalSceneId);
+  if (!sceneRow) return { ok: false, error: "Scene not found in this production." };
+
+  const db = getDb();
+  let startOrder = 1;
+
+  if (mode === "replace") {
+    await db
+      .delete(schema.sceneScriptLines)
+      .where(
+        and(
+          eq(schema.sceneScriptLines.organizationId, org.id),
+          eq(schema.sceneScriptLines.sceneId, sceneRow.id)
+        )
+      );
+  } else {
+    const existing = await db
+      .select({ sortOrder: schema.sceneScriptLines.sortOrder })
+      .from(schema.sceneScriptLines)
+      .where(
+        and(
+          eq(schema.sceneScriptLines.organizationId, org.id),
+          eq(schema.sceneScriptLines.sceneId, sceneRow.id)
+        )
+      );
+    const maxOrder = existing.reduce((acc, r) => Math.max(acc, r.sortOrder), 0);
+    startOrder = maxOrder + 1;
+  }
+
+  if (parsedLines.length > 0) {
+    const values = parsedLines.map((line, idx) => ({
+      organizationId: org.id,
+      sceneId: sceneRow.id,
+      sortOrder: startOrder + idx,
+      lineType: normalizeScriptLineType(line.lineType),
+      characterName:
+        line.lineType === "stage_direction"
+          ? null
+          : line.characterName?.trim().slice(0, 80) || null,
+      lineText: line.lineText.trim().slice(0, 1200),
+      blockingState: normalizeScriptLineBlockingState(line.blockingState),
+    }));
+
+    await db.insert(schema.sceneScriptLines).values(values);
+  }
+
+  const allRows = await db
+    .select()
+    .from(schema.sceneScriptLines)
+    .where(
+      and(
+        eq(schema.sceneScriptLines.organizationId, org.id),
+        eq(schema.sceneScriptLines.sceneId, sceneRow.id)
+      )
+    )
+    .orderBy(asc(schema.sceneScriptLines.sortOrder), asc(schema.sceneScriptLines.id));
+
+  const extScene = extId(sceneRow);
+  return {
+    ok: true,
+    lines: allRows.map((row) => mapScriptLineRow(row, extScene)),
+  };
+}
+
+export async function saveLineBlockingPg(
+  tenantSlug: string,
+  lineId: number,
+  blockingState: ScriptLineBlockingState | null
+): Promise<{ ok: true; line: SceneScriptLineDto } | { ok: false; error: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ok: false, error: "Organization not found." };
+
+  const db = getDb();
+  const [existing] = await db
+    .select({
+      line: schema.sceneScriptLines,
+      sceneBaserowId: schema.scenes.baserowId,
+      sceneId: schema.scenes.id,
+    })
+    .from(schema.sceneScriptLines)
+    .innerJoin(schema.scenes, eq(schema.sceneScriptLines.sceneId, schema.scenes.id))
+    .where(
+      and(
+        eq(schema.sceneScriptLines.organizationId, org.id),
+        eq(schema.sceneScriptLines.id, lineId)
+      )
+    )
+    .limit(1);
+
+  if (!existing) {
+    return { ok: false, error: "Script line not found." };
+  }
+
+  const normalized =
+    blockingState === null ? null : normalizeScriptLineBlockingState(blockingState);
+
+  const [updated] = await db
+    .update(schema.sceneScriptLines)
+    .set({
+      blockingState: normalized,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.sceneScriptLines.organizationId, org.id),
+        eq(schema.sceneScriptLines.id, lineId)
+      )
+    )
+    .returning();
+
+  if (!updated) {
+    return { ok: false, error: "Failed to update script line." };
+  }
+
+  const extScene = existing.sceneBaserowId ?? existing.sceneId;
+  return { ok: true, line: mapScriptLineRow(updated, extScene) };
+}
+
+export async function upsertScriptLinePg(
+  tenantSlug: string,
+  externalProdId: number,
+  input: {
+    id?: number;
+    sceneId: number;
+    sortOrder?: number;
+    lineType?: ScriptLineType;
+    characterName?: string | null;
+    lineText: string;
+    blockingState?: ScriptLineBlockingState | null;
+  }
+): Promise<{ ok: true; line: SceneScriptLineDto } | { ok: false; error: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ok: false, error: "Organization not found." };
+
+  const prod = await resolveProductionRow(org.id, externalProdId);
+  if (!prod) return { ok: false, error: "Production not found." };
+
+  const sceneRow = await resolveSceneRow(org.id, prod.id, input.sceneId);
+  if (!sceneRow) return { ok: false, error: "Scene not found in this production." };
+
+  const trimmedText = input.lineText?.trim();
+  if (!trimmedText) {
+    return { ok: false, error: "Line text is required." };
+  }
+
+  const lineType = normalizeScriptLineType(input.lineType);
+  const characterName =
+    lineType === "stage_direction"
+      ? null
+      : input.characterName?.trim().slice(0, 80) || null;
+  const db = getDb();
+  const extScene = extId(sceneRow);
+
+  if (input.id && Number.isFinite(input.id) && input.id > 0) {
+    const updatePayload: Partial<typeof schema.sceneScriptLines.$inferInsert> = {
+      lineType,
+      characterName,
+      lineText: trimmedText.slice(0, 1200),
+      updatedAt: new Date(),
+    };
+    if (input.sortOrder !== undefined && Number.isFinite(input.sortOrder)) {
+      updatePayload.sortOrder = Math.round(input.sortOrder);
+    }
+    if (input.blockingState !== undefined) {
+      updatePayload.blockingState = normalizeScriptLineBlockingState(
+        input.blockingState
+      );
+    }
+
+    const [updated] = await db
+      .update(schema.sceneScriptLines)
+      .set(updatePayload)
+      .where(
+        and(
+          eq(schema.sceneScriptLines.organizationId, org.id),
+          eq(schema.sceneScriptLines.sceneId, sceneRow.id),
+          eq(schema.sceneScriptLines.id, input.id)
+        )
+      )
+      .returning();
+
+    if (!updated) {
+      return { ok: false, error: "Script line not found." };
+    }
+    return { ok: true, line: mapScriptLineRow(updated, extScene) };
+  }
+
+  // Insert new line
+  let sortOrder = input.sortOrder;
+  if (sortOrder === undefined || !Number.isFinite(sortOrder)) {
+    const existing = await db
+      .select({ sortOrder: schema.sceneScriptLines.sortOrder })
+      .from(schema.sceneScriptLines)
+      .where(
+        and(
+          eq(schema.sceneScriptLines.organizationId, org.id),
+          eq(schema.sceneScriptLines.sceneId, sceneRow.id)
+        )
+      );
+    sortOrder = existing.reduce((acc, r) => Math.max(acc, r.sortOrder), 0) + 1;
+  }
+
+  const [inserted] = await db
+    .insert(schema.sceneScriptLines)
+    .values({
+      organizationId: org.id,
+      sceneId: sceneRow.id,
+      sortOrder: Math.round(sortOrder),
+      lineType,
+      characterName,
+      lineText: trimmedText.slice(0, 1200),
+      blockingState:
+        input.blockingState !== undefined
+          ? normalizeScriptLineBlockingState(input.blockingState)
+          : null,
+    })
+    .returning();
+
+  return { ok: true, line: mapScriptLineRow(inserted, extScene) };
+}
+
+export async function deleteScriptLinePg(
+  tenantSlug: string,
+  lineId: number
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ok: false, error: "Organization not found." };
+
+  const db = getDb();
+  const deleted = await db
+    .delete(schema.sceneScriptLines)
+    .where(
+      and(
+        eq(schema.sceneScriptLines.organizationId, org.id),
+        eq(schema.sceneScriptLines.id, lineId)
+      )
+    )
+    .returning({ id: schema.sceneScriptLines.id });
+
+  if (deleted.length === 0) {
+    return { ok: false, error: "Script line not found." };
+  }
+  return { ok: true };
+}
+
+export async function reorderScriptLinesPg(
+  tenantSlug: string,
+  externalProdId: number,
+  externalSceneId: number,
+  orderedLineIds: number[]
+): Promise<{ ok: true; lines: SceneScriptLineDto[] } | { ok: false; error: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ok: false, error: "Organization not found." };
+
+  const prod = await resolveProductionRow(org.id, externalProdId);
+  if (!prod) return { ok: false, error: "Production not found." };
+
+  const sceneRow = await resolveSceneRow(org.id, prod.id, externalSceneId);
+  if (!sceneRow) return { ok: false, error: "Scene not found in this production." };
+
+  const db = getDb();
+  const now = new Date();
+  for (let i = 0; i < orderedLineIds.length; i += 1) {
+    const lineId = orderedLineIds[i];
+    if (!Number.isFinite(lineId) || lineId <= 0) continue;
+    await db
+      .update(schema.sceneScriptLines)
+      .set({ sortOrder: i + 1, updatedAt: now })
+      .where(
+        and(
+          eq(schema.sceneScriptLines.organizationId, org.id),
+          eq(schema.sceneScriptLines.sceneId, sceneRow.id),
+          eq(schema.sceneScriptLines.id, lineId)
+        )
+      );
+  }
+
+  const allRows = await db
+    .select()
+    .from(schema.sceneScriptLines)
+    .where(
+      and(
+        eq(schema.sceneScriptLines.organizationId, org.id),
+        eq(schema.sceneScriptLines.sceneId, sceneRow.id)
+      )
+    )
+    .orderBy(asc(schema.sceneScriptLines.sortOrder), asc(schema.sceneScriptLines.id));
+
+  const extScene = extId(sceneRow);
+  return {
+    ok: true,
+    lines: allRows.map((row) => mapScriptLineRow(row, extScene)),
+  };
 }

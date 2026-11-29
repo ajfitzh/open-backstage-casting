@@ -75,6 +75,22 @@ export interface RunnerAlert {
   createdBy: string;
 }
 
+export type ScriptLineType = "dialogue" | "stage_direction" | "lyric";
+
+export interface ScriptBlockingToken {
+  id: string;
+  personId?: number;
+  label: string;
+  x: number;
+  y: number;
+  color?: string;
+}
+
+export interface ScriptLineBlockingState {
+  tokens: ScriptBlockingToken[];
+  notes?: string;
+}
+
 export const events = pgTable(
   "events",
   {
@@ -389,5 +405,30 @@ export const studentShowPlots = pgTable(
       table.personId
     ),
     index("student_show_plots_org_prod_idx").on(table.organizationId, table.productionId),
+  ]
+);
+
+export const sceneScriptLines = pgTable(
+  "scene_script_lines",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    sceneId: integer("scene_id")
+      .notNull()
+      .references(() => scenes.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    lineType: text("line_type").notNull().default("dialogue"),
+    characterName: text("character_name"),
+    lineText: text("line_text").notNull(),
+    blockingState: jsonb("blocking_state")
+      .$type<ScriptLineBlockingState | null>()
+      .default(null),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("scene_script_lines_org_scene_idx").on(table.organizationId, table.sceneId),
+    index("scene_script_lines_scene_order_idx").on(table.sceneId, table.sortOrder),
   ]
 );

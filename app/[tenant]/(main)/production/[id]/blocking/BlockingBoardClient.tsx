@@ -59,9 +59,26 @@ import {
   parseAndValidateBlockingJson,
   serializeSceneBlockingJson,
 } from "@/app/lib/blocking-export";
-import { saveSceneBlockingAction } from "@/app/actions/blocking";
+import {
+  bulkImportSceneScript,
+  deleteScriptLine,
+  saveLineBlocking,
+  saveSceneBlockingAction,
+  upsertScriptLine,
+} from "@/app/actions/blocking";
+import {
+  blockingStateToPositions,
+  positionsToBlockingState,
+  resolveBlockingAtLine,
+  type SceneScriptLineDto,
+  type ScriptLineBlockingState,
+  type ScriptLineType,
+} from "@/app/lib/blocking-script";
 import ShowCallerDrawer from "@/app/components/show-week/ShowCallerDrawer";
 import type { ShowCallerBootstrapDto } from "@/app/lib/show-week-types";
+import PasteScriptModal from "./PasteScriptModal";
+import ScriptPanel from "./ScriptPanel";
+import CueScrubberBar from "./CueScrubberBar";
 
 interface BlockingBoardClientProps {
   tenant: string;
@@ -295,10 +312,25 @@ export default function BlockingBoardClient({
     }
   );
 
+  const [scriptLinesMap, setScriptLinesMap] = useState<
+    Record<number, SceneScriptLineDto[]>
+  >(() => {
+    const map: Record<number, SceneScriptLineDto[]> = {};
+    for (const scene of initialScenes) {
+      map[scene.id] = scene.scriptLines ?? [];
+    }
+    return map;
+  });
+
   const [selectedSceneId, setSelectedSceneId] = useState<number | null>(
     initialScenes[0]?.id ?? null
   );
   const [beatIndex, setBeatIndex] = useState(0);
+  const [activeLineIndex, setActiveLineIndex] = useState(0);
+  const [mobileView, setMobileView] = useState<"stage" | "script">("stage");
+  const [pasteScriptModalOpen, setPasteScriptModalOpen] = useState(false);
+  const [importingScript, setImportingScript] = useState(false);
+  const [savingLineKeyframe, setSavingLineKeyframe] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [audioPlayingUrl, setAudioPlayingUrl] = useState<string | null>(null);
@@ -332,6 +364,7 @@ export default function BlockingBoardClient({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef(1);
+  const scriptDragDirtyRef = useRef<ScriptLineBlockingState | null>(null);
 
   const currentScene = useMemo(
     () => initialScenes.find((s) => s.id === selectedSceneId) ?? null,
@@ -348,6 +381,56 @@ export default function BlockingBoardClient({
   const currentBeat: BlockingBeat | null = beats[safeBeatIndex] ?? null;
   const prevBeat: BlockingBeat | null =
     safeBeatIndex > 0 ? beats[safeBeatIndex - 1] ?? null : null;
+
+  const currentScriptLines = useMemo(() => {
+    if (selectedSceneId === null) return [];
+    return scriptLinesMap[selectedSceneId] ?? [];
+  }, [scriptLinesMap, selectedSceneId]);
+
+  const hasScriptLines = currentScriptLines.length > 0;
+  const safeLineIndex = hasScriptLines
+    ? clamp(activeLineIndex, 0, currentScriptLines.length - 1)
+    : 0;
+  const activeScriptLine = hasScriptLines
+    ? currentScriptLines[safeLineIndex] ?? null
+    : null;
+
+  const defaultSceneBlockingState = useMemo(() => {
+    if (!currentBeat || Object.keys(currentBeat.positions).length === 0) {
+      return null;
+    }
+    return positionsToBlockingState(
+      currentBeat.positions,
+      castById,
+      getActorColor
+    );
+  }, [currentBeat, castById]);
+
+  const resolvedScriptBlocking = useMemo(() => {
+    if (!hasScriptLines) return null;
+    return resolveBlockingAtLine(
+      currentScriptLines,
+      safeLineIndex,
+      defaultSceneBlockingState
+    );
+  }, [hasScriptLines, currentScriptLines, safeLineIndex, defaultSceneBlockingState]);
+
+  const activePositions = useMemo(() => {
+    if (hasScriptLines && resolvedScriptBlocking) {
+      return blockingStateToPositions(resolvedScriptBlocking.blockingState);
+    }
+    return currentBeat?.positions ?? {};
+  }, [hasScriptLines, resolvedScriptBlocking, currentBeat]);
+
+  const previousPositions = useMemo(() => {
+    if (hasScriptLines && resolvedScriptBlocking) {
+      if (!resolvedScriptBlocking.isKeyframeOnThisLine) return null;
+      return resolvedScriptBlocking.previousBlockingState
+        ? blockingStateToPositions(resolvedScriptBlocking.previousBlockingState)
+        : null;
+    }
+    return prevBeat?.positions ?? null;
+  }, [hasScriptLines, resolvedScriptBlocking, prevBeat]);
 
   const stageConfig = currentData?.stageConfig ?? {
     widthFt: 36,
@@ -524,9 +607,162 @@ export default function BlockingBoardClient({
     stopAudio();
     setSelectedSceneId(nextSceneId);
     setBeatIndex(0);
+    setActiveLineIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
     setDragState(null);
+    scriptDragDirtyRef.current = null;
+  };
+
+  // Script line persistence helpers
+  const persistActiveLineKeyframe = useCallback(
+    async (nextState: ScriptLineBlockingState | null) => {
+      if (!canEdit || selectedSceneId === null || !activeScriptLine) return;
+      const targetLineId = activeScriptLine.id;
+      const targetSceneId = selectedSceneId;
+
+      setScriptLinesMap((prev) => ({
+        ...prev,
+        [targetSceneId]: (prev[targetSceneId] ?? []).map((l) =>
+          l.id === targetLineId ? { ...l, blockingState: nextState } : l
+        ),
+      }));
+
+      setSavingLineKeyframe(true);
+      try {
+        const res = await saveLineBlocking(
+          tenant,
+          productionId,
+          targetLineId,
+          nextState
+        );
+        if (!res.ok) {
+          setSaveToast({
+            type: "error",
+            text: res.error || "Failed to save blocking keyframe.",
+          });
+        } else if (res.line) {
+          setScriptLinesMap((prev) => ({
+            ...prev,
+            [targetSceneId]: (prev[targetSceneId] ?? []).map((l) =>
+              l.id === targetLineId ? res.line! : l
+            ),
+          }));
+        }
+      } finally {
+        setSavingLineKeyframe(false);
+      }
+    },
+    [canEdit, selectedSceneId, activeScriptLine, tenant, productionId]
+  );
+
+  const handleImportScript = async (
+    rawText: string,
+    mode: "replace" | "append"
+  ) => {
+    if (!canEdit || selectedSceneId === null) return;
+    setImportingScript(true);
+    try {
+      const res = await bulkImportSceneScript(
+        tenant,
+        productionId,
+        selectedSceneId,
+        rawText,
+        mode
+      );
+      if (!res.ok || !res.lines) {
+        throw new Error(res.error || "Failed to import script lines.");
+      }
+      setScriptLinesMap((prev) => ({
+        ...prev,
+        [selectedSceneId]: res.lines!,
+      }));
+      if (mode === "replace") {
+        setActiveLineIndex(0);
+      }
+      setPasteScriptModalOpen(false);
+      setSaveToast({
+        type: "success",
+        text: `Imported ${res.lines.length} script lines.`,
+      });
+    } finally {
+      setImportingScript(false);
+    }
+  };
+
+  const handleAddScriptLine = async (input: {
+    lineType: ScriptLineType;
+    characterName: string | null;
+    lineText: string;
+  }) => {
+    if (!canEdit || selectedSceneId === null) return;
+    const res = await upsertScriptLine(tenant, productionId, {
+      sceneId: selectedSceneId,
+      lineType: input.lineType,
+      characterName: input.characterName,
+      lineText: input.lineText,
+    });
+    if (!res.ok || !res.line) {
+      setSaveToast({
+        type: "error",
+        text: res.error || "Failed to add script line.",
+      });
+      return;
+    }
+    const newLine = res.line;
+    setScriptLinesMap((prev) => {
+      const next = [...(prev[selectedSceneId] ?? []), newLine];
+      setActiveLineIndex(next.length - 1);
+      return { ...prev, [selectedSceneId]: next };
+    });
+  };
+
+  const handleUpdateScriptLine = async (
+    lineId: number,
+    input: {
+      lineType: ScriptLineType;
+      characterName: string | null;
+      lineText: string;
+    }
+  ) => {
+    if (!canEdit || selectedSceneId === null) return;
+    const res = await upsertScriptLine(tenant, productionId, {
+      id: lineId,
+      sceneId: selectedSceneId,
+      lineType: input.lineType,
+      characterName: input.characterName,
+      lineText: input.lineText,
+    });
+    if (!res.ok || !res.line) {
+      setSaveToast({
+        type: "error",
+        text: res.error || "Failed to update script line.",
+      });
+      return;
+    }
+    setScriptLinesMap((prev) => ({
+      ...prev,
+      [selectedSceneId]: (prev[selectedSceneId] ?? []).map((l) =>
+        l.id === lineId ? res.line! : l
+      ),
+    }));
+  };
+
+  const handleDeleteScriptLine = async (lineId: number) => {
+    if (!canEdit || selectedSceneId === null) return;
+    const res = await deleteScriptLine(tenant, productionId, lineId);
+    if (!res.ok) {
+      setSaveToast({
+        type: "error",
+        text: res.error || "Failed to delete script line.",
+      });
+      return;
+    }
+    setScriptLinesMap((prev) => {
+      const next = (prev[selectedSceneId] ?? []).filter((l) => l.id !== lineId);
+      setActiveLineIndex((curr) => Math.max(0, Math.min(curr, next.length - 1)));
+      return { ...prev, [selectedSceneId]: next };
+    });
   };
 
   // Beat controls
@@ -709,7 +945,8 @@ export default function BlockingBoardClient({
     customCoords?: { x: number; y: number }
   ) => {
     if (!canEdit || !currentBeat) return;
-    const existingCount = Object.keys(currentBeat.positions).length;
+    const basePositions = hasScriptLines ? activePositions : currentBeat.positions;
+    const existingCount = Object.keys(basePositions).length;
     const angle = (existingCount * 137.5 * Math.PI) / 180;
     const radius = existingCount === 0 ? 0 : Math.min(26, 8 + existingCount * 2.4);
     const defaultX = clamp(
@@ -724,35 +961,61 @@ export default function BlockingBoardClient({
     );
     const coords = customCoords ?? { x: defaultX, y: defaultY };
 
-    updateCurrentData((prev) => ({
-      ...prev,
-      beats: prev.beats.map((b, idx) =>
-        idx === safeBeatIndex
-          ? {
-              ...b,
-              positions: {
-                ...b.positions,
-                [personId]: coords,
-              },
-            }
-          : b
-      ),
-    }));
+    if (hasScriptLines && activeScriptLine) {
+      const nextPositions = {
+        ...activePositions,
+        [personId]: coords,
+      };
+      const nextBlockingState = positionsToBlockingState(
+        nextPositions,
+        castById,
+        getActorColor,
+        activeScriptLine.blockingState?.notes
+      );
+      void persistActiveLineKeyframe(nextBlockingState);
+    } else {
+      updateCurrentData((prev) => ({
+        ...prev,
+        beats: prev.beats.map((b, idx) =>
+          idx === safeBeatIndex
+            ? {
+                ...b,
+                positions: {
+                  ...b.positions,
+                  [personId]: coords,
+                },
+              }
+            : b
+        ),
+      }));
+    }
     setSelectedActorId(personId);
     setSelectedPieceId(null);
   };
 
   const removeActorFromBeat = (personId: string) => {
     if (!canEdit || !currentBeat) return;
-    updateCurrentData((prev) => ({
-      ...prev,
-      beats: prev.beats.map((b, idx) => {
-        if (idx !== safeBeatIndex) return b;
-        const nextPositions = { ...b.positions };
-        delete nextPositions[personId];
-        return { ...b, positions: nextPositions };
-      }),
-    }));
+    if (hasScriptLines && activeScriptLine) {
+      const nextPositions = { ...activePositions };
+      delete nextPositions[personId];
+      const nextBlockingState = positionsToBlockingState(
+        nextPositions,
+        castById,
+        getActorColor,
+        activeScriptLine.blockingState?.notes
+      );
+      void persistActiveLineKeyframe(nextBlockingState);
+    } else {
+      updateCurrentData((prev) => ({
+        ...prev,
+        beats: prev.beats.map((b, idx) => {
+          if (idx !== safeBeatIndex) return b;
+          const nextPositions = { ...b.positions };
+          delete nextPositions[personId];
+          return { ...b, positions: nextPositions };
+        }),
+      }));
+    }
     if (selectedActorId === personId) setSelectedActorId(null);
   };
 
@@ -849,20 +1112,41 @@ export default function BlockingBoardClient({
     const nextY = Math.round(clamp(pt.y + dragState.offsetY, 0, 100) * 10) / 10;
 
     if (dragState.kind === "actor") {
-      updateCurrentData((prev) => ({
-        ...prev,
-        beats: prev.beats.map((b, idx) =>
-          idx === safeBeatIndex
-            ? {
-                ...b,
-                positions: {
-                  ...b.positions,
-                  [dragState.personId]: { x: nextX, y: nextY },
-                },
-              }
-            : b
-        ),
-      }));
+      if (hasScriptLines && activeScriptLine && selectedSceneId !== null) {
+        const nextPositions = {
+          ...activePositions,
+          [dragState.personId]: { x: nextX, y: nextY },
+        };
+        const nextBlockingState = positionsToBlockingState(
+          nextPositions,
+          castById,
+          getActorColor,
+          activeScriptLine.blockingState?.notes
+        );
+        scriptDragDirtyRef.current = nextBlockingState;
+        const targetLineId = activeScriptLine.id;
+        setScriptLinesMap((prev) => ({
+          ...prev,
+          [selectedSceneId]: (prev[selectedSceneId] ?? []).map((l) =>
+            l.id === targetLineId ? { ...l, blockingState: nextBlockingState } : l
+          ),
+        }));
+      } else {
+        updateCurrentData((prev) => ({
+          ...prev,
+          beats: prev.beats.map((b, idx) =>
+            idx === safeBeatIndex
+              ? {
+                  ...b,
+                  positions: {
+                    ...b.positions,
+                    [dragState.personId]: { x: nextX, y: nextY },
+                  },
+                }
+              : b
+          ),
+        }));
+      }
     } else if (dragState.kind === "piece") {
       updateCurrentData((prev) => ({
         ...prev,
@@ -879,6 +1163,11 @@ export default function BlockingBoardClient({
       svgRef.current.releasePointerCapture(e.pointerId);
     }
     setDragState(null);
+    if (scriptDragDirtyRef.current) {
+      const pendingState = scriptDragDirtyRef.current;
+      scriptDragDirtyRef.current = null;
+      void persistActiveLineKeyframe(pendingState);
+    }
   };
 
   const handleCanvasDragOver = (e: React.DragEvent<SVGSVGElement>) => {
@@ -1136,14 +1425,17 @@ export default function BlockingBoardClient({
     );
   }
 
-  const onStageEntries = Object.entries(currentBeat.positions);
+  const onStageEntries = Object.entries(activePositions);
   const myHighlightedInScene = onStageEntries.some(([pid]) =>
     highlightedSet.has(pid)
   );
   const litZonesSummary = formatLitZonesSummary(currentBeat.lightingZones);
+  const scriptKeyframeCount = currentScriptLines.filter(
+    (l) => l.blockingState !== null
+  ).length;
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-zinc-950 text-zinc-100">
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:pb-4">
       {/* Hidden shared audio player for Virtual Tech Demo */}
       <audio
         ref={audioRef}
@@ -1327,6 +1619,15 @@ export default function BlockingBoardClient({
                 )}
                 <button
                   type="button"
+                  onClick={() => setPasteScriptModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 transition"
+                  title="Paste raw script text or JSON for this scene"
+                >
+                  <FileText className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Paste Script</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setAiModalTab("prompt");
                     setAiModalOpen(true);
@@ -1419,10 +1720,88 @@ export default function BlockingBoardClient({
         )}
       </header>
 
-      {/* MAIN WORKSPACE: Stage Canvas + Collapsible Side/Bottom Panel */}
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+      {/* MOBILE (< lg) SEGMENTED CONTROL: [ Stage | Script ] */}
+      <div className="lg:hidden sticky top-0 z-20 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur px-3 py-2">
+        <div
+          role="tablist"
+          aria-label="Blocking View"
+          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-900 border border-zinc-800"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === "stage"}
+            onClick={() => setMobileView("stage")}
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition ${
+              mobileView === "stage"
+                ? "bg-amber-500 text-zinc-950 shadow-sm"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Stage</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === "script"}
+            onClick={() => setMobileView("script")}
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-bold transition ${
+              mobileView === "script"
+                ? "bg-amber-500 text-zinc-950 shadow-sm"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Script</span>
+            {currentScriptLines.length > 0 && (
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                  mobileView === "script"
+                    ? "bg-zinc-950/20 text-zinc-950"
+                    : "bg-zinc-800 text-amber-300"
+                }`}
+              >
+                {currentScriptLines.length}
+                {scriptKeyframeCount > 0 ? ` · ${scriptKeyframeCount}●` : ""}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* MAIN WORKSPACE: Left Script Split (lg+) + Stage Canvas + Collapsible Side/Bottom Panel */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 max-w-full">
+        {/* LEFT SCRIPT COLUMN (Mobile Script Tab OR Desktop/iPad lg+ Split View) */}
+        <section
+          className={`${
+            mobileView === "script" ? "flex" : "hidden"
+          } lg:flex flex-col w-full lg:w-80 xl:w-96 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 min-h-[60vh] lg:min-h-0 lg:max-h-[calc(100vh-8rem)]`}
+        >
+          <ScriptPanel
+            sceneName={currentScene?.name || "Scene"}
+            lines={currentScriptLines}
+            activeLineIndex={safeLineIndex}
+            canEdit={canEdit}
+            onSelectLine={(idx, switchToStage) => {
+              setActiveLineIndex(idx);
+              if (switchToStage) {
+                setMobileView("stage");
+              }
+            }}
+            onOpenPasteModal={() => setPasteScriptModalOpen(true)}
+            onAddLine={handleAddScriptLine}
+            onUpdateLine={handleUpdateScriptLine}
+            onDeleteLine={handleDeleteScriptLine}
+          />
+        </section>
+
         {/* STAGE COLUMN */}
-        <div className="flex-1 flex flex-col p-3 sm:p-4 min-w-0 gap-3">
+        <div
+          className={`${
+            mobileView === "stage" ? "flex" : "hidden"
+          } lg:flex flex-1 flex-col p-3 sm:p-4 min-w-0 gap-3`}
+        >
           {/* Canvas sub-toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -1858,10 +2237,10 @@ export default function BlockingBoardClient({
                 );
               })}
 
-              {/* MOTION ARROWS (Beat N-1 -> Beat N) */}
-              {prevBeat &&
+              {/* MOTION ARROWS (Previous Keyframe / Beat N-1 -> Current) */}
+              {previousPositions &&
                 onStageEntries.map(([personId, pos]) => {
-                  const prevPos = prevBeat.positions[personId];
+                  const prevPos = previousPositions[personId];
                   if (!prevPos) return null;
                   const dist = Math.hypot(pos.x - prevPos.x, pos.y - prevPos.y);
                   if (dist < 1.8) return null;
@@ -2034,6 +2413,21 @@ export default function BlockingBoardClient({
             </svg>
           </div>
 
+          {/* ACTIVE LINE BANNER + HORIZONTAL CUE SCRUBBER */}
+          {hasScriptLines && resolvedScriptBlocking && (
+            <CueScrubberBar
+              lines={currentScriptLines}
+              activeLineIndex={safeLineIndex}
+              isKeyframeOnThisLine={resolvedScriptBlocking.isKeyframeOnThisLine}
+              canEdit={canEdit}
+              savingKeyframe={savingLineKeyframe}
+              onSelectLine={(idx) => setActiveLineIndex(idx)}
+              onClearKeyframe={() => {
+                void persistActiveLineKeyframe(null);
+              }}
+            />
+          )}
+
           {/* LIVE MIC PLOT STRIP */}
           {(activeMics.length > 0 || canEdit) && (
             <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 text-xs">
@@ -2178,13 +2572,14 @@ export default function BlockingBoardClient({
                 </div>
               </div>
 
-              {canEdit && currentBeat.positions[selectedActorId] && (
+              {canEdit && activePositions[selectedActorId] && (
                 <button
                   type="button"
                   onClick={() => removeActorFromBeat(selectedActorId)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-red-500/20 text-zinc-300 hover:text-red-300 transition"
                 >
-                  <X className="w-3.5 h-3.5" /> Remove from Beat
+                  <X className="w-3.5 h-3.5" />{" "}
+                  {hasScriptLines ? "Remove on This Line" : "Remove from Beat"}
                 </button>
               )}
             </div>
@@ -2251,7 +2646,7 @@ export default function BlockingBoardClient({
                   ) : (
                     filteredCast.map((member) => {
                       const pid = String(member.personId);
-                      const isOnStage = Boolean(currentBeat.positions[pid]);
+                      const isOnStage = Boolean(activePositions[pid]);
                       const isHighlighted = !canEdit && highlightedSet.has(pid);
                       const micCh = effectiveMicAssignments[pid];
 
@@ -3077,6 +3472,16 @@ export default function BlockingBoardClient({
           </div>
         </div>
       )}
+
+      {/* PASTE SCRIPT MODAL */}
+      <PasteScriptModal
+        open={pasteScriptModalOpen}
+        sceneName={currentScene?.name || "Scene"}
+        existingLineCount={currentScriptLines.length}
+        importing={importingScript}
+        onClose={() => setPasteScriptModalOpen(false)}
+        onImport={handleImportScript}
+      />
     </div>
   );
 }
