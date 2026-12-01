@@ -63,11 +63,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Confirm user still has access to this workspace (allow temp admin account too)
-    const isTempAdmin = verified.email.toLowerCase() === "admin@open-backstage.org";
-    const member = isTempAdmin
-      ? { name: "Temp Admin" }
-      : await findUserByEmail(tenant, verified.email);
+    // A valid biometric token proves possession and scope, not current
+    // workspace membership. Recheck the user against the tenant database.
+    const member = await findUserByEmail(
+      tenant,
+      verified.email
+    );
     if (!member) {
       return NextResponse.json(
         { error: "Account is no longer active in this workspace." },

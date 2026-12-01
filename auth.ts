@@ -10,6 +10,12 @@ import { authConfig } from "@/auth.config"
 // Use the updated standalone functions from our refactored baserow.ts
 import { findUserByEmail, createGoogleUser } from "@/app/lib/baserow"
 import { verifyHandoffToken } from "@/app/lib/workspace-handoff"
+import {
+  createSyntheticDevelopmentAdmin,
+  createUnresolvedHandoffIdentity,
+  hasConfiguredDatabase,
+  isDevelopmentPasswordBypass,
+} from "@/app/lib/auth-policy"
 import { resolveAppleClientSecret } from "@/app/lib/apple-auth"
 
 // --- TENANT HELPER ---
@@ -71,26 +77,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const payload = verifyHandoffToken(credentials.handoffToken, expectedScope);
           if (!payload) return null;
 
-          if (payload.email.toLowerCase() === "admin@open-backstage.org") {
-            return {
-              id: "temp-admin-0",
-              name: "Temp Admin",
-              email: "admin@open-backstage.org",
-              role: "Admin",
-            };
-          }
-
           if (tenant) {
             const existingUser = await findUserByEmail(tenant, payload.email);
             if (existingUser) return existingUser;
           }
 
-          return {
-            id: `handoff-${payload.email}`,
-            name: payload.name || payload.email,
-            email: payload.email,
-            role: tenant ? "Guest" : "User",
-          };
+          return createUnresolvedHandoffIdentity(
+            payload,
+            tenant
+          );
         }
 
         // 🟢 Require both email and password
@@ -112,34 +107,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             return null;
         }
 
-        // 🟢 TEMPORARY PRETEND ADMIN CREDENTIALS (admin / admin)
-        const normalizedLogin = email.toLowerCase();
-        if (
-          (normalizedLogin === "admin" || normalizedLogin === "admin@open-backstage.org") &&
-          rawPassword === "admin"
-        ) {
-          console.log(`✅ Temp Admin login accepted for tenant "${tenant}".`);
-          return {
-            id: "temp-admin-0",
-            name: "Temp Admin",
-            email: "admin@open-backstage.org",
-            role: "Admin",
-          };
+        const developmentBypass =
+          isDevelopmentPasswordBypass(
+            process.env.NODE_ENV,
+            rawPassword
+          );
+
+        const databaseConfigured = hasConfiguredDatabase({
+          databaseUrl: process.env.DATABASE_URL,
+          databaseUrlUnpooled:
+            process.env.DATABASE_URL_UNPOOLED,
+        });
+
+        // Preserve the documented local/Playwright bypass without requiring a
+        // database. It is unreachable in production.
+        if (developmentBypass && !databaseConfigured) {
+          console.warn(
+            "⚠️ DEV MODE: Using synthetic local Admin without a configured database."
+          );
+          return createSyntheticDevelopmentAdmin(email);
         }
 
-        // Fetch user from the specific tenant's database
         const user = await findUserByEmail(tenant, email);
 
-        // 🟢 DEV BYPASS: Intercept BEFORE strict password checking!
-        if (process.env.NODE_ENV === "development" && rawPassword === "dev-mode-bypass") {
-            console.log(`⚠️ DEV MODE: Bypassing password check. Forcing login!`);
-            // If the user exists in the DB, log in as them. Otherwise, forge a local admin session.
-            return user ? user : { 
-                id: "dev-bypass-9999", 
-                name: "Local Admin", 
-                email: email, 
-                role: "Admin" 
-            };
+        if (developmentBypass) {
+          console.warn(
+            "⚠️ DEV MODE: Bypassing password verification."
+          );
+          return (
+            user || createSyntheticDevelopmentAdmin(email)
+          );
         }
 
         // --- NORMAL PROD LOGIN ---
