@@ -8,7 +8,9 @@ import path from "node:path";
 import {
   SCRIPT_DOWNLOAD_CLEANUP_DELAY_MS,
   downloadScriptDocument,
+  exportScriptDocument,
   type ScriptDownloadEnvironment,
+  type ScriptPortableExportEnvironment,
 } from "../../app/components/script/downloadScriptDocument.ts";
 import type {
   ShowScriptDocument,
@@ -166,6 +168,205 @@ describe("downloadScriptDocument", () => {
     assert.equal(
       cleanupScheduled,
       false
+    );
+  });
+});
+
+
+describe("exportScriptDocument", () => {
+  function createEnvironment(input?: {
+    canShare?: boolean;
+    shareError?: unknown;
+    preferDownloadFailure?: boolean;
+  }) {
+    const actions: string[] = [];
+    const copied: string[] = [];
+
+    const environment: ScriptPortableExportEnvironment = {
+      createFile: (
+        _content,
+        _filename,
+        _contentType
+      ) => ({} as File),
+
+      canShareFile: () =>
+        Boolean(input?.canShare),
+
+      shareFile: async () => {
+        actions.push("share");
+
+        if (input?.shareError) {
+          throw input.shareError;
+        }
+      },
+
+      copyText: async (content) => {
+        actions.push("clipboard");
+        copied.push(content);
+      },
+
+      download: {
+        createObjectUrl: () =>
+          "blob:portable-export",
+
+        revokeObjectUrl: () => {
+          actions.push("revoke");
+        },
+
+        clickDownload: () => {
+          actions.push("download");
+
+          if (
+            input?.preferDownloadFailure
+          ) {
+            throw new Error(
+              "Synthetic download failure"
+            );
+          }
+        },
+
+        scheduleCleanup: (
+          callback,
+          _delayMs
+        ) => {
+          callback();
+        },
+      },
+    };
+
+    return {
+      actions,
+      copied,
+      environment,
+    };
+  }
+
+  it("prefers file sharing when supported", async () => {
+    const document = await loadTemplate();
+    const fixture = createEnvironment({
+      canShare: true,
+    });
+
+    const result =
+      await exportScriptDocument(
+        document,
+        {},
+        fixture.environment
+      );
+
+    assert.equal(result.method, "share");
+    assert.deepEqual(
+      fixture.actions,
+      ["share"]
+    );
+  });
+
+  it("treats a dismissed share sheet as cancellation", async () => {
+    const document = await loadTemplate();
+    const fixture = createEnvironment({
+      canShare: true,
+      shareError: new DOMException(
+        "Dismissed",
+        "AbortError"
+      ),
+    });
+
+    const result =
+      await exportScriptDocument(
+        document,
+        {},
+        fixture.environment
+      );
+
+    assert.equal(
+      result.method,
+      "cancelled"
+    );
+
+    assert.deepEqual(
+      fixture.actions,
+      ["share"]
+    );
+  });
+
+  it("uses clipboard before download when requested for a native WebView", async () => {
+    const document = await loadTemplate();
+    const fixture = createEnvironment();
+
+    const result =
+      await exportScriptDocument(
+        document,
+        {
+          preferClipboardFallback: true,
+        },
+        fixture.environment
+      );
+
+    assert.equal(
+      result.method,
+      "clipboard"
+    );
+
+    assert.deepEqual(
+      fixture.actions,
+      ["clipboard"]
+    );
+
+    assert.equal(
+      JSON.parse(
+        fixture.copied[0]
+      ).productionId,
+      document.productionId
+    );
+  });
+
+  it("uses normal download when sharing is unavailable", async () => {
+    const document = await loadTemplate();
+    const fixture = createEnvironment();
+
+    const result =
+      await exportScriptDocument(
+        document,
+        {},
+        fixture.environment
+      );
+
+    assert.equal(
+      result.method,
+      "download"
+    );
+
+    assert.deepEqual(
+      fixture.actions,
+      ["download", "revoke"]
+    );
+  });
+
+  it("falls back to clipboard if browser download throws", async () => {
+    const document = await loadTemplate();
+    const fixture = createEnvironment({
+      preferDownloadFailure: true,
+    });
+
+    const result =
+      await exportScriptDocument(
+        document,
+        {},
+        fixture.environment
+      );
+
+    assert.equal(
+      result.method,
+      "clipboard"
+    );
+
+    assert.deepEqual(
+      fixture.actions,
+      [
+        "download",
+        "revoke",
+        "clipboard",
+      ]
     );
   });
 });
