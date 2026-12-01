@@ -14,7 +14,8 @@ import ScriptMyLinesView from "./ScriptMyLinesView";
 import ScriptReaderHeader from "./ScriptReaderHeader";
 import ScriptLineStepper from "./ScriptLineStepper";
 import ScriptDraftToolbar from "./ScriptDraftToolbar";
-import { downloadScriptDocument } from "./downloadScriptDocument";
+import { exportScriptDocument } from "./downloadScriptDocument";
+import { isNativeCapacitor } from "@/app/lib/capacitor-native";
 import { useScriptDraftDocument } from "./useScriptDraftDocument";
 import { useScriptDraftLossWarning } from "./useScriptDraftLossWarning";
 import { useScriptRehearsalSession } from "./useScriptRehearsalSession";
@@ -48,6 +49,13 @@ export default function ScriptViewerClient({
     editingEnabled,
     setEditingEnabled,
   ] = useState(false);
+  const [
+    exportNotice,
+    setExportNotice,
+  ] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const draft =
     useScriptDraftDocument(script);
@@ -152,12 +160,56 @@ export default function ScriptViewerClient({
     setEditingEnabled(false);
   };
 
-  const handleExportDraft = () => {
+  const handleExportDraft = async () => {
     if (!activeScript) return;
 
-    downloadScriptDocument(
-      activeScript
-    );
+    setExportNotice(null);
+
+    try {
+      const result =
+        await exportScriptDocument(
+          activeScript,
+          {
+            preferClipboardFallback:
+              isNativeCapacitor(),
+          }
+        );
+
+      if (result.method === "share") {
+        setExportNotice({
+          type: "success",
+          text:
+            "Script JSON opened in the share sheet.",
+        });
+      } else if (
+        result.method === "clipboard"
+      ) {
+        setExportNotice({
+          type: "success",
+          text:
+            "Script JSON copied to the clipboard. Paste it into a .json file to save it.",
+        });
+      } else if (
+        result.method === "download"
+      ) {
+        setExportNotice({
+          type: "success",
+          text:
+            "Script JSON download started.",
+        });
+      } else {
+        setExportNotice({
+          type: "success",
+          text: "Export cancelled.",
+        });
+      }
+    } catch {
+      setExportNotice({
+        type: "error",
+        text:
+          "Script export failed. Try again or use another browser.",
+      });
+    }
   };
 
   const handleSaveElement = (
@@ -224,6 +276,9 @@ export default function ScriptViewerClient({
                 }
                 isDirty={draft.isDirty}
                 canUndo={draft.canUndo}
+                exportNotice={
+                  exportNotice
+                }
                 onToggleEditing={
                   toggleEditing
                 }

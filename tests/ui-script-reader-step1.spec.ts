@@ -1346,4 +1346,106 @@ test.describe("Staged Step 1 script reader", () => {
     ).toBeVisible();
   });
 
+  test("uses the Web Share API for script export when file sharing is supported", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const state = {
+        calls: 0,
+        filename: "",
+        contentType: "",
+        size: 0,
+      };
+
+      Object.defineProperty(
+        navigator,
+        "canShare",
+        {
+          configurable: true,
+          value: (data: {
+            files?: File[];
+          }) =>
+            Array.isArray(data.files) &&
+            data.files.length === 1,
+        }
+      );
+
+      Object.defineProperty(
+        navigator,
+        "share",
+        {
+          configurable: true,
+          value: async (data: {
+            files?: File[];
+          }) => {
+            const file =
+              data.files?.[0];
+
+            state.calls += 1;
+            state.filename =
+              file?.name || "";
+            state.contentType =
+              file?.type || "";
+            state.size =
+              file?.size || 0;
+          },
+        }
+      );
+
+      Object.defineProperty(
+        window,
+        "__stagedShareMock",
+        {
+          configurable: true,
+          value: state,
+        }
+      );
+    });
+
+    await openScriptAsQaAdmin(page);
+
+    await page
+      .getByTestId(
+        "script-export-json"
+      )
+      .click();
+
+    await expect(
+      page.getByTestId(
+        "script-export-notice"
+      )
+    ).toContainText("share sheet");
+
+    const result = await page.evaluate(
+      () => {
+        const state = (
+          window as unknown as {
+            __stagedShareMock?: {
+              calls: number;
+              filename: string;
+              contentType: string;
+              size: number;
+            };
+          }
+        ).__stagedShareMock;
+
+        return state;
+      }
+    );
+
+    expect(result?.calls).toBe(1);
+
+    expect(result?.filename).toMatch(
+      /\.script\.json$/
+    );
+
+    expect(result?.contentType).toBe(
+      "application/json;charset=utf-8"
+    );
+
+    expect(result?.size).toBeGreaterThan(
+      100
+    );
+  });
+
 });
