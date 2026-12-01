@@ -1,13 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  BookOpen,
-  Sparkles,
-  FileText,
-} from "lucide-react";
 import type {
   CharacterCastAttributionMap,
   ShowScriptDocument,
@@ -18,6 +11,7 @@ import { hapticLight } from "@/app/lib/haptics";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
 import ScriptFullView from "./ScriptFullView";
 import ScriptMyLinesView from "./ScriptMyLinesView";
+import ScriptReaderHeader from "./ScriptReaderHeader";
 import ScriptLineStepper from "./ScriptLineStepper";
 import { useScriptSpeech } from "./useScriptSpeech";
 import {
@@ -446,155 +440,85 @@ export default function ScriptViewerClient({
   return (
     <div className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)]">
       <div className="max-w-4xl mx-auto space-y-5">
-        {/* TOP HEADER */}
-        <header className="bg-zinc-900/90 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-zinc-400">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
-              >
-                <ArrowLeft size={14} /> Show Hub
-              </Link>
-              {productionId && (
-                <>
-                  <span className="text-zinc-700">•</span>
-                  <Link
-                    href={`/production/${productionId}/cast`}
-                    className="hover:text-white transition-colors"
-                  >
-                    Cast
-                  </Link>
-                  <span className="text-zinc-700">•</span>
-                  <Link
-                    href={`/production/${productionId}/team`}
-                    className="hover:text-white transition-colors"
-                  >
-                    Team
-                  </Link>
-                </>
-              )}
-            </div>
-
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-black uppercase tracking-widest">
-              <BookOpen size={11} />
-              {script.licenseStatus === "public_domain" ? "Public Domain" : "Licensed Script"}
-            </span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-1 min-w-0">
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                {script.showTitle || productionTitle}
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Hover or tap any character name or dialogue line to inspect assigned cast members.
-              </p>
-            </div>
-
-            {/* VIEW MODE TOGGLE */}
-            <div
-              role="tablist"
-              aria-label="Script view mode"
-              className="inline-flex p-1 rounded-2xl bg-zinc-950 border border-white/10 shrink-0 self-start sm:self-auto"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === "full"}
-                onClick={() => toggleViewMode("full")}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-                  viewMode === "full"
-                    ? "bg-blue-600 text-white shadow-lg"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <FileText size={13} /> Full Script
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === "my_lines"}
-                onClick={() => toggleViewMode("my_lines")}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
-                  viewMode === "my_lines"
-                    ? "bg-amber-500 text-zinc-950 shadow-lg"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                <Sparkles size={13} /> My Lines
-              </button>
-            </div>
-          </div>
-
-          {/* SCENE FILTER PILLS */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
-            <button
-              type="button"
-              onClick={() => handleSceneFilterChange("all")}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors border ${
-                activeSceneId === "all"
-                  ? "bg-white text-zinc-950 border-white"
-                  : "bg-zinc-950/70 text-zinc-400 border-white/10 hover:text-white"
-              }`}
-            >
-              All Scenes ({script.scenes.length})
-            </button>
-            {script.scenes.map((scene) => (
-              <button
-                key={scene.id}
-                type="button"
-                onClick={() => handleSceneFilterChange(scene.id)}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors border ${
-                  activeSceneId === scene.id
-                    ? "bg-blue-600 text-white border-blue-500"
-                    : "bg-zinc-950/70 text-zinc-400 border-white/10 hover:text-white"
-                }`}
-              >
-                Act {scene.act}, Sc {scene.sceneNumber}: {scene.title}
-              </button>
-            ))}
-          </div>
-
-          {viewMode === "full" && (
-            <ScriptLineStepper
-              activePosition={
-                safeActiveTimelineIndex >= 0
-                  ? safeActiveTimelineIndex + 1
-                  : 0
-              }
-              total={rehearsalTimeline.length}
-              canPrevious={previousTimelineIndex !== null}
-              canNext={nextTimelineIndex !== null}
-              followPlayback={followPlayback}
-              autoAdvance={autoAdvance}
-              skipSelectedCharacter={skipSelectedCharacter}
-              speechSupported={speechSupported}
-              speechSpeaking={speechSpeaking}
-              canRead={Boolean(activeTimelineEntry)}
-              characters={rehearsalCharacters}
-              selectedCharacterId={selectedCharacterId}
-              characterVisibilityMode={characterVisibilityMode}
-              frontMatterVisibilityMode={frontMatterVisibilityMode}
-              onPrevious={handlePreviousLine}
-              onNext={handleNextLine}
-              onRead={handleReadLine}
-              onStop={cancelSpeech}
-              onCharacterChange={handleSelectedCharacterChange}
-              onCharacterVisibilityModeChange={
-                handleCharacterVisibilityModeChange
-              }
-              onFrontMatterVisibilityModeChange={
-                handleFrontMatterVisibilityModeChange
-              }
-              onFollowPlaybackChange={setFollowPlayback}
-              onAutoAdvanceChange={setAutoAdvance}
-              onSkipSelectedCharacterChange={
-                handleSkipSelectedCharacterChange
-              }
-            />
-          )}
-        </header>
+        <ScriptReaderHeader
+          productionId={productionId}
+          productionTitle={productionTitle}
+          script={script}
+          viewMode={viewMode}
+          activeSceneId={activeSceneId}
+          onViewModeChange={toggleViewMode}
+          onSceneChange={
+            handleSceneFilterChange
+          }
+          rehearsalStepper={
+            viewMode === "full" ? (
+              <ScriptLineStepper
+                activePosition={
+                  safeActiveTimelineIndex >= 0
+                    ? safeActiveTimelineIndex + 1
+                    : 0
+                }
+                total={rehearsalTimeline.length}
+                canPrevious={
+                  previousTimelineIndex !== null
+                }
+                canNext={
+                  nextTimelineIndex !== null
+                }
+                followPlayback={followPlayback}
+                autoAdvance={autoAdvance}
+                skipSelectedCharacter={
+                  skipSelectedCharacter
+                }
+                speechSupported={
+                  speechSupported
+                }
+                speechSpeaking={
+                  speechSpeaking
+                }
+                canRead={Boolean(
+                  activeTimelineEntry
+                )}
+                characters={
+                  rehearsalCharacters
+                }
+                selectedCharacterId={
+                  selectedCharacterId
+                }
+                characterVisibilityMode={
+                  characterVisibilityMode
+                }
+                frontMatterVisibilityMode={
+                  frontMatterVisibilityMode
+                }
+                onPrevious={
+                  handlePreviousLine
+                }
+                onNext={handleNextLine}
+                onRead={handleReadLine}
+                onStop={cancelSpeech}
+                onCharacterChange={
+                  handleSelectedCharacterChange
+                }
+                onCharacterVisibilityModeChange={
+                  handleCharacterVisibilityModeChange
+                }
+                onFrontMatterVisibilityModeChange={
+                  handleFrontMatterVisibilityModeChange
+                }
+                onFollowPlaybackChange={
+                  setFollowPlayback
+                }
+                onAutoAdvanceChange={
+                  setAutoAdvance
+                }
+                onSkipSelectedCharacterChange={
+                  handleSkipSelectedCharacterChange
+                }
+              />
+            ) : null
+          }
+        />
 
         <ScriptMyLinesView
           active={viewMode === "my_lines"}
