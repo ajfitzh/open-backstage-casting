@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Eye,
   EyeOff,
@@ -14,6 +14,7 @@ import type {
   ScriptScene,
 } from "@/src/types/script";
 import { getMyLinesEntries } from "@/app/lib/script-helpers";
+import { hapticLight } from "@/app/lib/haptics";
 import CastAttributionPopover from "./CastAttributionPopover";
 import ScriptCharacterBadges from "./ScriptCharacterBadges";
 import ScriptElementBlock from "./ScriptElementBlock";
@@ -26,12 +27,7 @@ interface ScriptMyLinesViewProps {
   selectedCharacterId: string;
   characterById: ScriptCharacterLookupMap;
   attributionMap: CharacterCastAttributionMap;
-  memorizeMode: boolean;
-  revealedIds: Readonly<Record<string, boolean>>;
   onCharacterChange: (characterId: string) => void;
-  onToggleMemorizeAll: () => void;
-  onEnableMemorizeMode: () => void;
-  onToggleLineReveal: (elementId: string) => void;
 }
 
 export default function ScriptMyLinesView({
@@ -42,13 +38,91 @@ export default function ScriptMyLinesView({
   selectedCharacterId,
   characterById,
   attributionMap,
-  memorizeMode,
-  revealedIds,
   onCharacterChange,
-  onToggleMemorizeAll,
-  onEnableMemorizeMode,
-  onToggleLineReveal,
 }: ScriptMyLinesViewProps) {
+  const [
+    rehearsalState,
+    setRehearsalState,
+  ] = useState<{
+    characterId: string;
+    memorizeMode: boolean;
+    revealedIds: Record<string, boolean>;
+  }>({
+    characterId: selectedCharacterId,
+    memorizeMode: false,
+    revealedIds: {},
+  });
+
+  let currentState = rehearsalState;
+
+  // React supports adjusting local state during render when it is conditional
+  // on a prop identity change. This preserves memorize mode while clearing
+  // reveals whenever the selected character changes.
+  if (
+    rehearsalState.characterId !==
+    selectedCharacterId
+  ) {
+    currentState = {
+      characterId: selectedCharacterId,
+      memorizeMode:
+        rehearsalState.memorizeMode,
+      revealedIds: {},
+    };
+
+    setRehearsalState(currentState);
+  }
+
+  const {
+    memorizeMode,
+    revealedIds,
+  } = currentState;
+
+  const toggleLineReveal = (
+    elementId: string
+  ) => {
+    hapticLight();
+
+    setRehearsalState((previous) => {
+      const currentReveals =
+        previous.characterId ===
+        selectedCharacterId
+          ? previous.revealedIds
+          : {};
+
+      return {
+        characterId: selectedCharacterId,
+        memorizeMode:
+          previous.memorizeMode,
+        revealedIds: {
+          ...currentReveals,
+          [elementId]:
+            !currentReveals[elementId],
+        },
+      };
+    });
+  };
+
+  const toggleMemorizeAll = () => {
+    hapticLight();
+
+    setRehearsalState((previous) => ({
+      characterId: selectedCharacterId,
+      memorizeMode:
+        !previous.memorizeMode,
+      revealedIds: {},
+    }));
+  };
+
+  const enableMemorizeMode = () => {
+    hapticLight();
+
+    setRehearsalState({
+      characterId: selectedCharacterId,
+      memorizeMode: true,
+      revealedIds: {},
+    });
+  };
+
   const myLines = useMemo(
     () =>
       selectedCharacterId
@@ -86,7 +160,7 @@ export default function ScriptMyLinesView({
 
           <button
             type="button"
-            onClick={onToggleMemorizeAll}
+            onClick={toggleMemorizeAll}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
               memorizeMode
                 ? "bg-amber-500 text-zinc-950 border-amber-400"
@@ -263,11 +337,11 @@ export default function ScriptMyLinesView({
                       data-stop-popover="true"
                       onClick={() => {
                         if (!memorizeMode) {
-                          onEnableMemorizeMode();
+                          enableMemorizeMode();
                           return;
                         }
 
-                        onToggleLineReveal(
+                        toggleLineReveal(
                           entry.element.id
                         );
                       }}
@@ -300,7 +374,7 @@ export default function ScriptMyLinesView({
                     <button
                       type="button"
                       onClick={() =>
-                        onToggleLineReveal(
+                        toggleLineReveal(
                           entry.element.id
                         )
                       }

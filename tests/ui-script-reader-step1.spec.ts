@@ -660,6 +660,50 @@ test.describe("Staged Step 1 script reader", () => {
       page.getByText(/\[TEMPLATE\]/).first()
     ).toBeVisible();
 
+    // Memorize mode remains enabled, but revealed lines reset when changing
+    // characters.
+    await page
+      .getByRole("button", {
+        name: /^LINUS$/,
+      })
+      .click();
+
+    await page
+      .getByRole("button", {
+        name: "CHARLIE BROWN",
+        exact: true,
+      })
+      .click();
+
+    await expect(
+      page
+        .getByRole("button", {
+          name: /Tap to Reveal/i,
+        })
+        .first()
+    ).toBeVisible();
+
+    // State remains mounted while switching between the two reader tabs.
+    await page
+      .getByRole("tab", {
+        name: /Full Script/i,
+      })
+      .click();
+
+    await page
+      .getByRole("tab", {
+        name: /My Lines/i,
+      })
+      .click();
+
+    await expect(
+      page
+        .getByRole("button", {
+          name: /Tap to Reveal/i,
+        })
+        .first()
+    ).toBeVisible();
+
     expect(pageErrors).toEqual([]);
   });
 });

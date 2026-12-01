@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import type {
   CharacterCastAttributionMap,
   ShowScriptDocument,
@@ -40,11 +40,6 @@ export default function ScriptViewerClient({
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
   const [viewMode, setViewMode] =
     useState<ScriptViewMode>("full");
-  const [memorizeMode, setMemorizeMode] =
-    useState(false);
-  const [revealedIds, setRevealedIds] =
-    useState<Record<string, boolean>>({});
-
   const {
     state: {
       activeSceneId,
@@ -75,8 +70,7 @@ export default function ScriptViewerClient({
       handlePreviousLine,
       handleReadLine,
       handleSceneFilterChange,
-      handleSelectedCharacterChange:
-        selectCharacter,
+      handleSelectedCharacterChange,
       handleSkipSelectedCharacterChange,
       registerBlockRef,
       selectTimelineIndex,
@@ -88,15 +82,6 @@ export default function ScriptViewerClient({
     assignedCharacterIds,
   });
 
-  const handleSelectedCharacterChange =
-    useCallback(
-      (characterId: string) => {
-        selectCharacter(characterId);
-        setRevealedIds({});
-      },
-      [selectCharacter]
-    );
-
   const isPendingLicense = !script || script.licenseStatus === "pending";
   const resolvedDriveUrl = (script?.fallbackDriveUrl || fallbackDriveUrl || "").trim();
 
@@ -104,31 +89,6 @@ export default function ScriptViewerClient({
     cancelSpeech();
     hapticLight();
     setViewMode(mode);
-  };
-
-  const toggleLineReveal = (
-    elementId: string
-  ) => {
-    hapticLight();
-    setRevealedIds((previous) => ({
-      ...previous,
-      [elementId]:
-        !previous[elementId],
-    }));
-  };
-
-  const toggleMemorizeAll = () => {
-    hapticLight();
-    setMemorizeMode((previous) => {
-      setRevealedIds({});
-      return !previous;
-    });
-  };
-
-  const enableMemorizeMode = () => {
-    hapticLight();
-    setMemorizeMode(true);
-    setRevealedIds({});
   };
 
   // Pending license / missing script fallback state
@@ -237,19 +197,8 @@ export default function ScriptViewerClient({
           }
           characterById={characterById}
           attributionMap={attributionMap}
-          memorizeMode={memorizeMode}
-          revealedIds={revealedIds}
           onCharacterChange={
             handleSelectedCharacterChange
-          }
-          onToggleMemorizeAll={
-            toggleMemorizeAll
-          }
-          onEnableMemorizeMode={
-            enableMemorizeMode
-          }
-          onToggleLineReveal={
-            toggleLineReveal
           }
         />
 
