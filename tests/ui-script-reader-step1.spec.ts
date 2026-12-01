@@ -1071,4 +1071,65 @@ test.describe("Staged Step 1 script reader", () => {
     );
   });
 
+  test("removes non-performance blocks from My Lines after type changes", async ({
+    page,
+  }) => {
+    await openScriptAsQaAdmin(page);
+
+    await page
+      .getByTestId(
+        "script-toggle-editing"
+      )
+      .click();
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
+
+    const editor = page.getByTestId(
+      "script-inline-editor-sc1-el003"
+    );
+
+    await expect(editor).toBeVisible();
+
+    await editor
+      .getByTestId(
+        "script-inline-type"
+      )
+      .selectOption("cue");
+
+    await editor
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    await expect(
+      page.getByTestId(
+        "script-line-sc1-el003"
+      )
+    ).toHaveCount(0);
+
+    await page
+      .getByRole("tab", {
+        name: /My Lines/i,
+      })
+      .click();
+
+    await expect(
+      page.getByTestId(
+        "my-line-card-sc1-el003"
+      )
+    ).toHaveCount(0);
+
+    // Other Charlie Brown performance blocks remain available.
+    await expect(
+      page.getByTestId(
+        "my-line-card-sc3-el005"
+      )
+    ).toBeVisible();
+  });
+
 });
