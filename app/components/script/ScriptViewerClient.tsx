@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -24,6 +24,21 @@ import { buildShowSlug, getMyLinesEntries } from "@/app/lib/script-helpers";
 import { hapticLight } from "@/app/lib/haptics";
 import CastAttributionPopover from "./CastAttributionPopover";
 import MusicCuePlayer from "./MusicCuePlayer";
+import ScriptLineStepper from "./ScriptLineStepper";
+import { useScriptSpeech } from "./useScriptSpeech";
+import {
+  buildScriptCharacterNameMap,
+  coerceActiveTimelineIndex,
+  findNextEligibleTimelineIndex,
+  findPreviousEligibleTimelineIndex,
+  flattenScriptTimeline,
+  getScriptElementSpeechText,
+  isFrontMatterElement,
+  isTimelineEntryEligible,
+  resolveScriptElementVisibility,
+  type CharacterVisibilityMode,
+  type FrontMatterVisibilityMode,
+} from "@/app/lib/script-rehearsal";
 
 interface ScriptViewerClientProps {
   showSlug?: string;
@@ -37,6 +52,10 @@ interface ScriptViewerClientProps {
 }
 
 type ViewMode = "full" | "my_lines";
+
+function getTimelineEntryKey(sceneId: string, elementId: string): string {
+  return `${sceneId}:${elementId}`;
+}
 
 export default function ScriptViewerClient({
   showSlug,
@@ -52,6 +71,21 @@ export default function ScriptViewerClient({
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
   const [viewMode, setViewMode] = useState<ViewMode>("full");
   const [activeSceneId, setActiveSceneId] = useState<string>("all");
+  const [activeTimelineIndex, setActiveTimelineIndex] = useState(0);
+  const [followPlayback, setFollowPlayback] = useState(true);
+  const [autoAdvance, setAutoAdvance] = useState(false);
+  const [skipSelectedCharacter, setSkipSelectedCharacter] = useState(false);
+  const [characterVisibilityMode, setCharacterVisibilityMode] =
+    useState<CharacterVisibilityMode>("read_all");
+  const [frontMatterVisibilityMode, setFrontMatterVisibilityMode] =
+    useState<FrontMatterVisibilityMode>("dim");
+  const blockRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const {
+    supported: speechSupported,
+    speaking: speechSpeaking,
+    speak: speakLine,
+    cancel: cancelSpeech,
+  } = useScriptSpeech();
 
   // Default character for "My Lines": auto-select logged-in Cast member's assigned role,
   // falling back to the first character in the script.
@@ -72,11 +106,306 @@ export default function ScriptViewerClient({
     return map;
   }, [script]);
 
+  const characterNameById = useMemo(
+    () => buildScriptCharacterNameMap(script?.characters || []),
+    [script]
+  );
+
+  const rehearsalCharacters = useMemo(
+    () =>
+      (script?.characters || []).map((character) => ({
+        id: character.id,
+        label: character.scriptName,
+      })),
+    [script]
+  );
+
   const visibleScenes = useMemo(() => {
     if (!script) return [];
     if (activeSceneId === "all") return script.scenes;
     return script.scenes.filter((s) => s.id === activeSceneId);
   }, [script, activeSceneId]);
+
+  const rehearsalTimeline = useMemo(
+    () => flattenScriptTimeline(visibleScenes),
+    [visibleScenes]
+  );
+
+  const timelineIndexByKey = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const entry of rehearsalTimeline) {
+      result.set(
+        getTimelineEntryKey(entry.sceneId, entry.element.id),
+        entry.timelineIndex
+      );
+    }
+    return result;
+  }, [rehearsalTimeline]);
+
+  const safeActiveTimelineIndex =
+    rehearsalTimeline.length > 0
+      ? Math.max(0, Math.min(activeTimelineIndex, rehearsalTimeline.length - 1))
+      : -1;
+
+  const activeTimelineEntry =
+    safeActiveTimelineIndex >= 0
+      ? rehearsalTimeline[safeActiveTimelineIndex] ?? null
+      : null;
+
+  const rehearsalEligibilityOptions = useMemo(
+    () => ({
+      selectedCharacterId,
+      skipSelectedCharacter,
+      characterVisibilityMode,
+      frontMatterVisibilityMode,
+    }),
+    [
+      selectedCharacterId,
+      skipSelectedCharacter,
+      characterVisibilityMode,
+      frontMatterVisibilityMode,
+    ]
+  );
+
+  const previousTimelineIndex =
+    safeActiveTimelineIndex >= 0
+      ? findPreviousEligibleTimelineIndex(
+          rehearsalTimeline,
+          safeActiveTimelineIndex,
+          rehearsalEligibilityOptions
+        )
+      : null;
+
+  const nextTimelineIndex =
+    safeActiveTimelineIndex >= 0
+      ? findNextEligibleTimelineIndex(
+          rehearsalTimeline,
+          safeActiveTimelineIndex,
+          rehearsalEligibilityOptions
+        )
+      : null;
+
+  const activeTimelineKey = activeTimelineEntry
+    ? getTimelineEntryKey(
+        activeTimelineEntry.sceneId,
+        activeTimelineEntry.element.id
+      )
+    : null;
+
+  useEffect(() => {
+    if (!followPlayback || !activeTimelineKey) return;
+
+    blockRefs.current.get(activeTimelineKey)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [activeTimelineKey, followPlayback]);
+
+  const registerBlockRef = useCallback(
+    (key: string, node: HTMLDivElement | null) => {
+      if (node) {
+        blockRefs.current.set(key, node);
+      } else {
+        blockRefs.current.delete(key);
+      }
+    },
+    []
+  );
+
+  const selectTimelineIndex = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= rehearsalTimeline.length) return;
+      cancelSpeech();
+      hapticLight();
+      setActiveTimelineIndex(index);
+    },
+    [cancelSpeech, rehearsalTimeline.length]
+  );
+
+  const handlePreviousLine = useCallback(() => {
+    if (previousTimelineIndex === null) return;
+    selectTimelineIndex(previousTimelineIndex);
+  }, [previousTimelineIndex, selectTimelineIndex]);
+
+  const handleNextLine = useCallback(() => {
+    if (nextTimelineIndex === null) return;
+    selectTimelineIndex(nextTimelineIndex);
+  }, [nextTimelineIndex, selectTimelineIndex]);
+
+  const handleSceneFilterChange = useCallback(
+    (sceneId: string) => {
+      cancelSpeech();
+      hapticLight();
+      setActiveSceneId(sceneId);
+      setActiveTimelineIndex(0);
+    },
+    [cancelSpeech]
+  );
+
+  const handleSelectedCharacterChange = useCallback(
+    (characterId: string) => {
+      cancelSpeech();
+      hapticLight();
+
+      const nextOptions = {
+        ...rehearsalEligibilityOptions,
+        selectedCharacterId: characterId,
+      };
+      const nextIndex = coerceActiveTimelineIndex(
+        rehearsalTimeline,
+        safeActiveTimelineIndex,
+        nextOptions
+      );
+
+      setSelectedCharacterId(characterId);
+      setRevealedIds({});
+      if (nextIndex !== null) {
+        setActiveTimelineIndex(nextIndex);
+      }
+    },
+    [
+      cancelSpeech,
+      rehearsalEligibilityOptions,
+      rehearsalTimeline,
+      safeActiveTimelineIndex,
+    ]
+  );
+
+  const handleCharacterVisibilityModeChange = useCallback(
+    (mode: CharacterVisibilityMode) => {
+      cancelSpeech();
+
+      const nextOptions = {
+        ...rehearsalEligibilityOptions,
+        characterVisibilityMode: mode,
+      };
+      const nextIndex = coerceActiveTimelineIndex(
+        rehearsalTimeline,
+        safeActiveTimelineIndex,
+        nextOptions
+      );
+
+      setCharacterVisibilityMode(mode);
+      if (nextIndex !== null) {
+        setActiveTimelineIndex(nextIndex);
+      }
+    },
+    [
+      cancelSpeech,
+      rehearsalEligibilityOptions,
+      rehearsalTimeline,
+      safeActiveTimelineIndex,
+    ]
+  );
+
+  const handleFrontMatterVisibilityModeChange = useCallback(
+    (mode: FrontMatterVisibilityMode) => {
+      cancelSpeech();
+
+      const nextOptions = {
+        ...rehearsalEligibilityOptions,
+        frontMatterVisibilityMode: mode,
+      };
+      const nextIndex = coerceActiveTimelineIndex(
+        rehearsalTimeline,
+        safeActiveTimelineIndex,
+        nextOptions
+      );
+
+      setFrontMatterVisibilityMode(mode);
+      if (nextIndex !== null) {
+        setActiveTimelineIndex(nextIndex);
+      }
+    },
+    [
+      cancelSpeech,
+      rehearsalEligibilityOptions,
+      rehearsalTimeline,
+      safeActiveTimelineIndex,
+    ]
+  );
+
+  const handleSkipSelectedCharacterChange = useCallback(
+    (enabled: boolean) => {
+      cancelSpeech();
+
+      const nextOptions = {
+        ...rehearsalEligibilityOptions,
+        skipSelectedCharacter: enabled,
+      };
+      const nextIndex = coerceActiveTimelineIndex(
+        rehearsalTimeline,
+        safeActiveTimelineIndex,
+        nextOptions
+      );
+
+      setSkipSelectedCharacter(enabled);
+      if (nextIndex !== null) {
+        setActiveTimelineIndex(nextIndex);
+      }
+    },
+    [
+      cancelSpeech,
+      rehearsalEligibilityOptions,
+      rehearsalTimeline,
+      safeActiveTimelineIndex,
+    ]
+  );
+
+  const handleReadLine = useCallback(() => {
+    if (safeActiveTimelineIndex < 0) return;
+
+    let readIndex = safeActiveTimelineIndex;
+    let entry = rehearsalTimeline[readIndex];
+
+    if (!entry) return;
+
+    if (!isTimelineEntryEligible(entry, rehearsalEligibilityOptions)) {
+      const nextEligibleIndex = findNextEligibleTimelineIndex(
+        rehearsalTimeline,
+        readIndex,
+        rehearsalEligibilityOptions
+      );
+
+      if (nextEligibleIndex === null) return;
+
+      readIndex = nextEligibleIndex;
+      entry = rehearsalTimeline[readIndex];
+      setActiveTimelineIndex(readIndex);
+    }
+
+    const speechText = getScriptElementSpeechText(
+      entry.element,
+      characterNameById
+    );
+
+    if (!speechText) return;
+
+    hapticLight();
+
+    speakLine(speechText, {
+      onEnd: () => {
+        if (!autoAdvance) return;
+
+        const nextEligibleIndex = findNextEligibleTimelineIndex(
+          rehearsalTimeline,
+          readIndex,
+          rehearsalEligibilityOptions
+        );
+
+        if (nextEligibleIndex !== null) {
+          setActiveTimelineIndex(nextEligibleIndex);
+        }
+      },
+    });
+  }, [
+    autoAdvance,
+    characterNameById,
+    rehearsalEligibilityOptions,
+    rehearsalTimeline,
+    safeActiveTimelineIndex,
+    speakLine,
+  ]);
 
   const myLines = useMemo(() => {
     if (!script || !selectedCharacterId) return [];
@@ -91,6 +420,7 @@ export default function ScriptViewerClient({
   const resolvedDriveUrl = (script?.fallbackDriveUrl || fallbackDriveUrl || "").trim();
 
   const toggleViewMode = (mode: ViewMode) => {
+    cancelSpeech();
     hapticLight();
     setViewMode(mode);
   };
@@ -316,7 +646,7 @@ export default function ScriptViewerClient({
           <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
             <button
               type="button"
-              onClick={() => setActiveSceneId("all")}
+              onClick={() => handleSceneFilterChange("all")}
               className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors border ${
                 activeSceneId === "all"
                   ? "bg-white text-zinc-950 border-white"
@@ -329,7 +659,7 @@ export default function ScriptViewerClient({
               <button
                 key={scene.id}
                 type="button"
-                onClick={() => setActiveSceneId(scene.id)}
+                onClick={() => handleSceneFilterChange(scene.id)}
                 className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors border ${
                   activeSceneId === scene.id
                     ? "bg-blue-600 text-white border-blue-500"
@@ -340,6 +670,45 @@ export default function ScriptViewerClient({
               </button>
             ))}
           </div>
+
+          {viewMode === "full" && (
+            <ScriptLineStepper
+              activePosition={
+                safeActiveTimelineIndex >= 0
+                  ? safeActiveTimelineIndex + 1
+                  : 0
+              }
+              total={rehearsalTimeline.length}
+              canPrevious={previousTimelineIndex !== null}
+              canNext={nextTimelineIndex !== null}
+              followPlayback={followPlayback}
+              autoAdvance={autoAdvance}
+              skipSelectedCharacter={skipSelectedCharacter}
+              speechSupported={speechSupported}
+              speechSpeaking={speechSpeaking}
+              canRead={Boolean(activeTimelineEntry)}
+              characters={rehearsalCharacters}
+              selectedCharacterId={selectedCharacterId}
+              characterVisibilityMode={characterVisibilityMode}
+              frontMatterVisibilityMode={frontMatterVisibilityMode}
+              onPrevious={handlePreviousLine}
+              onNext={handleNextLine}
+              onRead={handleReadLine}
+              onStop={cancelSpeech}
+              onCharacterChange={handleSelectedCharacterChange}
+              onCharacterVisibilityModeChange={
+                handleCharacterVisibilityModeChange
+              }
+              onFrontMatterVisibilityModeChange={
+                handleFrontMatterVisibilityModeChange
+              }
+              onFollowPlaybackChange={setFollowPlayback}
+              onAutoAdvanceChange={setAutoAdvance}
+              onSkipSelectedCharacterChange={
+                handleSkipSelectedCharacterChange
+              }
+            />
+          )}
         </header>
 
         {/* MY LINES CONTROLS */}
@@ -376,9 +745,7 @@ export default function ScriptViewerClient({
                     key={char.id}
                     type="button"
                     onClick={() => {
-                      hapticLight();
-                      setSelectedCharacterId(char.id);
-                      setRevealedIds({});
+                      handleSelectedCharacterChange(char.id);
                     }}
                     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
                       isSelected
@@ -442,8 +809,74 @@ export default function ScriptViewerClient({
                         lastPage = el.pageNumber;
                       }
 
+                      const timelineKey = getTimelineEntryKey(
+                        scene.id,
+                        el.id
+                      );
+                      const elementTimelineIndex =
+                        timelineIndexByKey.get(timelineKey) ?? -1;
+                      const isActiveBlock =
+                        elementTimelineIndex === safeActiveTimelineIndex;
+                      const elementVisibility =
+                        resolveScriptElementVisibility(
+                          el,
+                          selectedCharacterId,
+                          characterVisibilityMode,
+                          frontMatterVisibilityMode
+                        );
+                      const isFrontMatterBlock = isFrontMatterElement(el);
+                      const canSelectBlock =
+                        elementVisibility !== "hidden";
+
+                      if (
+                        isFrontMatterBlock &&
+                        elementVisibility === "hidden"
+                      ) {
+                        return null;
+                      }
+
                       return (
-                        <div key={el.id} className="space-y-3">
+                        <div
+                          key={el.id}
+                          ref={(node) => registerBlockRef(timelineKey, node)}
+                          data-testid={`script-block-${el.id}`}
+                          data-selected={isActiveBlock ? "true" : "false"}
+                          data-visibility={elementVisibility}
+                          aria-current={isActiveBlock ? "true" : undefined}
+                          tabIndex={canSelectBlock ? 0 : -1}
+                          onClick={() => {
+                            if (
+                              canSelectBlock &&
+                              elementTimelineIndex >= 0
+                            ) {
+                              selectTimelineIndex(elementTimelineIndex);
+                            }
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.target !== event.currentTarget) return;
+                            if (
+                              canSelectBlock &&
+                              (event.key === "Enter" ||
+                                event.key === " ")
+                            ) {
+                              event.preventDefault();
+                              if (elementTimelineIndex >= 0) {
+                                selectTimelineIndex(elementTimelineIndex);
+                              }
+                            }
+                          }}
+                          className={`space-y-3 rounded-2xl scroll-mt-40 outline-none transition-[box-shadow,opacity] ${
+                            elementVisibility === "dim"
+                              ? "opacity-45"
+                              : ""
+                          } ${
+                            isActiveBlock
+                              ? "ring-2 ring-blue-400/80 ring-offset-2 ring-offset-zinc-900"
+                              : canSelectBlock
+                              ? "focus-visible:ring-2 focus-visible:ring-blue-500/50"
+                              : ""
+                          }`}
+                        >
                           {showPageMarker && (
                             <div className="flex items-center gap-3 pt-1">
                               <div className="h-px flex-1 bg-white/10" />
@@ -458,7 +891,7 @@ export default function ScriptViewerClient({
                             <div>
                               <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-200">
                                 <Music size={15} className="text-amber-400 shrink-0" />
-                                <span className="text-xs font-black uppercase tracking-wider">
+                                <span className="text-xs font-black italic uppercase tracking-wider">
                                   {el.text}
                                 </span>
                               </div>
@@ -468,6 +901,43 @@ export default function ScriptViewerClient({
                                   attachment={el.musicAttachment}
                                 />
                               )}
+                            </div>
+                          )}
+
+                          {el.type === "song" && (
+                            <div className="rounded-2xl border border-purple-500/30 bg-purple-950/30 px-4 py-3 text-center">
+                              <p className="text-sm font-black uppercase tracking-[0.16em] text-purple-200">
+                                <span
+                                  aria-hidden="true"
+                                  className="mr-1.5 text-purple-400"
+                                >
+                                  ♪
+                                </span>
+                                {el.text}
+                              </p>
+                            </div>
+                          )}
+
+                          {(el.type === "cue" ||
+                            el.type === "vamp" ||
+                            el.type === "underscore") && (
+                            <div className="flex items-start gap-2 rounded-2xl border border-cyan-500/20 bg-cyan-950/20 px-4 py-2.5">
+                              <Music
+                                size={13}
+                                className="mt-0.5 shrink-0 text-cyan-400"
+                              />
+                              <div className="space-y-0.5">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
+                                  {el.type === "vamp"
+                                    ? "Vamp"
+                                    : el.type === "underscore"
+                                    ? "Underscore"
+                                    : "Cue"}
+                                </p>
+                                <p className="text-xs italic leading-relaxed text-cyan-100/90">
+                                  {el.text}
+                                </p>
+                              </div>
                             </div>
                           )}
 
@@ -508,20 +978,48 @@ export default function ScriptViewerClient({
                                     </span>
                                   )}
                                 </div>
-                                {el.parenthetical && (
-                                  <p className="text-xs italic text-zinc-400 mb-1">
-                                    ({el.parenthetical})
+                                {el.parenthetical &&
+                                  elementVisibility !== "hidden" && (
+                                    <p className="text-xs italic text-zinc-400 mb-1">
+                                      ({el.parenthetical})
+                                    </p>
+                                  )}
+
+                                {elementVisibility === "hidden" ? (
+                                  <div
+                                    data-testid={`script-hidden-line-${el.id}`}
+                                    className="flex items-center gap-2 rounded-xl border border-dashed border-amber-500/35 bg-amber-500/5 px-3 py-3 text-amber-200"
+                                  >
+                                    <EyeOff
+                                      size={14}
+                                      className="shrink-0 text-amber-400"
+                                    />
+                                    <p className="text-xs font-bold uppercase tracking-wider">
+                                      Line hidden for{" "}
+                                      {selectedCharacter?.scriptName ||
+                                        "selected character"}
+                                    </p>
+                                  </div>
+                                ) : (
+                                  <p
+                                    className={`text-sm sm:text-base leading-relaxed ${
+                                      el.type === "lyric"
+                                        ? "italic text-indigo-100"
+                                        : "text-zinc-100"
+                                    }`}
+                                  >
+                                    {el.type === "lyric" &&
+                                      !/^[♪♫]/.test(el.text.trim()) && (
+                                        <span
+                                          aria-hidden="true"
+                                          className="mr-1 text-indigo-300"
+                                        >
+                                          ♪
+                                        </span>
+                                      )}
+                                    {el.text}
                                   </p>
                                 )}
-                                <p
-                                  className={`text-sm sm:text-base leading-relaxed ${
-                                    el.type === "lyric"
-                                      ? "italic text-indigo-100"
-                                      : "text-zinc-100"
-                                  }`}
-                                >
-                                  {el.text}
-                                </p>
                               </div>
                             </CastAttributionPopover>
                           )}

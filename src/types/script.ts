@@ -5,7 +5,11 @@ export type ScriptElementType =
   | "lyric"
   | "stage_direction"
   | "musical_cue"
-  | "transition";
+  | "transition"
+  | "song"
+  | "cue"
+  | "vamp"
+  | "underscore";
 
 export interface ScriptCharacter {
   id: string;
@@ -30,6 +34,11 @@ export interface ScriptMusicAttachment {
   parts?: ScriptMusicPart[];
 }
 
+export interface ScriptElementPresentation {
+  frontMatter?: boolean;
+  tocNoise?: boolean;
+}
+
 export interface ScriptElement {
   id: string;
   type: ScriptElementType;
@@ -38,6 +47,7 @@ export interface ScriptElement {
   parenthetical?: string;
   pageNumber?: number;
   musicAttachment?: ScriptMusicAttachment;
+  presentation?: ScriptElementPresentation;
 }
 
 export interface ScriptScene {
