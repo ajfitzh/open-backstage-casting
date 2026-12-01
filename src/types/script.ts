@@ -18,6 +18,18 @@ export interface ScriptCharacter {
   blueprintRoleId?: number | string;
 }
 
+export type ScriptViewMode = "full" | "my_lines";
+
+export type ScriptCharacterLookup = Pick<
+  ScriptCharacter,
+  "id" | "scriptName" | "badgeColor"
+>;
+
+export type ScriptCharacterLookupMap = ReadonlyMap<
+  string,
+  ScriptCharacterLookup
+>;
+
 export interface ScriptMusicPart {
   id: string;
   label: string;

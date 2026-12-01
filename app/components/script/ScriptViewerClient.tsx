@@ -7,23 +7,24 @@ import {
   BookOpen,
   Eye,
   EyeOff,
-  ExternalLink,
   Music,
   Sparkles,
   UserCheck,
   Users,
   FileText,
-  Lock,
 } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
   ScriptElement,
   ShowScriptDocument,
+  ScriptViewMode,
 } from "@/src/types/script";
 import { buildShowSlug, getMyLinesEntries } from "@/app/lib/script-helpers";
 import { hapticLight } from "@/app/lib/haptics";
 import CastAttributionPopover from "./CastAttributionPopover";
 import MusicCuePlayer from "./MusicCuePlayer";
+import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
+import ScriptCharacterBadges from "./ScriptCharacterBadges";
 import ScriptLineStepper from "./ScriptLineStepper";
 import { useScriptSpeech } from "./useScriptSpeech";
 import {
@@ -33,6 +34,7 @@ import {
   findPreviousEligibleTimelineIndex,
   flattenScriptTimeline,
   getScriptElementSpeechText,
+  getTimelineEntryKey,
   isFrontMatterElement,
   isTimelineEntryEligible,
   resolveScriptElementVisibility,
@@ -51,12 +53,6 @@ interface ScriptViewerClientProps {
   isStaff: boolean;
 }
 
-type ViewMode = "full" | "my_lines";
-
-function getTimelineEntryKey(sceneId: string, elementId: string): string {
-  return `${sceneId}:${elementId}`;
-}
-
 export default function ScriptViewerClient({
   showSlug,
   productionId,
@@ -69,7 +65,7 @@ export default function ScriptViewerClient({
 }: ScriptViewerClientProps) {
   const resolvedShowSlug =
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
-  const [viewMode, setViewMode] = useState<ViewMode>("full");
+  const [viewMode, setViewMode] = useState<ScriptViewMode>("full");
   const [activeSceneId, setActiveSceneId] = useState<string>("all");
   const [activeTimelineIndex, setActiveTimelineIndex] = useState(0);
   const [followPlayback, setFollowPlayback] = useState(true);
@@ -419,7 +415,7 @@ export default function ScriptViewerClient({
   const isPendingLicense = !script || script.licenseStatus === "pending";
   const resolvedDriveUrl = (script?.fallbackDriveUrl || fallbackDriveUrl || "").trim();
 
-  const toggleViewMode = (mode: ViewMode) => {
+  const toggleViewMode = (mode: ScriptViewMode) => {
     cancelSpeech();
     hapticLight();
     setViewMode(mode);
@@ -442,28 +438,6 @@ export default function ScriptViewerClient({
     });
   };
 
-  const renderCharacterBadges = (characterIds: string[]) => (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {characterIds.map((cid) => {
-        const char = characterById.get(cid);
-        const color = char?.badgeColor || "#71717a";
-        const label = char?.scriptName || cid.replace(/-/g, " ").toUpperCase();
-        return (
-          <span
-            key={cid}
-            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border border-white/10 bg-zinc-950/80 text-white"
-          >
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: color }}
-            />
-            {label}
-          </span>
-        );
-      })}
-    </div>
-  );
-
   const renderCueBlock = (cue: ScriptElement) => {
     const cueChars = cue.characterIds || [];
     if (cue.type === "musical_cue") {
@@ -483,7 +457,7 @@ export default function ScriptViewerClient({
     }
     const content = (
       <div className="space-y-1">
-        {cueChars.length > 0 && renderCharacterBadges(cueChars)}
+        {cueChars.length > 0 && (<ScriptCharacterBadges characterIds={cueChars} characterById={characterById} />)}
         {cue.parenthetical && (
           <p className="text-[11px] italic text-zinc-400">({cue.parenthetical})</p>
         )}
@@ -509,52 +483,11 @@ export default function ScriptViewerClient({
   // Pending license / missing script fallback state
   if (isPendingLicense) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)]">
-        <div className="max-w-3xl mx-auto space-y-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-xs font-bold text-zinc-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft size={14} /> Back to Show Hub
-          </Link>
-
-          <div className="bg-zinc-900 border border-white/10 rounded-3xl p-8 text-center space-y-4 shadow-2xl">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-              <Lock size={24} className="text-amber-400" />
-            </div>
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">
-                Script Licensing Pending
-              </p>
-              <h1 className="text-2xl font-black tracking-tight text-white">
-                {productionTitle}
-              </h1>
-              <p className="text-sm text-zinc-400 max-w-md mx-auto">
-                The interactive script for this production is not yet published in Open Backstage.
-              </p>
-            </div>
-
-            {resolvedDriveUrl ? (
-              <div className="pt-2">
-                <a
-                  href={resolvedDriveUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black uppercase tracking-widest transition-colors shadow-lg"
-                >
-                  <ExternalLink size={14} /> Open Production Script Folder
-                </a>
-              </div>
-            ) : (
-              <p className="text-xs text-zinc-500">
-                {isStaff
-                  ? "Upload or link a licensed script JSON or Google Drive folder to enable this viewer."
-                  : "Check back soon once your production team publishes the rehearsal script."}
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      <ScriptPendingLicenseCard
+        productionTitle={productionTitle}
+        resolvedDriveUrl={resolvedDriveUrl}
+        isStaff={isStaff}
+      />
     );
   }
 
@@ -971,7 +904,7 @@ export default function ScriptViewerClient({
                                 }`}
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                                  {renderCharacterBadges(el.characterIds || [])}
+                                  <ScriptCharacterBadges characterIds={el.characterIds || []} characterById={characterById} />
                                   {el.type === "lyric" && (
                                     <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-300">
                                       <Music size={11} /> Lyric
@@ -1099,7 +1032,7 @@ export default function ScriptViewerClient({
                           characterIds={charIds}
                           attributionMap={attributionMap}
                         >
-                          {renderCharacterBadges(charIds)}
+                          <ScriptCharacterBadges characterIds={charIds} characterById={characterById} />
                         </CastAttributionPopover>
 
                         <button

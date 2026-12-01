@@ -31,6 +31,13 @@ export interface RehearsalEligibilityOptions {
   frontMatterVisibilityMode?: FrontMatterVisibilityMode;
 }
 
+export function getTimelineEntryKey(
+  sceneId: string,
+  elementId: string
+): string {
+  return `${sceneId}:${elementId}`;
+}
+
 const SPEAKABLE_ELEMENT_TYPES: ReadonlySet<ScriptElementType> = new Set([
   "dialogue",
   "lyric",
