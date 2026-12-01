@@ -103,7 +103,11 @@ async function installSpeechMock(page: Page): Promise<void> {
   });
 }
 
-async function loginAsQaAdmin(page: Page): Promise<void> {
+async function loginAsQaUser(
+  page: Page,
+  emailValue: string,
+  passwordValue: string
+): Promise<void> {
   await page.goto(`${QA_ORIGIN}/login`, {
     waitUntil: "networkidle",
   });
@@ -111,7 +115,10 @@ async function loginAsQaAdmin(page: Page): Promise<void> {
   const emailInput = page.getByPlaceholder(
     /Email or Username|Email Address/i
   );
-  const passwordInput = page.getByPlaceholder(/Password/i);
+
+  const passwordInput =
+    page.getByPlaceholder(/Password/i);
+
   const submit = page.getByRole("button", {
     name: /Enter Dashboard/i,
   });
@@ -121,27 +128,46 @@ async function loginAsQaAdmin(page: Page): Promise<void> {
   await expect(passwordInput).toBeVisible();
   await expect(passwordInput).toBeEditable();
 
-  // Use actual key events after hydration so React-controlled form state is
-  // updated before evaluating the submit button's disabled property.
   await emailInput.click();
-  await emailInput.pressSequentially("admin@qa.test", {
-    delay: 10,
-  });
+  await emailInput.pressSequentially(
+    emailValue,
+    { delay: 10 }
+  );
 
   await passwordInput.click();
-  await passwordInput.pressSequentially("test1234", {
-    delay: 10,
-  });
+  await passwordInput.pressSequentially(
+    passwordValue,
+    { delay: 10 }
+  );
 
-  await expect(emailInput).toHaveValue("admin@qa.test");
-  await expect(passwordInput).toHaveValue("test1234");
-  await expect(submit).toBeEnabled({ timeout: 15_000 });
+  await expect(emailInput).toHaveValue(
+    emailValue
+  );
+
+  await expect(passwordInput).toHaveValue(
+    passwordValue
+  );
+
+  await expect(submit).toBeEnabled({
+    timeout: 15_000,
+  });
 
   await submit.click();
 
   await page.waitForURL(
-    (url) => !url.pathname.includes("/login"),
+    (url) =>
+      !url.pathname.includes("/login"),
     { timeout: 20_000 }
+  );
+}
+
+async function loginAsQaAdmin(
+  page: Page
+): Promise<void> {
+  await loginAsQaUser(
+    page,
+    "admin@qa.test",
+    "test1234"
   );
 }
 
@@ -1128,6 +1154,194 @@ test.describe("Staged Step 1 script reader", () => {
     await expect(
       page.getByTestId(
         "my-line-card-sc3-el005"
+      )
+    ).toBeVisible();
+  });
+
+  test("keeps a dirty draft when Reset is cancelled", async ({
+    page,
+  }) => {
+    await openScriptAsQaAdmin(page);
+
+    await page
+      .getByTestId(
+        "script-toggle-editing"
+      )
+      .click();
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
+
+    const editor = page.getByTestId(
+      "script-inline-editor-sc1-el003"
+    );
+
+    await editor
+      .getByTestId(
+        "script-inline-text"
+      )
+      .fill(
+        "Draft retained after cancelled reset."
+      );
+
+    await editor
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    const line = page.getByTestId(
+      "script-line-sc1-el003"
+    );
+
+    await expect(line).toContainText(
+      "Draft retained after cancelled reset."
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText(
+      "Local Draft — Export to Save"
+    );
+
+    page.once("dialog", async (dialog) => {
+      expect(dialog.type()).toBe(
+        "confirm"
+      );
+
+      await dialog.dismiss();
+    });
+
+    await page
+      .getByTestId(
+        "script-reset-draft"
+      )
+      .click();
+
+    await expect(line).toContainText(
+      "Draft retained after cancelled reset."
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText(
+      "Local Draft — Export to Save"
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-undo-edit"
+      )
+    ).toBeEnabled();
+  });
+
+  test("does not expose script editing controls to a non-staff account", async ({
+    page,
+  }) => {
+    await loginAsQaUser(
+      page,
+      "parent@qa.test",
+      "test1234"
+    );
+
+    await page.goto(SCRIPT_URL, {
+      waitUntil: "domcontentloaded",
+    });
+
+    // The current direct template route is staff-restricted for this QA parent.
+    // Regardless of whether access is denied or a future cast fixture grants
+    // reader access, editing controls must never be exposed.
+    await expect(
+      page.getByTestId(
+        "script-draft-toolbar"
+      )
+    ).toHaveCount(0);
+
+    await expect(
+      page.locator(
+        '[data-testid^="script-edit-block-"]'
+      )
+    ).toHaveCount(0);
+
+    await expect(
+      page.getByTestId(
+        "script-inline-save"
+      )
+    ).toHaveCount(0);
+  });
+
+  test("fits staff editing controls at iPad portrait and landscape sizes", async ({
+    page,
+  }) => {
+    await page.setViewportSize({
+      width: 768,
+      height: 1024,
+    });
+
+    await openScriptAsQaAdmin(page);
+
+    const getHorizontalOverflow =
+      () =>
+        page.evaluate(
+          () =>
+            document.documentElement
+              .scrollWidth -
+            window.innerWidth
+        );
+
+    expect(
+      await getHorizontalOverflow()
+    ).toBeLessThanOrEqual(2);
+
+    await page
+      .getByTestId(
+        "script-toggle-editing"
+      )
+      .click();
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
+
+    const editor = page.getByTestId(
+      "script-inline-editor-sc1-el003"
+    );
+
+    await expect(editor).toBeVisible();
+
+    expect(
+      await getHorizontalOverflow()
+    ).toBeLessThanOrEqual(2);
+
+    await expect(
+      editor.getByTestId(
+        "script-inline-save"
+      )
+    ).toBeVisible();
+
+    await page.setViewportSize({
+      width: 1024,
+      height: 768,
+    });
+
+    await expect(editor).toBeVisible();
+
+    expect(
+      await getHorizontalOverflow()
+    ).toBeLessThanOrEqual(2);
+
+    await expect(
+      page.getByTestId(
+        "script-draft-toolbar"
       )
     ).toBeVisible();
   });
