@@ -9,7 +9,6 @@ import {
   EyeOff,
   Sparkles,
   UserCheck,
-  Users,
   FileText,
 } from "lucide-react";
 import type {
@@ -24,6 +23,7 @@ import CastAttributionPopover from "./CastAttributionPopover";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
 import ScriptCharacterBadges from "./ScriptCharacterBadges";
 import ScriptElementBlock from "./ScriptElementBlock";
+import ScriptFullView from "./ScriptFullView";
 import ScriptLineStepper from "./ScriptLineStepper";
 import { useScriptSpeech } from "./useScriptSpeech";
 import {
@@ -34,9 +34,7 @@ import {
   flattenScriptTimeline,
   getScriptElementSpeechText,
   getTimelineEntryKey,
-  isFrontMatterElement,
   isTimelineEntryEligible,
-  resolveScriptElementVisibility,
   type CharacterVisibilityMode,
   type FrontMatterVisibilityMode,
 } from "@/app/lib/script-rehearsal";
@@ -662,141 +660,33 @@ export default function ScriptViewerClient({
 
         {/* VIEW 1: FULL SCRIPT */}
         {viewMode === "full" && (
-          <div className="space-y-6">
-            {visibleScenes.map((scene) => {
-              let lastPage: number | undefined;
-              return (
-                <section
-                  key={scene.id}
-                  className="bg-zinc-900/75 border border-white/10 rounded-3xl overflow-hidden shadow-xl"
-                >
-                  {/* SCENE HEADER */}
-                  <div className="p-5 sm:p-6 bg-zinc-900 border-b border-white/10 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-400">
-                        Act {scene.act} • Scene {scene.sceneNumber}
-                      </span>
-                      {scene.castCharacterIds && scene.castCharacterIds.length > 0 && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-400">
-                          <Users size={11} /> {scene.castCharacterIds.length} Characters
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-xl font-black tracking-tight text-white">
-                      {scene.title}
-                    </h2>
-                    {scene.setting && (
-                      <p className="text-xs italic text-zinc-400">{scene.setting}</p>
-                    )}
-                  </div>
-
-                  {/* SCENE ELEMENTS */}
-                  <div className="p-5 sm:p-6 space-y-4">
-                    {scene.elements.map((el) => {
-                      const showPageMarker =
-                        el.pageNumber !== undefined && el.pageNumber !== lastPage;
-                      if (el.pageNumber !== undefined) {
-                        lastPage = el.pageNumber;
-                      }
-
-                      const timelineKey = getTimelineEntryKey(
-                        scene.id,
-                        el.id
-                      );
-                      const elementTimelineIndex =
-                        timelineIndexByKey.get(timelineKey) ?? -1;
-                      const isActiveBlock =
-                        elementTimelineIndex === safeActiveTimelineIndex;
-                      const elementVisibility =
-                        resolveScriptElementVisibility(
-                          el,
-                          selectedCharacterId,
-                          characterVisibilityMode,
-                          frontMatterVisibilityMode
-                        );
-                      const isFrontMatterBlock = isFrontMatterElement(el);
-                      const canSelectBlock =
-                        elementVisibility !== "hidden";
-
-                      if (
-                        isFrontMatterBlock &&
-                        elementVisibility === "hidden"
-                      ) {
-                        return null;
-                      }
-
-                      return (
-                        <div
-                          key={el.id}
-                          ref={(node) => registerBlockRef(timelineKey, node)}
-                          data-testid={`script-block-${el.id}`}
-                          data-selected={isActiveBlock ? "true" : "false"}
-                          data-visibility={elementVisibility}
-                          aria-current={isActiveBlock ? "true" : undefined}
-                          tabIndex={canSelectBlock ? 0 : -1}
-                          onClick={() => {
-                            if (
-                              canSelectBlock &&
-                              elementTimelineIndex >= 0
-                            ) {
-                              selectTimelineIndex(elementTimelineIndex);
-                            }
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.target !== event.currentTarget) return;
-                            if (
-                              canSelectBlock &&
-                              (event.key === "Enter" ||
-                                event.key === " ")
-                            ) {
-                              event.preventDefault();
-                              if (elementTimelineIndex >= 0) {
-                                selectTimelineIndex(elementTimelineIndex);
-                              }
-                            }
-                          }}
-                          className={`space-y-3 rounded-2xl scroll-mt-40 outline-none transition-[box-shadow,opacity] ${
-                            elementVisibility === "dim"
-                              ? "opacity-45"
-                              : ""
-                          } ${
-                            isActiveBlock
-                              ? "ring-2 ring-blue-400/80 ring-offset-2 ring-offset-zinc-900"
-                              : canSelectBlock
-                              ? "focus-visible:ring-2 focus-visible:ring-blue-500/50"
-                              : ""
-                          }`}
-                        >
-                          {showPageMarker && (
-                            <div className="flex items-center gap-3 pt-1">
-                              <div className="h-px flex-1 bg-white/10" />
-                              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 px-2 py-0.5 rounded-full bg-zinc-950 border border-white/10">
-                                Page {el.pageNumber}
-                              </span>
-                              <div className="h-px flex-1 bg-white/10" />
-                            </div>
-                          )}
-
-                          <ScriptElementBlock
-                            element={el}
-                            variant="full"
-                            characterById={characterById}
-                            attributionMap={attributionMap}
-                            showSlug={resolvedShowSlug}
-                            visibility={elementVisibility}
-                            hiddenCharacterLabel={
-                              selectedCharacter?.scriptName ||
-                              "selected character"
-                            }
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+          <ScriptFullView
+            scenes={visibleScenes}
+            timelineIndexByKey={timelineIndexByKey}
+            activeTimelineIndex={
+              safeActiveTimelineIndex
+            }
+            selectedCharacterId={
+              selectedCharacterId
+            }
+            characterVisibilityMode={
+              characterVisibilityMode
+            }
+            frontMatterVisibilityMode={
+              frontMatterVisibilityMode
+            }
+            characterById={characterById}
+            attributionMap={attributionMap}
+            showSlug={resolvedShowSlug}
+            hiddenCharacterLabel={
+              selectedCharacter?.scriptName ||
+              "selected character"
+            }
+            registerBlockRef={registerBlockRef}
+            selectTimelineIndex={
+              selectTimelineIndex
+            }
+          />
         )}
 
         {/* VIEW 2: MY LINES */}
