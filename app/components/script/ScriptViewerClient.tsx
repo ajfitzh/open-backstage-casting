@@ -7,7 +7,6 @@ import {
   BookOpen,
   Eye,
   EyeOff,
-  Music,
   Sparkles,
   UserCheck,
   Users,
@@ -22,9 +21,9 @@ import type {
 import { buildShowSlug, getMyLinesEntries } from "@/app/lib/script-helpers";
 import { hapticLight } from "@/app/lib/haptics";
 import CastAttributionPopover from "./CastAttributionPopover";
-import MusicCuePlayer from "./MusicCuePlayer";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
 import ScriptCharacterBadges from "./ScriptCharacterBadges";
+import ScriptElementBlock from "./ScriptElementBlock";
 import ScriptLineStepper from "./ScriptLineStepper";
 import { useScriptSpeech } from "./useScriptSpeech";
 import {
@@ -438,48 +437,6 @@ export default function ScriptViewerClient({
     });
   };
 
-  const renderCueBlock = (cue: ScriptElement) => {
-    const cueChars = cue.characterIds || [];
-    if (cue.type === "musical_cue") {
-      return (
-        <div className="flex items-start gap-2 text-xs text-amber-200/90">
-          <Music size={13} className="text-amber-400 shrink-0 mt-0.5" />
-          <span className="font-bold uppercase tracking-wide">{cue.text}</span>
-        </div>
-      );
-    }
-    if (cue.type === "stage_direction" || cue.type === "transition") {
-      return (
-        <p className="text-xs italic text-zinc-300 leading-relaxed">
-          {cue.text}
-        </p>
-      );
-    }
-    const content = (
-      <div className="space-y-1">
-        {cueChars.length > 0 && (<ScriptCharacterBadges characterIds={cueChars} characterById={characterById} />)}
-        {cue.parenthetical && (
-          <p className="text-[11px] italic text-zinc-400">({cue.parenthetical})</p>
-        )}
-        <p className="text-xs sm:text-sm text-zinc-200 leading-relaxed">
-          {cue.text}
-        </p>
-      </div>
-    );
-
-    if (cueChars.length > 0) {
-      return (
-        <CastAttributionPopover
-          characterIds={cueChars}
-          attributionMap={attributionMap}
-        >
-          {content}
-        </CastAttributionPopover>
-      );
-    }
-    return content;
-  };
-
   // Pending license / missing script fallback state
   if (isPendingLicense) {
     return (
@@ -820,142 +777,18 @@ export default function ScriptViewerClient({
                             </div>
                           )}
 
-                          {el.type === "musical_cue" && (
-                            <div>
-                              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-200">
-                                <Music size={15} className="text-amber-400 shrink-0" />
-                                <span className="text-xs font-black italic uppercase tracking-wider">
-                                  {el.text}
-                                </span>
-                              </div>
-                              {el.musicAttachment && (
-                                <MusicCuePlayer
-                                  showSlug={resolvedShowSlug}
-                                  attachment={el.musicAttachment}
-                                />
-                              )}
-                            </div>
-                          )}
-
-                          {el.type === "song" && (
-                            <div className="rounded-2xl border border-purple-500/30 bg-purple-950/30 px-4 py-3 text-center">
-                              <p className="text-sm font-black uppercase tracking-[0.16em] text-purple-200">
-                                <span
-                                  aria-hidden="true"
-                                  className="mr-1.5 text-purple-400"
-                                >
-                                  ♪
-                                </span>
-                                {el.text}
-                              </p>
-                            </div>
-                          )}
-
-                          {(el.type === "cue" ||
-                            el.type === "vamp" ||
-                            el.type === "underscore") && (
-                            <div className="flex items-start gap-2 rounded-2xl border border-cyan-500/20 bg-cyan-950/20 px-4 py-2.5">
-                              <Music
-                                size={13}
-                                className="mt-0.5 shrink-0 text-cyan-400"
-                              />
-                              <div className="space-y-0.5">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-cyan-400">
-                                  {el.type === "vamp"
-                                    ? "Vamp"
-                                    : el.type === "underscore"
-                                    ? "Underscore"
-                                    : "Cue"}
-                                </p>
-                                <p className="text-xs italic leading-relaxed text-cyan-100/90">
-                                  {el.text}
-                                </p>
-                              </div>
-                            </div>
-                          )}
-
-                          {el.type === "stage_direction" && (
-                            <div className="pl-4 border-l-2 border-zinc-700 py-1">
-                              <p className="text-xs sm:text-sm italic text-zinc-400 leading-relaxed">
-                                {el.text}
-                              </p>
-                            </div>
-                          )}
-
-                          {el.type === "transition" && (
-                            <div className="text-right">
-                              <span className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                {el.text}
-                              </span>
-                            </div>
-                          )}
-
-                          {(el.type === "dialogue" || el.type === "lyric") && (
-                            <CastAttributionPopover
-                              characterIds={el.characterIds || []}
-                              attributionMap={attributionMap}
-                            >
-                              <div
-                                data-testid={`script-line-${el.id}`}
-                                className={`rounded-2xl p-4 border transition-colors ${
-                                  el.type === "lyric"
-                                    ? "bg-indigo-950/35 border-indigo-500/25 hover:border-indigo-400/50"
-                                    : "bg-zinc-950/60 border-white/5 hover:border-white/20"
-                                }`}
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                                  <ScriptCharacterBadges characterIds={el.characterIds || []} characterById={characterById} />
-                                  {el.type === "lyric" && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-300">
-                                      <Music size={11} /> Lyric
-                                    </span>
-                                  )}
-                                </div>
-                                {el.parenthetical &&
-                                  elementVisibility !== "hidden" && (
-                                    <p className="text-xs italic text-zinc-400 mb-1">
-                                      ({el.parenthetical})
-                                    </p>
-                                  )}
-
-                                {elementVisibility === "hidden" ? (
-                                  <div
-                                    data-testid={`script-hidden-line-${el.id}`}
-                                    className="flex items-center gap-2 rounded-xl border border-dashed border-amber-500/35 bg-amber-500/5 px-3 py-3 text-amber-200"
-                                  >
-                                    <EyeOff
-                                      size={14}
-                                      className="shrink-0 text-amber-400"
-                                    />
-                                    <p className="text-xs font-bold uppercase tracking-wider">
-                                      Line hidden for{" "}
-                                      {selectedCharacter?.scriptName ||
-                                        "selected character"}
-                                    </p>
-                                  </div>
-                                ) : (
-                                  <p
-                                    className={`text-sm sm:text-base leading-relaxed ${
-                                      el.type === "lyric"
-                                        ? "italic text-indigo-100"
-                                        : "text-zinc-100"
-                                    }`}
-                                  >
-                                    {el.type === "lyric" &&
-                                      !/^[♪♫]/.test(el.text.trim()) && (
-                                        <span
-                                          aria-hidden="true"
-                                          className="mr-1 text-indigo-300"
-                                        >
-                                          ♪
-                                        </span>
-                                      )}
-                                    {el.text}
-                                  </p>
-                                )}
-                              </div>
-                            </CastAttributionPopover>
-                          )}
+                          <ScriptElementBlock
+                            element={el}
+                            variant="full"
+                            characterById={characterById}
+                            attributionMap={attributionMap}
+                            showSlug={resolvedShowSlug}
+                            visibility={elementVisibility}
+                            hiddenCharacterLabel={
+                              selectedCharacter?.scriptName ||
+                              "selected character"
+                            }
+                          />
                         </div>
                       );
                     })}
@@ -1012,7 +845,12 @@ export default function ScriptViewerClient({
                         Cue Line
                       </p>
                       {entry.cueElement ? (
-                        renderCueBlock(entry.cueElement)
+                        <ScriptElementBlock
+                          element={entry.cueElement}
+                          variant="cue_preview"
+                          characterById={characterById}
+                          attributionMap={attributionMap}
+                        />
                       ) : (
                         <p className="text-xs italic text-zinc-500">
                           Top of scene — you have the opening line.
