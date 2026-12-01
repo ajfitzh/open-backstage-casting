@@ -8,11 +8,14 @@ import { Step5Conflicts } from "@/app/components/audition-wizard/Step5Conflicts"
 import { Step6Committees } from "@/app/components/audition-wizard/Step6Committees";
 import { AuditionFormData, INITIAL_DATA, PRESET_SONGS } from "@/app/components/audition-wizard/types";
 import { updateAuditionDetails } from "@/app/actions/family";
+import { uploadPublicAuditionFile } from "@/app/lib/public-audition-upload-client";
 import { CheckCircle2, Loader2, User, Theater, Music, CalendarOff, Users, Lock } from "lucide-react";
 
 interface EditAuditionFormProps {
   tenant: string;
   auditionId: number;
+  productionId?: number;
+  auditionUploadIntent?: string;
   initialData: Partial<AuditionFormData>;
   isReadOnly?: boolean; // 🟢 FIX: Allow the component to accept a read-only flag
   onSuccess?: () => void;
@@ -26,7 +29,15 @@ const TABS = [
   { id: 5, label: "Committees", icon: Users },
 ];
 
-export default function EditAuditionForm({ tenant, auditionId, initialData, isReadOnly, onSuccess }: EditAuditionFormProps) {
+export default function EditAuditionForm({
+  tenant,
+  auditionId,
+  productionId,
+  auditionUploadIntent,
+  initialData,
+  isReadOnly,
+  onSuccess,
+}: EditAuditionFormProps) {
   
   // 🟢 FIX: Safe parsing for stringified JSON returned directly from DB fields
   const [formData, setFormData] = useState<AuditionFormData>(() => {
@@ -51,21 +62,69 @@ export default function EditAuditionForm({ tenant, auditionId, initialData, isRe
     setSuccess(false);
   };
 
-  const uploadToSpaces = async (file: File | Blob, filename: string, type: string) => {
-    const res = await fetch('/api/upload', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename, fileType: type })
-    });
-    const data = await res.json();
-    if (!data.uploadUrl) throw new Error("Failed to get upload URL");
-    
-    await fetch(data.uploadUrl, { 
-      method: 'PUT', 
-      body: file, 
-      headers: { 'Content-Type': type, 'x-amz-acl': 'public-read' } 
+  const uploadToSpaces = async (
+    file: File | Blob,
+    filename: string,
+    type: string
+  ) => {
+    if (productionId && auditionUploadIntent) {
+      return uploadPublicAuditionFile(
+        file,
+        filename,
+        type,
+        {
+          tenant,
+          productionId,
+          intentToken: auditionUploadIntent,
+        }
+      );
+    }
+
+    // Authenticated Family Hub and staff callers continue through the general
+    // upload endpoint. That endpoint is secured in the next bounded turn.
+    const response = await fetch("/api/upload", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        filename,
+        fileType: type,
+        tenant,
+      }),
     });
 
-    return data.publicUrl;
+    const data = await response.json();
+
+    if (
+      !response.ok ||
+      !data.uploadUrl ||
+      !data.publicUrl
+    ) {
+      throw new Error(
+        data.error || "Failed to prepare upload."
+      );
+    }
+
+    const uploadResponse = await fetch(
+      data.uploadUrl,
+      {
+        method: "PUT",
+        body: file,
+        headers: {
+          "Content-Type": type,
+          "x-amz-acl": "public-read",
+        },
+      }
+    );
+
+    if (!uploadResponse.ok) {
+      throw new Error(
+        `Upload failed (HTTP ${uploadResponse.status}).`
+      );
+    }
+
+    return data.publicUrl as string;
   };
 
   const handleSave = async () => {

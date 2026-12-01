@@ -74,7 +74,7 @@ export default function ShowGallerySection({
         body: JSON.stringify({
           filename: file.name,
           contentType: file.type || "image/jpeg",
-          folder: `tenants/${tenant}/gallery`,
+          folder: "gallery",
         }),
       });
       const presignData = await presignRes.json();

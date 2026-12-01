@@ -16,11 +16,13 @@ import { Step5Conflicts } from "@/app/components/audition-wizard/Step5Conflicts"
 import { Step6Committees } from "@/app/components/audition-wizard/Step6Committees";
 import { Step7Commitment } from "@/app/components/audition-wizard/Step7Commitment";
 import EditAuditionForm from "@/app/components/casting/EditAuditionForm";
+import { uploadPublicAuditionFile } from "@/app/lib/public-audition-upload-client";
 
 interface ExistingAudition { id: number; name: string; time: string; song: string; rawAuditionData?: any; isCheckedIn?: boolean; }
 interface Props {
   tenant: string;
   productionId: number;
+  auditionUploadIntent: string;
   productionTitle: string;
   productionType?: string;
   productionImage?: string | null;
@@ -30,7 +32,18 @@ interface Props {
   initialExistingAuditions?: ExistingAudition[];
 }
 
-export default function AuditionWizardClient({ tenant, productionId, productionTitle, productionType = "", productionImage = null, slots, initialEmail, isGuest, initialExistingAuditions }: Props) {
+export default function AuditionWizardClient({
+  tenant,
+  productionId,
+  auditionUploadIntent,
+  productionTitle,
+  productionType = "",
+  productionImage = null,
+  slots,
+  initialEmail,
+  isGuest,
+  initialExistingAuditions,
+}: Props) {
   const STORAGE_KEY = `cyt_audition_draft_${productionId}`;
   const isLiteShow =
     /\blite\b/i.test(productionType) ||
@@ -170,27 +183,21 @@ export default function AuditionWizardClient({ tenant, productionId, productionT
     setIsCanceling(null);
   };
 
-  const uploadToSpaces = async (file: File | Blob, filename: string, type: string) => {
-    const res = await fetch('/api/upload', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename, fileType: type })
-    });
-    const data = await res.json();
-    if (!data.uploadUrl) throw new Error("Failed to get upload URL");
-    
-    try {
-      const uploadRes = await fetch(data.uploadUrl, { 
-        method: 'PUT', 
-        body: file, 
-        headers: { 'Content-Type': type, 'x-amz-acl': 'public-read' } 
-      });
-      if (!uploadRes.ok) throw new Error(`Upload Failed: ${uploadRes.statusText}`);
-    } catch (e) {
-      console.error("Direct browser upload failed", e);
-      throw e;
-    }
-
-    return data.publicUrl;
+  const uploadToSpaces = async (
+    file: File | Blob,
+    filename: string,
+    type: string
+  ) => {
+    return uploadPublicAuditionFile(
+      file,
+      filename,
+      type,
+      {
+        tenant,
+        productionId,
+        intentToken: auditionUploadIntent,
+      }
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -536,6 +543,8 @@ export default function AuditionWizardClient({ tenant, productionId, productionT
             <EditAuditionForm 
               tenant={tenant} 
               auditionId={editingAudition.id} 
+              productionId={productionId}
+              auditionUploadIntent={auditionUploadIntent}
               isReadOnly={isViewOnly} // 🟢 FIX: Tell the form to lock inputs
               initialData={getModalData()} // 🟢 FIX: Use our safe parser
               onSuccess={() => {

@@ -8,33 +8,34 @@ test.describe('API Security & Validation E2E', () => {
     expect(res.status()).toBe(401);
   });
 
-  test('POST /api/upload rejects missing filename and disallowed MIME types', async ({ request }) => {
-    const missingRes = await request.post('/api/upload', {
-      data: { filename: '', fileType: 'image/png' },
-    });
-    expect(missingRes.status()).toBe(400);
+  test('POST /api/upload rejects unauthenticated signing requests', async ({ request }) => {
+    const cases = [
+      {
+        filename: "",
+        fileType: "image/png",
+      },
+      {
+        filename: "evil.html",
+        fileType: "text/html",
+      },
+      {
+        filename: "payload.js",
+        fileType: "application/javascript",
+      },
+      {
+        filename: "../../etc/passwd.png",
+        fileType: "image/png",
+      },
+    ];
 
-    const htmlRes = await request.post('/api/upload', {
-      data: { filename: 'evil.html', fileType: 'text/html' },
-    });
-    expect(htmlRes.status()).toBe(400);
+    for (const data of cases) {
+      const response = await request.post(
+        "/api/upload",
+        { data }
+      );
 
-    const jsRes = await request.post('/api/upload', {
-      data: { filename: 'payload.js', fileType: 'application/javascript' },
-    });
-    expect(jsRes.status()).toBe(400);
-  });
-
-  test('POST /api/upload strips path traversal segments from valid image uploads', async ({ request }) => {
-    const res = await request.post('/api/upload', {
-      data: { filename: '../../etc/passwd.png', fileType: 'image/png' },
-    });
-    expect(res.status()).toBe(200);
-    const body = await res.json();
-    expect(typeof body.uploadUrl).toBe('string');
-    expect(typeof body.publicUrl).toBe('string');
-    expect(body.publicUrl).not.toContain('..');
-    expect(body.publicUrl).toMatch(/passwd\.png$/);
+      expect(response.status()).toBe(401);
+    }
   });
 
   test('POST /api/webhooks/stripe rejects missing or invalid signatures', async ({ request }) => {

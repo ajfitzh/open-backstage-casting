@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 // 🟢 FIXED: getExistingAuditions is now imported from baserow!
 import { getAuditionProduction, getAuditionSlots, getExistingAuditions } from '@/app/lib/baserow';
 import AuditionWizardClient from './AuditionWizardClient';
+import { createAuditionUploadIntent } from '@/app/lib/upload-policy';
 
 export default async function PublicAuditionPage({ params }: { params: { tenant: string } }) {
   const tenant = params.tenant;
@@ -27,6 +28,18 @@ export default async function PublicAuditionPage({ params }: { params: { tenant:
     );
   }
 
+  // Scope guest media uploads to this tenant and currently open production.
+  // A one-hour lifetime accommodates completion of the multi-step audition form.
+  const auditionUploadIntent = createAuditionUploadIntent(
+    {
+      tenant,
+      productionId: Number(activeProduction.id),
+    },
+    {
+      ttlSeconds: 60 * 60,
+    }
+  );
+
   // 3. Fetch Slots & Existing Auditions for the Hub
   const dynamicSlots = await getAuditionSlots(tenant, activeProduction.id);
   const existingAuditions = await getExistingAuditions(tenant, userEmail, activeProduction.id);
@@ -36,6 +49,7 @@ export default async function PublicAuditionPage({ params }: { params: { tenant:
       <AuditionWizardClient 
         tenant={tenant} 
         productionId={activeProduction.id} 
+        auditionUploadIntent={auditionUploadIntent}
         productionTitle={activeProduction.title} 
         productionType={activeProduction.type || ""}
         productionImage={activeProduction.image || null}
