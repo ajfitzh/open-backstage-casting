@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import type {
   CharacterCastAttributionMap,
   ShowScriptDocument,
@@ -13,19 +13,7 @@ import ScriptFullView from "./ScriptFullView";
 import ScriptMyLinesView from "./ScriptMyLinesView";
 import ScriptReaderHeader from "./ScriptReaderHeader";
 import ScriptLineStepper from "./ScriptLineStepper";
-import { useScriptSpeech } from "./useScriptSpeech";
-import {
-  buildScriptCharacterNameMap,
-  coerceActiveTimelineIndex,
-  findNextEligibleTimelineIndex,
-  findPreviousEligibleTimelineIndex,
-  flattenScriptTimeline,
-  getScriptElementSpeechText,
-  getTimelineEntryKey,
-  isTimelineEntryEligible,
-  type CharacterVisibilityMode,
-  type FrontMatterVisibilityMode,
-} from "@/app/lib/script-rehearsal";
+import { useScriptRehearsalSession } from "./useScriptRehearsalSession";
 
 interface ScriptViewerClientProps {
   showSlug?: string;
@@ -50,347 +38,64 @@ export default function ScriptViewerClient({
 }: ScriptViewerClientProps) {
   const resolvedShowSlug =
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
-  const [viewMode, setViewMode] = useState<ScriptViewMode>("full");
-  const [activeSceneId, setActiveSceneId] = useState<string>("all");
-  const [activeTimelineIndex, setActiveTimelineIndex] = useState(0);
-  const [followPlayback, setFollowPlayback] = useState(true);
-  const [autoAdvance, setAutoAdvance] = useState(false);
-  const [skipSelectedCharacter, setSkipSelectedCharacter] = useState(false);
-  const [characterVisibilityMode, setCharacterVisibilityMode] =
-    useState<CharacterVisibilityMode>("read_all");
-  const [frontMatterVisibilityMode, setFrontMatterVisibilityMode] =
-    useState<FrontMatterVisibilityMode>("dim");
-  const blockRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [viewMode, setViewMode] =
+    useState<ScriptViewMode>("full");
+  const [memorizeMode, setMemorizeMode] =
+    useState(false);
+  const [revealedIds, setRevealedIds] =
+    useState<Record<string, boolean>>({});
+
   const {
-    supported: speechSupported,
-    speaking: speechSpeaking,
-    speak: speakLine,
-    cancel: cancelSpeech,
-  } = useScriptSpeech();
-
-  // Default character for "My Lines": auto-select logged-in Cast member's assigned role,
-  // falling back to the first character in the script.
-  const defaultCharacterId = useMemo(() => {
-    if (assignedCharacterIds.length > 0) return assignedCharacterIds[0];
-    return script?.characters?.[0]?.id || "";
-  }, [assignedCharacterIds, script]);
-
-  const [selectedCharacterId, setSelectedCharacterId] = useState<string>(defaultCharacterId);
-  const [memorizeMode, setMemorizeMode] = useState<boolean>(false);
-  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
-
-  const characterById = useMemo(() => {
-    const map = new Map<string, { id: string; scriptName: string; badgeColor: string }>();
-    for (const c of script?.characters || []) {
-      map.set(c.id, c);
-    }
-    return map;
-  }, [script]);
-
-  const characterNameById = useMemo(
-    () => buildScriptCharacterNameMap(script?.characters || []),
-    [script]
-  );
-
-  const rehearsalCharacters = useMemo(
-    () =>
-      (script?.characters || []).map((character) => ({
-        id: character.id,
-        label: character.scriptName,
-      })),
-    [script]
-  );
-
-  const visibleScenes = useMemo(() => {
-    if (!script) return [];
-    if (activeSceneId === "all") return script.scenes;
-    return script.scenes.filter((s) => s.id === activeSceneId);
-  }, [script, activeSceneId]);
-
-  const rehearsalTimeline = useMemo(
-    () => flattenScriptTimeline(visibleScenes),
-    [visibleScenes]
-  );
-
-  const timelineIndexByKey = useMemo(() => {
-    const result = new Map<string, number>();
-    for (const entry of rehearsalTimeline) {
-      result.set(
-        getTimelineEntryKey(entry.sceneId, entry.element.id),
-        entry.timelineIndex
-      );
-    }
-    return result;
-  }, [rehearsalTimeline]);
-
-  const safeActiveTimelineIndex =
-    rehearsalTimeline.length > 0
-      ? Math.max(0, Math.min(activeTimelineIndex, rehearsalTimeline.length - 1))
-      : -1;
-
-  const activeTimelineEntry =
-    safeActiveTimelineIndex >= 0
-      ? rehearsalTimeline[safeActiveTimelineIndex] ?? null
-      : null;
-
-  const rehearsalEligibilityOptions = useMemo(
-    () => ({
+    state: {
+      activeSceneId,
+      activeTimelineEntry,
+      autoAdvance,
+      characterById,
+      characterVisibilityMode,
+      followPlayback,
+      frontMatterVisibilityMode,
+      nextTimelineIndex,
+      previousTimelineIndex,
+      rehearsalCharacters,
+      rehearsalTimeline,
+      safeActiveTimelineIndex,
+      selectedCharacter,
       selectedCharacterId,
       skipSelectedCharacter,
-      characterVisibilityMode,
-      frontMatterVisibilityMode,
-    }),
-    [
-      selectedCharacterId,
-      skipSelectedCharacter,
-      characterVisibilityMode,
-      frontMatterVisibilityMode,
-    ]
-  );
-
-  const previousTimelineIndex =
-    safeActiveTimelineIndex >= 0
-      ? findPreviousEligibleTimelineIndex(
-          rehearsalTimeline,
-          safeActiveTimelineIndex,
-          rehearsalEligibilityOptions
-        )
-      : null;
-
-  const nextTimelineIndex =
-    safeActiveTimelineIndex >= 0
-      ? findNextEligibleTimelineIndex(
-          rehearsalTimeline,
-          safeActiveTimelineIndex,
-          rehearsalEligibilityOptions
-        )
-      : null;
-
-  const activeTimelineKey = activeTimelineEntry
-    ? getTimelineEntryKey(
-        activeTimelineEntry.sceneId,
-        activeTimelineEntry.element.id
-      )
-    : null;
-
-  useEffect(() => {
-    if (!followPlayback || !activeTimelineKey) return;
-
-    blockRefs.current.get(activeTimelineKey)?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [activeTimelineKey, followPlayback]);
-
-  const registerBlockRef = useCallback(
-    (key: string, node: HTMLDivElement | null) => {
-      if (node) {
-        blockRefs.current.set(key, node);
-      } else {
-        blockRefs.current.delete(key);
-      }
+      speechSpeaking,
+      speechSupported,
+      timelineIndexByKey,
+      visibleScenes,
     },
-    []
-  );
-
-  const selectTimelineIndex = useCallback(
-    (index: number) => {
-      if (index < 0 || index >= rehearsalTimeline.length) return;
-      cancelSpeech();
-      hapticLight();
-      setActiveTimelineIndex(index);
-    },
-    [cancelSpeech, rehearsalTimeline.length]
-  );
-
-  const handlePreviousLine = useCallback(() => {
-    if (previousTimelineIndex === null) return;
-    selectTimelineIndex(previousTimelineIndex);
-  }, [previousTimelineIndex, selectTimelineIndex]);
-
-  const handleNextLine = useCallback(() => {
-    if (nextTimelineIndex === null) return;
-    selectTimelineIndex(nextTimelineIndex);
-  }, [nextTimelineIndex, selectTimelineIndex]);
-
-  const handleSceneFilterChange = useCallback(
-    (sceneId: string) => {
-      cancelSpeech();
-      hapticLight();
-      setActiveSceneId(sceneId);
-      setActiveTimelineIndex(0);
-    },
-    [cancelSpeech]
-  );
-
-  const handleSelectedCharacterChange = useCallback(
-    (characterId: string) => {
-      cancelSpeech();
-      hapticLight();
-
-      const nextOptions = {
-        ...rehearsalEligibilityOptions,
-        selectedCharacterId: characterId,
-      };
-      const nextIndex = coerceActiveTimelineIndex(
-        rehearsalTimeline,
-        safeActiveTimelineIndex,
-        nextOptions
-      );
-
-      setSelectedCharacterId(characterId);
-      setRevealedIds({});
-      if (nextIndex !== null) {
-        setActiveTimelineIndex(nextIndex);
-      }
-    },
-    [
+    actions: {
       cancelSpeech,
-      rehearsalEligibilityOptions,
-      rehearsalTimeline,
-      safeActiveTimelineIndex,
-    ]
-  );
-
-  const handleCharacterVisibilityModeChange = useCallback(
-    (mode: CharacterVisibilityMode) => {
-      cancelSpeech();
-
-      const nextOptions = {
-        ...rehearsalEligibilityOptions,
-        characterVisibilityMode: mode,
-      };
-      const nextIndex = coerceActiveTimelineIndex(
-        rehearsalTimeline,
-        safeActiveTimelineIndex,
-        nextOptions
-      );
-
-      setCharacterVisibilityMode(mode);
-      if (nextIndex !== null) {
-        setActiveTimelineIndex(nextIndex);
-      }
+      handleCharacterVisibilityModeChange,
+      handleFrontMatterVisibilityModeChange,
+      handleNextLine,
+      handlePreviousLine,
+      handleReadLine,
+      handleSceneFilterChange,
+      handleSelectedCharacterChange:
+        selectCharacter,
+      handleSkipSelectedCharacterChange,
+      registerBlockRef,
+      selectTimelineIndex,
+      setAutoAdvance,
+      setFollowPlayback,
     },
-    [
-      cancelSpeech,
-      rehearsalEligibilityOptions,
-      rehearsalTimeline,
-      safeActiveTimelineIndex,
-    ]
-  );
+  } = useScriptRehearsalSession({
+    script,
+    assignedCharacterIds,
+  });
 
-  const handleFrontMatterVisibilityModeChange = useCallback(
-    (mode: FrontMatterVisibilityMode) => {
-      cancelSpeech();
-
-      const nextOptions = {
-        ...rehearsalEligibilityOptions,
-        frontMatterVisibilityMode: mode,
-      };
-      const nextIndex = coerceActiveTimelineIndex(
-        rehearsalTimeline,
-        safeActiveTimelineIndex,
-        nextOptions
-      );
-
-      setFrontMatterVisibilityMode(mode);
-      if (nextIndex !== null) {
-        setActiveTimelineIndex(nextIndex);
-      }
-    },
-    [
-      cancelSpeech,
-      rehearsalEligibilityOptions,
-      rehearsalTimeline,
-      safeActiveTimelineIndex,
-    ]
-  );
-
-  const handleSkipSelectedCharacterChange = useCallback(
-    (enabled: boolean) => {
-      cancelSpeech();
-
-      const nextOptions = {
-        ...rehearsalEligibilityOptions,
-        skipSelectedCharacter: enabled,
-      };
-      const nextIndex = coerceActiveTimelineIndex(
-        rehearsalTimeline,
-        safeActiveTimelineIndex,
-        nextOptions
-      );
-
-      setSkipSelectedCharacter(enabled);
-      if (nextIndex !== null) {
-        setActiveTimelineIndex(nextIndex);
-      }
-    },
-    [
-      cancelSpeech,
-      rehearsalEligibilityOptions,
-      rehearsalTimeline,
-      safeActiveTimelineIndex,
-    ]
-  );
-
-  const handleReadLine = useCallback(() => {
-    if (safeActiveTimelineIndex < 0) return;
-
-    let readIndex = safeActiveTimelineIndex;
-    let entry = rehearsalTimeline[readIndex];
-
-    if (!entry) return;
-
-    if (!isTimelineEntryEligible(entry, rehearsalEligibilityOptions)) {
-      const nextEligibleIndex = findNextEligibleTimelineIndex(
-        rehearsalTimeline,
-        readIndex,
-        rehearsalEligibilityOptions
-      );
-
-      if (nextEligibleIndex === null) return;
-
-      readIndex = nextEligibleIndex;
-      entry = rehearsalTimeline[readIndex];
-      setActiveTimelineIndex(readIndex);
-    }
-
-    const speechText = getScriptElementSpeechText(
-      entry.element,
-      characterNameById
-    );
-
-    if (!speechText) return;
-
-    hapticLight();
-
-    speakLine(speechText, {
-      onEnd: () => {
-        if (!autoAdvance) return;
-
-        const nextEligibleIndex = findNextEligibleTimelineIndex(
-          rehearsalTimeline,
-          readIndex,
-          rehearsalEligibilityOptions
-        );
-
-        if (nextEligibleIndex !== null) {
-          setActiveTimelineIndex(nextEligibleIndex);
-        }
+  const handleSelectedCharacterChange =
+    useCallback(
+      (characterId: string) => {
+        selectCharacter(characterId);
+        setRevealedIds({});
       },
-    });
-  }, [
-    autoAdvance,
-    characterNameById,
-    rehearsalEligibilityOptions,
-    rehearsalTimeline,
-    safeActiveTimelineIndex,
-    speakLine,
-  ]);
-
-  const selectedCharacter = selectedCharacterId
-    ? characterById.get(selectedCharacterId) || null
-    : null;
+      [selectCharacter]
+    );
 
   const isPendingLicense = !script || script.licenseStatus === "pending";
   const resolvedDriveUrl = (script?.fallbackDriveUrl || fallbackDriveUrl || "").trim();
