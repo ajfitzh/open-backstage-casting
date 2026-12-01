@@ -1,6 +1,9 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ShowScriptDocument } from "../../src/types/script.ts";
+import {
+  validateAndNormalizeScriptDocument,
+} from "./script-document-validation.ts";
 import { readPrivateSpacesText } from "./spaces-private.ts";
 import {
   sanitizeMusicAssetId,
@@ -82,14 +85,19 @@ export function resolveScriptSlugForProduction(
   return null;
 }
 
-function parseScriptJson(raw: string | null): ShowScriptDocument | null {
+function parseScriptJson(
+  raw: string | null
+): ShowScriptDocument | null {
   if (!raw) return null;
+
   try {
-    const parsed = JSON.parse(raw) as ShowScriptDocument;
-    if (!parsed || !Array.isArray(parsed.scenes) || !Array.isArray(parsed.characters)) {
-      return null;
-    }
-    return parsed;
+    const parsed: unknown = JSON.parse(raw);
+    const validation =
+      validateAndNormalizeScriptDocument(parsed);
+
+    return validation.ok
+      ? validation.document
+      : null;
   } catch {
     return null;
   }
