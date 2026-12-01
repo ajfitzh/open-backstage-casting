@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 const QA_ORIGIN = "http://qa.localhost:3001";
 const SCRIPT_URL =
@@ -706,4 +707,195 @@ test.describe("Staged Step 1 script reader", () => {
 
     expect(pageErrors).toEqual([]);
   });
+  test("allows staff to edit, undo, reset, and export a local script draft", async ({
+    page,
+  }) => {
+    await openScriptAsQaAdmin(page);
+
+    const toolbar = page.getByTestId(
+      "script-draft-toolbar"
+    );
+
+    await expect(toolbar).toBeVisible();
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText("No Draft Changes");
+
+    await page
+      .getByTestId(
+        "script-toggle-editing"
+      )
+      .click();
+
+    await expect(
+      page.getByTestId(
+        "script-toggle-editing"
+      )
+    ).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
+
+    const editor = page.getByTestId(
+      "script-inline-editor-sc1-el003"
+    );
+
+    await expect(editor).toBeVisible();
+
+    const editedText =
+      "Edited locally for the browser test.";
+
+    await editor
+      .getByTestId(
+        "script-inline-text"
+      )
+      .fill(editedText);
+
+    await editor
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    const line = page.getByTestId(
+      "script-line-sc1-el003"
+    );
+
+    await expect(line).toContainText(
+      editedText
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText("Unsaved Draft");
+
+    const downloadPromise =
+      page.waitForEvent("download");
+
+    await page
+      .getByTestId(
+        "script-export-json"
+      )
+      .click();
+
+    const download =
+      await downloadPromise;
+
+    expect(
+      download.suggestedFilename()
+    ).toMatch(/\.script\.json$/);
+
+    const downloadPath =
+      await download.path();
+
+    expect(downloadPath).toBeTruthy();
+
+    const exported = JSON.parse(
+      await readFile(
+        downloadPath!,
+        "utf8"
+      )
+    );
+
+    const exportedElement =
+      exported.scenes
+        .flatMap(
+          (scene: {
+            elements: Array<{
+              id: string;
+              text: string;
+            }>;
+          }) => scene.elements
+        )
+        .find(
+          (element: {
+            id: string;
+          }) =>
+            element.id ===
+            "sc1-el003"
+        );
+
+    expect(exportedElement.text).toBe(
+      editedText
+    );
+
+    await page
+      .getByTestId(
+        "script-undo-edit"
+      )
+      .click();
+
+    await expect(line).not.toContainText(
+      editedText
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText("No Draft Changes");
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
+
+    await page
+      .getByTestId(
+        "script-inline-text"
+      )
+      .fill("Second local edit.");
+
+    await page
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    page.once("dialog", async (dialog) => {
+      expect(dialog.type()).toBe(
+        "confirm"
+      );
+
+      await dialog.accept();
+    });
+
+    await page
+      .getByTestId(
+        "script-reset-draft"
+      )
+      .click();
+
+    await expect(line).not.toContainText(
+      "Second local edit."
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText("No Draft Changes");
+
+    await expect(
+      page.getByTestId(
+        "script-toggle-editing"
+      )
+    ).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+  });
+
 });

@@ -1,9 +1,13 @@
 "use client";
 
 import React from "react";
-import { Users } from "lucide-react";
+import {
+  Pencil,
+  Users,
+} from "lucide-react";
 import type {
   CharacterCastAttributionMap,
+  ScriptCharacter,
   ScriptCharacterLookupMap,
   ScriptScene,
 } from "@/src/types/script";
@@ -14,7 +18,14 @@ import {
   type CharacterVisibilityMode,
   type FrontMatterVisibilityMode,
 } from "@/app/lib/script-rehearsal";
+import type {
+  ScriptBlockKey,
+} from "@/app/lib/script-draft-state";
+import type {
+  ScriptElementEditablePatch,
+} from "@/app/lib/script-document-editing";
 import ScriptElementBlock from "./ScriptElementBlock";
+import ScriptBlockInlineEditor from "./ScriptBlockInlineEditor";
 
 interface ScriptFullViewProps {
   scenes: readonly ScriptScene[];
@@ -27,6 +38,18 @@ interface ScriptFullViewProps {
   attributionMap: CharacterCastAttributionMap;
   showSlug: string;
   hiddenCharacterLabel: string;
+  editingEnabled?: boolean;
+  editingBlock?: ScriptBlockKey | null;
+  characters?: readonly ScriptCharacter[];
+  onStartEditing?: (
+    block: ScriptBlockKey
+  ) => void;
+  onSaveElement?: (
+    sceneId: string,
+    elementId: string,
+    patch: ScriptElementEditablePatch
+  ) => void;
+  onCancelEditing?: () => void;
   registerBlockRef: (
     key: string,
     node: HTMLDivElement | null
@@ -45,6 +68,12 @@ export default function ScriptFullView({
   attributionMap,
   showSlug,
   hiddenCharacterLabel,
+  editingEnabled = false,
+  editingBlock = null,
+  characters = [],
+  onStartEditing,
+  onSaveElement,
+  onCancelEditing,
   registerBlockRef,
   selectTimelineIndex,
 }: ScriptFullViewProps) {
@@ -128,6 +157,13 @@ export default function ScriptFullView({
                 const canSelect =
                   visibility !== "hidden";
 
+                const isEditing =
+                  editingEnabled &&
+                  editingBlock?.sceneId ===
+                    scene.id &&
+                  editingBlock?.elementId ===
+                    element.id;
+
                 const select = () => {
                   if (
                     canSelect &&
@@ -199,17 +235,75 @@ export default function ScriptFullView({
                       </div>
                     )}
 
-                    <ScriptElementBlock
-                      element={element}
-                      variant="full"
-                      characterById={characterById}
-                      attributionMap={attributionMap}
-                      showSlug={showSlug}
-                      visibility={visibility}
-                      hiddenCharacterLabel={
-                        hiddenCharacterLabel
-                      }
-                    />
+                    {editingEnabled &&
+                      !isEditing &&
+                      onStartEditing && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            data-stop-popover="true"
+                            data-testid={`script-edit-block-${element.id}`}
+                            onClick={(event) => {
+                              event.stopPropagation();
+
+                              if (
+                                canSelect &&
+                                timelineIndex >= 0
+                              ) {
+                                selectTimelineIndex(
+                                  timelineIndex
+                                );
+                              }
+
+                              onStartEditing({
+                                sceneId: scene.id,
+                                elementId:
+                                  element.id,
+                              });
+                            }}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-200 hover:bg-blue-500/20"
+                          >
+                            <Pencil size={13} />
+                            Edit Block
+                          </button>
+                        </div>
+                      )}
+
+                    {isEditing &&
+                    onSaveElement &&
+                    onCancelEditing ? (
+                      <ScriptBlockInlineEditor
+                        key={element.id}
+                        element={element}
+                        characters={characters}
+                        onSave={(patch) =>
+                          onSaveElement(
+                            scene.id,
+                            element.id,
+                            patch
+                          )
+                        }
+                        onCancel={
+                          onCancelEditing
+                        }
+                      />
+                    ) : (
+                      <ScriptElementBlock
+                        element={element}
+                        variant="full"
+                        characterById={
+                          characterById
+                        }
+                        attributionMap={
+                          attributionMap
+                        }
+                        showSlug={showSlug}
+                        visibility={visibility}
+                        hiddenCharacterLabel={
+                          hiddenCharacterLabel
+                        }
+                      />
+                    )}
                   </div>
                 );
               })}

@@ -13,6 +13,9 @@ import ScriptFullView from "./ScriptFullView";
 import ScriptMyLinesView from "./ScriptMyLinesView";
 import ScriptReaderHeader from "./ScriptReaderHeader";
 import ScriptLineStepper from "./ScriptLineStepper";
+import ScriptDraftToolbar from "./ScriptDraftToolbar";
+import { downloadScriptDocument } from "./downloadScriptDocument";
+import { useScriptDraftDocument } from "./useScriptDraftDocument";
 import { useScriptRehearsalSession } from "./useScriptRehearsalSession";
 
 interface ScriptViewerClientProps {
@@ -40,6 +43,15 @@ export default function ScriptViewerClient({
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
   const [viewMode, setViewMode] =
     useState<ScriptViewMode>("full");
+  const [
+    editingEnabled,
+    setEditingEnabled,
+  ] = useState(false);
+
+  const draft =
+    useScriptDraftDocument(script);
+
+  const activeScript = draft.document;
   const {
     state: {
       activeSceneId,
@@ -78,21 +90,93 @@ export default function ScriptViewerClient({
       setFollowPlayback,
     },
   } = useScriptRehearsalSession({
-    script,
+    script: activeScript,
     assignedCharacterIds,
   });
 
-  const isPendingLicense = !script || script.licenseStatus === "pending";
-  const resolvedDriveUrl = (script?.fallbackDriveUrl || fallbackDriveUrl || "").trim();
+  const isPendingLicense =
+    !activeScript ||
+    activeScript.licenseStatus ===
+      "pending";
 
-  const toggleViewMode = (mode: ScriptViewMode) => {
+  const resolvedDriveUrl = (
+    activeScript?.fallbackDriveUrl ||
+    fallbackDriveUrl ||
+    ""
+  ).trim();
+
+  const toggleViewMode = (
+    mode: ScriptViewMode
+  ) => {
     cancelSpeech();
+
+    if (mode !== "full") {
+      draft.stopEditing();
+      setEditingEnabled(false);
+    }
+
     hapticLight();
     setViewMode(mode);
   };
 
+  const toggleEditing = () => {
+    cancelSpeech();
+    hapticLight();
+
+    setEditingEnabled((previous) => {
+      const next = !previous;
+
+      if (!next) {
+        draft.stopEditing();
+      }
+
+      return next;
+    });
+  };
+
+  const handleResetDraft = () => {
+    if (!draft.isDirty) return;
+
+    const confirmed = window.confirm(
+      "Discard all local script edits and restore the loaded script?"
+    );
+
+    if (!confirmed) return;
+
+    cancelSpeech();
+    draft.reset();
+    setEditingEnabled(false);
+  };
+
+  const handleExportDraft = () => {
+    if (!activeScript) return;
+
+    downloadScriptDocument(
+      activeScript
+    );
+  };
+
+  const handleSaveElement = (
+    sceneId: string,
+    elementId: string,
+    patch: Parameters<
+      typeof draft.updateElement
+    >[2]
+  ) => {
+    draft.updateElement(
+      sceneId,
+      elementId,
+      patch
+    );
+
+    draft.stopEditing();
+  };
+
   // Pending license / missing script fallback state
-  if (isPendingLicense) {
+  if (
+    isPendingLicense ||
+    !activeScript
+  ) {
     return (
       <ScriptPendingLicenseCard
         productionTitle={productionTitle}
@@ -108,12 +192,39 @@ export default function ScriptViewerClient({
         <ScriptReaderHeader
           productionId={productionId}
           productionTitle={productionTitle}
-          script={script}
+          script={activeScript}
           viewMode={viewMode}
           activeSceneId={activeSceneId}
           onViewModeChange={toggleViewMode}
-          onSceneChange={
-            handleSceneFilterChange
+          onSceneChange={(sceneId) => {
+            draft.stopEditing();
+            handleSceneFilterChange(
+              sceneId
+            );
+          }}
+          draftToolbar={
+            isStaff ? (
+              <ScriptDraftToolbar
+                editingEnabled={
+                  editingEnabled
+                }
+                isDirty={draft.isDirty}
+                canUndo={draft.canUndo}
+                onToggleEditing={
+                  toggleEditing
+                }
+                onUndo={() => {
+                  cancelSpeech();
+                  draft.undo();
+                }}
+                onReset={
+                  handleResetDraft
+                }
+                onExport={
+                  handleExportDraft
+                }
+              />
+            ) : null
           }
           rehearsalStepper={
             viewMode === "full" ? (
@@ -188,7 +299,9 @@ export default function ScriptViewerClient({
         <ScriptMyLinesView
           active={viewMode === "my_lines"}
           scenes={visibleScenes}
-          characters={script.characters}
+          characters={
+            activeScript.characters
+          }
           assignedCharacterIds={
             assignedCharacterIds
           }
@@ -225,6 +338,24 @@ export default function ScriptViewerClient({
             hiddenCharacterLabel={
               selectedCharacter?.scriptName ||
               "selected character"
+            }
+            editingEnabled={
+              isStaff && editingEnabled
+            }
+            editingBlock={
+              draft.editingBlock
+            }
+            characters={
+              activeScript.characters
+            }
+            onStartEditing={
+              draft.startEditing
+            }
+            onSaveElement={
+              handleSaveElement
+            }
+            onCancelEditing={
+              draft.stopEditing
             }
             registerBlockRef={registerBlockRef}
             selectTimelineIndex={

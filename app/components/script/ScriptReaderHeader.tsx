@@ -19,6 +19,7 @@ interface ScriptReaderHeaderProps {
   script: ShowScriptDocument;
   viewMode: ScriptViewMode;
   activeSceneId: string;
+  draftToolbar?: React.ReactNode;
   rehearsalStepper?: React.ReactNode;
   onViewModeChange: (
     mode: ScriptViewMode
@@ -32,6 +33,7 @@ export default function ScriptReaderHeader({
   script,
   viewMode,
   activeSceneId,
+  draftToolbar,
   rehearsalStepper,
   onViewModeChange,
   onSceneChange,
@@ -176,6 +178,7 @@ export default function ScriptReaderHeader({
         ))}
       </div>
 
+      {draftToolbar}
       {rehearsalStepper}
     </header>
   );
