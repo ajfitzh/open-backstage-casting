@@ -2,7 +2,10 @@
 "use server";
 
 import { Resend } from 'resend';
-import { getShowById } from "@/app/lib/baserow";
+import {
+  getExistingAuditions as getExistingAuditionsData,
+  getShowById,
+} from "@/app/lib/baserow";
 import {
   acceptRoleAndSignPg,
   cancelAuditionPg,
@@ -39,6 +42,36 @@ export async function saveTicketsSold(
   tickets: number
 ) {
   return await saveTicketsSoldPg(tenant, studentId, productionId, tickets);
+}
+
+/**
+ * Keeps PostgreSQL-backed audition lookup on the server boundary while the
+ * public audition wizard remains a client component.
+ */
+export async function lookupExistingAuditions(
+  tenant: string,
+  email: string,
+  productionId: number
+) {
+  const normalizedTenant = tenant.trim();
+  const normalizedEmail = email
+    .trim()
+    .toLowerCase();
+
+  if (
+    !normalizedTenant ||
+    !normalizedEmail ||
+    !Number.isInteger(productionId) ||
+    productionId <= 0
+  ) {
+    return [];
+  }
+
+  return getExistingAuditionsData(
+    normalizedTenant,
+    normalizedEmail,
+    productionId
+  );
 }
 
 export async function submitRealAudition(

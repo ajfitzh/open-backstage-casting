@@ -3,9 +3,12 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight, CheckCircle2, Send, Search, Clock, Plus, User, Trash2, Edit, Lock, CalendarOff } from "lucide-react";
-import { submitRealAudition, cancelAudition } from "@/app/actions/auditions";
+import {
+  cancelAudition,
+  lookupExistingAuditions,
+  submitRealAudition,
+} from "@/app/actions/auditions";
 import { toast } from "@/app/components/ToastProvider";
-import { getExistingAuditions } from "@/app/lib/baserow"; 
 import { setAccountPassword } from "@/app/actions/auth";
 import { AuditionFormData, AuditionSlot, INITIAL_DATA, PRESET_SONGS } from "@/app/components/audition-wizard/types";
 import { Step1ActorInfo } from "@/app/components/audition-wizard/Step1ActorInfo";
@@ -156,7 +159,7 @@ export default function AuditionWizardClient({
 
   const handleUnlockProfile = async () => {
     setIsProcessing(true);
-    const found = await getExistingAuditions(tenant, lookupData.email, productionId);
+    const found = await lookupExistingAuditions(tenant, lookupData.email, productionId);
     setExistingAuditions(found);
     setView("hub");
     setIsProcessing(false);
@@ -169,7 +172,7 @@ export default function AuditionWizardClient({
 
   const returnToHub = async () => {
     setIsProcessing(true);
-    const found = await getExistingAuditions(tenant, lookupData.email, productionId);
+    const found = await lookupExistingAuditions(tenant, lookupData.email, productionId);
     setExistingAuditions(found);
     setIsSuccess(false); setView("hub"); setIsProcessing(false);
   };
