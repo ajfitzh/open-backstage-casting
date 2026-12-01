@@ -149,7 +149,7 @@ async function openScriptAsQaAdmin(page: Page): Promise<void> {
   await loginAsQaAdmin(page);
 
   await page.goto(SCRIPT_URL, {
-    waitUntil: "networkidle",
+    waitUntil: "domcontentloaded",
   });
 
   await expect(
@@ -164,8 +164,17 @@ async function openScriptAsQaAdmin(page: Page): Promise<void> {
 
   await expect(controls).toBeVisible();
 
-  // Confirm the client reader has hydrated and its controlled interaction
-  // state is active before any test clicks a rehearsal control.
+  // This attribute is added by a client ref callback and therefore proves
+  // React has attached event handlers before the test begins interacting.
+  await expect(
+    page.getByTestId("script-viewer-root")
+  ).toHaveAttribute(
+    "data-hydrated",
+    "true",
+    { timeout: 15_000 }
+  );
+
+  // Confirm controlled interaction state is ready.
   await expect(
     page.getByTestId("script-active-position")
   ).toHaveText("1 / 19");
@@ -722,7 +731,7 @@ test.describe("Staged Step 1 script reader", () => {
       page.getByTestId(
         "script-draft-status"
       )
-    ).toHaveText("No Draft Changes");
+    ).toHaveText("No Local Changes");
 
     await page
       .getByTestId(
@@ -748,6 +757,36 @@ test.describe("Staged Step 1 script reader", () => {
     const editor = page.getByTestId(
       "script-inline-editor-sc1-el003"
     );
+
+    await expect(editor).toBeVisible();
+
+    // Applying an unchanged block must close the editor without creating an
+    // undo entry or marking the local draft dirty.
+    await editor
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    await expect(editor).toHaveCount(0);
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText("No Local Changes");
+
+    await expect(
+      page.getByTestId(
+        "script-undo-edit"
+      )
+    ).toBeDisabled();
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
 
     await expect(editor).toBeVisible();
 
@@ -778,7 +817,37 @@ test.describe("Staged Step 1 script reader", () => {
       page.getByTestId(
         "script-draft-status"
       )
-    ).toHaveText("Unsaved Draft");
+    ).toHaveText("Local Draft — Export to Save");
+
+    await expect(
+      page.getByTestId(
+        "script-draft-local-note"
+      )
+    ).toContainText(
+      "stay in this browser"
+    );
+
+    const dirtyUnloadState =
+      await page.evaluate(() => {
+        const event =
+          new Event("beforeunload", {
+            cancelable: true,
+          });
+
+        const dispatched =
+          window.dispatchEvent(event);
+
+        return {
+          dispatched,
+          defaultPrevented:
+            event.defaultPrevented,
+        };
+      });
+
+    expect(
+      dirtyUnloadState.defaultPrevented ||
+        !dirtyUnloadState.dispatched
+    ).toBe(true);
 
     const downloadPromise =
       page.waitForEvent("download");
@@ -844,7 +913,29 @@ test.describe("Staged Step 1 script reader", () => {
       page.getByTestId(
         "script-draft-status"
       )
-    ).toHaveText("No Draft Changes");
+    ).toHaveText("No Local Changes");
+
+    const cleanUnloadState =
+      await page.evaluate(() => {
+        const event =
+          new Event("beforeunload", {
+            cancelable: true,
+          });
+
+        const dispatched =
+          window.dispatchEvent(event);
+
+        return {
+          dispatched,
+          defaultPrevented:
+            event.defaultPrevented,
+        };
+      });
+
+    expect(
+      cleanUnloadState.defaultPrevented ||
+        !cleanUnloadState.dispatched
+    ).toBe(false);
 
     await page
       .getByTestId(
@@ -886,7 +977,7 @@ test.describe("Staged Step 1 script reader", () => {
       page.getByTestId(
         "script-draft-status"
       )
-    ).toHaveText("No Draft Changes");
+    ).toHaveText("No Local Changes");
 
     await expect(
       page.getByTestId(

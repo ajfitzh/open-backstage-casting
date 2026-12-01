@@ -16,9 +16,13 @@ export interface ScriptDownloadEnvironment {
     filename: string
   ) => void;
   scheduleCleanup: (
-    callback: () => void
+    callback: () => void,
+    delayMs: number
   ) => void;
 }
+
+export const SCRIPT_DOWNLOAD_CLEANUP_DELAY_MS =
+  60_000;
 
 function getBrowserDownloadEnvironment(): ScriptDownloadEnvironment {
   if (
@@ -54,8 +58,14 @@ function getBrowserDownloadEnvironment(): ScriptDownloadEnvironment {
       }
     },
 
-    scheduleCleanup: (callback) => {
-      window.setTimeout(callback, 0);
+    scheduleCleanup: (
+      callback,
+      delayMs
+    ) => {
+      window.setTimeout(
+        callback,
+        delayMs
+      );
     },
   };
 }
@@ -94,9 +104,14 @@ export function downloadScriptDocument(
     throw error;
   }
 
-  browser.scheduleCleanup(() => {
-    browser.revokeObjectUrl(objectUrl);
-  });
+  browser.scheduleCleanup(
+    () => {
+      browser.revokeObjectUrl(
+        objectUrl
+      );
+    },
+    SCRIPT_DOWNLOAD_CLEANUP_DELAY_MS
+  );
 
   return prepared;
 }

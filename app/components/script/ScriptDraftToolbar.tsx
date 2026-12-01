@@ -90,8 +90,8 @@ export default function ScriptDraftToolbar({
           }`}
         >
           {isDirty
-            ? "Unsaved Draft"
-            : "No Draft Changes"}
+            ? "Local Draft — Export to Save"
+            : "No Local Changes"}
         </span>
 
         <button
@@ -104,6 +104,13 @@ export default function ScriptDraftToolbar({
           Export JSON
         </button>
       </div>
+
+      <p
+        data-testid="script-draft-local-note"
+        className="basis-full text-[11px] leading-relaxed text-zinc-400"
+      >
+        Script edits stay in this browser until you export the updated JSON.
+      </p>
     </section>
   );
 }

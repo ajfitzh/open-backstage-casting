@@ -189,6 +189,7 @@ export function updateScriptElementInDocument(
   getSceneOrThrow(document, sceneId);
 
   let found = false;
+  let changed = false;
 
   const editedDocument = {
     ...document,
@@ -210,13 +211,28 @@ export function updateScriptElementInDocument(
 
               found = true;
 
-              return {
+              const updatedElement = {
                 ...element,
                 ...patch,
 
                 // Stable element identity cannot be changed through editing.
                 id: element.id,
               };
+
+              // JSON-equivalent data represents no authored change. Returning
+              // the original element/document prevents false dirty state and
+              // unnecessary undo-history entries.
+              if (
+                JSON.stringify(
+                  updatedElement
+                ) ===
+                JSON.stringify(element)
+              ) {
+                return element;
+              }
+
+              changed = true;
+              return updatedElement;
             }
           ),
         };
@@ -228,6 +244,10 @@ export function updateScriptElementInDocument(
     throw new Error(
       `Script element not found: ${sceneId}/${elementId}.`
     );
+  }
+
+  if (!changed) {
+    return document;
   }
 
   return validateEditedDocument(

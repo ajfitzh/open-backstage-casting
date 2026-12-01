@@ -16,6 +16,7 @@ import ScriptLineStepper from "./ScriptLineStepper";
 import ScriptDraftToolbar from "./ScriptDraftToolbar";
 import { downloadScriptDocument } from "./downloadScriptDocument";
 import { useScriptDraftDocument } from "./useScriptDraftDocument";
+import { useScriptDraftLossWarning } from "./useScriptDraftLossWarning";
 import { useScriptRehearsalSession } from "./useScriptRehearsalSession";
 
 interface ScriptViewerClientProps {
@@ -52,6 +53,9 @@ export default function ScriptViewerClient({
     useScriptDraftDocument(script);
 
   const activeScript = draft.document;
+  useScriptDraftLossWarning(
+    draft.isDirty
+  );
   const {
     state: {
       activeSceneId,
@@ -187,7 +191,17 @@ export default function ScriptViewerClient({
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)]">
+    <div
+      ref={(node) => {
+        // Ref callbacks run only after the client has attached this component.
+        // Playwright uses this marker instead of guessing at hydration timing.
+        if (node) {
+          node.dataset.hydrated = "true";
+        }
+      }}
+      data-testid="script-viewer-root"
+      className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)]"
+    >
       <div className="max-w-4xl mx-auto space-y-5">
         <ScriptReaderHeader
           productionId={productionId}

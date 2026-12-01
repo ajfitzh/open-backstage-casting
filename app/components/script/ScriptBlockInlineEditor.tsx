@@ -161,11 +161,16 @@ export default function ScriptBlockInlineEditor({
         {}) as ScriptElementPresentation &
         Record<string, unknown>;
 
-    const presentation = {
-      ...existingPresentation,
-      frontMatter,
-      tocNoise,
-    };
+    const presentation =
+      element.presentation ||
+      frontMatter ||
+      tocNoise
+        ? {
+            ...existingPresentation,
+            frontMatter,
+            tocNoise,
+          }
+        : undefined;
 
     onSave({
       type: elementType,

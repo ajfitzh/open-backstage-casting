@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
+  SCRIPT_DOWNLOAD_CLEANUP_DELAY_MS,
   downloadScriptDocument,
   type ScriptDownloadEnvironment,
 } from "../../app/components/script/downloadScriptDocument.ts";
@@ -38,6 +39,7 @@ describe("downloadScriptDocument", () => {
     let clickedUrl = "";
     let clickedFilename = "";
     const revoked: string[] = [];
+    let cleanupDelay = -1;
 
     const environment: ScriptDownloadEnvironment = {
       createObjectUrl: (blob) => {
@@ -57,7 +59,11 @@ describe("downloadScriptDocument", () => {
         clickedFilename = filename;
       },
 
-      scheduleCleanup: (callback) => {
+      scheduleCleanup: (
+        callback,
+        delayMs
+      ) => {
+        cleanupDelay = delayMs;
         callback();
       },
     };
@@ -81,6 +87,16 @@ describe("downloadScriptDocument", () => {
     assert.deepEqual(
       revoked,
       ["blob:test-script"]
+    );
+
+    assert.equal(
+      cleanupDelay,
+      SCRIPT_DOWNLOAD_CLEANUP_DELAY_MS
+    );
+
+    assert.equal(
+      cleanupDelay,
+      60_000
     );
 
     assert.ok(capturedBlob);
@@ -125,7 +141,10 @@ describe("downloadScriptDocument", () => {
         );
       },
 
-      scheduleCleanup: () => {
+      scheduleCleanup: (
+        _callback,
+        _delayMs
+      ) => {
         cleanupScheduled = true;
       },
     };

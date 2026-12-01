@@ -162,6 +162,38 @@ describe(
       );
     });
 
+    it("returns the original document for a no-op edit", async () => {
+      const document = await loadTemplate();
+      const element =
+        document.scenes[0].elements[2];
+
+      const unchanged =
+        updateScriptElementInDocument(
+          document,
+          "act1-sc1",
+          element.id,
+          {
+            type: element.type,
+            text: element.text,
+            characterIds:
+              element.characterIds
+                ? [...element.characterIds]
+                : undefined,
+            parenthetical:
+              element.parenthetical,
+            pageNumber:
+              element.pageNumber,
+            presentation:
+              element.presentation,
+          }
+        );
+
+      assert.equal(
+        unchanged,
+        document
+      );
+    });
+
     it("preserves unknown future fields", async () => {
       const document = await loadTemplate();
 
