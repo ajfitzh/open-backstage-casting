@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Thespis</string>
+	<string>Staged</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -74,11 +74,11 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Thespis uses your camera to broadcast live stage, lobby, and exterior production feeds, scan QR passes for check-ins, track wardrobe/tech inventory, and record audition videos.</string>
+	<string>Staged uses your camera to broadcast live stage, lobby, and exterior production feeds, scan QR passes for check-ins, track wardrobe/tech inventory, and record audition videos.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Thespis uses your microphone for backstage crew intercom communications, downstairs paging, and audition video takes.</string>
+	<string>Staged uses your microphone for backstage crew intercom communications, downstairs paging, and audition video takes.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Thespis uses Face ID to quickly and securely unlock your theater workspace.</string>
+	<string>Staged uses Face ID to quickly and securely unlock your theater workspace.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

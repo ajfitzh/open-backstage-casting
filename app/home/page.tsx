@@ -19,7 +19,7 @@ export default function MarketingPage() {
         </h1>
 
         <p className="text-base sm:text-lg text-zinc-300 font-normal max-w-2xl mb-10 leading-relaxed">
-          Thespis unifies auditions, multi-judge scoring, casting matrices, rehearsal
+          Staged unifies auditions, multi-judge scoring, casting matrices, rehearsal
           schedules, box office ticketing, and academy classes in one open-source workspace.
         </p>
 

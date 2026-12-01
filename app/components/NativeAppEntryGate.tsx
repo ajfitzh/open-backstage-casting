@@ -27,7 +27,7 @@ export default function NativeAppEntryGate() {
     setUnlocking(true);
     setError(null);
     const result = await unlockWithNativeBiometrics(
-      orgLabel ? `Unlock ${orgLabel} in Thespis` : "Unlock your Thespis workspace"
+      orgLabel ? `Unlock ${orgLabel} in Staged` : "Unlock your Staged workspace"
     );
 
     if (result.success && result.launchUrl) {
@@ -109,16 +109,16 @@ export default function NativeAppEntryGate() {
   return (
     <div className="fixed inset-0 z-[100] bg-[#081124] text-white flex flex-col items-center justify-center px-6 py-10">
       <div className="w-full max-w-sm space-y-7 text-center">
-        {/* Thespis Brand Mark */}
+        {/* Staged Brand Mark */}
         <div className="flex flex-col items-center gap-3.5">
           <img
             src="/logo.svg"
-            alt="Thespis"
+            alt="Staged"
             className="w-20 h-20 rounded-[22px] shadow-2xl shadow-blue-950/80 ring-1 ring-white/10"
           />
           <div>
             <h1 className="text-2xl font-black tracking-[0.14em] uppercase text-white">
-              THESPIS
+              STAGED
             </h1>
             <p className="text-xs text-slate-400 font-medium mt-1">
               {status?.hasSavedSession

@@ -710,7 +710,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       />
 
       <div className="pt-6 border-t border-white/5 flex flex-col items-center gap-3">
-          <div className="text-[10px] font-black uppercase tracking-[0.5em] text-zinc-700">Thespis</div>
+          <div className="text-[10px] font-black uppercase tracking-[0.5em] text-zinc-700">Staged</div>
           <div className="flex gap-2">
             <div className="px-3 py-1 bg-zinc-900 border border-white/5 rounded-full text-[9px] text-zinc-500 font-black uppercase tracking-widest">{tenantDisplayName}</div>
             <div className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-[9px] text-blue-500 font-black uppercase tracking-widest">{effectiveGlobalRole}</div>

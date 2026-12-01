@@ -49,6 +49,8 @@ public class ThespisAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCont
     ]
 
     private var pendingAppleSignInCall: CAPPluginCall?
+    // Preserve historical Keychain and UserDefaults identifiers so existing
+    // installed users retain their saved workspace and biometric session.
     private let keychainService = "org.openbackstage.app.thespis-auth"
     private let keychainAccount = "biometric-device-token"
     private let defaultsTenantKey = "thespis_saved_tenant"
@@ -116,7 +118,7 @@ public class ThespisAuthPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationCont
     }
 
     @objc public func authenticateWithBiometrics(_ call: CAPPluginCall) {
-        let reason = call.getString("reason") ?? "Unlock your Thespis workspace"
+        let reason = call.getString("reason") ?? "Unlock your Staged workspace"
         let savedTenant = UserDefaults.standard.string(forKey: defaultsTenantKey) ?? ""
         let savedOrgName = UserDefaults.standard.string(forKey: defaultsOrgNameKey) ?? ""
         let savedEmail = UserDefaults.standard.string(forKey: defaultsEmailKey) ?? ""

@@ -83,12 +83,12 @@ export default function Logo({ tenantSlug, className = "", collapsed = false }: 
               </h1>
               <span className="text-[8px] font-black text-zinc-400 uppercase tracking-[0.2em] mt-1 flex items-center gap-1">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Powered by Thespis
+                Powered by Staged
               </span>
             </>
           ) : (
             <h1 className="text-xl font-black tracking-tighter leading-none uppercase">
-              <span className={curtainColor}>THESPIS</span>
+              <span className={curtainColor}>STAGED</span>
             </h1>
           )}
         </div>

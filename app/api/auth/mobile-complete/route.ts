@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   if (!email) {
     const errorUrl = "openbackstage://auth/callback?error=GoogleAuthFailed";
     return new NextResponse(
-      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#081124;color:#f4f4f5;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;"><div><h2>Sign-in could not be completed</h2><p style="color:#a1a1aa">Please return to Thespis and try again.</p><a href="${errorUrl}" style="display:inline-block;margin-top:16px;padding:12px 20px;background:#2563eb;color:#fff;border-radius:12px;text-decoration:none;font-weight:700;">Return to App</a></div><script>window.location.replace(${JSON.stringify(errorUrl)});</script></body></html>`,
+      `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#081124;color:#f4f4f5;font-family:-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:24px;"><div><h2>Sign-in could not be completed</h2><p style="color:#a1a1aa">Please return to Staged and try again.</p><a href="${errorUrl}" style="display:inline-block;margin-top:16px;padding:12px 20px;background:#2563eb;color:#fff;border-radius:12px;text-decoration:none;font-weight:700;">Return to App</a></div><script>window.location.replace(${JSON.stringify(errorUrl)});</script></body></html>`,
       { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
     );
   }
@@ -57,16 +57,16 @@ export async function GET(req: NextRequest) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Returning to Thespis...</title>
+    <title>Returning to Staged...</title>
   </head>
   <body style="margin:0;min-height:100dvh;display:flex;align-items:center;justify-content:center;background:#081124;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;text-align:center;">
     <div style="max-width:340px;background:#18181b;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:28px 24px;">
       <h1 style="font-size:18px;margin:0 0 8px;">Signed in!</h1>
       <p style="font-size:13px;color:#a1a1aa;margin:0 0 20px;line-height:1.5;">
-        Returning you to Thespis now...
+        Returning you to Staged now...
       </p>
       <a href="${safeHref}" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;border-radius:12px;padding:12px 20px;font-size:13px;font-weight:700;">
-        Open Thespis
+        Open Staged
       </a>
     </div>
     <script>

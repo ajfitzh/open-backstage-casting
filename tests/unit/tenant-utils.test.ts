@@ -34,7 +34,7 @@ describe('formatTenantDisplayName', () => {
 
   it('formats known slugs and arbitrary multi-word slugs cleanly', () => {
     assert.equal(formatTenantDisplayName('cytfred'), 'CYT Fredericksburg');
-    assert.equal(formatTenantDisplayName('sandbox'), 'Thespis');
+    assert.equal(formatTenantDisplayName('sandbox'), 'Staged');
     assert.equal(formatTenantDisplayName('e2e'), 'Open Backstage E2E');
     assert.equal(formatTenantDisplayName('west-side-theater'), 'West Side Theater');
   });

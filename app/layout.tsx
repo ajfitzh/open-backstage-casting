@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Thespis',
+  title: 'Staged',
   description: 'Open-source theater & performing arts production hub',
   icons: {
     icon: '/logo.svg',

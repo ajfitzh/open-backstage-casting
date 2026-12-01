@@ -59,7 +59,7 @@ export default function SignUpPage({ params }: { params: { tenant: string } }) {
             <div className="bg-zinc-900 border border-white/10 p-8 rounded-3xl w-full max-w-md shadow-2xl">
                 <div className="text-center mb-8">
                     <h1 className="text-3xl font-black text-white uppercase italic tracking-tighter">Join the Cast</h1>
-                    <p className="text-zinc-400 mt-2">Create your Thespis account</p>
+                    <p className="text-zinc-400 mt-2">Create your Staged account</p>
                 </div>
 
                 {error && (

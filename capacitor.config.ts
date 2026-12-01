@@ -4,7 +4,7 @@ const serverUrl = process.env.CAPACITOR_SERVER_URL || "https://open-backstage.or
 
 const config: CapacitorConfig = {
   appId: "org.openbackstage.app",
-  appName: "Thespis",
+  appName: "Staged",
   webDir: "capacitor-web",
   server: {
     url: serverUrl,

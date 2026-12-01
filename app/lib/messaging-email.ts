@@ -78,7 +78,7 @@ export async function sendMailboxNotificationEmails(payload: MailboxEmailPayload
         </a>
       </div>
       <p style="margin: 14px 0 0; font-size: 11px; color: #9ca3af;">
-        For family privacy, secure attachments and signup sheets are only accessible after signing in to Thespis.
+        For family privacy, secure attachments and signup sheets are only accessible after signing in to Staged.
       </p>
     </div>
   `;

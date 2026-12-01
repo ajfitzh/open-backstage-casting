@@ -20,7 +20,7 @@ export default function CameraQrScanner({
   onScan,
   onClose,
   title = "Backstage QR Scanner",
-  subtitle = "Point your camera at any Thespis QR code to scan instantly.",
+  subtitle = "Point your camera at any Staged QR code to scan instantly.",
 }: CameraQrScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
