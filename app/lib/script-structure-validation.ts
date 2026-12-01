@@ -150,8 +150,25 @@ export function normalizeScriptElement(
     errors
   );
 
-  return {
+  // Remove known optional fields from the source spread, then add back only
+  // values that survived validation. This ensures clearing an editor field
+  // removes the property instead of retaining an own key with `undefined`.
+  const preservedSource: UnknownRecord = {
     ...source,
+  };
+
+  for (const key of [
+    "characterIds",
+    "parenthetical",
+    "pageNumber",
+    "presentation",
+    "musicAttachment",
+  ]) {
+    delete preservedSource[key];
+  }
+
+  return {
+    ...preservedSource,
     id: requireText(
       source.id,
       `${path}.id`,

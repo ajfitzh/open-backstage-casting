@@ -272,6 +272,99 @@ describe(
       );
     });
 
+    it("removes cleared optional properties from the normalized element", async () => {
+      const document = await loadTemplate();
+
+      const source = {
+        ...document,
+        scenes: document.scenes.map(
+          (scene, sceneIndex) =>
+            sceneIndex === 0
+              ? {
+                  ...scene,
+                  elements:
+                    scene.elements.map(
+                      (
+                        element,
+                        elementIndex
+                      ) =>
+                        elementIndex === 2
+                          ? {
+                              ...element,
+                              presentation: {
+                                frontMatter: true,
+                                tocNoise: true,
+                              },
+                              futureElement:
+                                "preserved",
+                            }
+                          : element
+                    ),
+                }
+              : scene
+        ),
+      } as ShowScriptDocument;
+
+      const updated =
+        updateScriptElementInDocument(
+          source,
+          "act1-sc1",
+          "sc1-el003",
+          {
+            characterIds: undefined,
+            parenthetical: undefined,
+            pageNumber: undefined,
+            presentation: undefined,
+          }
+        );
+
+      const element =
+        updated.scenes[0]
+          .elements[2];
+
+      assert.equal(
+        Object.hasOwn(
+          element,
+          "characterIds"
+        ),
+        false
+      );
+
+      assert.equal(
+        Object.hasOwn(
+          element,
+          "parenthetical"
+        ),
+        false
+      );
+
+      assert.equal(
+        Object.hasOwn(
+          element,
+          "pageNumber"
+        ),
+        false
+      );
+
+      assert.equal(
+        Object.hasOwn(
+          element,
+          "presentation"
+        ),
+        false
+      );
+
+      assert.equal(
+        (
+          element as unknown as Record<
+            string,
+            unknown
+          >
+        ).futureElement,
+        "preserved"
+      );
+    });
+
     it("rejects missing elements and invalid edits", async () => {
       const document = await loadTemplate();
 
