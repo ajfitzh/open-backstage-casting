@@ -201,9 +201,14 @@ export default function ScriptBlockInlineEditor({
       onClick={(event) =>
         event.stopPropagation()
       }
-      onKeyDown={(event) =>
-        event.stopPropagation()
-      }
+      onKeyDown={(event) => {
+        event.stopPropagation();
+
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onCancel();
+        }
+      }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import {
   Pencil,
   Users,
@@ -77,6 +77,20 @@ export default function ScriptFullView({
   registerBlockRef,
   selectTimelineIndex,
 }: ScriptFullViewProps) {
+  const editButtonRefs = useRef(
+    new Map<string, HTMLButtonElement>()
+  );
+
+  const restoreEditButtonFocus = (
+    elementId: string
+  ) => {
+    window.requestAnimationFrame(() => {
+      editButtonRefs.current
+        .get(elementId)
+        ?.focus();
+    });
+  };
+
   return (
     <div className="space-y-6">
       {scenes.map((scene) => {
@@ -236,10 +250,24 @@ export default function ScriptFullView({
                     )}
 
                     {editingEnabled &&
-                      !isEditing &&
                       onStartEditing && (
-                        <div className="flex justify-end">
+                        <div
+                          hidden={isEditing}
+                          className="flex justify-end"
+                        >
                           <button
+                            ref={(node) => {
+                              if (node) {
+                                editButtonRefs.current.set(
+                                  element.id,
+                                  node
+                                );
+                              } else {
+                                editButtonRefs.current.delete(
+                                  element.id
+                                );
+                              }
+                            }}
                             type="button"
                             data-stop-popover="true"
                             data-testid={`script-edit-block-${element.id}`}
@@ -276,16 +304,24 @@ export default function ScriptFullView({
                         key={element.id}
                         element={element}
                         characters={characters}
-                        onSave={(patch) =>
+                        onSave={(patch) => {
                           onSaveElement(
                             scene.id,
                             element.id,
                             patch
-                          )
-                        }
-                        onCancel={
-                          onCancelEditing
-                        }
+                          );
+
+                          restoreEditButtonFocus(
+                            element.id
+                          );
+                        }}
+                        onCancel={() => {
+                          onCancelEditing();
+
+                          restoreEditButtonFocus(
+                            element.id
+                          );
+                        }}
                       />
                     ) : (
                       <ScriptElementBlock

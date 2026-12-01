@@ -989,4 +989,86 @@ test.describe("Staged Step 1 script reader", () => {
     );
   });
 
+  test("cancels editing with Escape and restores block focus", async ({
+    page,
+  }) => {
+    await openScriptAsQaAdmin(page);
+
+    await page
+      .getByTestId(
+        "script-toggle-editing"
+      )
+      .click();
+
+    const editButton = page.getByTestId(
+      "script-edit-block-sc1-el003"
+    );
+
+    const line = page.getByTestId(
+      "script-line-sc1-el003"
+    );
+
+    await editButton.click();
+
+    const editor = page.getByTestId(
+      "script-inline-editor-sc1-el003"
+    );
+
+    const textarea = editor.getByTestId(
+      "script-inline-text"
+    );
+
+    await expect(editor).toBeVisible();
+    await expect(textarea).toBeFocused();
+
+    await textarea.fill(
+      "This edit should be cancelled."
+    );
+
+    await textarea.press("Escape");
+
+    await expect(editor).toHaveCount(0);
+    await expect(editButton).toBeFocused();
+
+    await expect(line).not.toContainText(
+      "This edit should be cancelled."
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText("No Local Changes");
+
+    // Focus also returns after a successful Apply Edit.
+    await editButton.click();
+    await expect(editor).toBeVisible();
+    await expect(textarea).toBeFocused();
+
+    await textarea.fill(
+      "Applied edit with restored focus."
+    );
+
+    await editor
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    await expect(editor).toHaveCount(0);
+    await expect(editButton).toBeFocused();
+
+    await expect(line).toContainText(
+      "Applied edit with restored focus."
+    );
+
+    await expect(
+      page.getByTestId(
+        "script-draft-status"
+      )
+    ).toHaveText(
+      "Local Draft — Export to Save"
+    );
+  });
+
 });
