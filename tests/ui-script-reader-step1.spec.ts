@@ -1448,4 +1448,213 @@ test.describe("Staged Step 1 script reader", () => {
     );
   });
 
+  test("edits and exports complete block metadata", async ({
+    page,
+  }) => {
+    await openScriptAsQaAdmin(page);
+
+    const block = page.getByTestId(
+      "script-block-sc1-el003"
+    );
+
+    await block.click();
+
+    await page
+      .getByTestId(
+        "script-read-line"
+      )
+      .click();
+
+    const speechBeforeEditing =
+      await getSpeechSnapshot(page);
+
+    await page
+      .getByTestId(
+        "script-toggle-editing"
+      )
+      .click();
+
+    await expect
+      .poll(async () => {
+        const snapshot =
+          await getSpeechSnapshot(page);
+
+        return snapshot.cancelCount;
+      })
+      .toBeGreaterThan(
+        speechBeforeEditing.cancelCount
+      );
+
+    await page
+      .getByTestId(
+        "script-edit-block-sc1-el003"
+      )
+      .click();
+
+    const editor = page.getByTestId(
+      "script-inline-editor-sc1-el003"
+    );
+
+    await expect(editor).toBeVisible();
+
+    await editor
+      .getByTestId(
+        "script-inline-parenthetical"
+      )
+      .fill("testing metadata");
+
+    await editor
+      .getByTestId(
+        "script-inline-page"
+      )
+      .fill("9");
+
+    const charlieButton =
+      editor.getByRole("button", {
+        name: "CHARLIE BROWN",
+        exact: true,
+      });
+
+    const linusButton =
+      editor.getByRole("button", {
+        name: "LINUS",
+        exact: true,
+      });
+
+    await expect(
+      charlieButton
+    ).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await charlieButton.click();
+    await linusButton.click();
+
+    await expect(
+      charlieButton
+    ).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+
+    await expect(
+      linusButton
+    ).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    await editor
+      .getByTestId(
+        "script-inline-front-matter"
+      )
+      .check();
+
+    await editor
+      .getByTestId(
+        "script-inline-toc-noise"
+      )
+      .check();
+
+    await editor
+      .getByTestId(
+        "script-inline-save"
+      )
+      .click();
+
+    await expect(editor).toHaveCount(0);
+
+    const line = page.getByTestId(
+      "script-line-sc1-el003"
+    );
+
+    await expect(line).toContainText(
+      "LINUS"
+    );
+
+    await expect(line).not.toContainText(
+      "CHARLIE BROWN"
+    );
+
+    await expect(line).toContainText(
+      "testing metadata"
+    );
+
+    await expect(block).toContainText(
+      "Page 9"
+    );
+
+    await expect(block).toHaveAttribute(
+      "data-visibility",
+      "dim"
+    );
+
+    const downloadPromise =
+      page.waitForEvent("download");
+
+    await page
+      .getByTestId(
+        "script-export-json"
+      )
+      .click();
+
+    const download =
+      await downloadPromise;
+
+    const downloadPath =
+      await download.path();
+
+    expect(downloadPath).toBeTruthy();
+
+    const exported = JSON.parse(
+      await readFile(
+        downloadPath!,
+        "utf8"
+      )
+    );
+
+    const exportedElement =
+      exported.scenes
+        .flatMap(
+          (scene: {
+            elements: Array<{
+              id: string;
+            }>;
+          }) => scene.elements
+        )
+        .find(
+          (element: {
+            id: string;
+          }) =>
+            element.id ===
+            "sc1-el003"
+        );
+
+    expect(exportedElement).toBeTruthy();
+
+    expect(exportedElement.id).toBe(
+      "sc1-el003"
+    );
+
+    expect(
+      exportedElement.characterIds
+    ).toEqual(["linus"]);
+
+    expect(
+      exportedElement.parenthetical
+    ).toBe("testing metadata");
+
+    expect(
+      exportedElement.pageNumber
+    ).toBe(9);
+
+    expect(
+      exportedElement.presentation
+    ).toMatchObject({
+      frontMatter: true,
+      tocNoise: true,
+    });
+  });
+
 });
