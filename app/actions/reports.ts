@@ -12,6 +12,7 @@ function getResend() {
 }
 
 interface NightlyReportPayload {
+    tenant: string;
     emails: string[];
     eventName: string;
     date: string;
@@ -21,7 +22,7 @@ interface NightlyReportPayload {
 }
 
 export async function sendNightlyReport(payload: NightlyReportPayload) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(payload.tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   try {

@@ -60,7 +60,7 @@ export async function createPersonAdmin(
     emergencyContactPhone?: string;
   }
 ) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const roles = input.roles ? sanitizeRolesList(input.roles, ALLOWED_ROLE_SET) : [];
@@ -89,7 +89,7 @@ export async function updatePersonAdmin(
     emergencyContactPhone?: string;
   }
 ) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const sanitized = {
@@ -105,7 +105,7 @@ export async function updatePersonAdmin(
 }
 
 export async function deletePersonAdmin(tenant: string, personId: number) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await deletePersonAdminPg(tenant, personId);
@@ -125,7 +125,7 @@ export async function createStaffPosition(
   roleName: string,
   department?: string
 ) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await createStaffPositionPg(tenant, roleName, department);
@@ -142,7 +142,7 @@ export async function updateShowTeamMember(
   assignmentId: number,
   input: { personId?: number; positionId?: number }
 ) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await updateShowTeamMemberPg(tenant, assignmentId, input);
@@ -159,7 +159,7 @@ export async function setSeasonSlotAssignment(
   roleName: string,
   personId: number | null
 ) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await setSeasonSlotAssignmentPg(tenant, productionId, roleName, personId);
@@ -301,7 +301,7 @@ export async function updateProductionDetails(
     closingNight?: string | null;
   }
 ) {
-  const guard = await requireAdminAccess();
+  const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await updateProductionDetailsPg(tenant, productionId, input);
@@ -326,7 +326,7 @@ export async function createShowEvent(
     notes?: string;
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await createEventPg(tenant, productionId, input);
@@ -342,7 +342,7 @@ export async function deleteShowEvent(
   productionId: number,
   eventId: number
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await deleteEventPg(tenant, eventId);
@@ -419,7 +419,7 @@ export async function createShowConflict(
     notes?: string;
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await createConflictPg(tenant, productionId, input);
@@ -435,7 +435,7 @@ export async function deleteShowConflict(
   productionId: number,
   conflictId: number
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await deleteConflictPg(tenant, conflictId);
@@ -467,7 +467,7 @@ export async function createAcademyClass(
     status?: string;
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await createClassAdminPg(tenant, input);
@@ -494,7 +494,7 @@ export async function updateAcademyClass(
     status?: string;
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await updateClassAdminPg(tenant, classId, input);
@@ -506,7 +506,7 @@ export async function updateAcademyClass(
 }
 
 export async function deleteAcademyClass(tenant: string, classId: number) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await deleteClassAdminPg(tenant, classId);
@@ -522,7 +522,7 @@ export async function enrollStudentInClass(
   classId: number,
   studentId: number
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await enrollStudentInClassPg(tenant, classId, studentId);
@@ -538,7 +538,7 @@ export async function unenrollStudentFromClass(
   classId: number,
   studentId: number
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   const res = await unenrollStudentFromClassPg(tenant, classId, studentId);
@@ -555,7 +555,7 @@ export async function saveClassAttendance(
   dateIso: string,
   statuses: Record<number, string>
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
   return saveClassAttendancePg(tenant, classId, dateIso, statuses);

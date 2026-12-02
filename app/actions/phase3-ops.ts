@@ -11,12 +11,12 @@ import {
 import type { SeatDraft } from "@/app/lib/phase3-helpers";
 
 export async function getVenueSeatsAction(tenant: string) {
-  if (!isPostgresEnabled()) {
-    return { success: false as const, error: "PostgreSQL required.", venues: [], seatsByVenue: {} };
-  }
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) {
     return { success: false as const, error: guard.error, venues: [], seatsByVenue: {} };
+  }
+  if (!isPostgresEnabled()) {
+    return { success: false as const, error: "PostgreSQL required.", venues: [], seatsByVenue: {} };
   }
   const data = await listVenueSeatsPg(tenant);
   return { success: true as const, ...data };
@@ -27,11 +27,11 @@ export async function saveVenueSeatsAction(
   venueId: number,
   seats: SeatDraft[]
 ) {
+  const guard = await requireStaffAccess(tenant);
+  if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) {
     return { success: false as const, error: "PostgreSQL required." };
   }
-  const guard = await requireStaffAccess();
-  if (!guard.ok) return { success: false as const, error: guard.error };
 
   const res = await saveVenueSeatsPg(tenant, venueId, seats);
   if (res.success) {

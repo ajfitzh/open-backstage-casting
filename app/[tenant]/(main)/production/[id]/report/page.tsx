@@ -61,6 +61,7 @@ export default async function NightlyReportPage({ params }: { params: { tenant: 
               />
             </div>
             <NightlyReportClient 
+                tenant={tenant}
                 todayEvent={activeEvent}
                 attendance={attendance}
                 scenesWorked={scenesWorked}

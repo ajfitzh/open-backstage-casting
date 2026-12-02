@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { getDb, schema } from "@/db";
-import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
-import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { getUserProductionRole } from "@/app/lib/baserow";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import { getProductionLiveStatePg } from "@/app/lib/db/show-week-repo";
-import { canViewRunnerAlerts, isAdminRole } from "@/app/lib/permissions";
+import { canViewRunnerAlerts } from "@/app/lib/permissions";
+import { authorizeLiveStateReader } from "@/app/lib/p0-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -34,15 +35,17 @@ export async function GET(
   }
 
   const sessionRole = sessionUser?.role || "";
-  const profile = await getUserProfile(tenant, email).catch(() => null);
-  const globalRole = profile?.role || (isAdminRole(sessionRole) ? sessionRole : "");
-
-  // Ensure user belongs to this tenant (unless global Admin)
-  if (!profile && !isAdminRole(sessionRole)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const profile = await getTenantAccessProfilePg(tenant, email).catch(() => null);
+  const reader = authorizeLiveStateReader({
+    sessionRole,
+    tenantRoles: profile?.roles ?? null,
+  });
+  if (!reader.ok) {
+    return NextResponse.json({ error: reader.error }, { status: 403 });
   }
+  const globalRole = reader.role;
 
-  const numericId = Number(profile?.id ?? sessionUser?.id);
+  const numericId = Number(profile?.id);
   let productionRole: string | null = null;
   if (Number.isFinite(numericId) && numericId > 0) {
     productionRole = await getUserProductionRole(tenant, numericId, productionId).catch(() => null);

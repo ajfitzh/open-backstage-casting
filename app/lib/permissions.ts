@@ -103,6 +103,14 @@ export function isAdminRole(globalRole: string | string[] | null | undefined): b
   return roles.includes('Admin') || roles.includes('Executive Director');
 }
 
+/**
+ * Platform operators only. An organization Admin or Executive Director is not a
+ * platform admin, even when that role is copied onto a shared session cookie.
+ */
+export function isPlatformAdminRole(globalRole: string | string[] | null | undefined): boolean {
+  return parseRoles(globalRole).includes('SuperAdmin');
+}
+
 export function isStaffRole(
   globalRole: string | string[] | null | undefined,
   productionRole: string | string[] | null = null

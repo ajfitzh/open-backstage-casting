@@ -1,28 +1,73 @@
 // app/actions/auth.ts
 "use server";
 
-import { registerUserPg, setAccountPasswordPg } from "@/app/lib/db/core-repo";
 import bcrypt from "bcryptjs";
+import {
+  commitAuthorizedPasswordChangePg,
+  getPasswordAccountPg,
+  loadPasswordTokenProofPg,
+  registerUserPg,
+} from "@/app/lib/db/core-repo";
+import { getAuthenticatedUser } from "@/app/lib/auth-guard";
+import { validateNewPassword } from "@/app/lib/phase1-helpers";
+import { decidePasswordChange, type PasswordChangeIntent } from "@/app/lib/p0-auth";
 
-export async function setAccountPassword(tenant: string, email: string, rawPassword: string) {
+async function applyPasswordChange(
+  tenant: string,
+  email: string,
+  rawPassword: string,
+  rawToken: string | null | undefined,
+  intent: PasswordChangeIntent
+) {
+  const pwCheck = validateNewPassword(rawPassword);
+  if (!pwCheck.ok) return { success: false as const, error: pwCheck.error };
+
   try {
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(rawPassword, salt);
-    return await setAccountPasswordPg(tenant, email, hashedPassword, false);
+    const [account, token, session] = await Promise.all([
+      getPasswordAccountPg(tenant, email),
+      rawToken ? loadPasswordTokenProofPg(tenant, rawToken) : Promise.resolve(null),
+      getAuthenticatedUser(),
+    ]);
+
+    const decision = decidePasswordChange({
+      intent,
+      accountExists: account.exists,
+      hasPassword: account.exists ? account.hasPassword : false,
+      roles: account.exists ? account.roles : [],
+      targetEmail: email,
+      sessionEmail: session?.email ?? null,
+      token,
+    });
+    if (!decision.ok) return { success: false as const, error: decision.error };
+
+    const hashedPassword = await bcrypt.hash(rawPassword.trim(), 10);
+    return await commitAuthorizedPasswordChangePg(tenant, email, hashedPassword, {
+      allowOverwrite: decision.allowOverwrite,
+      upgradeGuest: decision.upgradeGuest,
+      rawToken: decision.consumeToken ? rawToken : null,
+    });
   } catch (error) {
     console.error("Failed to set password:", error);
-    return { success: false, error: "Something went wrong." };
+    return { success: false as const, error: "Something went wrong." };
   }
 }
 
-export async function upgradeGuestToUser(tenant: string, email: string, passwordRaw: string) {
-  try {
-    const hashedPassword = await bcrypt.hash(passwordRaw, 10);
-    return await setAccountPasswordPg(tenant, email, hashedPassword, true);
-  } catch (error) {
-    console.error("Failed to upgrade user:", error);
-    return { success: false, error: "Something went wrong." };
-  }
+export async function setAccountPassword(
+  tenant: string,
+  email: string,
+  rawPassword: string,
+  rawToken?: string | null
+) {
+  return applyPasswordChange(tenant, email, rawPassword, rawToken, "set_password");
+}
+
+export async function upgradeGuestToUser(
+  tenant: string,
+  email: string,
+  passwordRaw: string,
+  rawToken?: string | null
+) {
+  return applyPasswordChange(tenant, email, passwordRaw, rawToken, "upgrade_guest");
 }
 
 export async function registerUser(tenant: string, data: any) {

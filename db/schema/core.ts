@@ -176,7 +176,7 @@ export const passwordResetTokens = pgTable(
       .references(() => people.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
     tokenHash: text("token_hash").notNull().unique(),
-    purpose: text("purpose").notNull().default("reset"), // "reset" | "invite"
+    purpose: text("purpose").notNull().default("reset"), // "reset" | "invite" | "setup"
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

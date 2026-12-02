@@ -1007,6 +1007,48 @@ export async function getFamilyMembersPg(tenantSlug: string, email: string) {
   }));
 }
 
+export async function getAuditionGuardContextPg(tenantSlug: string, auditionId: number) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const aud = await resolveAudition(org.id, auditionId);
+  if (!aud) return null;
+
+  const db = getDb();
+  let productionId = 0;
+  if (aud.productionId) {
+    const [prod] = await db
+      .select()
+      .from(schema.productions)
+      .where(eq(schema.productions.id, aud.productionId))
+      .limit(1);
+    if (prod) productionId = extId(prod);
+  }
+
+  let performerId = 0;
+  if (aud.performerId) {
+    const [person] = await db
+      .select()
+      .from(schema.people)
+      .where(eq(schema.people.id, aud.performerId))
+      .limit(1);
+    if (person) performerId = extId(person);
+  }
+
+  return { productionId, performerId };
+}
+
+export async function householdOwnsExternalPersonPg(
+  tenantSlug: string,
+  email: string,
+  personExternalId: number
+) {
+  if (!Number.isFinite(personExternalId) || personExternalId <= 0) return false;
+  const members = await getFamilyMembersPg(tenantSlug, email);
+  if (!members) return false;
+  return members.some((member) => member.id === personExternalId);
+}
+
 export async function updateStudentMasterProfilePg(
   tenantSlug: string,
   personId: number,
