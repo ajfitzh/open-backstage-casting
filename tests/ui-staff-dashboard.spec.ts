@@ -32,7 +32,7 @@ test.describe('Public Audition Form & Authenticated Staff Flows (Read-Only)', ()
 
     // 1. Sign in via dev-mode-bypass as a synthetic local Admin (does not modify Baserow)
     await page.goto(`${TENANT_ORIGIN}/login`);
-    await page.getByPlaceholder(/Email Address/i).fill('e2e-ui-admin@open-backstage.org');
+    await page.getByPlaceholder(/Email or Username|Email Address/i).fill('e2e-ui-admin@open-backstage.org');
     await page.getByPlaceholder(/Password/i).fill('dev-mode-bypass');
     await page.getByRole('button', { name: /Enter Dashboard/i }).click();
 

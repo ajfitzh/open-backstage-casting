@@ -16,7 +16,7 @@ setup.describe('Authentication Setup', () => {
       console.log(`Setting up auth for: ${email}`);
       
       await page.goto('/login');
-      await page.getByPlaceholder(/Email Address/i).fill(email);
+      await page.getByPlaceholder(/Email or Username|Email Address/i).fill(email);
       await page.getByPlaceholder(/Password/i).fill('dev-mode-bypass');
       await page.getByRole('button', { name: /Enter Dashboard/i }).click();
 

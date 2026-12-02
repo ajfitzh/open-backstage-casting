@@ -29,6 +29,12 @@ jobs:
       run: npm ci
     - name: Install Playwright Chromium
       run: npx playwright install --with-deps chromium
+    # Idempotent upsert of the hidden qa tenant (qa.localhost, admin@qa.test,
+    # parent@qa.test, password test1234). Do not pass --reset: cytfred and
+    # every other tenant already in DATABASE_URL stay untouched, and a second
+    # run only updates the existing qa rows.
+    - name: Seed QA tenant fixture
+      run: npm run db:seed-qa
     - name: Run Playwright Smoke Suite
       run: npm run test:e2e:smoke -- --reporter=list
     - uses: actions/upload-artifact@v4

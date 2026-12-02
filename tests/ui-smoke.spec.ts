@@ -33,7 +33,7 @@ test.describe('End-to-End UI Smoke Suite', () => {
   test('tenant subdomain login renders and protects private routes', async ({ page }) => {
     await page.goto('http://cytfred.localhost:3001/settings');
     await expect(page).toHaveURL(/cytfred\.localhost:3001\/login/);
-    await expect(page.getByPlaceholder(/Email Address/i)).toBeVisible();
+    await expect(page.getByPlaceholder(/Email or Username|Email Address/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /Enter Dashboard/i })).toBeVisible();
   });
 
