@@ -262,19 +262,101 @@ export async function completePasswordResetAction(
     };
   }
 
-  const passwordHash = await bcrypt.hash(newPassword.trim(), 10);
+  const passwordHash = await bcrypt.hash(
+    newPassword.trim(),
+    10
+  );
+  const claimedAt = new Date();
 
-  await db
-    .update(schema.people)
-    .set({ passwordHash, updatedAt: now })
-    .where(
-      and(eq(schema.people.organizationId, org.id), eq(schema.people.id, tokenRow.personId))
-    );
+  const resetCompleted = await db.transaction(
+    async (tx) => {
+      const [claimedToken] = await tx
+        .update(schema.passwordResetTokens)
+        .set({ usedAt: claimedAt })
+        .where(
+          and(
+            eq(
+              schema.passwordResetTokens.id,
+              tokenRow.id
+            ),
+            eq(
+              schema.passwordResetTokens.organizationId,
+              org.id
+            ),
+            eq(
+              schema.passwordResetTokens.tokenHash,
+              tokenHash
+            ),
+            isNull(
+              schema.passwordResetTokens.usedAt
+            ),
+            gt(
+              schema.passwordResetTokens.expiresAt,
+              claimedAt
+            ),
+            or(
+              eq(
+                schema.passwordResetTokens.purpose,
+                "reset"
+              ),
+              eq(
+                schema.passwordResetTokens.purpose,
+                "invite"
+              )
+            )
+          )
+        )
+        .returning({
+          personId:
+            schema.passwordResetTokens.personId,
+        });
 
-  await db
-    .update(schema.passwordResetTokens)
-    .set({ usedAt: now })
-    .where(eq(schema.passwordResetTokens.id, tokenRow.id));
+      if (
+        !claimedToken ||
+        claimedToken.personId !== tokenRow.personId
+      ) {
+        return false;
+      }
+
+      const updatedPeople = await tx
+        .update(schema.people)
+        .set({
+          passwordHash,
+          updatedAt: claimedAt,
+        })
+        .where(
+          and(
+            eq(
+              schema.people.organizationId,
+              org.id
+            ),
+            eq(
+              schema.people.id,
+              claimedToken.personId
+            )
+          )
+        )
+        .returning({
+          id: schema.people.id,
+        });
+
+      if (updatedPeople.length !== 1) {
+        throw new Error(
+          "Password reset target account was not found."
+        );
+      }
+
+      return true;
+    }
+  );
+
+  if (!resetCompleted) {
+    return {
+      success: false,
+      error:
+        "This reset link is invalid or has expired. Please request a new one.",
+    };
+  }
 
   return { success: true };
 }
