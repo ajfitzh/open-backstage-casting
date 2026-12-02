@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getActiveProduction, getShowById } from '@/app/lib/baserow'; // 🟢 Added imports
+import { buildCalendarFeedPath } from '@/app/lib/phase1-helpers';
 import SchedulerClient from '@/app/components/schedule/SchedulerClient';
 
 export const dynamic = 'force-dynamic'; // 🟢 Ensure Next.js never statically caches this view
@@ -70,6 +71,10 @@ export default async function SchedulePage({
       scenes={scenes}
       assignments={assignments}
       roster={roster}
+      calendarFeedPath={buildCalendarFeedPath({
+        tenant,
+        productionId: Number(showId),
+      })}
     />
   );
 }

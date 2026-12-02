@@ -14,7 +14,14 @@ export async function GET(req: NextRequest) {
   const tenant = (searchParams.get("tenant") || "").trim().toLowerCase();
   const productionIdRaw = searchParams.get("productionId");
   const studentIdRaw = searchParams.get("studentId");
-  const token = searchParams.get("token");
+  const token = (searchParams.get("token") || "").trim();
+
+  if (!token) {
+    return NextResponse.json(
+      { error: "A signed calendar token is required." },
+      { status: 401 }
+    );
+  }
 
   if (!tenant) {
     return NextResponse.json({ error: "Missing tenant parameter." }, { status: 400 });
@@ -26,15 +33,13 @@ export async function GET(req: NextRequest) {
   }
 
   const parsedStudentId = studentIdRaw ? parseInt(studentIdRaw, 10) : null;
-  if (token) {
-    const valid = verifyCalendarToken(token, {
-      tenant,
-      productionId,
-      studentId: Number.isFinite(parsedStudentId) ? parsedStudentId : null,
-    });
-    if (!valid) {
-      return NextResponse.json({ error: "Invalid calendar feed signature." }, { status: 403 });
-    }
+  const valid = verifyCalendarToken(token, {
+    tenant,
+    productionId,
+    studentId: Number.isFinite(parsedStudentId) ? parsedStudentId : null,
+  });
+  if (!valid) {
+    return NextResponse.json({ error: "Invalid calendar feed signature." }, { status: 403 });
   }
 
   if (!isPostgresEnabled()) {

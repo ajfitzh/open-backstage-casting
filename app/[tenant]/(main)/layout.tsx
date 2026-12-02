@@ -10,7 +10,8 @@ import {
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { canAccessIntercom, canPageDownstairs, isAdminRole } from "@/app/lib/permissions";
+import { canAccessIntercom, canPageDownstairs } from "@/app/lib/permissions";
+import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -57,14 +58,22 @@ export default async function MainLayout({
   }
 
   const sessionRole = (session?.user as { role?: string } | undefined)?.role;
-  const globalRole = userProfile?.role || sessionRole || "Student";
+  const globalRole = resolveTenantScopedRole({
+    sessionRole,
+    profileRole: userProfile?.role,
+    preserveNonAdminSessionRole: true,
+    fallback: "Student",
+  });
   const rawGroups = (session?.user as any)?.groups || "";
   const userGroups = typeof rawGroups === 'string' 
     ? rawGroups.split(',').map((g: string) => g.trim()).filter(Boolean) 
     : rawGroups;
 
   const cookieStore = await cookies();
-  const canSimulate = isAdminRole(globalRole);
+  const canSimulate = canSimulateInTenant({
+    sessionRole,
+    profileRole: userProfile?.role,
+  });
   const initialSimGlobalRole = canSimulate
     ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null
     : null;

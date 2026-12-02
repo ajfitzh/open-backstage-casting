@@ -4,6 +4,7 @@
 import { Resend } from "resend";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { requirePermission } from "@/app/lib/auth-guard";
+import { buildCalendarFeedPath } from "@/app/lib/phase1-helpers";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
@@ -201,7 +202,10 @@ export async function sendCallSheetEmail(payload: CallSheetEmailPayload) {
   const appBase =
     process.env.NEXT_PUBLIC_APP_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://open-backstage.org");
-  const icsUrl = `${appBase}/api/calendar?tenant=${encodeURIComponent(payload.tenant)}&productionId=${payload.productionId}`;
+  const icsUrl = `${appBase}${buildCalendarFeedPath({
+    tenant: payload.tenant,
+    productionId: payload.productionId,
+  })}`;
 
   const scenesHtml =
     payload.scenesSummary.length > 0

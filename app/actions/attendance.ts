@@ -9,13 +9,21 @@ export async function toggleAttendance(
   productionId: number,
   personId: number,
   eventId: number,
-  action: "IN" | "OUT" | "ABSENT"
+  action: "IN" | "OUT" | "ABSENT",
+  clientTimestamp?: string | null
 ) {
   const guard = await requirePermission(tenant, "view_checkin", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
   try {
-    return await toggleAttendancePg(tenant, productionId, personId, eventId, action);
+    return await toggleAttendancePg(
+      tenant,
+      productionId,
+      personId,
+      eventId,
+      action,
+      clientTimestamp
+    );
   } catch (error) {
     console.error("Attendance Toggle Error:", error);
     return { success: false, error: "Database connection failed." };

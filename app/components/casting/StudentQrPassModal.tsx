@@ -13,8 +13,8 @@ interface StudentQrPassModalProps {
   studentId: number | string;
   studentName: string;
   roleName?: string;
-  showId: number;
   showTitle: string;
+  calendarFeedPath?: string;
 }
 
 export default function StudentQrPassModal({
@@ -24,14 +24,14 @@ export default function StudentQrPassModal({
   studentId,
   studentName,
   roleName,
-  showId,
   showTitle,
+  calendarFeedPath = "",
 }: StudentQrPassModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copiedFeed, setCopiedFeed] = useState(false);
 
   const qrPayload = buildStudentQrPayload(tenant, studentId);
-  const icsUrl = `/api/calendar?tenant=${encodeURIComponent(tenant)}&productionId=${showId}&studentId=${encodeURIComponent(String(studentId))}`;
+  const icsUrl = calendarFeedPath;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -129,7 +129,7 @@ export default function StudentQrPassModal({
 
         {/* Actions */}
         <div className="px-6 pb-6 space-y-2.5 print:hidden">
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid gap-2 ${icsUrl ? "grid-cols-2" : "grid-cols-1"}`}>
             <button
               type="button"
               onClick={() => window.print()}
@@ -137,22 +137,26 @@ export default function StudentQrPassModal({
             >
               <Printer size={14} /> Print Badge
             </button>
-            <a
-              href={icsUrl}
-              download
-              className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <CalendarPlus size={14} /> Add to Cal
-            </a>
+            {icsUrl ? (
+              <a
+                href={icsUrl}
+                download
+                className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <CalendarPlus size={14} /> Add to Cal
+              </a>
+            ) : null}
           </div>
-          <button
-            type="button"
-            onClick={handleCopyCalendarFeed}
-            className="w-full py-2 px-3 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-white/5 text-[11px] font-bold text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
-          >
-            {copiedFeed ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-            {copiedFeed ? "Calendar Subscription Link Copied!" : "Copy Live .ICS Feed URL"}
-          </button>
+          {icsUrl ? (
+            <button
+              type="button"
+              onClick={handleCopyCalendarFeed}
+              className="w-full py-2 px-3 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-white/5 text-[11px] font-bold text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
+            >
+              {copiedFeed ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+              {copiedFeed ? "Calendar Subscription Link Copied!" : "Copy Live .ICS Feed URL"}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

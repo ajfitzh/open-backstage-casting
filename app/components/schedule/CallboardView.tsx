@@ -17,7 +17,8 @@ export default function CallboardView({
     events = [],
     schedule, 
     people = [], // Expecting [{ name: "Austin", gender: "Male" }, ...]
-    productionTitle 
+    productionTitle,
+    calendarFeedPath = "",
 }: any) {
     
     // --- STATE: EDITABLE NOTES ---
@@ -269,10 +270,10 @@ export default function CallboardView({
                     </h2>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    {tenant && productionId > 0 && (
+                    {tenant && productionId > 0 && calendarFeedPath && (
                         <>
                             <a
-                                href={`/api/calendar?tenant=${encodeURIComponent(tenant)}&productionId=${productionId}`}
+                                href={calendarFeedPath}
                                 download
                                 className="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3.5 py-2 rounded-lg font-bold text-xs uppercase flex items-center gap-2 transition-all border border-white/10"
                             >

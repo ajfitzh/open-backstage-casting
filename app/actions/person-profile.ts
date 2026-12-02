@@ -3,7 +3,8 @@
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
 import { isPostgresEnabled } from "@/db";
-import { canViewContactInfo, isAdminRole } from "@/app/lib/permissions";
+import { canViewContactInfo } from "@/app/lib/permissions";
+import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import {
@@ -35,9 +36,17 @@ export async function getPersonProfileAction(
   const userProfile = sessionUser.email
     ? await getUserProfile(tenant, sessionUser.email).catch(() => null)
     : null;
-  const realGlobalRole = userProfile?.role || realSessionRole;
+  const realGlobalRole = resolveTenantScopedRole({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+    preserveNonAdminSessionRole: true,
+    fallback: "Student",
+  });
 
-  const canSimulate = isAdminRole(realGlobalRole);
+  const canSimulate = canSimulateInTenant({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+  });
   const cookieStore = await cookies();
   const simGlobalCookie = canSimulate ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null : null;
   const simProdCookie = canSimulate ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null : null;

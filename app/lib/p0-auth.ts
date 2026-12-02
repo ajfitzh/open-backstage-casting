@@ -260,17 +260,58 @@ export function authorizeLiveStateReader(input: {
   return { ok: true, role };
 }
 
+function cleanRole(role: string | string[] | null | undefined): string {
+  if (Array.isArray(role)) return role.map((part) => part.trim()).filter(Boolean).join(", ");
+  return (role || "").trim();
+}
+
+/**
+ * Role used inside a tenant. A profile in that tenant wins. SuperAdmin is the
+ * only session role that applies when the profile is missing. An organization
+ * Admin or Executive Director session is never copied into another tenant.
+ * Other session roles are kept only when the caller still needs the previous
+ * non-admin fallback (family hub, sidebar) and the profile lookup is empty.
+ */
+export function resolveTenantScopedRole(input: {
+  sessionRole: string | string[] | null | undefined;
+  profileRole: string | string[] | null | undefined;
+  preserveNonAdminSessionRole?: boolean;
+  fallback?: string;
+}): string {
+  const profileRole = cleanRole(input.profileRole);
+  if (profileRole) {
+    return isPlatformAdminRole(profileRole) ? "SuperAdmin" : profileRole;
+  }
+  if (isPlatformAdminRole(input.sessionRole)) return "SuperAdmin";
+
+  const sessionRole = cleanRole(input.sessionRole);
+  if (input.preserveNonAdminSessionRole && sessionRole && !isAdminRole(sessionRole)) {
+    return sessionRole;
+  }
+  return input.fallback ?? "";
+}
+
+/** Simulation is a tenant-admin or platform privilege, never a foreign Admin cookie. */
+export function canSimulateInTenant(input: {
+  sessionRole: string | string[] | null | undefined;
+  profileRole: string | string[] | null | undefined;
+}): boolean {
+  if (isPlatformAdminRole(input.sessionRole) || isPlatformAdminRole(input.profileRole)) {
+    return true;
+  }
+  const profileRole = cleanRole(input.profileRole);
+  if (!profileRole) return false;
+  return isAdminRole(profileRole);
+}
+
 export function resolveIntercomTenantRole(input: {
   sessionRole: string | null;
   profileRole: string | null | undefined;
 }): { ok: true; role: string } | { ok: false } {
-  const profileRole = (input.profileRole || "").trim();
-  if (profileRole) {
-    if (isPlatformAdminRole(profileRole)) return { ok: true, role: "SuperAdmin" };
-    return { ok: true, role: profileRole };
-  }
-  if (isPlatformAdminRole(input.sessionRole)) {
-    return { ok: true, role: "SuperAdmin" };
-  }
-  return { ok: false };
+  const role = resolveTenantScopedRole({
+    sessionRole: input.sessionRole,
+    profileRole: input.profileRole,
+  });
+  if (!role) return { ok: false };
+  return { ok: true, role };
 }

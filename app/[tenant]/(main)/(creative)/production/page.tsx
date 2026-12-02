@@ -5,7 +5,8 @@ import { getScenes, getCastDemographics, getAuditionees, getAssignments, getProd
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getSelectedProduction } from '@/app/lib/production-context';
 import { getShowCallerBootstrapPg, getStudentShowPlotsPg } from '@/app/lib/db/show-week-repo';
-import { canAccessShowScript, canControlShowWeek, isAdminRole, isStaffRole } from '@/app/lib/permissions';
+import { canAccessShowScript, canControlShowWeek, isStaffRole } from '@/app/lib/permissions';
+import { resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
 import DashboardClient, { type ShowHubCastMember } from '@/app/components/dashboard/DashboardClient';
 import WorkflowProgress from '@/app/components/dashboard/WorkflowProgress';
@@ -36,7 +37,10 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
       userEmail ? getUserProfile(tenant, userEmail).catch(() => null) : Promise.resolve(null),
   ]);
 
-  const effectiveGlobalRole = userProfile?.role || (isAdminRole(sessionRole) ? sessionRole : '');
+  const effectiveGlobalRole = resolveTenantScopedRole({
+    sessionRole,
+    profileRole: userProfile?.role,
+  });
   const prodRole =
     userProfile?.id && Number.isFinite(Number(userProfile.id))
       ? await getUserProductionRole(tenant, Number(userProfile.id), production.id).catch(() => null)

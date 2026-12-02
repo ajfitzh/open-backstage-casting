@@ -38,7 +38,9 @@ import { getProductionLiveStatePg, getStudentShowPlotsForFamilyPg } from '@/app/
 import FamilyPickupBanner from '@/app/components/show-week/FamilyPickupBanner';
 import { getTenantTableConfig } from '@/app/lib/tenant-config';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
-import { canAccessShowScript, canViewContactInfo, isAdminRole, isStaffRole } from '@/app/lib/permissions';
+import { canAccessShowScript, canViewContactInfo, isStaffRole } from '@/app/lib/permissions';
+import { canSimulateInTenant, resolveTenantScopedRole } from '@/app/lib/p0-auth';
+import { buildCalendarFeedPath } from '@/app/lib/phase1-helpers';
 import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
 
 import CreativeTeam from '@/app/components/dashboard/CreativeTeam';
@@ -77,8 +79,16 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     getAllShows(tenant),
   ]);
 
-  const realGlobalRole = userProfile?.role || realSessionRole || "Guest";
-  const canSimulate = isAdminRole(realGlobalRole);
+  const realGlobalRole = resolveTenantScopedRole({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+    preserveNonAdminSessionRole: true,
+    fallback: "Guest",
+  });
+  const canSimulate = canSimulateInTenant({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+  });
   const cookieStore = await cookies();
   const simGlobalCookie = canSimulate ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null : null;
   const simProdCookie = canSimulate ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null : null;
@@ -255,6 +265,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                              hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
                              hasScript={scriptAvailableShowIds.has(Number(student._show.id))}
                              showPlot={resolveFamilyShowPlot(student)}
+                             calendarFeedPath={buildCalendarFeedPath({
+                               tenant,
+                               productionId: Number(student._show?.id),
+                               studentId: Number(student.studentId || student.id),
+                             })}
                           />
                        ))}
                     </div>
@@ -611,6 +626,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                   hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
                   hasScript={scriptAvailableShowIds.has(Number(student._show.id))}
                   showPlot={resolveFamilyShowPlot(student)}
+                  calendarFeedPath={buildCalendarFeedPath({
+                    tenant,
+                    productionId: Number(student._show?.id),
+                    studentId: Number(student.studentId || student.id),
+                  })}
                 />
               ))}
             </div>

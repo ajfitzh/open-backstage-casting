@@ -2,7 +2,8 @@ import React from 'react';
 import { cookies } from 'next/headers';
 import { auth } from '@/auth';
 import { getCreativeTeam, getShowById, getUserProductionRole, getUserProfile } from '@/app/lib/baserow';
-import { canViewContactInfo, isAdminRole } from '@/app/lib/permissions';
+import { canViewContactInfo } from '@/app/lib/permissions';
+import { canSimulateInTenant, resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from '@/app/lib/simulation-cookies';
 import Modal from '@/app/components/Modal';
 import ClickablePeopleGrid from '@/app/components/ClickablePeopleGrid';
@@ -24,8 +25,16 @@ export default async function InterceptedTeamPage({
     session?.user?.email ? getUserProfile(tenant, session.user.email).catch(() => null) : Promise.resolve(null),
   ]);
 
-  const realGlobalRole = userProfile?.role || realSessionRole;
-  const canSimulate = isAdminRole(realGlobalRole);
+  const realGlobalRole = resolveTenantScopedRole({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+    preserveNonAdminSessionRole: true,
+    fallback: 'Guest',
+  });
+  const canSimulate = canSimulateInTenant({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+  });
   const cookieStore = await cookies();
   const simGlobalCookie = canSimulate ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null : null;
   const simProdCookie = canSimulate ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null : null;
