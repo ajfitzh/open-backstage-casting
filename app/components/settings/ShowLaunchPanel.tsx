@@ -77,7 +77,7 @@ export default function ShowLaunchPanel({
       const signRes = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: file.name, fileType: file.type }),
+        body: JSON.stringify({ filename: file.name, fileType: file.type, sizeBytes: file.size, folder: 'posters' }),
       });
       const signData = await signRes.json();
       if (!signRes.ok || !signData.uploadUrl) {

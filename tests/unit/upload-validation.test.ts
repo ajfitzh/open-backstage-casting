@@ -35,5 +35,11 @@ describe('validateUploadRequest', () => {
 
     const missing = validateUploadRequest('', 'image/png');
     assert.equal(missing.ok, false);
+
+    const svg = validateUploadRequest('logo.svg', 'image/svg+xml');
+    assert.equal(svg.ok, false);
+
+    const disguised = validateUploadRequest('photo.html', 'image/png');
+    assert.equal(disguised.ok, false);
   });
 });

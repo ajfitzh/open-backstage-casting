@@ -83,6 +83,7 @@ export async function POST(request: Request) {
       Bucket: process.env.DO_SPACES_BUCKET,
       Key: objectKey,
       ContentType: validation.contentType,
+      ContentLength: validation.sizeBytes,
       ACL: "private",
     });
 

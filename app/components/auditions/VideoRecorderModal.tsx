@@ -243,6 +243,7 @@ export default function VideoRecorderModal({
           fileType: mimeType,
           tenant,
           folder: "auditions",
+          sizeBytes: blob.size,
         }),
       });
       const presignData = await presignRes.json();

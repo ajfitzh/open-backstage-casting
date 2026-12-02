@@ -209,7 +209,7 @@ export default function SettingsClient({
       const signRes = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: file.name, fileType: file.type }),
+        body: JSON.stringify({ filename: file.name, fileType: file.type, sizeBytes: file.size }),
       });
       if (!signRes.ok) {
         const err = await signRes.json().catch(() => ({}));

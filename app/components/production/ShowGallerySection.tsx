@@ -75,6 +75,7 @@ export default function ShowGallerySection({
           filename: file.name,
           contentType: file.type || "image/jpeg",
           folder: "gallery",
+          sizeBytes: file.size,
         }),
       });
       const presignData = await presignRes.json();

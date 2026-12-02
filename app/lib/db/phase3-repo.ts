@@ -132,6 +132,17 @@ export async function findOrCreateClassStudentPg(
   return { org, person: created };
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (current && typeof current === "object" && !seen.has(current)) {
+    seen.add(current);
+    if ("code" in current && (current as { code?: string }).code === "23505") return true;
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+  return false;
+}
+
 export async function enrollStudentInClassPg(
   tenantSlug: string,
   input: {
@@ -178,19 +189,40 @@ export async function enrollStudentInClassPg(
     return { success: true as const, enrollmentId: existing.id, status: input.status };
   }
 
-  const [created] = await db
-    .insert(schema.classEnrollments)
-    .values({
-      organizationId: org.id,
-      classId: cls.id,
-      studentId: input.studentId,
-      status: input.status,
-      paidCents: input.paidCents ?? 0,
-      stripeSessionId: input.stripeSessionId ?? null,
-    })
-    .returning();
+  try {
+    const [created] = await db
+      .insert(schema.classEnrollments)
+      .values({
+        organizationId: org.id,
+        classId: cls.id,
+        studentId: input.studentId,
+        status: input.status,
+        paidCents: input.paidCents ?? 0,
+        stripeSessionId: input.stripeSessionId ?? null,
+      })
+      .returning();
 
-  return { success: true as const, enrollmentId: created.id, status: input.status };
+    return { success: true as const, enrollmentId: created.id, status: input.status };
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const [winner] = await db
+      .select()
+      .from(schema.classEnrollments)
+      .where(
+        and(
+          eq(schema.classEnrollments.organizationId, org.id),
+          eq(schema.classEnrollments.classId, cls.id),
+          eq(schema.classEnrollments.studentId, input.studentId)
+        )
+      )
+      .limit(1);
+    if (!winner) throw error;
+    return {
+      success: true as const,
+      enrollmentId: winner.id,
+      status: winner.status === "waitlisted" ? "waitlisted" as const : "enrolled" as const,
+    };
+  }
 }
 
 export async function listVenueSeatsPg(tenantSlug: string) {

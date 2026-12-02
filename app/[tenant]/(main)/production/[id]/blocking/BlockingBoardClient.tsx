@@ -892,6 +892,7 @@ export default function BlockingBoardClient({
           fileType: file.type,
           tenant,
           folder: "blocking-audio",
+          sizeBytes: file.size,
         }),
       });
       const presignData = await presignRes.json();

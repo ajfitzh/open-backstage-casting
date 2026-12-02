@@ -673,7 +673,12 @@ export async function attachStripeSessionToOrderPg(orderId: number, stripeSessio
 export async function fulfillTicketOrderPg(
   tenantSlug: string,
   orderId: number,
-  paymentIntentId?: string | null
+  paymentIntentId?: string | null,
+  payment?: {
+    paidAmountCents?: number | null;
+    productionId?: number;
+    performanceId?: number;
+  }
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };
@@ -692,6 +697,36 @@ export async function fulfillTicketOrderPg(
 
   if (!order) return { success: false as const, error: "Ticket order not found." };
 
+  if (
+    payment?.productionId &&
+    payment.productionId !== order.productionId
+  ) {
+    return {
+      success: false as const,
+      error: "Ticket payment does not match this production.",
+    };
+  }
+
+  if (
+    payment?.performanceId &&
+    payment.performanceId !== order.performanceId
+  ) {
+    return {
+      success: false as const,
+      error: "Ticket payment does not match this performance.",
+    };
+  }
+
+  if (
+    typeof payment?.paidAmountCents === "number" &&
+    payment.paidAmountCents !== order.totalCents
+  ) {
+    return {
+      success: false as const,
+      error: "Paid amount does not match the ticket order.",
+    };
+  }
+
   const [prodRows, perfRows] = await Promise.all([
     db
       .select()
@@ -709,24 +744,24 @@ export async function fulfillTicketOrderPg(
   const perf = perfRows[0];
 
   // Idempotent guard: atomically transition pending -> paid so concurrent webhook + return page never double-mint tickets.
-  const updatedOrders = await db
-    .update(schema.ticketOrders)
-    .set({
-      status: "paid",
-      stripePaymentIntentId: paymentIntentId ?? order.stripePaymentIntentId,
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(schema.ticketOrders.id, order.id),
-        eq(schema.ticketOrders.status, "pending")
+  const alreadyFulfilled = await db.transaction(async (tx) => {
+    const updatedOrders = await tx
+      .update(schema.ticketOrders)
+      .set({
+        status: "paid",
+        stripePaymentIntentId: paymentIntentId ?? order.stripePaymentIntentId,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(schema.ticketOrders.id, order.id),
+          eq(schema.ticketOrders.status, "pending")
+        )
       )
-    )
-    .returning();
+      .returning();
 
-  let alreadyFulfilled = updatedOrders.length === 0;
-
-  if (!alreadyFulfilled) {
+    const alreadyFulfilled = updatedOrders.length === 0;
+    if (!alreadyFulfilled) {
     const promoUses =
       order.promoCodeId &&
       promoUsesToRecord({
@@ -735,7 +770,7 @@ export async function fulfillTicketOrderPg(
         alreadyFulfilled: false,
       });
     if (promoUses) {
-      await db
+      await tx
         .update(schema.promoCodes)
         .set({
           currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + ${promoUses}`,
@@ -748,8 +783,7 @@ export async function fulfillTicketOrderPg(
         );
     }
 
-    // Increment sold count on the performance
-    await db
+    await tx
       .update(schema.performances)
       .set({
         ticketsSold: sql`COALESCE(${schema.performances.ticketsSold}, 0) + ${order.quantity}`,
@@ -757,11 +791,10 @@ export async function fulfillTicketOrderPg(
       })
       .where(eq(schema.performances.id, order.performanceId));
 
-    // Resolve reserved seat metadata if this order includes specific seat IDs
     const orderSeatIds = Array.isArray(order.seatIds) ? order.seatIds : [];
     const seatById = new Map<number, { id: number; label: string }>();
     if (orderSeatIds.length > 0) {
-      const seatRows = await db
+      const seatRows = await tx
         .select()
         .from(schema.seats)
         .where(
@@ -775,7 +808,6 @@ export async function fulfillTicketOrderPg(
       }
     }
 
-    // Mint individual QR tickets
     const ticketRowsToInsert = Array.from({ length: order.quantity }, (_, idx) => {
       const code = generateTicketCode();
       const seatInfo = orderSeatIds[idx] ? seatById.get(orderSeatIds[idx]) : undefined;
@@ -797,8 +829,10 @@ export async function fulfillTicketOrderPg(
       };
     });
 
-    await db.insert(schema.tickets).values(ticketRowsToInsert);
-  }
+    await tx.insert(schema.tickets).values(ticketRowsToInsert);
+    }
+    return alreadyFulfilled;
+  });
 
   const mintedTickets = await db
     .select()
