@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type APIResponse, type Page } from "@playwright/test";
 
 const TENANT_ORIGIN = "http://cytfred.localhost:3001";
 
@@ -13,6 +13,15 @@ async function loginAsDevAdmin(page: Page) {
   await expect(submitBtn).toBeEnabled({ timeout: 10000 });
   await submitBtn.click();
   await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+}
+
+async function expectUnauthenticatedIntercom(response: APIResponse) {
+  expect([401, 403]).toContain(response.status());
+  const body: unknown = await response.json();
+  expect(
+    JSON.stringify(body),
+    "unauthenticated intercom responses must not include a token"
+  ).not.toMatch(/"token"\s*:/);
 }
 
 test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests", () => {
@@ -32,12 +41,12 @@ test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests",
     const publishRes = await request.post(`${TENANT_ORIGIN}/api/intercom/token`, {
       data: { tenantSlug: "cytfred", channel: "feed-publish", feedKey: "stage" },
     });
-    expect([401, 403]).toContain(publishRes.status());
+    await expectUnauthenticatedIntercom(publishRes);
 
     const watchRes = await request.post(`${TENANT_ORIGIN}/api/intercom/token`, {
       data: { tenantSlug: "cytfred", channel: "feed-watch", feedKey: "lobby" },
     });
-    expect([401, 403]).toContain(watchRes.status());
+    await expectUnauthenticatedIntercom(watchRes);
 
     // 3. Unauthenticated visitor to /stage-feed/broadcast must be gated (redirect to /login or Sign In Required)
     await page.goto(`${TENANT_ORIGIN}/stage-feed/broadcast`, {
