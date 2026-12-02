@@ -1,24 +1,96 @@
 import { test, expect } from '@playwright/test';
 import { createHandoffToken } from '../app/lib/workspace-handoff';
+import { eq } from 'drizzle-orm';
+import { getDb, schema } from '../db/index.ts';
+
+const DIRECTORY_FIXTURE_SLUG =
+  'playwright-directory-fixture-do-not-use';
+const DIRECTORY_FIXTURE_NAME =
+  'Playwright Directory Fixture';
+
+async function removeDirectoryFixture() {
+  const db = getDb();
+
+  await db
+    .delete(schema.organizations)
+    .where(
+      eq(
+        schema.organizations.slug,
+        DIRECTORY_FIXTURE_SLUG
+      )
+    );
+}
+
+async function createDirectoryFixture() {
+  const db = getDb();
+
+  await removeDirectoryFixture();
+
+  await db.insert(schema.organizations).values({
+    slug: DIRECTORY_FIXTURE_SLUG,
+    name: DIRECTORY_FIXTURE_NAME,
+    organizationType: 'Theater',
+    plan: 'starter',
+    isHidden: false,
+    settings: {},
+  });
+}
 
 test.describe('Smart Workspace Router, Dotted Add-Org Card & One-Click Handoff', () => {
   test('lists registered organizations with Audition Form link and Portal button', async ({ page }) => {
     const pageErrors: Error[] = [];
     page.on('pageerror', (err) => pageErrors.push(err));
 
-    await page.goto('/workspaces?choose=1');
-    await expect(page.getByRole('heading', { name: /Choose Your Workspace/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Add new organization/i })).toBeVisible();
+    await createDirectoryFixture();
 
-    const portalButton = page.getByRole('button', { name: /Portal Login|Open Portal/i }).first();
-    const auditionLink = page.getByRole('link', { name: /Audition Form/i }).first();
+    try {
+      await page.goto('/workspaces?choose=1');
 
-    await expect(portalButton).toBeVisible();
-    await expect(auditionLink).toBeVisible();
+      await expect(
+        page.getByRole('heading', {
+          name: /Choose Your Workspace/i,
+        })
+      ).toBeVisible();
 
-    const auditionHref = await auditionLink.getAttribute('href');
-    expect(auditionHref).toMatch(/^http:\/\/[a-z0-9-]+\.localhost:3001\/audition-form$/);
-    expect(pageErrors).toEqual([]);
+      await expect(
+        page.getByRole('button', {
+          name: /Add new organization/i,
+        })
+      ).toBeVisible();
+
+      await expect(
+        page.getByText(DIRECTORY_FIXTURE_NAME, {
+          exact: true,
+        })
+      ).toBeVisible();
+
+      const expectedAuditionUrl =
+        `http://${DIRECTORY_FIXTURE_SLUG}` +
+        '.localhost:3001/audition-form';
+
+      const auditionLink = page.locator(
+        `a[href="${expectedAuditionUrl}"]`
+      );
+
+      const actionRow = auditionLink.locator('..');
+      const portalButton = actionRow.getByRole(
+        'button',
+        {
+          name: /Portal Login|Open Portal/i,
+        }
+      );
+
+      await expect(auditionLink).toBeVisible();
+      await expect(portalButton).toBeVisible();
+      await expect(auditionLink).toHaveAttribute(
+        'href',
+        expectedAuditionUrl
+      );
+
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await removeDirectoryFixture();
+    }
   });
 
   test('opens dotted Add new organization card and shows confirmation + toast on submit', async ({ page }) => {
