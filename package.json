@@ -27,7 +27,8 @@
     "export:cytfred-admin": "tsx scripts/cytfred-admin-full-export.ts",
     "import:cytfred-admin": "tsx scripts/import-cytfred-admin.ts",
     "cap:sync": "npx cap sync ios",
-    "cap:ios": "npx cap open ios"
+    "cap:ios": "npx cap open ios",
+    "test:e2e:sharded": "bash scripts/run-playwright-shards.sh"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1032.0",

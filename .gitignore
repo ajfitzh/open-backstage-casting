@@ -64,3 +64,7 @@ src/data/scripts/music/*.musicxml
 src/data/scripts/music/*.mxl
 !src/data/scripts/music/*.template.musicxml
 omr-test/
+/.next-playwright/
+/playwright-merged-results.json
+/.tsconfig-playwright-*-shard-*.json
+/PLAYWRIGHT_PARALLEL_PASTE_BACK.txt
