@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  CYTFRED_ORIGIN,
+  QA_ORIGIN,
+} from "./helpers/playwright-origin.ts";
 
 async function enterCredentials(
   page: Page,
@@ -38,7 +42,7 @@ test.describe("Staged authentication security", () => {
   }) => {
     await enterCredentials(
       page,
-      "http://qa.localhost:3001",
+      QA_ORIGIN,
       "admin",
       "admin"
     );
@@ -57,7 +61,7 @@ test.describe("Staged authentication security", () => {
   }) => {
     await enterCredentials(
       page,
-      "http://cytfred.localhost:3001",
+      CYTFRED_ORIGIN,
       "e2e-ui-admin@open-backstage.org",
       "dev-mode-bypass"
     );

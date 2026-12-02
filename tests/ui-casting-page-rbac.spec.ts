@@ -4,8 +4,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-const QA_ORIGIN =
-  "http://qa.localhost:3001";
+import { QA_ORIGIN } from "./helpers/playwright-origin.ts";
 
 const QA_PASSWORD = "test1234";
 

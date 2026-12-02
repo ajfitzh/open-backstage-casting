@@ -16,7 +16,10 @@ import {
 
 const LIFECYCLE_EMAIL = "e2e-lifecycle@qa.test";
 const PROTECTED_EMAILS = ["admin@qa.test", "parent@qa.test"] as const;
-const CYTFRED_ORIGIN = "http://cytfred.localhost:3001";
+import {
+  BASE_ORIGIN,
+  CYTFRED_ORIGIN,
+} from "./helpers/playwright-origin.ts";
 
 async function withQaClient<T>(run: (client: pg.Client) => Promise<T>): Promise<T> {
   const connectionString = process.env.DATABASE_URL?.trim();
@@ -379,7 +382,7 @@ test.describe("Auth and account lifecycle", () => {
     try {
       await copyAuthCookies(page.context(), bareHost, "localhost");
       const outsideWorkspace = await bareHost.request.post(
-        "http://localhost:3001/api/auth/native-token"
+        `${BASE_ORIGIN}/api/auth/native-token`
       );
       expect(outsideWorkspace.status()).toBe(400);
       expect(await outsideWorkspace.json()).toMatchObject({

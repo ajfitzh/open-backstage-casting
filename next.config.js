@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+  typescript: {
+    tsconfigPath:
+      process.env.NEXT_TSCONFIG_PATH || 'tsconfig.json',
+  },
   webpack: (config, { isServer, webpack }) => {
     if (!isServer) {
       // Emscripten WASM bundles (e.g. verovio) contain Node-only `node:module` branches

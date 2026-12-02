@@ -42,7 +42,14 @@ export const authConfig = {
     async redirect({ url, baseUrl }) {
       if (url.startsWith("/")) return `${baseUrl}${url}`;
       if (new URL(url).origin === baseUrl) return url;
-      if (url.includes("localhost:3001") || url.includes("open-backstage.org")) {
+      const redirectUrl = new URL(url);
+      const redirectHostname = redirectUrl.hostname.toLowerCase();
+      if (
+        redirectHostname === "localhost" ||
+        redirectHostname.endsWith(".localhost") ||
+        redirectHostname === "open-backstage.org" ||
+        redirectHostname.endsWith(".open-backstage.org")
+      ) {
         return url;
       }
       return baseUrl;

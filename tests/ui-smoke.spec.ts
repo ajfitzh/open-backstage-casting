@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test';
+import {
+  CYTFRED_ORIGIN,
+  originPattern,
+} from './helpers/playwright-origin.ts';
 
 test.describe('End-to-End UI Smoke Suite', () => {
   test('marketing homepage renders and navigates to Find Your Workspace login', async ({ page }) => {
@@ -31,8 +35,10 @@ test.describe('End-to-End UI Smoke Suite', () => {
   });
 
   test('tenant subdomain login renders and protects private routes', async ({ page }) => {
-    await page.goto('http://cytfred.localhost:3001/settings');
-    await expect(page).toHaveURL(/cytfred\.localhost:3001\/login/);
+    await page.goto(`${CYTFRED_ORIGIN}/settings`);
+    await expect(page).toHaveURL(
+      originPattern(CYTFRED_ORIGIN, '/login')
+    );
     await expect(page.getByPlaceholder(/Email or Username|Email Address/i)).toBeVisible();
     await expect(page.getByRole('button', { name: /Enter Dashboard/i })).toBeVisible();
   });

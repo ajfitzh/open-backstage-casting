@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-const QA_ORIGIN = "http://qa.localhost:3001";
+import { QA_ORIGIN } from "./helpers/playwright-origin.ts";
 const SCRIPT_URL =
   `${QA_ORIGIN}/shows/charlie-brown-christmas/script`;
 

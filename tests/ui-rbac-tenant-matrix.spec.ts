@@ -8,7 +8,7 @@ import {
   QA_ORIGIN,
 } from "./helpers/qa-tenant.ts";
 
-const CYTFRED_ORIGIN = "http://cytfred.localhost:3001";
+import { CYTFRED_ORIGIN } from "./helpers/playwright-origin.ts";
 const QA_MARKERS = [/QA Test Show: Active/i, /Sam Tester/, /Maya Tester/, /Lights up on the company/i];
 
 interface RouteCase {

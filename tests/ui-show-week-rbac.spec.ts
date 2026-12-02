@@ -1,7 +1,9 @@
 import { test, expect, type APIResponse, type Page } from "@playwright/test";
 
-const TENANT_ORIGIN = "http://cytfred.localhost:3001";
-const QA_ORIGIN = "http://qa.localhost:3001";
+import {
+  CYTFRED_ORIGIN as TENANT_ORIGIN,
+  QA_ORIGIN,
+} from "./helpers/playwright-origin.ts";
 
 async function loginAsDevAdmin(page: Page) {
   await page.goto(`${TENANT_ORIGIN}/login`, { waitUntil: "networkidle" });

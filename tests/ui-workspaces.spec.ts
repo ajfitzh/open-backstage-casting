@@ -2,6 +2,12 @@ import { test, expect } from '@playwright/test';
 import { createHandoffToken } from '../app/lib/workspace-handoff';
 import { eq } from 'drizzle-orm';
 import { getDb, schema } from '../db/index.ts';
+import {
+  BASE_ORIGIN,
+  CYTFRED_ORIGIN,
+  originPattern,
+  tenantOrigin,
+} from './helpers/playwright-origin.ts';
 
 const DIRECTORY_FIXTURE_SLUG =
   'playwright-directory-fixture-do-not-use';
@@ -65,8 +71,7 @@ test.describe('Smart Workspace Router, Dotted Add-Org Card & One-Click Handoff',
       ).toBeVisible();
 
       const expectedAuditionUrl =
-        `http://${DIRECTORY_FIXTURE_SLUG}` +
-        '.localhost:3001/audition-form';
+        `${tenantOrigin(DIRECTORY_FIXTURE_SLUG, BASE_ORIGIN)}/audition-form`;
 
       const auditionLink = page.locator(
         `a[href="${expectedAuditionUrl}"]`
@@ -113,18 +118,26 @@ test.describe('Smart Workspace Router, Dotted Add-Org Card & One-Click Handoff',
 
   test('one-click handoff auto-logs into subdomain without asking to auth twice, and rejects bad tokens', async ({ page }) => {
     // 1. Invalid token must redirect cleanly to /login
-    await page.goto('http://cytfred.localhost:3001/api/auth/handoff?token=invalid.token');
-    await expect(page).toHaveURL(/cytfred\.localhost:3001\/login\?error=HandoffExpired/);
+    await page.goto(
+      `${CYTFRED_ORIGIN}/api/auth/handoff?token=invalid.token`
+    );
+    await expect(page).toHaveURL(
+      originPattern(CYTFRED_ORIGIN, '/login\\?error=HandoffExpired')
+    );
 
-    // 2. Valid signed handoff token signs directly into cytfred.localhost:3001/ (no second login!)
+    // 2. A valid signed handoff token signs directly into the configured tenant origin.
     const token = createHandoffToken({
       email: 'handoff-e2e@open-backstage.org',
       name: 'Handoff Tester',
       tenant: 'cytfred',
     });
 
-    await page.goto(`http://cytfred.localhost:3001/api/auth/handoff?token=${encodeURIComponent(token)}`);
-    await expect(page).toHaveURL(/cytfred\.localhost:3001\/?$/);
+    await page.goto(
+      `${CYTFRED_ORIGIN}/api/auth/handoff?token=${encodeURIComponent(token)}`
+    );
+    await expect(page).toHaveURL(
+      originPattern(CYTFRED_ORIGIN, '/?$')
+    );
     await expect(page.locator('body')).not.toBeEmpty();
   });
 

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { getAuditionProduction } from "../app/lib/baserow.ts";
 import { createAuditionUploadIntent } from "../app/lib/upload-policy.ts";
 
-const QA_ORIGIN = "http://qa.localhost:3001";
+import { QA_ORIGIN } from "./helpers/playwright-origin.ts";
 
 test.describe("public audition upload authorization", () => {
   test("rejects missing or invalid upload intents", async ({

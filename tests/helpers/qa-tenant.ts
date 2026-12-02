@@ -1,6 +1,7 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { QA_ORIGIN } from "./playwright-origin.ts";
 
-export const QA_ORIGIN = "http://qa.localhost:3001";
+export { QA_ORIGIN };
 export const QA_PASSWORD = "test1234";
 
 export async function loginAsQaUser(
