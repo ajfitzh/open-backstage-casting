@@ -87,6 +87,7 @@ test.describe(
             folder: "gallery",
             filename: "../../Production Photo.jpg",
             fileType: "image/jpeg",
+            sizeBytes: 1024,
           },
         }
       );

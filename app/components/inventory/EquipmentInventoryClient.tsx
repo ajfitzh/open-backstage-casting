@@ -72,11 +72,13 @@ function statusBadgeClasses(status: string) {
 
 export default function EquipmentInventoryClient({
   tenant,
+  productionId,
   initialItems,
   productions = [],
   people = [],
 }: {
   tenant: string;
+  productionId?: number;
   initialItems: EquipmentWithQr[];
   productions?: PickerOption[];
   people?: PickerOption[];
@@ -160,7 +162,7 @@ export default function EquipmentInventoryClient({
     if (!clean) return;
     setSearchQuery(clean);
     setScanError(null);
-    const res = await lookupEquipmentBySku(tenant, clean);
+    const res = await lookupEquipmentBySku(tenant, clean, productionId);
     if (res.success) {
       setScannedMatch(res.item);
     } else {
@@ -231,7 +233,7 @@ export default function EquipmentInventoryClient({
       const signRes = await fetch("/api/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: file.name, fileType: file.type }),
+        body: JSON.stringify({ filename: file.name, fileType: file.type, sizeBytes: file.size }),
       });
       const signData = await signRes.json();
       if (!signRes.ok || !signData.uploadUrl) throw new Error(signData.error || "Upload failed.");

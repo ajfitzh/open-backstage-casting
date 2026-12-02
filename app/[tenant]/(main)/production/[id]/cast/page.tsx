@@ -1,6 +1,7 @@
 // app/[tenant]/(main)/production/[id]/casting/page.tsx
 import { BaserowClient } from '@/app/lib/BaserowClient';
-import CastGridClient from '@/app/components/casting/CastingClient'; 
+import CastGridClient from '@/app/components/casting/CastingClient';
+import { enforcePagePermission } from '@/app/lib/page-access'; 
 
 export const dynamic = 'force-dynamic';
 
@@ -10,9 +11,17 @@ export default async function CastGridPage({
   params: Promise<{ tenant: string; id: string }> 
 }) {
   const { tenant, id } = await params;
-  const showId = parseInt(id);
+  const showId = parseInt(id, 10);
+  if (!Number.isFinite(showId)) {
+    return <div className="p-10 text-zinc-500">Production context lost.</div>;
+  }
 
-  // 🟢 FIXED: Fetch ALL the data the component actually needs
+  const access = await enforcePagePermission(tenant, "manage_casting", showId, {
+    title: "Casting Access Restricted",
+    message: "You need casting management access for this production to view the cast grid.",
+  });
+  if (!access.ok) return access.denied;
+
   const [production, assignments, roles, scenes, roster] = await Promise.all([
       BaserowClient.getProduction(tenant, showId),
       BaserowClient.getAssignmentsForShow(tenant, showId),

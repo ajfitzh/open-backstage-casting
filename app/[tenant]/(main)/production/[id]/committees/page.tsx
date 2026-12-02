@@ -8,6 +8,7 @@ import {
 } from "@/app/lib/baserow";
 import { DB } from "@/app/lib/schema";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { enforcePagePermission } from "@/app/lib/page-access";
 import CommitteeClient from "@/app/components/committees/CommitteeClient";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,12 @@ export default async function CommitteesPage({
       </div>
     );
   }
+
+  const access = await enforcePagePermission(tenant, "manage_committees", show.id, {
+    title: "Committee Access Restricted",
+    message: "You need committee access for this production to view volunteer contacts and assignments.",
+  });
+  if (!access.ok) return access.denied;
 
   const [committeeData, complianceData, directoryPeople, org] = await Promise.all([
     getCommitteeData(tenant, show.id),

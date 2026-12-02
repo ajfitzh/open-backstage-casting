@@ -10,6 +10,7 @@ import { getUserProfile } from "@/app/lib/baserow";
 import { inferUploadMimeType } from "@/app/lib/audition-workflow-helpers";
 import { extractTenantFromHost } from "@/app/lib/tenant-utils";
 import { validateUploadRequest } from "@/app/lib/upload-validation";
+import { validateUploadSize } from "@/app/lib/upload-policy";
 
 const rawEndpoint =
   process.env.DO_SPACES_ENDPOINT ||
@@ -99,6 +100,7 @@ export async function POST(
       contentType?: unknown;
       tenant?: unknown;
       folder?: unknown;
+      sizeBytes?: unknown;
     };
 
     try {
@@ -157,6 +159,37 @@ export async function POST(
       );
     }
 
+    const sizeValidation = validateUploadSize(
+      validation.contentType,
+      body.sizeBytes
+    );
+
+    if (!sizeValidation.ok) {
+      return NextResponse.json(
+        { error: sizeValidation.error },
+        { status: 400 }
+      );
+    }
+
+    const allowedFolders = new Set([
+      "uploads",
+      "gallery",
+      "blocking-audio",
+      "auditions",
+      "headshots",
+      "posters",
+    ]);
+    const requestedFolder =
+      sanitizePrefixSegment(body.folder) ||
+      "uploads";
+
+    if (!allowedFolders.has(requestedFolder)) {
+      return NextResponse.json(
+        { error: "Unsupported upload folder." },
+        { status: 400 }
+      );
+    }
+
     if (
       !process.env.DO_SPACES_BUCKET ||
       !process.env.DO_SPACES_KEY ||
@@ -170,11 +203,6 @@ export async function POST(
         { status: 503 }
       );
     }
-
-
-    const requestedFolder =
-      sanitizePrefixSegment(body.folder) ||
-      "uploads";
 
     const nonce = crypto
       .randomBytes(8)
@@ -193,6 +221,7 @@ export async function POST(
       Bucket: process.env.DO_SPACES_BUCKET,
       Key: objectKey,
       ContentType: validation.contentType,
+      ContentLength: sizeValidation.sizeBytes,
 
       // B2 compatibility mode: current callers store and render public URLs.
       // Private media delivery is tracked as a separate migration.

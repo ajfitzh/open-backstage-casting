@@ -30,18 +30,20 @@ test.describe('Public Audition Form & Authenticated Staff Flows (Read-Only)', ()
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // 1. Sign in via dev-mode-bypass as a synthetic local Admin (does not modify Baserow)
-    await page.goto(`${TENANT_ORIGIN}/login`);
-    await page.getByPlaceholder(/Email or Username|Email Address/i).fill('e2e-ui-admin@open-backstage.org');
-    await page.getByPlaceholder(/Password/i).fill('dev-mode-bypass');
+    // The cytfred dev-bypass session has no people profile, so tenant-scoped
+    // staff checks treat it as a guest. Use the seeded QA administrator.
+    const staffOrigin = 'http://qa.localhost:3001';
+    await page.goto(`${staffOrigin}/login`);
+    await page.getByPlaceholder(/Email or Username|Email Address/i).fill('admin@qa.test');
+    await page.getByPlaceholder(/Password/i).fill('test1234');
     await page.getByRole('button', { name: /Enter Dashboard/i }).click();
 
     await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 15000 });
-    await expect(page).toHaveURL(/cytfred\.localhost:3001\/?$/);
+    await expect(page).toHaveURL(/qa\.localhost:3001\/?$/);
 
     // 2. Logged-in user visiting /login should bounce back to /
-    await page.goto(`${TENANT_ORIGIN}/login`);
-    await expect(page).toHaveURL(/cytfred\.localhost:3001\/?$/);
+    await page.goto(`${staffOrigin}/login`);
+    await expect(page).toHaveURL(/qa\.localhost:3001\/?$/);
 
     // 3. Health-audit core staff & admin routes (zero 500s, zero uncaught page errors)
     const staffRoutes = [
@@ -56,7 +58,7 @@ test.describe('Public Audition Form & Authenticated Staff Flows (Read-Only)', ()
     ];
 
     for (const route of staffRoutes) {
-      const response = await page.goto(`${TENANT_ORIGIN}${route}`, { waitUntil: 'domcontentloaded' });
+      const response = await page.goto(`${staffOrigin}${route}`, { waitUntil: 'domcontentloaded' });
       expect(response?.status(), `Route ${route} returned unexpected status`).toBeLessThan(400);
       await expect(page.locator('body'), `Route ${route} rendered empty body`).not.toBeEmpty();
     }

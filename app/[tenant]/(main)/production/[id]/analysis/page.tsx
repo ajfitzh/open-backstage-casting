@@ -1,5 +1,6 @@
 // app/[tenant]/(main)/production/[id]/analysis/page.tsx
 import { BaserowClient } from '@/app/lib/BaserowClient';
+import { enforcePagePermission } from '@/app/lib/page-access';
 import SceneAnalysisClient from './SceneAnalysisClient';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,12 @@ export default async function AnalysisPage({
       </div>
     );
   }
+
+  const access = await enforcePagePermission(tenant, "manage_casting", showId, {
+    title: "Show Calibration Restricted",
+    message: "You need casting access for this production to view the difficulty assessment.",
+  });
+  if (!access.ok) return access.denied;
 
   const [production, scenes] = await Promise.all([
      BaserowClient.getProduction(tenant, showId),

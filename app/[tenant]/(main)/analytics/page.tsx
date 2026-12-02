@@ -3,6 +3,7 @@ import { BaserowClient } from "@/app/lib/BaserowClient";
 import { isPostgresEnabled } from "@/db";
 import { getAnalyticsEnrichmentPg } from "@/app/lib/db/reporting-repo";
 import { computeShowTicketStats } from "@/app/lib/reporting-helpers";
+import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
 import AnalyticsDashboard from "./analytics-client";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,12 @@ export default async function AnalyticsPage({
   params: Promise<{ tenant: string }> | { tenant: string };
 }) {
   const { tenant } = await params;
+  const productionId = await resolveProductionIdForGuard(tenant);
+  const access = await enforcePagePermission(tenant, "view_financials", productionId, {
+    title: "Analytics Restricted",
+    message: "You need financial access to view ticket sales and revenue.",
+  });
+  if (!access.ok) return access.denied;
 
   const [rawData, allShows, allVenuesRaw, allSeasons, enrichment] = await Promise.all([
     BaserowClient.getPerformances(tenant),

@@ -70,7 +70,7 @@ export default async function SettingsPage({
     isAdmin ? getStaffPositions(tenant) : Promise.resolve([]),
     isAdmin && effectiveActiveId ? getAuditionSlots(tenant, effectiveActiveId) : Promise.resolve([]),
     isAdmin && effectiveActiveId ? getCreativeTeam(tenant, effectiveActiveId) : Promise.resolve([]),
-    isPostgresEnabled() ? getOrganizationBillingPg(tenant).catch(() => null) : Promise.resolve(null),
+    isAdmin && isPostgresEnabled() ? getOrganizationBillingPg(tenant).catch(() => null) : Promise.resolve(null),
   ]);
 
   if (!userProfile) {

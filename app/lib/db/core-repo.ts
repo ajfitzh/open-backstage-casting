@@ -577,44 +577,6 @@ export async function commitAuthorizedPasswordChangePg(
     };
   }
 
-  const db = getDb();
-  let tokenId: number | null = null;
-  const rawToken = (options.rawToken || "").trim();
-  if (rawToken) {
-    const now = new Date();
-    const [tokenRow] = await db
-      .select()
-      .from(schema.passwordResetTokens)
-      .where(
-        and(
-          eq(schema.passwordResetTokens.organizationId, org.id),
-          eq(schema.passwordResetTokens.tokenHash, hashResetToken(rawToken)),
-          isNull(schema.passwordResetTokens.usedAt),
-          gt(schema.passwordResetTokens.expiresAt, now)
-        )
-      )
-      .limit(1);
-
-    const purposeOk =
-      tokenRow?.purpose === "reset" ||
-      tokenRow?.purpose === "invite" ||
-      tokenRow?.purpose === "setup";
-    const emailOk = (tokenRow?.email || "").trim().toLowerCase() === cleanEmail;
-    if (!tokenRow || !purposeOk || !emailOk || tokenRow.personId !== person.id) {
-      return {
-        success: false as const,
-        error: "This link is invalid or has expired. Please request a new one.",
-      };
-    }
-    if (tokenRow.purpose === "setup" && hasPassword) {
-      return {
-        success: false as const,
-        error: "This account already has a password. Sign in or reset your password.",
-      };
-    }
-    tokenId = tokenRow.id;
-  }
-
   const currentRoles = Array.isArray(person.roles) ? person.roles : [];
   let nextRoles: string[] | null = null;
   if (options.upgradeGuest) {
@@ -629,24 +591,72 @@ export async function commitAuthorizedPasswordChangePg(
     nextRoles = ["User"];
   }
 
-  const now = new Date();
-  await db
-    .update(schema.people)
-    .set({
-      passwordHash: hashedPassword,
-      ...(nextRoles ? { roles: nextRoles } : {}),
-      updatedAt: now,
-    })
-    .where(eq(schema.people.id, person.id));
+  const rawToken = (options.rawToken || "").trim();
+  const db = getDb();
+  const claimedAt = new Date();
+  const passwordWhere = options.allowOverwrite
+    ? and(eq(schema.people.organizationId, org.id), eq(schema.people.id, person.id))
+    : and(
+        eq(schema.people.organizationId, org.id),
+        eq(schema.people.id, person.id),
+        or(isNull(schema.people.passwordHash), eq(schema.people.passwordHash, ""))
+      );
 
-  if (tokenId) {
-    await db
-      .update(schema.passwordResetTokens)
-      .set({ usedAt: now })
-      .where(eq(schema.passwordResetTokens.id, tokenId));
+  try {
+    const committed = await db.transaction(async (tx) => {
+      if (rawToken) {
+        const [claimedToken] = await tx
+          .update(schema.passwordResetTokens)
+          .set({ usedAt: claimedAt })
+          .where(
+            and(
+              eq(schema.passwordResetTokens.organizationId, org.id),
+              eq(schema.passwordResetTokens.personId, person.id),
+              eq(schema.passwordResetTokens.email, cleanEmail),
+              eq(schema.passwordResetTokens.tokenHash, hashResetToken(rawToken)),
+              eq(schema.passwordResetTokens.purpose, "setup"),
+              isNull(schema.passwordResetTokens.usedAt),
+              gt(schema.passwordResetTokens.expiresAt, claimedAt)
+            )
+          )
+          .returning({
+            personId: schema.passwordResetTokens.personId,
+          });
+
+        if (!claimedToken || claimedToken.personId !== person.id) {
+          return false;
+        }
+      }
+
+      const updatedPeople = await tx
+        .update(schema.people)
+        .set({
+          passwordHash: hashedPassword,
+          ...(nextRoles ? { roles: nextRoles } : {}),
+          updatedAt: claimedAt,
+        })
+        .where(passwordWhere)
+        .returning({ id: schema.people.id });
+
+      if (updatedPeople.length !== 1) {
+        throw new Error("Password change target account was not updated.");
+      }
+
+      return true;
+    });
+
+    if (!committed) {
+      return {
+        success: false as const,
+        error: "This link is invalid or has expired. Please request a new one.",
+      };
+    }
+
+    return { success: true as const };
+  } catch (error) {
+    console.error("Password change rolled back:", error);
+    return { success: false as const, error: "Something went wrong." };
   }
-
-  return { success: true as const };
 }
 
 export async function registerUserPg(

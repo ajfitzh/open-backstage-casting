@@ -3,6 +3,7 @@ import {
   getEquipmentCheckoutOptions,
   getEquipmentInventoryWithQr,
 } from "@/app/actions/equipment";
+import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
 import EquipmentInventoryClient from "@/app/components/inventory/EquipmentInventoryClient";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,16 @@ export default async function InventoryPage({
   params: Promise<{ tenant: string }> | { tenant: string };
 }) {
   const { tenant } = await params;
+  const productionId = await resolveProductionIdForGuard(tenant);
+  const access = await enforcePagePermission(tenant, "view_cast_list", productionId, {
+    title: "Inventory Access Restricted",
+    message: "You need cast-list access to view equipment, assignments, and people.",
+  });
+  if (!access.ok) return access.denied;
+
   const [res, pickerOptions] = await Promise.all([
-    getEquipmentInventoryWithQr(tenant),
-    getEquipmentCheckoutOptions(tenant),
+    getEquipmentInventoryWithQr(tenant, productionId),
+    getEquipmentCheckoutOptions(tenant, productionId),
   ]);
 
   return (
@@ -32,6 +40,7 @@ export default async function InventoryPage({
       </div>
       <EquipmentInventoryClient
         tenant={tenant}
+        productionId={productionId}
         initialItems={res.items || []}
         productions={pickerOptions.productions}
         people={pickerOptions.people}

@@ -80,6 +80,14 @@ export function decidePasswordChange(input: {
   const tokenMatches = tokenMatchesTarget(input.token, targetEmail);
   const purpose = tokenMatches ? input.token?.purpose ?? null : null;
 
+  // Reset and invite links belong to completePasswordResetAction only.
+  if (tokenMatches && purpose !== "setup") {
+    return {
+      ok: false,
+      error: "This link cannot be used to set up an account.",
+    };
+  }
+
   if (!sessionMatches && !tokenMatches) {
     return {
       ok: false,
@@ -98,8 +106,7 @@ export function decidePasswordChange(input: {
     return { ok: false, error: "Only Guest accounts can be upgraded to User." };
   }
 
-  const allowOverwrite =
-    input.hasPassword && (sessionMatches || purpose === "reset" || purpose === "invite");
+  const allowOverwrite = input.hasPassword && sessionMatches;
 
   return {
     ok: true,

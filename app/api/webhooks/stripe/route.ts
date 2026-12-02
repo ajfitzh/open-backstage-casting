@@ -87,14 +87,22 @@ export async function POST(req: NextRequest) {
     const fulfilled = await fulfillTicketOrderPg(
       ticketMeta.tenant,
       ticketMeta.orderId,
-      paymentIntent.id
+      paymentIntent.id,
+      {
+        paidAmountCents: paymentIntent.amount,
+        productionId: ticketMeta.productionId,
+        performanceId: ticketMeta.performanceId,
+      }
     );
     if (!fulfilled.success) {
       console.error('[Stripe Webhook] Apple Pay ticket fulfillment failed:', fulfilled.error);
+      if (fulfilled.error.includes('does not match')) {
+        return NextResponse.json({ received: true, skipped: 'ticket_payment_mismatch' });
+      }
       return NextResponse.json({ error: fulfilled.error }, { status: 500 });
     }
 
-    if (!fulfilled.alreadyFulfilled && !fulfilled.order.emailSentAt) {
+    if (!fulfilled.order.emailSentAt) {
       await sendTicketConfirmationEmail({
         orderId: fulfilled.order.id,
         orgName: fulfilled.orgName,
@@ -166,17 +174,30 @@ export async function POST(req: NextRequest) {
           ? session.payment_intent
           : session.payment_intent?.id || null;
 
+      if (typeof session.amount_total !== 'number') {
+        console.error('[Stripe Webhook] Ticket checkout is missing amount_total.');
+        return NextResponse.json({ received: true, skipped: 'ticket_amount_missing' });
+      }
+
       const fulfilled = await fulfillTicketOrderPg(
         ticketMeta.tenant,
         ticketMeta.orderId,
-        paymentIntentId
+        paymentIntentId,
+        {
+          paidAmountCents: session.amount_total,
+          productionId: ticketMeta.productionId,
+          performanceId: ticketMeta.performanceId,
+        }
       );
       if (!fulfilled.success) {
         console.error('[Stripe Webhook] Ticket fulfillment failed:', fulfilled.error);
+        if (fulfilled.error.includes('does not match')) {
+          return NextResponse.json({ received: true, skipped: 'ticket_payment_mismatch' });
+        }
         return NextResponse.json({ error: fulfilled.error }, { status: 500 });
       }
 
-      if (!fulfilled.alreadyFulfilled && !fulfilled.order.emailSentAt) {
+      if (!fulfilled.order.emailSentAt) {
         await sendTicketConfirmationEmail({
           orderId: fulfilled.order.id,
           orgName: fulfilled.orgName,
@@ -210,6 +231,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ received: true, skipped: 'class_payment_pending' });
       }
       if (isPostgresEnabled()) {
+        if (
+          typeof session.amount_total === 'number' &&
+          session.amount_total !== classMeta.paidCents
+        ) {
+          console.error('[Stripe Webhook] Class payment amount does not match enrollment metadata.');
+          return NextResponse.json({ received: true, skipped: 'class_amount_mismatch' });
+        }
         const res = await enrollStudentInClassPg(classMeta.tenant, {
           classId: classMeta.classId,
           studentId: classMeta.studentId,

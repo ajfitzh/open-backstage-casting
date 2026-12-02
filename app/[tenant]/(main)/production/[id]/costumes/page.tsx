@@ -5,6 +5,7 @@ import { getCastWithMeasurementsPg } from '@/app/lib/db/wardrobe-academy-repo';
 import { getGarmentInventoryWithQr } from '@/app/actions/wardrobe';
 import CostumePullSheet from '@/app/components/production/CostumePullSheet';
 import CostumePlotPanel from '@/app/components/production/CostumePlotPanel';
+import { enforcePagePermission } from '@/app/lib/page-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +21,16 @@ export default async function CostumesPage({
     return <div className="p-10 text-zinc-500">Invalid production ID.</div>;
   }
 
+  const access = await enforcePagePermission(tenant, "view_cast_list", showId, {
+    title: "Wardrobe Access Restricted",
+    message: "You need cast-list access for this production to view measurements and costumes.",
+  });
+  if (!access.ok) return access.denied;
+
   const [production, pgMeasurements, inventoryRes] = await Promise.all([
     BaserowClient.getProduction(tenant, showId),
     isPostgresEnabled() ? getCastWithMeasurementsPg(tenant, showId).catch(() => null) : Promise.resolve(null),
-    getGarmentInventoryWithQr(tenant).catch(() => ({ success: true as const, items: [] })),
+    getGarmentInventoryWithQr(tenant, showId).catch(() => ({ success: true as const, items: [] })),
   ]);
 
   if (!production) {

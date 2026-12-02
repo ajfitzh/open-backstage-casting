@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { BaserowClient } from "@/app/lib/BaserowClient";
+import { requireStaffAccess } from "@/app/lib/auth-guard";
 import TeacherPortalClient from "@/app/components/education/TeacherPortalClient";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +13,17 @@ export default async function TeacherPortalPage({ params }: { params: { tenant: 
 
     const session = await auth();
     if (!session?.user?.email) redirect("/login");
-    
-    // 1. Identify the Teacher
+
+    const staff = await requireStaffAccess(tenant);
+    if (!staff.ok) {
+        return (
+            <div className="h-screen flex flex-col items-center justify-center text-zinc-500 gap-4">
+                <h1 className="text-2xl font-black text-white">Faculty Portal Restricted</h1>
+                <p>Only faculty and staff can view class assignments.</p>
+            </div>
+        );
+    }
+
     const teacherName = session.user.name || "Unknown Teacher";
     
     // 🟢 3. Pass the tenant string to fetch ALL classes cleanly

@@ -1,5 +1,6 @@
 import React from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import {
   getCreativeTeam,
@@ -9,6 +10,7 @@ import {
   getUserProductionRole,
   getUserProfile,
 } from "@/app/lib/baserow";
+import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
 import { canViewContactInfo, isAdminRole } from "@/app/lib/permissions";
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
@@ -25,16 +27,25 @@ export default async function TeamListPage({
 }) {
   const { tenant, id } = await params;
   const productionId = parseInt(id, 10);
+  if (!Number.isFinite(productionId) || productionId <= 0) {
+    return (
+      <main className="min-h-[60vh] bg-zinc-950 flex items-center justify-center p-10 text-white">
+        <p className="font-bold">Invalid production.</p>
+      </main>
+    );
+  }
+
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) redirect("/login");
+
   const session = await auth();
   const realSessionRole = (session?.user as { role?: string } | undefined)?.role || "Guest";
   const sessionUserId = Number((session?.user as { id?: string | number } | undefined)?.id);
 
-  const [show, team, userProfile, people, staffPositions] = await Promise.all([
+  const [show, team, userProfile] = await Promise.all([
     getShowById(tenant, productionId),
     getCreativeTeam(tenant, productionId),
     session?.user?.email ? getUserProfile(tenant, session.user.email) : Promise.resolve(null),
-    getPeople(tenant).catch(() => []),
-    getStaffPositions(tenant).catch(() => []),
   ]);
 
   const realGlobalRole = resolveTenantScopedRole({
@@ -64,6 +75,12 @@ export default async function TeamListPage({
 
   const canManage = isAdminRole(effectiveGlobalRole);
   const canSeeContact = canViewContactInfo(effectiveGlobalRole, effectiveProductionRole);
+  const [people, staffPositions] = canManage
+    ? await Promise.all([
+        getPeople(tenant).catch(() => []),
+        getStaffPositions(tenant).catch(() => []),
+      ])
+    : [[], []];
 
   const extractString = (val: any) => {
     if (!val) return "";

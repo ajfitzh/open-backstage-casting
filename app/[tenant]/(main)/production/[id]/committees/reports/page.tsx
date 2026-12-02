@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { getActiveProduction, getShowById } from '@/app/lib/baserow';
 import { getCommitteeReportsPg } from '@/app/lib/db/operations-repo';
+import { enforcePagePermission } from '@/app/lib/page-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +33,12 @@ export default async function CommitteesDashboardPage({ params }: { params: { te
   if (!show) {
     return <div className="p-20 text-center text-zinc-500 font-bold uppercase tracking-widest">No Active Show Found</div>;
   }
+
+  const access = await enforcePagePermission(tenant, "manage_committees", show.id, {
+    title: "Committee Reports Restricted",
+    message: "You need committee access for this production to view spend, blockers, and attendance notes.",
+  });
+  if (!access.ok) return access.denied;
 
   // 3. Fetch Data
   const reports = await getCommitteeReports(tenant, show.id);

@@ -270,7 +270,7 @@ export default function CostumePullSheet({
       const presignRes = await fetch("/api/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: file.name, fileType: file.type }),
+        body: JSON.stringify({ filename: file.name, fileType: file.type, sizeBytes: file.size }),
       });
       const presign = await presignRes.json();
       if (!presignRes.ok || !presign.uploadUrl) {

@@ -3,6 +3,7 @@ import { getShowById, getAssignments, getProductionEvents } from '@/app/lib/base
 import CheckInKioskClient from '@/app/components/production/CheckInKioskClient';
 import { CalendarX } from 'lucide-react';
 import { getAttendanceForEventPg } from '@/app/lib/db/operations-repo';
+import { enforcePagePermission } from '@/app/lib/page-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,8 +22,21 @@ export default async function RehearsalCheckInPage({
   params: Promise<{ tenant: string; id: string }> 
 }) {
     const { tenant, id } = await params;
-    const showId = parseInt(id);
-    
+    const showId = parseInt(id, 10);
+    if (!Number.isFinite(showId)) {
+        return (
+            <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4 bg-zinc-950">
+                <h2 className="text-xl font-bold text-white mb-2">Production Not Found</h2>
+            </div>
+        );
+    }
+
+    const access = await enforcePagePermission(tenant, "view_checkin", showId, {
+        title: "Check-In Access Restricted",
+        message: "You need check-in access for this production to view rehearsal attendance.",
+    });
+    if (!access.ok) return access.denied;
+
     // 1. Fetch Show and Cast
     const show = await getShowById(tenant, showId);
     if (!show) {

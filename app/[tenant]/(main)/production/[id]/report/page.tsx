@@ -5,12 +5,28 @@ import {
   getAttendanceForEventPg,
   getScheduledSceneNamesForEventPg,
 } from '@/app/lib/db/operations-repo';
+import { enforcePagePermission } from '@/app/lib/page-access';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NightlyReportPage({ params }: { params: { tenant: string, id: string } }) {
     const { tenant, id } = params;
-    const show = await getShowById(tenant, Number(id));
+    const showId = Number(id);
+    if (!Number.isFinite(showId)) {
+        return (
+            <div className="p-6 lg:p-8 min-h-screen bg-zinc-950 text-white">
+                <p>Show not found.</p>
+            </div>
+        );
+    }
+
+    const access = await enforcePagePermission(tenant, "manage_casting", showId, {
+        title: "Nightly Report Restricted",
+        message: "You need casting access for this production to view attendance and cast contact details.",
+    });
+    if (!access.ok) return access.denied;
+
+    const show = await getShowById(tenant, showId);
     if (!show) {
         return (
             <div className="p-6 lg:p-8 min-h-screen bg-zinc-950 text-white">

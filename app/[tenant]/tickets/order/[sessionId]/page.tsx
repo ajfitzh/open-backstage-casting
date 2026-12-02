@@ -51,11 +51,13 @@ export default async function TicketOrderConfirmationPage({
       const stripe = getStripeClient();
       let isPaid = false;
       let paymentIntentId: string | null = null;
+      let paidAmountCents: number | null = null;
 
       if (sessionId.startsWith("pi_")) {
         const pi = await stripe.paymentIntents.retrieve(sessionId);
         isPaid = pi.status === "succeeded";
         paymentIntentId = pi.id;
+        paidAmountCents = pi.amount;
       } else {
         const session = await stripe.checkout.sessions.retrieve(sessionId);
         isPaid = session.payment_status === "paid";
@@ -63,12 +65,17 @@ export default async function TicketOrderConfirmationPage({
           typeof session.payment_intent === "string"
             ? session.payment_intent
             : session.payment_intent?.id || null;
+        paidAmountCents = session.amount_total;
       }
 
       if (isPaid) {
-        const fulfilled = await fulfillTicketOrderPg(tenant, data.order.id, paymentIntentId);
+        const fulfilled = await fulfillTicketOrderPg(tenant, data.order.id, paymentIntentId, {
+          paidAmountCents,
+          productionId: data.order.productionId,
+          performanceId: data.order.performanceId,
+        });
         if (fulfilled.success) {
-          if (!fulfilled.alreadyFulfilled && !fulfilled.order.emailSentAt) {
+          if (!fulfilled.order.emailSentAt) {
             await sendTicketConfirmationEmail({
               orderId: fulfilled.order.id,
               orgName: fulfilled.orgName,

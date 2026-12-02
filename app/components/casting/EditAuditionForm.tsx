@@ -91,6 +91,7 @@ export default function EditAuditionForm({
         filename,
         fileType: type,
         tenant,
+        sizeBytes: file.size,
       }),
     });
 
