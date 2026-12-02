@@ -2,6 +2,8 @@ import { cookies } from 'next/headers';
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getActiveProduction } from '@/app/lib/baserow';
 import CastingClient from '@/app/components/casting/CastingClient';
+import { requirePermission } from '@/app/lib/auth-guard';
+import { redirect } from 'next/navigation';
 
 // 🟢 1. Add params to the page signature
 export default async function CastingPage({ params }: { params: { tenant: string; id?: string } }) {
@@ -22,6 +24,33 @@ export default async function CastingPage({ params }: { params: { tenant: string
 
   if (isNaN(showId)) {
     return <div className="p-10 text-white font-bold">Error: Could not determine active show.</div>;
+  }
+
+  const guard = await requirePermission(
+    tenant,
+    "manage_casting",
+    showId
+  );
+
+  if (!guard.ok) {
+    if (guard.error.startsWith("Unauthorized")) {
+      redirect("/login");
+    }
+
+    return (
+      <main className="min-h-[60vh] bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
+        <div className="w-16 h-16 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center justify-center mb-4 text-2xl">
+          🔒
+        </div>
+        <h1 className="text-xl font-bold text-white mb-2">
+          Casting Access Restricted
+        </h1>
+        <p className="text-zinc-400 max-w-md">
+          You need casting management access for this production to view the
+          Casting Dashboard.
+        </p>
+      </main>
+    );
   }
 
   // 🟢 3. Pass the tenant down into your Client methods!
