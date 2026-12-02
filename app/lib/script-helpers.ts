@@ -250,9 +250,20 @@ export function getMyLinesEntries(
   for (const scene of scenes) {
     for (let i = 0; i < scene.elements.length; i++) {
       const el = scene.elements[i];
-      if (!el.characterIds || !el.characterIds.includes(selectedCharacterId)) {
+      const isPerformanceBlock =
+        el.type === "dialogue" ||
+        el.type === "lyric";
+
+      if (
+        !isPerformanceBlock ||
+        !el.characterIds ||
+        !el.characterIds.includes(
+          selectedCharacterId
+        )
+      ) {
         continue;
       }
+
       results.push({
         sceneId: scene.id,
         act: scene.act,

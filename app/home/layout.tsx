@@ -10,12 +10,12 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
           <Link href="/home" className="flex items-center gap-2.5 sm:gap-3 group shrink-0 min-h-[44px]">
             <img
               src="/logo.svg"
-              alt="Thespis"
+              alt="Staged"
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shadow-sm shrink-0"
             />
             <div className="flex flex-col">
               <span className="font-bold tracking-tight text-base sm:text-xl leading-none whitespace-nowrap">
-                THESPIS
+                STAGED
               </span>
               <span className="text-[10px] font-semibold text-blue-400 uppercase tracking-widest mt-0.5">
                 Backstage Platform
@@ -53,7 +53,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
 
       {/* FOOTER */}
       <footer className="border-t border-white/10 bg-zinc-950 py-8 px-4 text-center text-xs font-medium text-zinc-400">
-        &copy; {new Date().getFullYear()} Thespis. Open-Source Theater Management.
+        &copy; {new Date().getFullYear()} Staged. Open-Source Theater Management.
       </footer>
     </div>
   );

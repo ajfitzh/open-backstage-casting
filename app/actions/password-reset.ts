@@ -144,7 +144,7 @@ export async function sendAdminInviteAction(
   personExternalId: number,
   purpose: "invite" | "reset" = "invite"
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   if (!isPostgresEnabled()) {

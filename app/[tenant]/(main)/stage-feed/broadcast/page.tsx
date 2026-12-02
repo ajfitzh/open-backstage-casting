@@ -7,10 +7,10 @@ import { getSelectedProduction } from "@/app/lib/production-context";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
   canPublishLiveFeed,
-  isAdminRole,
   isValidFeedKey,
   type FeedKey,
 } from "@/app/lib/permissions";
+import { resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import BroadcasterClient from "./BroadcasterClient";
 
 export const dynamic = "force-dynamic";
@@ -61,7 +61,10 @@ export default async function StageFeedBroadcastPage({
     ).catch(() => null);
   }
 
-  const effectiveRole = userProfile?.role || (isAdminRole(sessionRole) ? sessionRole : "");
+  const effectiveRole = resolveTenantScopedRole({
+    sessionRole,
+    profileRole: userProfile?.role,
+  });
 
   let isOnShowTeam = false;
   if (!canPublishLiveFeed(effectiveRole, productionRole) && userProfile?.id) {

@@ -2,8 +2,7 @@
 // Creates a Stripe PaymentIntent for 1-tap Apple Pay / Express Wallet ticket checkout.
 
 import { NextRequest, NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
-import { getDb, isPostgresEnabled, schema } from "@/db";
+import { isPostgresEnabled } from "@/db";
 import { getStripeClient } from "@/app/lib/stripe-helpers";
 import {
   attachStripeSessionToOrderPg,
@@ -147,6 +146,7 @@ export async function POST(req: NextRequest) {
       quantity: validation.quantity,
       unitPriceCents: finalUnitCents,
       totalCents: finalTotalCents,
+      promoCodeId: appliedPromo?.promoId ?? null,
       seatIds: validatedSeatIds,
     });
 
@@ -172,14 +172,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    if (appliedPromo) {
-      const db = getDb();
-      await db
-        .update(schema.promoCodes)
-        .set({ currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + 1` })
-        .where(eq(schema.promoCodes.id, appliedPromo.promoId));
-    }
-
+    // PaymentIntents stay pending until the webhook fulfills the order. The promo
+    // use is recorded once there, so an abandoned Apple Pay sheet cannot exhaust it.
     await attachStripeSessionToOrderPg(order.id, paymentIntent.id);
 
     return NextResponse.json({

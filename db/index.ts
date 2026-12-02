@@ -1,43 +1,89 @@
-import { neon } from "@neondatabase/serverless";
-import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
+import { Pool } from "pg";
+import {
+  drizzle,
+  type NodePgDatabase,
+} from "drizzle-orm/node-postgres";
 import * as schema from "./schema/index.ts";
 
-export type OpenBackstageDb = NeonHttpDatabase<typeof schema>;
+export type OpenBackstageDb = NodePgDatabase<typeof schema>;
 
-let cachedDb: OpenBackstageDb | null = null;
-let cachedUrl: string | null = null;
+interface OpenBackstageDbCache {
+  url: string;
+  pool: Pool;
+  db: OpenBackstageDb;
+}
+
+const globalForDatabase = globalThis as typeof globalThis & {
+  __openBackstageDbCache?: OpenBackstageDbCache;
+};
 
 /**
- * Returns true when PostgreSQL (Neon) is configured and not explicitly disabled
- * via DATA_BACKEND=baserow.
+ * Returns true when PostgreSQL is configured and not explicitly disabled via
+ * DATA_BACKEND=baserow.
  */
 export function isPostgresEnabled(): boolean {
   if (process.env.DATA_BACKEND?.trim().toLowerCase() === "baserow") {
     return false;
   }
+
   return Boolean(process.env.DATABASE_URL?.trim());
 }
 
 /**
- * Lazily initializes and caches the Neon HTTP Drizzle client so Next.js builds
- * cleanly even when DATABASE_URL is not set in the build environment.
+ * Lazily initializes a standard PostgreSQL connection pool and Drizzle client.
+ *
+ * This adapter works with local PostgreSQL and PostgreSQL-compatible hosted
+ * services. The cache prevents Next.js development hot reloads from creating a
+ * new connection pool on every module evaluation.
  */
 export function getDb(): OpenBackstageDb {
   const url = process.env.DATABASE_URL?.trim();
+
   if (!url) {
     throw new Error(
-      "DATABASE_URL is not configured. Add your Neon PostgreSQL connection string to .env.local."
+      "DATABASE_URL is not configured. Add a PostgreSQL connection string to .env.local."
     );
   }
 
-  if (cachedDb && cachedUrl === url) {
-    return cachedDb;
+  const existing = globalForDatabase.__openBackstageDbCache;
+  if (existing?.url === url) {
+    return existing.db;
   }
 
-  const sql = neon(url);
-  cachedDb = drizzle(sql, { schema });
-  cachedUrl = url;
-  return cachedDb;
+  if (existing && existing.url !== url) {
+    void existing.pool.end().catch(() => {
+      // Best-effort cleanup when the configured URL changes during development.
+    });
+  }
+
+  const configuredMax = Number.parseInt(
+    process.env.POSTGRES_POOL_MAX || "10",
+    10
+  );
+
+  const pool = new Pool({
+    connectionString: url,
+    max:
+      Number.isFinite(configuredMax) && configuredMax > 0
+        ? Math.min(configuredMax, 50)
+        : 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    allowExitOnIdle: process.env.NODE_ENV !== "production",
+  });
+
+  const db = drizzle({
+    client: pool,
+    schema,
+  });
+
+  globalForDatabase.__openBackstageDbCache = {
+    url,
+    pool,
+    db,
+  };
+
+  return db;
 }
 
 export { schema };

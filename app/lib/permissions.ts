@@ -72,8 +72,9 @@ const PRODUCTION_ROLES: Record<string, Permission[]> = {
   'Choreographer': [
       'manage_casting', 'view_cast_list', 'view_auditions'
   ],
+  // Stage Manager runs the rehearsal book, so this production role can edit blocking and scripts.
   'Stage Manager': [
-      'view_cast_list', 'edit_compliance', 'view_auditions', 'manage_committees', 'view_checkin'
+      'manage_casting', 'view_cast_list', 'edit_compliance', 'view_auditions', 'manage_committees', 'view_checkin'
   ],
   'Producer': [
       'view_financials', 'view_sensitive_reports', 'view_cast_list', 'edit_compliance', 'view_auditions', 'manage_committees', 'view_checkin'
@@ -101,6 +102,14 @@ function parseRoles(roleInput: string | string[] | null | undefined): string[] {
 export function isAdminRole(globalRole: string | string[] | null | undefined): boolean {
   const roles = parseRoles(globalRole);
   return roles.includes('Admin') || roles.includes('Executive Director');
+}
+
+/**
+ * Platform operators only. An organization Admin or Executive Director is not a
+ * platform admin, even when that role is copied onto a shared session cookie.
+ */
+export function isPlatformAdminRole(globalRole: string | string[] | null | undefined): boolean {
+  return parseRoles(globalRole).includes('SuperAdmin');
 }
 
 export function isStaffRole(

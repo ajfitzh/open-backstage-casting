@@ -134,3 +134,77 @@ export function mergeOfflineAttendanceQueue<
     serverRecords
   );
 }
+
+/** Keep the newest queued tap per person so an older offline action cannot replay over a later one. */
+export function collapseOfflineAttendanceQueue(
+  queue: OfflineCheckInMutation[]
+): OfflineCheckInMutation[] {
+  const latest = new Map<number, OfflineCheckInMutation>();
+  const order: number[] = [];
+  for (const item of queue) {
+    const prev = latest.get(item.personId);
+    if (!prev) {
+      order.push(item.personId);
+      latest.set(item.personId, item);
+      continue;
+    }
+    const prevMs = Date.parse(prev.timestamp);
+    const nextMs = Date.parse(item.timestamp);
+    if (!Number.isFinite(prevMs) || (Number.isFinite(nextMs) && nextMs >= prevMs)) {
+      latest.set(item.personId, item);
+    }
+  }
+  return order.map((personId) => latest.get(personId)!);
+}
+
+export function dropQueuedAttendanceForPerson(
+  queue: OfflineCheckInMutation[],
+  personId: number
+): OfflineCheckInMutation[] {
+  return queue.filter((item) => item.personId !== personId);
+}
+
+export function latestAttendanceUpdateMs(
+  row:
+    | {
+        checkInTime?: string | null;
+        checkOutTime?: string | null;
+        updatedAt?: Date | string | null;
+        createdAt?: Date | string | null;
+      }
+    | null
+    | undefined
+): number | null {
+  if (!row) return null;
+  const candidates = [row.updatedAt, row.checkInTime, row.checkOutTime, row.createdAt];
+  let latest: number | null = null;
+  for (const value of candidates) {
+    if (!value) continue;
+    const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+    if (!Number.isFinite(ms)) continue;
+    if (latest === null || ms > latest) latest = ms;
+  }
+  return latest;
+}
+
+/** True when a queued replay is strictly older than the row's latest recorded update. */
+export function isStaleAttendanceReplay(
+  clientTimestamp: string | null | undefined,
+  existingLatestMs: number | null
+): boolean {
+  if (!clientTimestamp || existingLatestMs === null) return false;
+  const incoming = Date.parse(clientTimestamp);
+  if (!Number.isFinite(incoming)) return false;
+  return incoming < existingLatestMs;
+}
+
+export function resolveAttendanceRecordedAt(
+  clientTimestamp?: string | null,
+  now: Date = new Date()
+): Date {
+  if (clientTimestamp) {
+    const ms = Date.parse(clientTimestamp);
+    if (Number.isFinite(ms)) return new Date(ms);
+  }
+  return now;
+}

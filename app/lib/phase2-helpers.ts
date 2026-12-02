@@ -92,6 +92,26 @@ export function applyPromoCodeDiscount(input: {
   };
 }
 
+export type PromoUseStage = "pending_checkout" | "free_comp" | "paid_fulfillment";
+
+/**
+ * How many times to record a promo redemption.
+ * Pending Checkout Sessions and PaymentIntents do not count — an abandoned
+ * checkout must not exhaust a limited code. Free comps count immediately
+ * because tickets are issued in that request. Paid orders count once, when
+ * fulfillment first transitions the order to paid.
+ */
+export function promoUsesToRecord(input: {
+  stage: PromoUseStage;
+  hasPromo: boolean;
+  alreadyFulfilled?: boolean;
+}): number {
+  if (!input.hasPromo) return 0;
+  if (input.stage === "free_comp") return 1;
+  if (input.stage === "paid_fulfillment") return input.alreadyFulfilled ? 0 : 1;
+  return 0;
+}
+
 function escapeHtml(value: string): string {
   return (value || "")
     .replace(/&/g, "&amp;")

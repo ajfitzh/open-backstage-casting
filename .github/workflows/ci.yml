@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, feature/script-reader-step1 ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, 'feature/**' ]
 
 jobs:
   verify:
@@ -20,6 +20,26 @@ jobs:
         run: npm ci
       - name: Run unit tests
         run: npm test
+      - name: Unit test coverage
+        run: |
+          npm run test:coverage | tee /tmp/unit-coverage.txt
+          {
+            echo "## Unit test coverage"
+            echo
+            echo "Reported for \`app/\`. Excludes \`tests/\`, \`.next/\`, \`node_modules/\`, declaration files, \`coverage/\`, and \`drizzle/\` output. No coverage threshold is enforced."
+            echo
+            awk -F'|' '/all files/ {
+              line=$2; branch=$3; funcs=$4
+              gsub(/[[:space:]]/, "", line)
+              gsub(/[[:space:]]/, "", branch)
+              gsub(/[[:space:]]/, "", funcs)
+              printf "- Lines: %s%%\n- Branches: %s%%\n- Functions: %s%%\n", line, branch, funcs
+            }' /tmp/unit-coverage.txt
+            echo
+            echo '```text'
+            awk '/start of coverage report/,/end of coverage report/' /tmp/unit-coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: TypeScript typecheck
         run: npm run typecheck
       - name: ESLint check

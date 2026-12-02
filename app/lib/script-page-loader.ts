@@ -13,7 +13,8 @@ import { getSelectedProduction } from "@/app/lib/production-context";
 import { getFamilyMembers } from "@/app/actions/family";
 import { isPostgresEnabled } from "@/db";
 import { getProductionAssetsPg } from "@/app/lib/db/operations-repo";
-import { canAccessShowScript, isAdminRole, isStaffRole } from "@/app/lib/permissions";
+import { canAccessShowScript, isStaffRole } from "@/app/lib/permissions";
+import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import {
   buildCastAttributionMap,
@@ -120,8 +121,16 @@ export async function loadShowScriptPageData(
     userEmail ? getFamilyMembers(tenant, userEmail).catch(() => []) : Promise.resolve([]),
   ]);
 
-  const realGlobalRole = userProfile?.role || realSessionRole || "Guest";
-  const canSimulate = isAdminRole(realGlobalRole);
+  const realGlobalRole = resolveTenantScopedRole({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+    preserveNonAdminSessionRole: true,
+    fallback: "Guest",
+  });
+  const canSimulate = canSimulateInTenant({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+  });
   const simGlobalCookie = canSimulate
     ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null
     : null;

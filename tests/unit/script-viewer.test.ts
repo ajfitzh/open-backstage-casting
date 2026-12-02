@@ -143,6 +143,12 @@ test("getMyLinesEntries pairs each character line with elements[i - 1] as its cu
         { id: "e2", type: "dialogue", characterIds: ["charlie-brown"], text: "Good grief." },
         { id: "e3", type: "dialogue", characterIds: ["linus"], text: "Hang in there." },
         { id: "e4", type: "lyric", characterIds: ["charlie-brown", "ensemble"], text: "Merry Christmas!" },
+        {
+          id: "e5",
+          type: "cue",
+          characterIds: ["charlie-brown"],
+          text: "A cue retaining an old character assignment.",
+        },
       ],
     },
   ];
@@ -153,6 +159,12 @@ test("getMyLinesEntries pairs each character line with elements[i - 1] as its cu
   assert.equal(entries[0].cueElement?.id, "e1");
   assert.equal(entries[1].element.id, "e4");
   assert.equal(entries[1].cueElement?.id, "e3");
+  assert.equal(
+    entries.some(
+      (entry) => entry.element.id === "e5"
+    ),
+    false
+  );
 });
 
 test("sanitizeMusicAssetId strictly rejects path traversal and accepts valid slugs", () => {

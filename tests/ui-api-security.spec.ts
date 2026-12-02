@@ -8,33 +8,34 @@ test.describe('API Security & Validation E2E', () => {
     expect(res.status()).toBe(401);
   });
 
-  test('POST /api/upload rejects missing filename and disallowed MIME types', async ({ request }) => {
-    const missingRes = await request.post('/api/upload', {
-      data: { filename: '', fileType: 'image/png' },
-    });
-    expect(missingRes.status()).toBe(400);
+  test('POST /api/upload rejects unauthenticated signing requests', async ({ request }) => {
+    const cases = [
+      {
+        filename: "",
+        fileType: "image/png",
+      },
+      {
+        filename: "evil.html",
+        fileType: "text/html",
+      },
+      {
+        filename: "payload.js",
+        fileType: "application/javascript",
+      },
+      {
+        filename: "../../etc/passwd.png",
+        fileType: "image/png",
+      },
+    ];
 
-    const htmlRes = await request.post('/api/upload', {
-      data: { filename: 'evil.html', fileType: 'text/html' },
-    });
-    expect(htmlRes.status()).toBe(400);
+    for (const data of cases) {
+      const response = await request.post(
+        "/api/upload",
+        { data }
+      );
 
-    const jsRes = await request.post('/api/upload', {
-      data: { filename: 'payload.js', fileType: 'application/javascript' },
-    });
-    expect(jsRes.status()).toBe(400);
-  });
-
-  test('POST /api/upload strips path traversal segments from valid image uploads', async ({ request }) => {
-    const res = await request.post('/api/upload', {
-      data: { filename: '../../etc/passwd.png', fileType: 'image/png' },
-    });
-    expect(res.status()).toBe(200);
-    const body = await res.json();
-    expect(typeof body.uploadUrl).toBe('string');
-    expect(typeof body.publicUrl).toBe('string');
-    expect(body.publicUrl).not.toContain('..');
-    expect(body.publicUrl).toMatch(/passwd\.png$/);
+      expect(response.status()).toBe(401);
+    }
   });
 
   test('POST /api/webhooks/stripe rejects missing or invalid signatures', async ({ request }) => {
@@ -80,18 +81,17 @@ test.describe('API Security & Validation E2E', () => {
     expect(portalRes.status()).toBe(401);
   });
 
-  test('GET /api/calendar validates params and returns RFC 5545 .ics calendar feed', async ({ request }) => {
+  test('GET /api/calendar rejects feeds that lack a valid signed token', async ({ request }) => {
     const missingRes = await request.get('/api/calendar');
-    expect(missingRes.status()).toBe(400);
+    expect(missingRes.status()).toBe(401);
 
-    const validRes = await request.get('/api/calendar?tenant=cytfred&productionId=115');
-    expect([200, 404]).toContain(validRes.status());
-    if (validRes.status() === 200) {
-      expect(validRes.headers()['content-type']).toContain('text/calendar');
-      const ics = await validRes.text();
-      expect(ics).toContain('BEGIN:VCALENDAR');
-      expect(ics).toContain('END:VCALENDAR');
-    }
+    const unsignedRes = await request.get('/api/calendar?tenant=cytfred&productionId=115');
+    expect(unsignedRes.status()).toBe(401);
+
+    const badTokenRes = await request.get(
+      '/api/calendar?tenant=cytfred&productionId=115&token=not-a-real-signature'
+    );
+    expect(badTokenRes.status()).toBe(403);
   });
 
   test('POST /api/tickets/checkout validates missing parameters cleanly', async ({ request }) => {

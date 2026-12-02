@@ -52,7 +52,7 @@ export async function updateMyProfile(
 }
 
 export async function updateUserRoles(tenant: string, personId: number, roles: string[]) {
-  const authResult = await requireAdminAccess();
+  const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false, error: authResult.error };
 
   if (!Number.isInteger(personId) || personId <= 0) {
@@ -80,7 +80,7 @@ export async function setProductionStatus(
   productionId: number,
   status: string
 ) {
-  const authResult = await requireAdminAccess();
+  const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false, error: authResult.error };
 
   if (!Number.isInteger(productionId) || productionId <= 0) {
@@ -114,7 +114,7 @@ export async function createProduction(
     masterShowId?: number | null;
   }
 ) {
-  const authResult = await requireAdminAccess();
+  const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false as const, error: authResult.error };
 
   const title = (data.title || "").trim();
@@ -215,7 +215,7 @@ export async function assignShowTeamMember(
   personId: number,
   positionId: number
 ) {
-  const authResult = await requireAdminAccess();
+  const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false as const, error: authResult.error };
 
   if (!productionId || !personId || !positionId) {
@@ -235,7 +235,7 @@ export async function assignShowTeamMember(
 }
 
 export async function removeShowTeamMember(tenant: string, assignmentId: number) {
-  const authResult = await requireAdminAccess();
+  const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false, error: authResult.error };
 
   if (!Number.isInteger(assignmentId) || assignmentId <= 0) {
@@ -259,7 +259,7 @@ export async function updateProductionImage(
   productionId: number,
   imageUrl: string | null
 ) {
-  const authResult = await requireAdminAccess();
+  const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false as const, error: authResult.error };
 
   if (!Number.isInteger(productionId) || productionId <= 0) {

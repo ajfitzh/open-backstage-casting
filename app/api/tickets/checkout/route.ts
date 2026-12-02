@@ -16,6 +16,7 @@ import {
   MAX_TICKETS_PER_ORDER,
   validateTicketOrderRequest,
 } from "@/app/lib/ticketing-helpers";
+import { promoUsesToRecord } from "@/app/lib/phase2-helpers";
 import {
   formatShortSeatTag,
   validateRequestedSeats,
@@ -133,11 +134,16 @@ export async function POST(req: NextRequest) {
       if (!compOrder.success) {
         return NextResponse.json({ error: compOrder.error }, { status: 400 });
       }
-      const db = getDb();
-      await db
-        .update(schema.promoCodes)
-        .set({ currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + 1` })
-        .where(eq(schema.promoCodes.id, appliedPromo.promoId));
+      const compUses = promoUsesToRecord({ stage: "free_comp", hasPromo: true });
+      if (compUses > 0) {
+        const db = getDb();
+        await db
+          .update(schema.promoCodes)
+          .set({
+            currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + ${compUses}`,
+          })
+          .where(eq(schema.promoCodes.id, appliedPromo.promoId));
+      }
 
       return NextResponse.json({
         compOrder: true,
@@ -160,6 +166,7 @@ export async function POST(req: NextRequest) {
       quantity: validation.quantity,
       unitPriceCents: finalUnitCents,
       totalCents: finalTotalCents,
+      promoCodeId: appliedPromo?.promoId ?? null,
       seatIds: validatedSeatIds,
     });
 
@@ -203,14 +210,8 @@ export async function POST(req: NextRequest) {
       cancel_url: `${origin}/tickets?canceled=1`,
     });
 
-    if (appliedPromo) {
-      const db = getDb();
-      await db
-        .update(schema.promoCodes)
-        .set({ currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + 1` })
-        .where(eq(schema.promoCodes.id, appliedPromo.promoId));
-    }
-
+    // A pending Checkout Session must not consume a limited promo. The use is
+    // recorded once inside fulfillTicketOrderPg after payment succeeds.
     await attachStripeSessionToOrderPg(order.id, session.id);
 
     return NextResponse.json({ url: session.url, sessionId: session.id, orderId: order.id });

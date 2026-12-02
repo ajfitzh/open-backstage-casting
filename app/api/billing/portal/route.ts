@@ -5,14 +5,13 @@ import { isPostgresEnabled } from "@/db";
 import { getOrganizationBillingPg } from "@/app/lib/db/core-repo";
 
 export async function POST(req: NextRequest) {
-  const guard = await requireAdminAccess();
-  if (!guard.ok) {
-    return NextResponse.json({ error: guard.error }, { status: guard.error.startsWith("Unauthorized") ? 401 : 403 });
-  }
-
   try {
     const body = await req.json().catch(() => ({}));
     const tenant = typeof body?.tenant === "string" ? body.tenant.trim().toLowerCase() : "";
+    const guard = await requireAdminAccess(tenant);
+    if (!guard.ok) {
+      return NextResponse.json({ error: guard.error }, { status: guard.error.startsWith("Unauthorized") ? 401 : 403 });
+    }
     if (!tenant) {
       return NextResponse.json({ error: "Missing tenant slug." }, { status: 400 });
     }

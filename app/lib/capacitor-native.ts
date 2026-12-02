@@ -48,6 +48,8 @@ interface ThespisAuthPluginInterface {
   signInWithApple(): Promise<NativeAppleSignInResult>;
 }
 
+// Compatibility contract: keep the historical native bridge name stable so
+// existing iOS builds and upgrades continue to resolve the registered plugin.
 const ThespisAuth = registerPlugin<ThespisAuthPluginInterface>("ThespisAuth");
 
 export function isNativeCapacitor(): boolean {
@@ -155,7 +157,7 @@ export async function unlockWithNativeBiometrics(reason?: string): Promise<{
 
   try {
     const authResult = await ThespisAuth.authenticateWithBiometrics({
-      reason: reason || "Unlock your Thespis workspace",
+      reason: reason || "Unlock your Staged workspace",
     });
 
     if (!authResult.success || !authResult.token || !authResult.tenant) {

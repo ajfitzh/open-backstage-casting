@@ -3,13 +3,60 @@
 
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
+import { getAuthenticatedUser, requireAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
 import {
+  getAuditionGuardContextPg,
   getFamilyMembersPg,
+  householdOwnsExternalPersonPg,
   updateAuditionDetailsPg,
   updateStudentMasterProfilePg,
 } from "@/app/lib/db/casting-repo";
+import {
+  authorizeFamilyRead,
+  authorizeFamilyWrite,
+  authorizeOwnedOrCasting,
+  canAccessOtherHouseholds,
+  resolveActorEmail,
+} from "@/app/lib/p0-auth";
+
+async function householdStaffFlag(tenant: string) {
+  const session = await getAuthenticatedUser();
+  if (!session) return { session: null, staff: false };
+  const profile = await getTenantAccessProfilePg(tenant, session.email).catch(() => null);
+  return {
+    session,
+    staff: canAccessOtherHouseholds({
+      sessionRole: session.role,
+      tenantRoles: profile?.roles ?? null,
+    }),
+  };
+}
+
+async function assertHouseholdOrCastingForAudition(tenant: string, auditionId: number) {
+  const session = await requireAuthenticatedUser();
+  if (!session.ok) return session;
+
+  const context = await getAuditionGuardContextPg(tenant, auditionId);
+  if (!context) return { ok: false as const, error: "Audition not found." };
+
+  const casting = await requirePermission(
+    tenant,
+    "manage_casting",
+    context.productionId > 0 ? context.productionId : undefined
+  );
+  if (casting.ok) return { ok: true as const };
+
+  const actor = resolveActorEmail({
+    authenticated: true,
+    sessionEmail: session.user.email,
+    allowClaimedEmailWithoutSession: false,
+  });
+  if (!actor.ok) return actor;
+
+  const owns = await householdOwnsExternalPersonPg(tenant, actor.email, context.performerId);
+  return authorizeOwnedOrCasting({ hasStaffCasting: false, ownsRecord: owns });
+}
 
 // Fetch the existing audition record for editing
 export async function getStudentAuditionForEdit(
@@ -19,6 +66,13 @@ export async function getStudentAuditionForEdit(
 ) {
   const guard = await requireAuthenticatedUser();
   if (!guard.ok) return null;
+
+  const casting = await requirePermission(tenant, "manage_casting", productionId);
+  if (!casting.ok) {
+    const owns = await householdOwnsExternalPersonPg(tenant, guard.user.email, studentId);
+    const access = authorizeOwnedOrCasting({ hasStaffCasting: false, ownsRecord: owns });
+    if (!access.ok) return null;
+  }
 
   const org = await getOrganizationBySlugPg(tenant);
   if (!org) return null;
@@ -41,8 +95,8 @@ export async function getStudentAuditionForEdit(
 
 // Save the updated details
 export async function updateAuditionDetails(tenant: string, auditionId: number, updateData: any) {
-  const guard = await requireAuthenticatedUser();
-  if (!guard.ok) return { success: false, error: guard.error };
+  const access = await assertHouseholdOrCastingForAudition(tenant, auditionId);
+  if (!access.ok) return { success: false, error: access.error };
 
   return await updateAuditionDetailsPg(tenant, auditionId, updateData);
 }
@@ -50,7 +104,17 @@ export async function updateAuditionDetails(tenant: string, auditionId: number, 
 // Fetch all people tied to the parent's email
 export async function getFamilyMembers(tenant: string, email: string) {
   try {
-    const pgMembers = await getFamilyMembersPg(tenant, email);
+    const authResult = await requireAuthenticatedUser();
+    const { staff } = authResult.ok ? await householdStaffFlag(tenant) : { staff: false };
+    const decision = authorizeFamilyRead({
+      authenticated: authResult.ok,
+      sessionEmail: authResult.ok ? authResult.user.email : null,
+      requestedEmail: email,
+      tenantCanViewOtherHouseholds: staff,
+    });
+    if (!decision.ok) return [];
+
+    const pgMembers = await getFamilyMembersPg(tenant, decision.email);
     return pgMembers ?? [];
   } catch (error) {
     console.error("Failed to fetch family:", error);
@@ -61,6 +125,20 @@ export async function getFamilyMembers(tenant: string, email: string) {
 // Save updates for a specific student's master profile
 export async function updateStudentMasterProfile(tenant: string, personId: number, data: any) {
   try {
+    const authResult = await requireAuthenticatedUser();
+    if (!authResult.ok) return { success: false as const, error: authResult.error };
+
+    const { staff } = await householdStaffFlag(tenant);
+    const personInHousehold = staff
+      ? false
+      : await householdOwnsExternalPersonPg(tenant, authResult.user.email, personId);
+    const decision = authorizeFamilyWrite({
+      authenticated: true,
+      tenantCanEditProfiles: staff,
+      personInHousehold,
+    });
+    if (!decision.ok) return { success: false as const, error: decision.error };
+
     return await updateStudentMasterProfilePg(tenant, personId, data);
   } catch (error) {
     console.error("Profile Save Error:", error);

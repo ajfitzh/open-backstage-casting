@@ -63,6 +63,27 @@ export function verifyCalendarToken(
   return crypto.timingSafeEqual(a, b);
 }
 
+/** Signed subscribe path. Mint this on the server and pass the string to client links. */
+export function buildCalendarFeedPath(params: {
+  tenant: string;
+  productionId: number;
+  studentId?: number | null;
+}): string {
+  const tenant = params.tenant.trim().toLowerCase();
+  const productionId = params.productionId;
+  const studentId =
+    params.studentId != null && Number.isFinite(params.studentId) && params.studentId > 0
+      ? Math.floor(params.studentId)
+      : null;
+  const token = signCalendarToken({ tenant, productionId, studentId });
+  const query = new URLSearchParams();
+  query.set("tenant", tenant);
+  query.set("productionId", String(productionId));
+  if (studentId) query.set("studentId", String(studentId));
+  query.set("token", token);
+  return `/api/calendar?${query.toString()}`;
+}
+
 export interface CastNotificationCandidate {
   auditionId: number;
   personId: number;

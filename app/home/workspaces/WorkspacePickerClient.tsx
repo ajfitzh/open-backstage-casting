@@ -135,7 +135,7 @@ export default function WorkspacePickerClient({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <span className="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-blue-400 mb-2">
-            <Sparkles size={12} /> Thespis
+            <Sparkles size={12} /> Staged
           </span>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-white">
             Choose Your Workspace
@@ -386,7 +386,7 @@ export default function WorkspacePickerClient({
             <div>
               <h2 className="text-xs font-black uppercase tracking-widest text-zinc-400">
                 {matchedWorkspaces.length > 0
-                  ? "Other Organizations on Thespis"
+                  ? "Other Organizations on Staged"
                   : "Available Organizations"}
               </h2>
               <p className="text-xs text-zinc-500 mt-0.5">

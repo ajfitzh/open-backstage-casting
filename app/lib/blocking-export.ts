@@ -83,25 +83,64 @@ export function extractAudioFilename(audioUrl?: string): string {
   }
 }
 
-export function getActiveMicsForBeat(
-  beat: BlockingBeat | null,
-  micAssignments: Record<string, number> | undefined,
-  castById: Map<string, { name: string; roleName: string }>
+export function getActiveMicsForPositions(
+  positions:
+    | Record<
+        string,
+        { x: number; y: number }
+      >
+    | undefined,
+  micAssignments:
+    | Record<string, number>
+    | undefined,
+  castById: Map<
+    string,
+    {
+      name: string;
+      roleName: string;
+    }
+  >
 ): ActiveMicEntry[] {
-  if (!beat || !micAssignments) return [];
+  if (!micAssignments) return [];
+
   const entries: ActiveMicEntry[] = [];
 
-  for (const personId of Object.keys(beat.positions || {})) {
-    const ch = micAssignments[personId];
-    if (!ch || !Number.isFinite(ch) || ch < 1 || ch > 16) continue;
-    const actor = castById.get(personId);
-    const name = actor?.name || `Actor #${personId}`;
-    const roleName = actor?.roleName || "";
-    const primaryRole = roleName ? roleName.split("/")[0].trim() : "";
-    const shortLabel = primaryRole || name.split(/\s+/)[0] || name;
+  for (const personId of Object.keys(
+    positions || {}
+  )) {
+    const channel =
+      micAssignments[personId];
+
+    if (
+      !channel ||
+      !Number.isFinite(channel) ||
+      channel < 1 ||
+      channel > 16
+    ) {
+      continue;
+    }
+
+    const actor =
+      castById.get(personId);
+
+    const name =
+      actor?.name ||
+      `Actor #${personId}`;
+
+    const roleName =
+      actor?.roleName || "";
+
+    const primaryRole = roleName
+      ? roleName.split("/")[0].trim()
+      : "";
+
+    const shortLabel =
+      primaryRole ||
+      name.split(/\s+/)[0] ||
+      name;
 
     entries.push({
-      channel: ch,
+      channel,
       personId,
       name,
       roleName,
@@ -109,15 +148,55 @@ export function getActiveMicsForBeat(
     });
   }
 
-  return entries.sort((a, b) => a.channel - b.channel || a.name.localeCompare(b.name));
+  return entries.sort(
+    (left, right) =>
+      left.channel - right.channel ||
+      left.shortLabel.localeCompare(
+        right.shortLabel
+      )
+  );
 }
 
-function escapeCsvCell(value: string | number | null | undefined): string {
-  const str = value == null ? "" : String(value);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+export function getActiveMicsForBeat(
+  beat: BlockingBeat | null,
+  micAssignments:
+    | Record<string, number>
+    | undefined,
+  castById: Map<
+    string,
+    {
+      name: string;
+      roleName: string;
+    }
+  >
+): ActiveMicEntry[] {
+  return getActiveMicsForPositions(
+    beat?.positions,
+    micAssignments,
+    castById
+  );
+}
+
+function escapeCsvCell(
+  value: unknown
+): string {
+  const text =
+    value === null ||
+    value === undefined
+      ? ""
+      : String(value);
+
+  if (
+    /[",\r\n]/.test(text)
+  ) {
+    return (
+      `"` +
+      text.replace(/"/g, `""`) +
+      `"`
+    );
   }
-  return str;
+
+  return text;
 }
 
 export function buildTechCueSheetCsv(
@@ -323,11 +402,11 @@ export function buildAiBlockingPrompt({
     ``,
     `STAGE COORDINATE SYSTEM (Top-Down Proscenium View):`,
     `- x: 0..100 (Stage Right = 0, Center = 50, Stage Left = 100)`,
-    `- y: 0..65 (Upstage / Back Wall = 0, Downstage / Audience Apron = 65)`,
+    `- y: 0..100 (Upstage / Back Wall = 0, Downstage / Audience Apron = 100)`,
     `- Stage Zones reference:`,
-    `  * Upstage (USL / USC / USR): y around 12 (x: USR ~18, USC ~50, USL ~82)`,
-    `  * Center Stage (CSL / CS / CSR): y around 32 (x: CSR ~18, CS ~50, CSL ~82)`,
-    `  * Downstage (DSL / DSC / DSR): y around 52 (x: DSR ~18, DSC ~50, DSL ~82)`,
+    `  * Upstage (USL / USC / USR): y around 18 (x: USR ~18, USC ~50, USL ~82)`,
+    `  * Center Stage (CSL / CS / CSR): y around 50 (x: CSR ~18, CS ~50, CSL ~82)`,
+    `  * Downstage (DSL / DSC / DSR): y around 82 (x: DSR ~18, DSC ~50, DSL ~82)`,
     `- Keep actors spaced at least 6–8 units apart so their stage tokens do not overlap.`,
     ``,
     `CAST LIST (use these exact personId strings as keys in each beat's "positions" map):`,
@@ -342,7 +421,7 @@ export function buildAiBlockingPrompt({
     `    label: string;`,
     `    shape: "rect" | "circle" | "block";`,
     `    x: number; // 0..100`,
-    `    y: number; // 0..65`,
+    `    y: number; // 0..100`,
     `    w: number; // 3..40`,
     `    h: number; // 3..30`,
     `    rotation?: number; // degrees`,
@@ -487,7 +566,7 @@ export function parseAndValidateBlockingJson(
           : `Set Piece ${i + 1}`,
       shape,
       x: clampCoord(xNum, 0, 100),
-      y: clampCoord(yNum, 0, 65),
+      y: clampCoord(yNum, 0, 100),
       w: clampCoord(Number.isFinite(wNum) ? wNum : 14, 2, 60),
       h: clampCoord(Number.isFinite(hNum) ? hNum : 8, 2, 60),
       rotation:
@@ -547,7 +626,7 @@ export function parseAndValidateBlockingJson(
       if (!key) continue;
       positions[key] = {
         x: clampCoord(c.x, 0, 100),
-        y: clampCoord(c.y, 0, 65),
+        y: clampCoord(c.y, 0, 100),
       };
       uniqueActorIds.add(key);
       totalPlacements += 1;

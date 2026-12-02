@@ -20,6 +20,8 @@ import { parseStudentQrPayload } from '@/app/lib/features-helpers';
 import { hapticLight } from '@/app/lib/haptics';
 import {
     applyOptimisticAttendanceMutation,
+    collapseOfflineAttendanceQueue,
+    dropQueuedAttendanceForPerson,
     mergeOfflineAttendanceQueue,
     type OfflineCheckInMutation,
 } from '@/app/lib/show-week-types';
@@ -79,8 +81,11 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     const flushOfflineQueue = useCallback(async () => {
         if (flushingRef.current) return;
         if (typeof navigator !== "undefined" && !navigator.onLine) return;
-        const currentQueue = queueRef.current;
+        const currentQueue = collapseOfflineAttendanceQueue(queueRef.current);
         if (currentQueue.length === 0) return;
+        if (currentQueue.length !== queueRef.current.length) {
+            persistQueue(currentQueue);
+        }
 
         flushingRef.current = true;
         setIsFlushing(true);
@@ -96,7 +101,8 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                     productionId,
                     item.personId,
                     event.id,
-                    item.action
+                    item.action,
+                    item.timestamp
                 );
                 if (res.success) {
                     flushedCount += 1;
@@ -157,6 +163,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                 // Ignore malformed cache
             }
 
+            savedQueue = collapseOfflineAttendanceQueue(savedQueue);
             const mergedAttendance = mergeOfflineAttendanceQueue(hydratedAttendance, savedQueue);
             setEffectiveCastList(hydratedRoster);
             setLocalAttendance(mergedAttendance);
@@ -209,7 +216,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                 action,
                 timestamp,
             };
-            const nextQueue = [...queueRef.current, mutation];
+            const nextQueue = collapseOfflineAttendanceQueue([...queueRef.current, mutation]);
             persistQueue(nextQueue);
         },
         [persistQueue]
@@ -237,8 +244,20 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
         }
 
         try {
-            const res = await toggleAttendance(tenant, productionId, personId, event.id, action);
-            if (!res.success) {
+            const res = await toggleAttendance(
+                tenant,
+                productionId,
+                personId,
+                event.id,
+                action,
+                now
+            );
+            if (res.success) {
+                const nextQueue = dropQueuedAttendanceForPerson(queueRef.current, personId);
+                if (nextQueue.length !== queueRef.current.length) {
+                    persistQueue(nextQueue);
+                }
+            } else {
                 // Queue for retry instead of losing the check-in tap
                 enqueueOfflineMutation(personId, action, now);
                 toast.info("Connection hiccup — check-in queued for auto-sync.");

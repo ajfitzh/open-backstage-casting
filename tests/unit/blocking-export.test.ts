@@ -7,6 +7,7 @@ import {
   extractAudioFilename,
   formatLitZonesSummary,
   getActiveMicsForBeat,
+  getActiveMicsForPositions,
   parseAndValidateBlockingJson,
   serializeSceneBlockingJson,
   stripJsonCodeFences,
@@ -76,6 +77,28 @@ describe("blocking-export helpers", () => {
     assert.equal(summary, "USC (Cool), CS (Warm)");
   });
 
+  it("computes active mics from resolved script-line positions", () => {
+    const active =
+      getActiveMicsForPositions(
+        {
+          "102": {
+            x: 48,
+            y: 84,
+          },
+        },
+        {
+          "101": 1,
+          "102": 4,
+        },
+        castById
+      );
+
+    assert.equal(active.length, 1);
+    assert.equal(active[0].channel, 4);
+    assert.equal(active[0].personId, "102");
+    assert.equal(active[0].shortLabel, "Lucy");
+  });
+
   it("builds RFC-4180 Tech Cue Sheet CSV with all required columns", () => {
     const csv = buildTechCueSheetCsv(sampleScenes, castById);
     const lines = csv.split("\r\n");
@@ -123,10 +146,10 @@ describe("blocking-export helpers", () => {
 
     assert.ok(prompt.includes("Act 1 — Skating Pond"));
     assert.ok(prompt.includes("x: 0..100"));
-    assert.ok(prompt.includes("y: 0..65"));
-    assert.ok(prompt.includes("y around 12"));
-    assert.ok(prompt.includes("y around 32"));
-    assert.ok(prompt.includes("y around 52"));
+    assert.ok(prompt.includes("y: 0..100"));
+    assert.ok(prompt.includes("y around 18"));
+    assert.ok(prompt.includes("y around 50"));
+    assert.ok(prompt.includes("y around 82"));
     assert.ok(prompt.includes("- 101: Charlie Brown (Charlie Brown)"));
     assert.ok(prompt.includes("- 102: Lucy Van Pelt (Lucy)"));
     assert.ok(prompt.includes("Snow Wall"));
@@ -173,9 +196,9 @@ describe("blocking-export helpers", () => {
     assert.equal(result.summary.setPieceCount, 1);
     assert.equal(result.summary.uniqueActorsPlaced, 2);
     assert.equal(result.data.setPieces[0].x, 100);
-    assert.equal(result.data.setPieces[0].y, 65);
+    assert.equal(result.data.setPieces[0].y, 80);
     assert.equal(result.data.beats[0].positions["101"].x, 0);
-    assert.equal(result.data.beats[0].positions["101"].y, 65);
+    assert.equal(result.data.beats[0].positions["101"].y, 75);
     // Preserves existing micAssignments from baseData
     assert.equal(result.data.micAssignments?.["101"], 1);
   });

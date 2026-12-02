@@ -57,6 +57,38 @@ describe("resolveBlockingAtLine", () => {
     assert.deepEqual(res.previousBlockingState, defaultState);
   });
 
+  it("treats an explicit empty token state as a keyframe that stops inheritance", () => {
+    const emptyStage: ScriptLineBlockingState = {
+      tokens: [],
+    };
+    const linesWithEmptyStage = [
+      { blockingState: keyframeA },
+      { blockingState: null },
+      { blockingState: emptyStage },
+      { blockingState: null },
+    ];
+
+    const onEmptyStage = resolveBlockingAtLine(
+      linesWithEmptyStage,
+      2,
+      defaultState
+    );
+    assert.deepEqual(onEmptyStage.blockingState, emptyStage);
+    assert.equal(onEmptyStage.isKeyframeOnThisLine, true);
+    assert.equal(onEmptyStage.keyframeLineIndex, 2);
+    assert.deepEqual(onEmptyStage.previousBlockingState, keyframeA);
+
+    const afterEmptyStage = resolveBlockingAtLine(
+      linesWithEmptyStage,
+      3,
+      defaultState
+    );
+    assert.deepEqual(afterEmptyStage.blockingState, emptyStage);
+    assert.equal(afterEmptyStage.isKeyframeOnThisLine, false);
+    assert.equal(afterEmptyStage.keyframeLineIndex, 2);
+    assert.deepEqual(afterEmptyStage.previousBlockingState, keyframeA);
+  });
+
   it("returns prior keyframe as previousBlockingState on subsequent keyframes", () => {
     const res = resolveBlockingAtLine(lines, 4, defaultState);
     assert.deepEqual(res.blockingState, keyframeB);
@@ -159,6 +191,25 @@ Because you never listen.
     assert.ok(parsed[1].blockingState);
     assert.equal(parsed[1].blockingState.tokens.length, 1);
     assert.equal(parsed[1].blockingState.tokens[0].x, 45.3);
+  });
+
+  it("preserves an explicit empty blocking state from JSON input", () => {
+    const parsed = parseScriptText(
+      JSON.stringify([
+        {
+          character: "LIZ",
+          line: "Everyone exits.",
+          blockingState: {
+            tokens: [],
+          },
+        },
+      ])
+    );
+
+    assert.equal(parsed.length, 1);
+    assert.deepEqual(parsed[0].blockingState, {
+      tokens: [],
+    });
   });
 
   it("returns empty array for blank input", () => {

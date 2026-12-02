@@ -9,7 +9,8 @@ import {
 import { getFamilyMembers } from "@/app/actions/family";
 import { getBlockingBoardDataPg } from "@/app/lib/db/blocking-repo";
 import { getShowCallerBootstrapPg } from "@/app/lib/db/show-week-repo";
-import { canControlShowWeek, hasPermission, isAdminRole, isStaffRole } from "@/app/lib/permissions";
+import { canControlShowWeek, hasPermission, isStaffRole } from "@/app/lib/permissions";
+import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import BlockingBoardClient from "./BlockingBoardClient";
 
@@ -72,8 +73,16 @@ export default async function BlockingBoardPage({
     userEmail ? getFamilyMembers(tenant, userEmail).catch(() => []) : Promise.resolve([]),
   ]);
 
-  const realGlobalRole = userProfile?.role || realSessionRole || "Guest";
-  const canSimulate = isAdminRole(realGlobalRole);
+  const realGlobalRole = resolveTenantScopedRole({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+    preserveNonAdminSessionRole: true,
+    fallback: "Guest",
+  });
+  const canSimulate = canSimulateInTenant({
+    sessionRole: realSessionRole,
+    profileRole: userProfile?.role,
+  });
   const simGlobalCookie = canSimulate
     ? cookieStore.get(SIM_GLOBAL_ROLE_COOKIE)?.value || null
     : null;
@@ -91,9 +100,7 @@ export default async function BlockingBoardPage({
       ? null
       : realProductionRole;
 
-  const canEdit =
-    hasPermission(effectiveGlobalRole, effectiveProductionRole, "view_cast_list") ||
-    isStaffRole(effectiveGlobalRole, effectiveProductionRole);
+  const canEdit = hasPermission(effectiveGlobalRole, effectiveProductionRole, "manage_casting");
   const canControlCues = canControlShowWeek(effectiveGlobalRole, effectiveProductionRole);
   const showCallerData = canControlCues
     ? await getShowCallerBootstrapPg(tenant, show.id).catch(() => null)

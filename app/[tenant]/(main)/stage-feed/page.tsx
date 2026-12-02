@@ -8,9 +8,9 @@ import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
   canPublishLiveFeed,
   getAllowedWatchFeeds,
-  isAdminRole,
   isValidFeedKey,
 } from "@/app/lib/permissions";
+import { resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import StageFeedMonitorClient from "./StageFeedMonitorClient";
 
 export const dynamic = "force-dynamic";
@@ -60,7 +60,10 @@ export default async function StageFeedMonitorPage({
     ).catch(() => null);
   }
 
-  const effectiveRole = userProfile?.role || (isAdminRole(sessionRole) ? sessionRole : "");
+  const effectiveRole = resolveTenantScopedRole({
+    sessionRole,
+    profileRole: userProfile?.role,
+  });
   const org = await getOrganizationBySlugPg(tenant).catch(() => null);
 
   let isOnShowTeam = false;

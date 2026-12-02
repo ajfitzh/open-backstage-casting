@@ -1,15 +1,18 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const TENANT_ORIGIN = "http://cytfred.localhost:3001";
+const QA_ORIGIN = "http://qa.localhost:3001";
 
-async function loginAsDevAdmin(page: Page) {
-  await page.goto(`${TENANT_ORIGIN}/login`, { waitUntil: "networkidle" });
+async function loginAsQaAdmin(page: Page) {
+  await page.goto(`${QA_ORIGIN}/login`, { waitUntil: "networkidle" });
   const emailInput = page.getByPlaceholder(/Email or Username|Email Address/i);
   const passwordInput = page.getByPlaceholder(/Password/i);
   const submitBtn = page.getByRole("button", { name: /Enter Dashboard/i });
 
-  await emailInput.fill("e2e-ui-admin@open-backstage.org");
-  await passwordInput.fill("dev-mode-bypass");
+  // Seeded people row in the hidden qa tenant (scripts/seed-qa-tenant.ts).
+  // A cytfred dev-bypass session has no profile, so tenant-scoped auth treats it as a guest.
+  await emailInput.fill("admin@qa.test");
+  await passwordInput.fill("test1234");
   await expect(submitBtn).toBeEnabled({ timeout: 10000 });
   await submitBtn.click();
   await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
@@ -42,10 +45,10 @@ test.describe("Script Viewer, My Lines Rehearsal Mode & Cast Attribution RBAC", 
     page,
   }) => {
     test.setTimeout(60000);
-    await loginAsDevAdmin(page);
+    await loginAsQaAdmin(page);
 
     // 1. Verify Show Hub info card renders Cast • Team (and Script or Script (Pending))
-    await page.goto(`${TENANT_ORIGIN}/`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${QA_ORIGIN}/`, { waitUntil: "domcontentloaded" });
     const infoLinks = page.getByTestId("show-hub-info-links");
     await expect(infoLinks).toBeVisible();
     await expect(infoLinks.getByRole("link", { name: /Team/i })).toBeVisible();
@@ -54,7 +57,7 @@ test.describe("Script Viewer, My Lines Rehearsal Mode & Cast Attribution RBAC", 
     expect(hasScriptLink + hasPendingPill).toBeGreaterThan(0);
 
     // 2. Open the Charlie Brown Christmas template script route
-    await page.goto(`${TENANT_ORIGIN}/shows/charlie-brown-christmas/script`, {
+    await page.goto(`${QA_ORIGIN}/shows/charlie-brown-christmas/script`, {
       waitUntil: "networkidle",
     });
     await expect(

@@ -34,7 +34,7 @@ export async function saveSceneBlockingAction(
     return { ok: false, error: "Invalid scene ID." };
   }
 
-  const authResult = await requirePermission(tenant, "view_cast_list", productionId);
+  const authResult = await requirePermission(tenant, "manage_casting", productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -77,7 +77,7 @@ export async function bulkImportSceneScript(
     return { ok: false, error: "Invalid scene ID." };
   }
 
-  const authResult = await requirePermission(tenant, "view_cast_list", productionId);
+  const authResult = await requirePermission(tenant, "manage_casting", productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -124,7 +124,7 @@ export async function saveLineBlocking(
     return { ok: false, error: "Invalid script line ID." };
   }
 
-  const authResult = await requirePermission(tenant, "view_cast_list", productionId);
+  const authResult = await requirePermission(tenant, "manage_casting", productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -167,7 +167,7 @@ export async function upsertScriptLine(
     return { ok: false, error: "Invalid scene ID." };
   }
 
-  const authResult = await requirePermission(tenant, "view_cast_list", productionId);
+  const authResult = await requirePermission(tenant, "manage_casting", productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -202,7 +202,7 @@ export async function deleteScriptLine(
     return { ok: false, error: "Invalid script line ID." };
   }
 
-  const authResult = await requirePermission(tenant, "view_cast_list", productionId);
+  const authResult = await requirePermission(tenant, "manage_casting", productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -238,7 +238,7 @@ export async function reorderScriptLines(
     return { ok: false, error: "Invalid scene ID." };
   }
 
-  const authResult = await requirePermission(tenant, "view_cast_list", productionId);
+  const authResult = await requirePermission(tenant, "manage_casting", productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }

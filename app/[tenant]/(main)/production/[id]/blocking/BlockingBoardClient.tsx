@@ -56,7 +56,7 @@ import {
   buildTechCueSheetCsv,
   extractAudioFilename,
   formatLitZonesSummary,
-  getActiveMicsForBeat,
+  getActiveMicsForPositions,
   parseAndValidateBlockingJson,
   serializeSceneBlockingJson,
 } from "@/app/lib/blocking-export";
@@ -449,8 +449,17 @@ export default function BlockingBoardClient({
   );
 
   const activeMics = useMemo(
-    () => getActiveMicsForBeat(currentBeat, effectiveMicAssignments, castById),
-    [currentBeat, effectiveMicAssignments, castById]
+    () =>
+      getActiveMicsForPositions(
+        activePositions,
+        effectiveMicAssignments,
+        castById
+      ),
+    [
+      activePositions,
+      effectiveMicAssignments,
+      castById,
+    ]
   );
 
   const isDirty = selectedSceneId !== null && Boolean(dirtySceneIds[selectedSceneId]);

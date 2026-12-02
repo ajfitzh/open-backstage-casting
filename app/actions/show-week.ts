@@ -15,8 +15,8 @@ import {
 import {
   canControlShowWeek,
   canViewRunnerAlerts,
-  isAdminRole,
 } from "@/app/lib/permissions";
+import { resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import type {
   ProductionLiveStateDto,
   RunnerAlert,
@@ -45,8 +45,11 @@ async function resolveShowWeekActor(
 
   const sessionRole = sessionUser?.role || "";
   const profile = await getUserProfile(tenant, email).catch(() => null);
-  const globalRole = profile?.role || (isAdminRole(sessionRole) ? sessionRole : "");
-  const numericId = Number(profile?.id ?? sessionUser?.id);
+  const globalRole = resolveTenantScopedRole({
+    sessionRole,
+    profileRole: profile?.role,
+  });
+  const numericId = Number(profile?.id);
 
   let productionRole: string | null = null;
   if (Number.isFinite(numericId) && numericId > 0 && Number.isFinite(productionId) && productionId > 0) {

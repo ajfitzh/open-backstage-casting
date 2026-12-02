@@ -1,9 +1,10 @@
 // app/lib/db/core-repo.ts
 // Phase 1 PostgreSQL repository: Organizations, People, Auth, and Workspace Discovery.
 
-import { and, asc, eq, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { formatTenantDisplayName } from "@/app/lib/tenant-utils";
+import { generateRawResetToken, hashResetToken } from "@/app/lib/phase1-helpers";
 import {
   derivePrimaryAppRole,
   deriveWorkspaceDisplayRole,
@@ -422,11 +423,142 @@ export async function findUserByEmailClientPg(tenantSlug: string, email: string)
   };
 }
 
-export async function setAccountPasswordPg(
+export interface PasswordAccountRecord {
+  exists: true;
+  organizationId: number;
+  personId: number;
+  email: string;
+  hasPassword: boolean;
+  roles: string[];
+}
+
+export async function getPasswordAccountPg(
+  tenantSlug: string,
+  email: string
+): Promise<PasswordAccountRecord | { exists: false }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { exists: false };
+
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail) return { exists: false };
+
+  const person = await findBestPersonByEmail(org.id, cleanEmail);
+  if (!person) return { exists: false };
+
+  return {
+    exists: true,
+    organizationId: org.id,
+    personId: person.id,
+    email: (person.email || person.secondaryEmail || cleanEmail).trim().toLowerCase(),
+    hasPassword: Boolean(person.passwordHash),
+    roles: Array.isArray(person.roles) ? person.roles : [],
+  };
+}
+
+export async function getTenantAccessProfilePg(tenantSlug: string, email: string) {
+  const account = await getPasswordAccountPg(tenantSlug, email);
+  if (!account.exists) return null;
+
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+  const person = await findBestPersonByEmail(org.id, account.email);
+  if (!person) return null;
+
+  return {
+    id: String(person.baserowId ?? person.id),
+    email: account.email,
+    name:
+      person.fullName?.trim() ||
+      `${person.firstName || ""} ${person.lastName || ""}`.trim() ||
+      account.email,
+    roles: account.roles,
+  };
+}
+
+const SETUP_TOKEN_TTL_MS = 30 * 60 * 1000;
+
+export async function issueAccountSetupTokenPg(tenantSlug: string, email: string) {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  const account = await getPasswordAccountPg(tenantSlug, cleanEmail);
+  if (!account.exists) return { status: "missing" as const };
+  if (account.hasPassword) return { status: "has_password" as const };
+
+  const rawToken = generateRawResetToken();
+  const db = getDb();
+  await db.insert(schema.passwordResetTokens).values({
+    organizationId: account.organizationId,
+    personId: account.personId,
+    email: cleanEmail,
+    tokenHash: hashResetToken(rawToken),
+    purpose: "setup",
+    expiresAt: new Date(Date.now() + SETUP_TOKEN_TTL_MS),
+  });
+
+  return { status: "passwordless" as const, token: rawToken };
+}
+
+export async function loadPasswordTokenProofPg(
+  tenantSlug: string,
+  rawToken: string
+): Promise<{
+  valid: boolean;
+  purpose: "reset" | "invite" | "setup" | null;
+  email: string | null;
+  expired: boolean;
+  used: boolean;
+}> {
+  const empty = {
+    valid: false,
+    purpose: null as "reset" | "invite" | "setup" | null,
+    email: null as string | null,
+    expired: false,
+    used: false,
+  };
+  const trimmed = (rawToken || "").trim();
+  if (!trimmed) return empty;
+
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return empty;
+
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(schema.passwordResetTokens)
+    .where(
+      and(
+        eq(schema.passwordResetTokens.organizationId, org.id),
+        eq(schema.passwordResetTokens.tokenHash, hashResetToken(trimmed))
+      )
+    )
+    .limit(1);
+
+  if (!row) return empty;
+
+  const purpose =
+    row.purpose === "reset" || row.purpose === "invite" || row.purpose === "setup"
+      ? row.purpose
+      : null;
+  const used = Boolean(row.usedAt);
+  const expired = row.expiresAt.getTime() <= Date.now();
+
+  return {
+    valid: Boolean(purpose) && !used && !expired,
+    purpose,
+    email: (row.email || "").trim().toLowerCase() || null,
+    expired,
+    used,
+  };
+}
+
+export async function commitAuthorizedPasswordChangePg(
   tenantSlug: string,
   email: string,
   hashedPassword: string,
-  upgradeToUser = false
+  options: {
+    allowOverwrite: boolean;
+    upgradeGuest: boolean;
+    rawToken?: string | null;
+  }
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };
@@ -434,33 +566,85 @@ export async function setAccountPasswordPg(
   const cleanEmail = (email || "").trim().toLowerCase();
   if (!cleanEmail) return { success: false as const, error: "Account not found." };
 
-  const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, org.id),
-        or(eq(schema.people.email, cleanEmail), eq(schema.people.secondaryEmail, cleanEmail))
-      )
-    )
-    .limit(1);
-
+  const person = await findBestPersonByEmail(org.id, cleanEmail);
   if (!person) return { success: false as const, error: "Account not found." };
 
-  const currentRoles = Array.isArray(person.roles) ? person.roles : [];
-  const nextRoles = upgradeToUser
-    ? Array.from(new Set([...currentRoles.filter((r) => r !== "Guest"), "User"]))
-    : currentRoles;
+  const hasPassword = Boolean(person.passwordHash);
+  if (hasPassword && !options.allowOverwrite) {
+    return {
+      success: false as const,
+      error: "This account already has a password. Sign in or reset your password.",
+    };
+  }
 
+  const db = getDb();
+  let tokenId: number | null = null;
+  const rawToken = (options.rawToken || "").trim();
+  if (rawToken) {
+    const now = new Date();
+    const [tokenRow] = await db
+      .select()
+      .from(schema.passwordResetTokens)
+      .where(
+        and(
+          eq(schema.passwordResetTokens.organizationId, org.id),
+          eq(schema.passwordResetTokens.tokenHash, hashResetToken(rawToken)),
+          isNull(schema.passwordResetTokens.usedAt),
+          gt(schema.passwordResetTokens.expiresAt, now)
+        )
+      )
+      .limit(1);
+
+    const purposeOk =
+      tokenRow?.purpose === "reset" ||
+      tokenRow?.purpose === "invite" ||
+      tokenRow?.purpose === "setup";
+    const emailOk = (tokenRow?.email || "").trim().toLowerCase() === cleanEmail;
+    if (!tokenRow || !purposeOk || !emailOk || tokenRow.personId !== person.id) {
+      return {
+        success: false as const,
+        error: "This link is invalid or has expired. Please request a new one.",
+      };
+    }
+    if (tokenRow.purpose === "setup" && hasPassword) {
+      return {
+        success: false as const,
+        error: "This account already has a password. Sign in or reset your password.",
+      };
+    }
+    tokenId = tokenRow.id;
+  }
+
+  const currentRoles = Array.isArray(person.roles) ? person.roles : [];
+  let nextRoles: string[] | null = null;
+  if (options.upgradeGuest) {
+    const guestOnly =
+      currentRoles.length > 0 && currentRoles.every((role) => role.trim() === "Guest");
+    if (!guestOnly) {
+      return {
+        success: false as const,
+        error: "Only Guest accounts can be upgraded to User.",
+      };
+    }
+    nextRoles = ["User"];
+  }
+
+  const now = new Date();
   await db
     .update(schema.people)
     .set({
       passwordHash: hashedPassword,
-      ...(upgradeToUser ? { roles: nextRoles } : {}),
-      updatedAt: new Date(),
+      ...(nextRoles ? { roles: nextRoles } : {}),
+      updatedAt: now,
     })
     .where(eq(schema.people.id, person.id));
+
+  if (tokenId) {
+    await db
+      .update(schema.passwordResetTokens)
+      .set({ usedAt: now })
+      .where(eq(schema.passwordResetTokens.id, tokenId));
+  }
 
   return { success: true as const };
 }

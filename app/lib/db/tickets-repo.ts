@@ -16,6 +16,7 @@ import {
   type PublicSeatAvailability,
   type PublicSeatItem,
 } from "@/app/lib/seat-picker-helpers";
+import { promoUsesToRecord } from "@/app/lib/phase2-helpers";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -627,6 +628,7 @@ export async function createPendingTicketOrderPg(input: {
   quantity: number;
   unitPriceCents: number;
   totalCents: number;
+  promoCodeId?: number | null;
   seatIds?: number[];
 }) {
   const db = getDb();
@@ -648,6 +650,10 @@ export async function createPendingTicketOrderPg(input: {
       quantity: input.quantity,
       unitPriceCents: input.unitPriceCents,
       totalCents: input.totalCents,
+      promoCodeId:
+        input.promoCodeId && Number.isInteger(input.promoCodeId) && input.promoCodeId > 0
+          ? input.promoCodeId
+          : null,
       seatIds: input.seatIds && input.seatIds.length > 0 ? input.seatIds : [],
       status: "pending",
     })
@@ -721,6 +727,27 @@ export async function fulfillTicketOrderPg(
   let alreadyFulfilled = updatedOrders.length === 0;
 
   if (!alreadyFulfilled) {
+    const promoUses =
+      order.promoCodeId &&
+      promoUsesToRecord({
+        stage: "paid_fulfillment",
+        hasPromo: true,
+        alreadyFulfilled: false,
+      });
+    if (promoUses) {
+      await db
+        .update(schema.promoCodes)
+        .set({
+          currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + ${promoUses}`,
+        })
+        .where(
+          and(
+            eq(schema.promoCodes.organizationId, org.id),
+            eq(schema.promoCodes.id, order.promoCodeId as number)
+          )
+        );
+    }
+
     // Increment sold count on the performance
     await db
       .update(schema.performances)

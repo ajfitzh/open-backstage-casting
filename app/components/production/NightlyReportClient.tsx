@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Send, Users, Mic, BookOpen, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { sendNightlyReport } from '@/app/actions/reports'; // 🟢 Import the new action
 
-export default function NightlyReportClient({ todayEvent, attendance, scenesWorked, castEmails }: any) {
+export default function NightlyReportClient({ tenant, todayEvent, attendance, scenesWorked, castEmails }: any) {
     const [directorNotes, setDirectorNotes] = useState("");
     const [isSending, setIsSending] = useState(false);
     const [sent, setSent] = useState(false);
@@ -19,6 +19,7 @@ export default function NightlyReportClient({ todayEvent, attendance, scenesWork
 
         // 🟢 Actually call the server action with the real data
         const result = await sendNightlyReport({
+            tenant,
             emails: castEmails,
             eventName: todayEvent?.name || "Today's Rehearsal",
             date: new Date().toLocaleDateString(),
