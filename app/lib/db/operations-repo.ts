@@ -11,6 +11,11 @@ import {
   formatDecimalHoursToHHMM,
   formatHeightFromInches,
 } from "./role-helpers";
+import {
+  isStaleAttendanceReplay,
+  latestAttendanceUpdateMs,
+  resolveAttendanceRecordedAt,
+} from "@/app/lib/show-week-types";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -989,7 +994,8 @@ export async function toggleAttendancePg(
   externalProdId: number,
   externalPersonId: number,
   externalEventId: number,
-  action: "IN" | "OUT" | "ABSENT"
+  action: "IN" | "OUT" | "ABSENT",
+  clientTimestamp?: string | null
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };
@@ -1017,13 +1023,21 @@ export async function toggleAttendancePg(
     )
     .limit(1);
 
-  const now = new Date().toISOString();
+  if (
+    existing &&
+    isStaleAttendanceReplay(clientTimestamp, latestAttendanceUpdateMs(existing))
+  ) {
+    return { success: true as const, data: existing, ignoredStale: true as const };
+  }
+
+  const recordedAt = resolveAttendanceRecordedAt(clientTimestamp);
+  const recordedIso = recordedAt.toISOString();
   const patch: Partial<typeof schema.attendance.$inferInsert> =
     action === "IN"
-      ? { checkInTime: now, status: "Present" }
+      ? { checkInTime: recordedIso, status: "Present", updatedAt: recordedAt }
       : action === "OUT"
-        ? { checkOutTime: now }
-        : { status: "Unexcused Absence" };
+        ? { checkOutTime: recordedIso, updatedAt: recordedAt }
+        : { status: "Unexcused Absence", updatedAt: recordedAt };
 
   if (existing) {
     const [updated] = await db

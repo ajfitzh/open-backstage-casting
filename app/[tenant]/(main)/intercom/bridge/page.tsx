@@ -5,7 +5,8 @@ import { getDb, schema } from "@/db";
 import { getUserProfile } from "@/app/lib/baserow";
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { canAccessIntercomBridge, isAdminRole } from "@/app/lib/permissions";
+import { canAccessIntercomBridge } from "@/app/lib/permissions";
+import { resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import SpeakerBridgeClient from "./SpeakerBridgeClient";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,10 @@ export default async function IntercomBridgePage({
   }
 
   const userProfile = await getUserProfile(tenant, email).catch(() => null);
-  const effectiveRole = userProfile?.role || (isAdminRole(sessionRole) ? sessionRole : "");
+  const effectiveRole = resolveTenantScopedRole({
+    sessionRole,
+    profileRole: userProfile?.role,
+  });
 
   let isOnShowTeam = false;
   if (!canAccessIntercomBridge(effectiveRole, null) && userProfile?.id) {

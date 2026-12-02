@@ -229,6 +229,7 @@ export const attendance = pgTable(
     status: text("status"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("attendance_org_baserow_uidx").on(table.organizationId, table.baserowId),

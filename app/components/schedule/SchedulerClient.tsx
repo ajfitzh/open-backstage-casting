@@ -51,6 +51,7 @@ export default function SchedulerClient({
     assignments = [], 
     roster = [], 
     productionTitle = "Active Production",
+    calendarFeedPath = "",
 }: any) {
   
   const [activeTab, setActiveTab] = useState<'calendar' | 'progress' | 'callboard'>('calendar');
@@ -100,7 +101,7 @@ export default function SchedulerClient({
     }
   };
 
-  const icsRelativeUrl = `/api/calendar?tenant=${encodeURIComponent(tenant)}&productionId=${activeId}`;
+  const icsRelativeUrl = calendarFeedPath;
 
   const handleCopyIcsLink = async () => {
     try {
@@ -257,7 +258,7 @@ export default function SchedulerClient({
                     </div>
                 </div>
                  <div className="flex items-center gap-1.5">
-                    {tenant && (
+                    {tenant && icsRelativeUrl && (
                       <>
                         <a
                           href={icsRelativeUrl}
@@ -317,6 +318,7 @@ export default function SchedulerClient({
                     people={roster}
                     schedule={callboardSchedule}
                     productionTitle={productionTitle}
+                    calendarFeedPath={calendarFeedPath}
                 />
             )}
         </div>

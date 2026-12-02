@@ -11,7 +11,7 @@ import { saveStudentBio, saveCongratsAd, saveTicketsSold } from "@/app/actions/a
 import { hasPopulatedShowPlot } from "@/app/lib/show-week-types";
 import { buildShowSlug } from "@/app/lib/script-helpers";
 
-export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, hasScript = false, showPlot = null }: any) {
+export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, hasScript = false, showPlot = null, calendarFeedPath = "" }: any) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditingAudition, setIsEditingAudition] = useState(false); // 🟢 NEW STATE
   const [isQrPassOpen, setIsQrPassOpen] = useState(false);
@@ -134,14 +134,16 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
           >
             <QrCode size={13} /> QR Pass
           </button>
-          <a
-            href={`/api/calendar?tenant=${encodeURIComponent(tenant)}&productionId=${show.id}&studentId=${encodeURIComponent(String(student.studentId || student.id))}`}
-            download
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-200 text-[10px] font-black uppercase tracking-widest transition-colors"
-            title="Download Rehearsal Calendar (.ics)"
-          >
-            <CalendarPlus size={13} className="text-emerald-400" /> .ICS
-          </a>
+          {calendarFeedPath ? (
+            <a
+              href={calendarFeedPath}
+              download
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-200 text-[10px] font-black uppercase tracking-widest transition-colors"
+              title="Download Rehearsal Calendar (.ics)"
+            >
+              <CalendarPlus size={13} className="text-emerald-400" /> .ICS
+            </a>
+          ) : null}
         </div>
       </div>
 
@@ -458,8 +460,8 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
         studentId={student.studentId || student.id}
         studentName={student.name}
         roleName={isCast ? student.role || "Cast Member" : "Auditionee"}
-        showId={show.id}
         showTitle={show.title}
+        calendarFeedPath={calendarFeedPath}
       />
 
       {/* 🟢 NEW EDIT MODAL OVERLAY */}

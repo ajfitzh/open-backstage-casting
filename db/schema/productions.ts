@@ -268,6 +268,7 @@ export const ticketOrders = pgTable(
     quantity: integer("quantity").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
+    promoCodeId: integer("promo_code_id"),
     seatIds: integer("seat_ids").array().notNull().default([]),
     status: text("status").notNull().default("pending"),
     stripeSessionId: text("stripe_session_id"),

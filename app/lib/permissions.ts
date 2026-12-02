@@ -72,8 +72,9 @@ const PRODUCTION_ROLES: Record<string, Permission[]> = {
   'Choreographer': [
       'manage_casting', 'view_cast_list', 'view_auditions'
   ],
+  // Stage Manager runs the rehearsal book, so this production role can edit blocking and scripts.
   'Stage Manager': [
-      'view_cast_list', 'edit_compliance', 'view_auditions', 'manage_committees', 'view_checkin'
+      'manage_casting', 'view_cast_list', 'edit_compliance', 'view_auditions', 'manage_committees', 'view_checkin'
   ],
   'Producer': [
       'view_financials', 'view_sensitive_reports', 'view_cast_list', 'edit_compliance', 'view_auditions', 'manage_committees', 'view_checkin'
