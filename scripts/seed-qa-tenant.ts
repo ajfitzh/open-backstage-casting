@@ -12,7 +12,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import bcrypt from "bcryptjs";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import type {
   SceneBlockingData,
@@ -1123,6 +1123,363 @@ async function main() {
 
   console.log(
     `✅ Production 2 ready: "${upcomingProd.title}" (id=${upcomingProd.id}, 3 audition slots)`
+  );
+
+  // Dedicated box-office rows. Status is intentionally not "Active" so this
+  // does not replace "QA Test Show: Active" as the tenant's current show.
+  async function upsertNamedProduction(input: {
+    title: string;
+    location: string;
+    venueId: number | null;
+    ticketPriceStandard: number;
+  }) {
+    let [production] = await db
+      .select()
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, orgId),
+          eq(schema.productions.title, input.title)
+        )
+      )
+      .limit(1);
+
+    const values = {
+      seasonId: season.id,
+      venueId: input.venueId,
+      title: input.title,
+      sessionLabel: "Box Office QA",
+      type: "Main Stage",
+      status: "On Sale",
+      location: input.location,
+      ticketPriceStandard: input.ticketPriceStandard,
+      ticketPriceAtDoor: input.ticketPriceStandard + 4,
+      updatedAt: new Date(),
+    };
+
+    if (!production) {
+      [production] = await db
+        .insert(schema.productions)
+        .values({
+          organizationId: orgId,
+          ...values,
+        })
+        .returning();
+    } else {
+      [production] = await db
+        .update(schema.productions)
+        .set(values)
+        .where(eq(schema.productions.id, production.id))
+        .returning();
+    }
+
+    return production;
+  }
+
+  async function upsertPerformance(input: {
+    productionId: number;
+    label: string;
+    performanceDate: string;
+    doorsOpenAt: string;
+    ticketPrice: number;
+    salesOpen: boolean;
+    totalInventory: number;
+    ticketsSold: number;
+  }) {
+    let [performance] = await db
+      .select()
+      .from(schema.performances)
+      .where(
+        and(
+          eq(schema.performances.organizationId, orgId),
+          eq(schema.performances.productionId, input.productionId),
+          eq(schema.performances.label, input.label)
+        )
+      )
+      .limit(1);
+
+    const values = {
+      performanceDate: input.performanceDate,
+      doorsOpenAt: input.doorsOpenAt,
+      ticketPrice: input.ticketPrice,
+      salesOpen: input.salesOpen,
+      totalInventory: input.totalInventory,
+      ticketsSold: input.ticketsSold,
+      updatedAt: new Date(),
+    };
+
+    if (!performance) {
+      [performance] = await db
+        .insert(schema.performances)
+        .values({
+          organizationId: orgId,
+          productionId: input.productionId,
+          label: input.label,
+          ...values,
+        })
+        .returning();
+    } else {
+      [performance] = await db
+        .update(schema.performances)
+        .set(values)
+        .where(eq(schema.performances.id, performance.id))
+        .returning();
+    }
+
+    return performance;
+  }
+
+  let [boxOfficeVenue] = await db
+    .select()
+    .from(schema.venues)
+    .where(
+      and(eq(schema.venues.organizationId, orgId), eq(schema.venues.name, "QA Black Box"))
+    )
+    .limit(1);
+
+  if (!boxOfficeVenue) {
+    [boxOfficeVenue] = await db
+      .insert(schema.venues)
+      .values({
+        organizationId: orgId,
+        name: "QA Black Box",
+        marketingName: "QA Black Box",
+        seatingCapacity: 4,
+        type: "Black Box",
+      })
+      .returning();
+  }
+
+  const reservedShow = await upsertNamedProduction({
+    title: "QA Box Office Evening",
+    location: "QA Black Box",
+    venueId: boxOfficeVenue.id,
+    ticketPriceStandard: 18,
+  });
+  const generalAdmissionShow = await upsertNamedProduction({
+    title: "QA General Admission",
+    location: "QA Lecture Hall",
+    venueId: null,
+    ticketPriceStandard: 12,
+  });
+
+  const fridayReserved = await upsertPerformance({
+    productionId: reservedShow.id,
+    label: "Friday Reserved",
+    performanceDate: "2099-06-15",
+    doorsOpenAt: "6:30 PM",
+    ticketPrice: 18,
+    salesOpen: true,
+    totalInventory: 40,
+    ticketsSold: 0,
+  });
+  const saturdaySoldOut = await upsertPerformance({
+    productionId: reservedShow.id,
+    label: "Saturday Sold Out",
+    performanceDate: "2099-06-16",
+    doorsOpenAt: "6:30 PM",
+    ticketPrice: 18,
+    salesOpen: true,
+    totalInventory: 8,
+    ticketsSold: 8,
+  });
+  const closedPreview = await upsertPerformance({
+    productionId: reservedShow.id,
+    label: "Closed Preview",
+    performanceDate: "2099-06-14",
+    doorsOpenAt: "6:00 PM",
+    ticketPrice: 18,
+    salesOpen: false,
+    totalInventory: 20,
+    ticketsSold: 0,
+  });
+  await upsertPerformance({
+    productionId: generalAdmissionShow.id,
+    label: "Sunday Matinee",
+    performanceDate: "2099-07-01",
+    doorsOpenAt: "1:00 PM",
+    ticketPrice: 12,
+    salesOpen: true,
+    totalInventory: 30,
+    ticketsSold: 0,
+  });
+
+  const seatSpecs = [
+    { rowLabel: "A", seatNumber: 1, status: "available" },
+    { rowLabel: "A", seatNumber: 2, status: "ada" },
+    { rowLabel: "A", seatNumber: 3, status: "held" },
+    { rowLabel: "A", seatNumber: 4, status: "available" },
+  ];
+  const seatIds = new Map<number, number>();
+  for (const spec of seatSpecs) {
+    let [seat] = await db
+      .select()
+      .from(schema.seats)
+      .where(
+        and(
+          eq(schema.seats.organizationId, orgId),
+          eq(schema.seats.venueId, boxOfficeVenue.id),
+          eq(schema.seats.section, "Orchestra"),
+          eq(schema.seats.rowLabel, spec.rowLabel),
+          eq(schema.seats.seatNumber, spec.seatNumber)
+        )
+      )
+      .limit(1);
+
+    if (!seat) {
+      [seat] = await db
+        .insert(schema.seats)
+        .values({
+          organizationId: orgId,
+          venueId: boxOfficeVenue.id,
+          section: "Orchestra",
+          rowLabel: spec.rowLabel,
+          seatNumber: spec.seatNumber,
+          status: spec.status,
+          gridX: spec.seatNumber - 1,
+          gridY: 0,
+        })
+        .returning();
+    } else {
+      [seat] = await db
+        .update(schema.seats)
+        .set({ status: spec.status, gridX: spec.seatNumber - 1, gridY: 0 })
+        .where(eq(schema.seats.id, seat.id))
+        .returning();
+    }
+    seatIds.set(spec.seatNumber, seat.id);
+  }
+
+  const boxOfficePerformanceIds = [fridayReserved.id, saturdaySoldOut.id, closedPreview.id];
+  const generalAdmissionPerformances = await db
+    .select({ id: schema.performances.id })
+    .from(schema.performances)
+    .where(
+      and(
+        eq(schema.performances.organizationId, orgId),
+        eq(schema.performances.productionId, generalAdmissionShow.id)
+      )
+    );
+  const resetPerformanceIds = [
+    ...boxOfficePerformanceIds,
+    ...generalAdmissionPerformances.map((row) => row.id),
+  ];
+
+  await db
+    .delete(schema.tickets)
+    .where(
+      and(
+        eq(schema.tickets.organizationId, orgId),
+        eq(schema.tickets.code, "OBT-QA01-E2E1")
+      )
+    );
+  await db
+    .delete(schema.tickets)
+    .where(inArray(schema.tickets.performanceId, resetPerformanceIds));
+  await db
+    .delete(schema.ticketOrders)
+    .where(
+      and(
+        eq(schema.ticketOrders.organizationId, orgId),
+        eq(schema.ticketOrders.stripeSessionId, "qa_e2e_confirmed_session")
+      )
+    );
+  await db
+    .delete(schema.ticketOrders)
+    .where(inArray(schema.ticketOrders.performanceId, resetPerformanceIds));
+
+  const confirmedSeatId = seatIds.get(4)!;
+  const [confirmedOrder] = await db
+    .insert(schema.ticketOrders)
+    .values({
+      organizationId: orgId,
+      productionId: reservedShow.id,
+      performanceId: fridayReserved.id,
+      buyerName: "Casey Buyer",
+      buyerEmail: "buyer-e2e@qa.test",
+      quantity: 1,
+      unitPriceCents: 1800,
+      totalCents: 1800,
+      seatIds: [confirmedSeatId],
+      status: "paid",
+      stripeSessionId: "qa_e2e_confirmed_session",
+      emailSentAt: new Date("2099-01-01T00:00:00.000Z"),
+    })
+    .returning();
+
+  await db.insert(schema.tickets).values({
+    organizationId: orgId,
+    orderId: confirmedOrder.id,
+    productionId: reservedShow.id,
+    performanceId: fridayReserved.id,
+    code: "OBT-QA01-E2E1",
+    qrCodeValue: "openbackstage://qa/ticket/OBT-QA01-E2E1",
+    seatId: confirmedSeatId,
+    seatLabel: "A-4",
+    holderName: "Casey Buyer",
+    status: "valid",
+  });
+
+  const classHold = await upsertPerson({
+    firstName: "Harper",
+    lastName: "Hold",
+    roles: ["Student"],
+  });
+
+  let [fullClass] = await db
+    .select()
+    .from(schema.classes)
+    .where(
+      and(
+        eq(schema.classes.organizationId, orgId),
+        eq(schema.classes.className, "QA Full Workshop")
+      )
+    )
+    .limit(1);
+
+  const classValues = {
+    className: "QA Full Workshop",
+    location: "QA Studio",
+    day: "Tuesday",
+    timeSlot: "4:00 PM",
+    type: "Academy Class",
+    status: "Active",
+    tuitionCents: 1800,
+    capacity: 1,
+    waitlistEnabled: false,
+    description: "Seeded full class used by checkout validation.",
+    updatedAt: new Date(),
+  };
+
+  if (!fullClass) {
+    [fullClass] = await db
+      .insert(schema.classes)
+      .values({
+        organizationId: orgId,
+        ...classValues,
+      })
+      .returning();
+  } else {
+    [fullClass] = await db
+      .update(schema.classes)
+      .set(classValues)
+      .where(eq(schema.classes.id, fullClass.id))
+      .returning();
+  }
+
+  await db
+    .delete(schema.classEnrollments)
+    .where(eq(schema.classEnrollments.classId, fullClass.id));
+  await db.insert(schema.classEnrollments).values({
+    organizationId: orgId,
+    classId: fullClass.id,
+    studentId: classHold.id,
+    status: "enrolled",
+    paidCents: 0,
+  });
+
+  console.log(
+    `✅ Box office fixtures ready (reserved show ${reservedShow.id}, confirmed session qa_e2e_confirmed_session, full class ${fullClass.id})`
   );
 
   // 5. Print Login Credentials Table & Tenant URL

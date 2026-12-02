@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 export const QA_ORIGIN = "http://qa.localhost:3001";
 export const QA_PASSWORD = "test1234";
@@ -42,6 +42,31 @@ export async function loginAsQaAdmin(page: Page): Promise<void> {
 
 export async function loginAsQaParent(page: Page): Promise<void> {
   await loginAsQaUser(page, "parent@qa.test");
+}
+
+export async function copyAuthCookies(
+  source: BrowserContext,
+  target: BrowserContext,
+  domain: string
+): Promise<void> {
+  const cookies = await source.cookies();
+  const sessionCookies = cookies.filter((cookie) => cookie.name.includes("session-token"));
+  if (sessionCookies.length === 0) {
+    throw new Error("No auth session cookie was available to copy.");
+  }
+
+  await target.addCookies(
+    sessionCookies.map((cookie) => ({
+      name: cookie.name,
+      value: cookie.value,
+      domain,
+      path: "/",
+      expires: cookie.expires,
+      httpOnly: cookie.httpOnly,
+      secure: cookie.secure,
+      sameSite: cookie.sameSite,
+    }))
+  );
 }
 
 export async function resolveActiveProductionId(page: Page): Promise<string> {
