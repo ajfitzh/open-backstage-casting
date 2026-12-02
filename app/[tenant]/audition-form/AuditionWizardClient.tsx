@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight, CheckCircle2, Send, Search, Clock, Plus, User, Trash2, Edit, Lock, CalendarOff } from "lucide-react";
 import {
   cancelAudition,
@@ -77,6 +78,8 @@ export default function AuditionWizardClient({
   // ACCOUNT CLAIMING STATE
   const [isSettingPassword, setIsSettingPassword] = useState(false);
   const [passwordSetSuccess, setPasswordSetSuccess] = useState(false);
+  const [accountSetup, setAccountSetup] = useState<"passwordless" | "has_password" | "unavailable" | null>(null);
+  const [setupToken, setSetupToken] = useState<string | null>(null);
 
   useEffect(() => {
     if (scrollContainerRef.current) scrollContainerRef.current.scrollTo({ top: 0, behavior: "smooth" });
@@ -109,7 +112,7 @@ export default function AuditionWizardClient({
     if (!password) return;
     
     setIsSettingPassword(true);
-    const result = await setAccountPassword(tenant, lookupData.email, password);
+    const result = await setAccountPassword(tenant, lookupData.email, password, setupToken);
     
     if (result.success) {
       setPasswordSetSuccess(true);
@@ -167,7 +170,9 @@ export default function AuditionWizardClient({
 
   const startNewAudition = () => {
     setFormData(INITIAL_DATA);
-    setCurrentStep(1); setMaxStepReached(1); setIsSuccess(false); setAssignedAuditionNumber(null); setView("wizard");
+    setCurrentStep(1); setMaxStepReached(1); setIsSuccess(false); setAssignedAuditionNumber(null);
+    setPasswordSetSuccess(false); setAccountSetup(null); setSetupToken(null);
+    setView("wizard");
   };
 
   const returnToHub = async () => {
@@ -180,7 +185,7 @@ export default function AuditionWizardClient({
   const handleCancelAudition = async (auditionId: number, name: string) => {
     if (!window.confirm(`Are you sure you want to cancel the audition for ${name}? This cannot be undone.`)) return;
     setIsCanceling(auditionId);
-    const res = await cancelAudition(tenant, auditionId);
+    const res = await cancelAudition(tenant, auditionId, lookupData.email);
     if (res.success) setExistingAuditions(prev => prev.filter(a => a.id !== auditionId));
     else toast.error("Failed to cancel. Please try again.");
     setIsCanceling(null);
@@ -246,6 +251,9 @@ export default function AuditionWizardClient({
 
       if (result?.success) {
         setIsSuccess(true);
+        setPasswordSetSuccess(false);
+        setAccountSetup(result.accountSetup ?? "unavailable");
+        setSetupToken(result.setupToken ?? null);
         setAssignedAuditionNumber(result.auditionNumber?.toString() || null);
         localStorage.removeItem(STORAGE_KEY);
       } else {
@@ -310,7 +318,7 @@ export default function AuditionWizardClient({
                  <p className="text-emerald-500/80 text-xs font-medium mt-1">Your password is set. You can now securely log in when the Cast List drops!</p>
                </div>
             </div>
-          ) : (
+          ) : accountSetup === "passwordless" && setupToken ? (
             <div className="mt-8 mb-8 p-6 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-left">
               <div className="flex items-start gap-4">
                 <Lock className="text-amber-500 shrink-0 mt-1" size={24} />
@@ -327,6 +335,8 @@ export default function AuditionWizardClient({
                       name="password"
                       placeholder="Create a password..." 
                       required
+                      minLength={8}
+                      autoComplete="new-password"
                       className="flex-1 bg-white dark:bg-zinc-950 border border-amber-500/30 rounded-xl px-4 py-2 text-sm text-zinc-900 dark:text-white outline-none focus:border-amber-500"
                     />
                     <button 
@@ -337,6 +347,30 @@ export default function AuditionWizardClient({
                       {isSettingPassword ? "Saving..." : "Lock Account"}
                     </button>
                   </form>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-8 mb-8 p-6 bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl text-left">
+              <div className="flex items-start gap-4">
+                <Lock className="text-zinc-500 shrink-0 mt-1" size={24} />
+                <div className="w-full">
+                  <h4 className="text-zinc-900 dark:text-white font-black uppercase tracking-widest text-sm mb-1">
+                    {accountSetup === "has_password" ? "Sign In To Your Family Hub" : "Finish Account Setup"}
+                  </h4>
+                  <p className="text-zinc-600 dark:text-zinc-400 text-xs font-medium mb-4">
+                    {accountSetup === "has_password"
+                      ? "This email already has a password. Sign in to view the cast list, or reset your password if you need a new one."
+                      : "We could not start a password setup from this page. Sign in, or use Forgot Password to choose a password for this email."}
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Link href="/login" className="bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 px-4 py-3 rounded-xl font-black text-xs uppercase tracking-widest text-center">
+                      Sign In
+                    </Link>
+                    <Link href="/forgot-password" className="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-white px-4 py-3 rounded-xl font-black text-xs uppercase tracking-widest text-center">
+                      Reset Password
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

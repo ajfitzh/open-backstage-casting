@@ -17,7 +17,7 @@ export async function getDuplicatePeopleClustersAction(tenant: string): Promise<
   error?: string;
   clusters?: DuplicateCluster[];
 }> {
-  const auth = await requireAdminAccess();
+  const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
   try {
@@ -33,7 +33,7 @@ export async function searchPeopleForMergeAction(
   tenant: string,
   query: string
 ): Promise<{ success: boolean; error?: string; people?: PersonMergeCandidate[] }> {
-  const auth = await requireAdminAccess();
+  const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
   try {
@@ -50,7 +50,7 @@ export async function mergePeopleAction(
   winnerId: number,
   loserId: number
 ) {
-  const auth = await requireAdminAccess();
+  const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
   try {
@@ -73,7 +73,7 @@ export async function autoMergeSafeDuplicatesAction(tenant: string): Promise<{
   error?: string;
   mergedCount?: number;
 }> {
-  const auth = await requireAdminAccess();
+  const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
   try {

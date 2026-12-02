@@ -18,7 +18,7 @@ export async function addGalleryPhotoAction(
   productionId: number,
   payload: { name: string; url: string; type?: string; setAsCover?: boolean }
 ): Promise<{ ok: boolean; item?: GalleryItem; error?: string }> {
-  const authCheck = await requireStaffAccess();
+  const authCheck = await requireStaffAccess(tenant);
   if (!authCheck.ok) return { ok: false, error: authCheck.error };
 
   if (!isPostgresEnabled()) {
@@ -103,7 +103,7 @@ export async function deleteGalleryPhotoAction(
   tenant: string,
   assetId: number
 ): Promise<{ ok: boolean; error?: string }> {
-  const authCheck = await requireStaffAccess();
+  const authCheck = await requireStaffAccess(tenant);
   if (!authCheck.ok) return { ok: false, error: authCheck.error };
 
   if (!isPostgresEnabled()) {

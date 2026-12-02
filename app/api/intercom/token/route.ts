@@ -3,8 +3,7 @@ import { and, desc, eq, or } from "drizzle-orm";
 import { AccessToken } from "livekit-server-sdk";
 import { getDb, schema } from "@/db";
 import { getAuthenticatedUser } from "@/app/lib/auth-guard";
-import { getUserProfile } from "@/app/lib/baserow";
-import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import {
   handleIntercomTokenPost,
   readLiveKitServerConfig,
@@ -89,7 +88,15 @@ export async function POST(request: NextRequest) {
       const org = await getOrganizationBySlugPg(tenantSlug);
       return org ? { id: org.id } : null;
     },
-    getUserProfile,
+    getUserProfile: async (tenantSlug, email) => {
+      const profile = await getTenantAccessProfilePg(tenantSlug, email);
+      if (!profile) return null;
+      return {
+        id: profile.id,
+        name: profile.name,
+        role: profile.roles.join(", "),
+      };
+    },
     isPersonOnShowTeam,
     resolveAllowParentStageFeed,
     createAccessToken: async ({

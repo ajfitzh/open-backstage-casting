@@ -7,7 +7,9 @@ import {
 } from "@/app/lib/baserow";
 import ComplianceDashboard from "@/app/components/ComplianceDashboard";
 import { cancelAudition } from "@/app/actions/auditions";
+import { requirePermission } from "@/app/lib/auth-guard";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   assignMissingAuditionNumbersPg,
   changeAuditionTimeSlotPg,
@@ -33,6 +35,24 @@ export default async function RosterPage({
         <h2 className="text-xl font-bold text-white mb-2">Invalid Production ID</h2>
         <p className="text-zinc-400 max-w-md">
           The production ID provided in the URL is invalid. Please return to the Show Hub.
+        </p>
+      </main>
+    );
+  }
+
+  const guard = await requirePermission(tenant, "manage_casting", showId);
+  if (!guard.ok) {
+    if (guard.error.startsWith("Unauthorized")) {
+      redirect("/login");
+    }
+    return (
+      <main className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
+        <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mb-4">
+          <span className="text-2xl">🔒</span>
+        </div>
+        <h2 className="text-xl font-bold text-white mb-2">Roster Access Restricted</h2>
+        <p className="text-zinc-400 max-w-md">
+          You need casting access for this production to view the roster and organization directory.
         </p>
       </main>
     );
@@ -134,18 +154,24 @@ export default async function RosterPage({
 
   async function handleDeleteAudition(auditionId: string | number) {
     "use server";
+    const actionGuard = await requirePermission(tenant, "manage_casting", showId);
+    if (!actionGuard.ok) return;
     await cancelAudition(tenant, parseInt(auditionId.toString(), 10));
     revalidatePath(`/${tenant}/production/${showId}/roster`);
   }
 
   async function handleChangeTimeSlot(auditionId: string | number, newSlotLabel: string) {
     "use server";
+    const actionGuard = await requirePermission(tenant, "manage_casting", showId);
+    if (!actionGuard.ok) return;
     await changeAuditionTimeSlotPg(tenant, showId, parseInt(auditionId.toString(), 10), newSlotLabel);
     revalidatePath(`/${tenant}/production/${showId}/roster`);
   }
 
   async function handleAssignMissingNumbers() {
     "use server";
+    const actionGuard = await requirePermission(tenant, "manage_casting", showId);
+    if (!actionGuard.ok) return;
     await assignMissingAuditionNumbersPg(tenant, showId);
     revalidatePath(`/${tenant}/production/${showId}/roster`);
   }

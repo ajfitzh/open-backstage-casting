@@ -1,6 +1,12 @@
 import { auth } from "@/auth";
-import { hasPermission, isAdminRole, isStaffRole, type Permission } from "@/app/lib/permissions";
-import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
+import { hasPermission, isPlatformAdminRole, type Permission } from "@/app/lib/permissions";
+import { getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
+import { getUserProductionRolePg } from "@/app/lib/db/productions-repo";
+import {
+  authorizeTenantAdmin,
+  authorizeTenantPermission,
+  authorizeTenantStaff,
+} from "@/app/lib/p0-auth";
 
 export interface AuthenticatedUser {
   id: string;
@@ -32,6 +38,11 @@ export async function requireAuthenticatedUser(): Promise<
   return { ok: true, user };
 }
 
+async function loadTenantRoles(tenant: string, email: string) {
+  if (!email) return null;
+  return getTenantAccessProfilePg(tenant, email).catch(() => null);
+}
+
 export async function requirePermission(
   tenant: string,
   permission: Permission,
@@ -41,51 +52,62 @@ export async function requirePermission(
   if (!authResult.ok) return authResult;
 
   const { user } = authResult;
-  if (hasPermission(user.role, null, permission)) {
-    return { ok: true, user };
-  }
+  const profile = await loadTenantRoles(tenant, user.email);
+  const tenantRoles = profile?.roles ?? null;
 
-  let effectiveRole = user.role;
-  if (user.email) {
-    const profile = await getUserProfile(tenant, user.email).catch(() => null);
-    if (profile?.role) {
-      effectiveRole = profile.role;
-      if (hasPermission(effectiveRole, null, permission)) {
-        return { ok: true, user: { ...user, role: effectiveRole } };
-      }
+  let productionRole: string | null = null;
+  const needsProductionRole =
+    Boolean(productionId) &&
+    profile &&
+    !isPlatformAdminRole(user.role) &&
+    !isPlatformAdminRole(tenantRoles) &&
+    !hasPermission((tenantRoles || []).join(", "), null, permission);
+
+  if (needsProductionRole && profile) {
+    const personId = Number(profile.id);
+    if (Number.isFinite(personId) && personId > 0) {
+      productionRole =
+        (await getUserProductionRolePg(tenant, personId, productionId as number).catch(() => null)) ??
+        null;
     }
   }
 
-  if (productionId && user.id && !Number.isNaN(Number(user.id))) {
-    const prodRole = await getUserProductionRole(tenant, Number(user.id), productionId);
-    if (hasPermission(effectiveRole, prodRole, permission)) {
-      return { ok: true, user: { ...user, role: effectiveRole } };
-    }
-  }
-
-  return { ok: false, error: `Forbidden: missing "${permission}" permission.` };
+  const decision = authorizeTenantPermission({
+    sessionRole: user.role,
+    tenantRoles,
+    productionRole,
+    permission,
+  });
+  if (!decision.ok) return decision;
+  return { ok: true, user: { ...user, role: decision.role } };
 }
 
-export async function requireStaffAccess(): Promise<
-  { ok: true; user: AuthenticatedUser } | { ok: false; error: string }
-> {
+export async function requireStaffAccess(
+  tenant: string
+): Promise<{ ok: true; user: AuthenticatedUser } | { ok: false; error: string }> {
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return authResult;
 
-  if (!isStaffRole(authResult.user.role, null)) {
-    return { ok: false, error: "Forbidden: staff access required." };
-  }
-  return { ok: true, user: authResult.user };
+  const profile = await loadTenantRoles(tenant, authResult.user.email);
+  const decision = authorizeTenantStaff({
+    sessionRole: authResult.user.role,
+    tenantRoles: profile?.roles ?? null,
+  });
+  if (!decision.ok) return decision;
+  return { ok: true, user: { ...authResult.user, role: decision.role } };
 }
 
-export async function requireAdminAccess(): Promise<
-  { ok: true; user: AuthenticatedUser } | { ok: false; error: string }
-> {
+export async function requireAdminAccess(
+  tenant: string
+): Promise<{ ok: true; user: AuthenticatedUser } | { ok: false; error: string }> {
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return authResult;
 
-  if (!isAdminRole(authResult.user.role)) {
-    return { ok: false, error: "Forbidden: administrator access required." };
-  }
-  return { ok: true, user: authResult.user };
+  const profile = await loadTenantRoles(tenant, authResult.user.email);
+  const decision = authorizeTenantAdmin({
+    sessionRole: authResult.user.role,
+    tenantRoles: profile?.roles ?? null,
+  });
+  if (!decision.ok) return decision;
+  return { ok: true, user: { ...authResult.user, role: decision.role } };
 }

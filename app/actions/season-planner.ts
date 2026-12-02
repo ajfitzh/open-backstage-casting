@@ -27,7 +27,7 @@ export async function assignShowToSeasonSlotAction(
 ): Promise<
   { ok: true; production: PlannedProduction } | { ok: false; error: string }
 > {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { ok: false, error: guard.error };
 
   if (!Number.isFinite(input.seasonId) || input.seasonId <= 0) {
@@ -56,7 +56,7 @@ export async function removePlannedShowAction(
   tenant: string,
   productionId: number
 ): Promise<{ ok: true; deletedId: number } | { ok: false; error: string }> {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { ok: false, error: guard.error };
 
   if (!Number.isFinite(productionId) || productionId <= 0) {
@@ -83,7 +83,7 @@ export async function createPlanningSeasonAction(
     endDate?: string | null;
   }
 ): Promise<{ ok: true; season: SeasonOption } | { ok: false; error: string }> {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { ok: false, error: guard.error };
 
   if (!input.name || !input.name.trim()) {

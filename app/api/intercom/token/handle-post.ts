@@ -5,10 +5,10 @@ import {
   canPageDownstairs,
   canPublishLiveFeed,
   canWatchLiveFeed,
-  isAdminRole,
   isValidFeedKey,
   type FeedKey,
 } from "../../../lib/permissions.ts";
+import { resolveIntercomTenantRole } from "../../../lib/p0-auth.ts";
 
 /**
  * Behavior for POST /api/intercom/token.
@@ -155,12 +155,17 @@ export async function handleIntercomTokenPost(
     ? await deps.getUserProfile(tenantSlug, user.email).catch(() => null)
     : null;
 
-  // Verify the user belongs to this tenant (or is a global Admin)
-  if (!userProfile && !isAdminRole(user.role)) {
+  // Authorize only against this tenant's profile. A session role from another
+  // organization is ignored unless it is an explicit platform SuperAdmin.
+  const tenantRole = resolveIntercomTenantRole({
+    sessionRole: user.role,
+    profileRole: userProfile?.role,
+  });
+  if (!tenantRole.ok) {
     return jsonError("Forbidden", 403);
   }
 
-  const effectiveRole = userProfile?.role || (isAdminRole(user.role) ? user.role : "");
+  const effectiveRole = tenantRole.role;
 
   let onShowTeam = false;
   if (!canPageDownstairs(effectiveRole, null) && userProfile?.id) {

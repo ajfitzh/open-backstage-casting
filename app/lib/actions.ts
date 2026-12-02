@@ -41,11 +41,10 @@ export async function getSeasonBoard(seasonId: string, explicitTenant?: string) 
 // --- EDUCATION ACTIONS ---
 
 export async function submitProposalAction(data: any, explicitTenant?: string) {
-  const guard = await requireStaffAccess();
-  if (!guard.ok) return { success: false, error: guard.error };
-
   try {
     const tenant = await resolveTenant(explicitTenant);
+    const guard = await requireStaffAccess(tenant);
+    if (!guard.ok) return { success: false, error: guard.error };
     const res = await submitProposalPg(tenant, data);
     if (res.success) revalidatePath(`/${tenant}/education/portal`);
     return res;
@@ -60,11 +59,10 @@ export async function claimBountyAction(
   teacherName: string,
   explicitTenant?: string
 ) {
-  const guard = await requireStaffAccess();
-  if (!guard.ok) return { success: false, error: guard.error };
-
   try {
     const tenant = await resolveTenant(explicitTenant);
+    const guard = await requireStaffAccess(tenant);
+    if (!guard.ok) return { success: false, error: guard.error };
     const res = await claimBountyPg(tenant, classId, teacherName);
     if (res.success) {
       revalidatePath(`/${tenant}/education/portal`);
@@ -98,11 +96,10 @@ export async function updateApplicantStatus(
 }
 
 export async function fetchRosterAction(classId: number, explicitTenant?: string) {
-  const guard = await requireStaffAccess();
-  if (!guard.ok) return [];
-
   try {
     const tenant = await resolveTenant(explicitTenant);
+    const guard = await requireStaffAccess(tenant);
+    if (!guard.ok) return [];
     const pgRoster = await getClassRosterPg(tenant, classId);
     if (!pgRoster) return [];
     return pgRoster

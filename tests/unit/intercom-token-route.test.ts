@@ -171,7 +171,39 @@ describe("POST /api/intercom/token", () => {
     });
   });
 
-  it("still returns 503 with no token for an authorized caller when LiveKit env is unset", async () => {
+  it("returns 403 when a foreign Admin session only has a parent profile in the target tenant", async () => {
+    await withLiveKitEnvUnset(async () => {
+      let minted = false;
+      const response = await handleIntercomTokenPost(
+        tokenRequest(PUBLISH_BODY),
+        deps({
+          getAuthenticatedUser: async () => ({
+            id: "9",
+            email: "admin@tenant-a.example",
+            name: "Ada Admin",
+            role: "Admin",
+          }),
+          getOrganizationBySlug: async () => ({ id: 7 }),
+          getUserProfile: async () => ({
+            id: "9",
+            name: "Ada Admin",
+            role: "Parent/Guardian",
+          }),
+          isPersonOnShowTeam: async () => false,
+          createAccessToken: async () => {
+            minted = true;
+            return "should-not-mint";
+          },
+        })
+      );
+      const payload = await responseBody(response);
+      assert.equal(response.status, 403);
+      assert.equal(payload.token, undefined);
+      assert.equal(minted, false);
+    });
+  });
+
+  it("returns 403 for an Admin session that has no profile in the target tenant", async () => {
     await withLiveKitEnvUnset(async () => {
       let minted = false;
       const response = await handleIntercomTokenPost(
@@ -185,6 +217,39 @@ describe("POST /api/intercom/token", () => {
           }),
           getOrganizationBySlug: async () => ({ id: 7 }),
           getUserProfile: async () => null,
+          createAccessToken: async () => {
+            minted = true;
+            return "should-not-mint";
+          },
+        })
+      );
+      const payload = await responseBody(response);
+
+      assert.equal(response.status, 403);
+      assert.equal(payload.error, "Forbidden");
+      assert.equal(payload.token, undefined);
+      assert.equal(minted, false);
+    });
+  });
+
+  it("still returns 503 with no token for a tenant Admin when LiveKit env is unset", async () => {
+    await withLiveKitEnvUnset(async () => {
+      let minted = false;
+      const response = await handleIntercomTokenPost(
+        tokenRequest(PUBLISH_BODY),
+        deps({
+          getAuthenticatedUser: async () => ({
+            id: "1",
+            email: "admin@example.com",
+            name: "Ada Admin",
+            role: "Parent/Guardian",
+          }),
+          getOrganizationBySlug: async () => ({ id: 7 }),
+          getUserProfile: async () => ({
+            id: "1",
+            name: "Ada Admin",
+            role: "Admin",
+          }),
           createAccessToken: async () => {
             minted = true;
             return "should-not-mint";

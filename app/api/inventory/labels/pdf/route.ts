@@ -10,10 +10,6 @@ import { generateAveryQrLabelsPdf } from "@/app/lib/label-pdf";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  if (!isPostgresEnabled()) {
-    return NextResponse.json({ error: "PostgreSQL required for QR label export." }, { status: 503 });
-  }
-
   const { searchParams } = new URL(req.url);
   const tenant = (searchParams.get("tenant") || "").trim().toLowerCase();
   const typeParam = (searchParams.get("type") || "garments").trim().toLowerCase();
@@ -23,13 +19,20 @@ export async function GET(req: NextRequest) {
     ? Number(prodRaw)
     : null;
 
+  const guard = await requireStaffAccess(tenant);
+  if (!guard.ok) {
+    return NextResponse.json(
+      { error: guard.error },
+      { status: guard.error.startsWith("Unauthorized") ? 401 : 403 }
+    );
+  }
+
   if (!tenant) {
     return NextResponse.json({ error: "Missing tenant parameter." }, { status: 400 });
   }
 
-  const guard = await requireStaffAccess();
-  if (!guard.ok) {
-    return NextResponse.json({ error: guard.error }, { status: 403 });
+  if (!isPostgresEnabled()) {
+    return NextResponse.json({ error: "PostgreSQL required for QR label export." }, { status: 503 });
   }
 
   const data = await listInventoryForQrLabelsPg(tenant, type, productionId);

@@ -37,7 +37,7 @@ export async function sellDoorTicketsAction(
     paymentMethod: "cash" | "comp" | "card_terminal";
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   const res = await sellDoorTicketsPg(tenant, performanceId, input);
@@ -79,7 +79,7 @@ export async function sellDoorTicketsAction(
 }
 
 export async function cancelTicketOrderAction(tenant: string, orderId: number) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   const res = await cancelTicketOrderPg(tenant, orderId);
@@ -92,7 +92,7 @@ export async function cancelTicketOrderAction(tenant: string, orderId: number) {
 }
 
 export async function resendTicketOrderEmailAction(tenant: string, orderId: number) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!process.env.RESEND_API_KEY) {
     return { success: false as const, error: "RESEND_API_KEY is not configured." };
@@ -130,7 +130,7 @@ export async function resendTicketOrderEmailAction(tenant: string, orderId: numb
 }
 
 export async function listPromoCodesAction(tenant: string, productionId?: number) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error, promos: [] };
   const promos = await listPromoCodesPg(tenant, productionId);
   return { success: true as const, promos };
@@ -146,7 +146,7 @@ export async function createPromoCodeAction(
     maxUses?: number | null;
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   const res = await createPromoCodePg(tenant, input);
   if (res.success) revalidatePath(`/${tenant}/box-office`);
@@ -154,7 +154,7 @@ export async function createPromoCodeAction(
 }
 
 export async function togglePromoCodeAction(tenant: string, promoId: number, active: boolean) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   const res = await togglePromoCodePg(tenant, promoId, active);
   if (res.success) revalidatePath(`/${tenant}/box-office`);
@@ -218,7 +218,7 @@ export async function sendRehearsalReportEmailAction(
     techCostumeNotes: string;
   }
 ) {
-  const guard = await requireStaffAccess();
+  const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL required." };
   if (!process.env.RESEND_API_KEY) {
