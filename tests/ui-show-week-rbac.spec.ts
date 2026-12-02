@@ -1,6 +1,7 @@
 import { test, expect, type APIResponse, type Page } from "@playwright/test";
 
 const TENANT_ORIGIN = "http://cytfred.localhost:3001";
+const QA_ORIGIN = "http://qa.localhost:3001";
 
 async function loginAsDevAdmin(page: Page) {
   await page.goto(`${TENANT_ORIGIN}/login`, { waitUntil: "networkidle" });
@@ -10,6 +11,19 @@ async function loginAsDevAdmin(page: Page) {
 
   await emailInput.fill("e2e-ui-admin@open-backstage.org");
   await passwordInput.fill("dev-mode-bypass");
+  await expect(submitBtn).toBeEnabled({ timeout: 10000 });
+  await submitBtn.click();
+  await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
+}
+
+async function loginAsQaAdmin(page: Page) {
+  await page.goto(`${QA_ORIGIN}/login`, { waitUntil: "networkidle" });
+  const emailInput = page.getByPlaceholder(/Email or Username|Email Address/i);
+  const passwordInput = page.getByPlaceholder(/Password/i);
+  const submitBtn = page.getByRole("button", { name: /Enter Dashboard/i });
+
+  await emailInput.fill("admin@qa.test");
+  await passwordInput.fill("test1234");
   await expect(submitBtn).toBeEnabled({ timeout: 10000 });
   await submitBtn.click();
   await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
@@ -90,17 +104,17 @@ test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests",
     page,
   }) => {
     test.setTimeout(45000);
-    await loginAsDevAdmin(page);
+    await loginAsQaAdmin(page);
 
     // 1. Standard mode renders global header
-    await page.goto(`${TENANT_ORIGIN}/stage-feed`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${QA_ORIGIN}/stage-feed`, { waitUntil: "domcontentloaded" });
     await expect(page.locator("header").first()).toBeVisible();
     await expect(
       page.getByRole("heading", { name: /Live Feeds & Greenroom Monitor/i })
     ).toBeVisible();
 
     // 2. Kiosk mode (?kiosk=1) hides sidebar, global header, and monitor page chrome
-    await page.goto(`${TENANT_ORIGIN}/stage-feed?kiosk=1&feed=stage`, {
+    await page.goto(`${QA_ORIGIN}/stage-feed?kiosk=1&feed=stage`, {
       waitUntil: "domcontentloaded",
     });
     await expect(page.locator("header")).toHaveCount(0);
