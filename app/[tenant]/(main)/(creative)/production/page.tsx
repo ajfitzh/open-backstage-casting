@@ -7,6 +7,7 @@ import { getSelectedProduction } from '@/app/lib/production-context';
 import { getShowCallerBootstrapPg, getStudentShowPlotsPg } from '@/app/lib/db/show-week-repo';
 import { canAccessShowScript, canControlShowWeek, isStaffRole } from '@/app/lib/permissions';
 import { resolveTenantScopedRole } from '@/app/lib/p0-auth';
+import { enforcePagePermission } from '@/app/lib/page-access';
 import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
 import DashboardClient, { type ShowHubCastMember } from '@/app/components/dashboard/DashboardClient';
 import WorkflowProgress from '@/app/components/dashboard/WorkflowProgress';
@@ -20,6 +21,12 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   const { show: production } = await getSelectedProduction(tenant);
   
   if (!production) return <div className="p-10 text-zinc-500">No Active Production</div>;
+
+  const access = await enforcePagePermission(tenant, "view_cast_list", Number(production.id), {
+    title: "Show Hub Restricted",
+    message: "You need cast-list access for this production to view cast, audition, and tech-plot details.",
+  });
+  if (!access.ok) return access.denied;
 
   const session = await auth();
   const userEmail = session?.user?.email || '';

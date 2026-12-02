@@ -27,7 +27,12 @@ export async function generateQrDataUrl(payload: string): Promise<string> {
   });
 }
 
-export async function getGarmentInventoryWithQr(tenant: string) {
+export async function getGarmentInventoryWithQr(tenant: string, productionId?: number) {
+  const guard = await requirePermission(tenant, "view_cast_list", productionId);
+  if (!guard.ok) {
+    return { success: false as const, error: guard.error, items: [] };
+  }
+
   if (!isPostgresEnabled()) {
     return { success: true as const, items: [] };
   }

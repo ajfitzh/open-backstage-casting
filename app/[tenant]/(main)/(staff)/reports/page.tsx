@@ -4,6 +4,7 @@ import { BaserowClient } from "@/app/lib/BaserowClient";
 import { getActiveProduction } from "@/app/lib/baserow";
 import { isPostgresEnabled } from "@/db";
 import { getProductionFinancialReportPg } from "@/app/lib/db/reporting-repo";
+import { enforcePagePermission } from "@/app/lib/page-access";
 import ReportsClient from "@/app/components/reports/ReportsClient";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,12 @@ export default async function ReportsPage({
       </div>
     );
   }
+
+  const access = await enforcePagePermission(tenant, "view_financials", showId, {
+    title: "Financial Reports Restricted",
+    message: "You need financial access to view fees, collections, and box office totals.",
+  });
+  if (!access.ok) return access.denied;
 
   const financialReport = isPostgresEnabled()
     ? await getProductionFinancialReportPg(tenant, showId).catch(() => null)

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import {
   getActiveProduction,
@@ -11,6 +12,7 @@ import { getBlockingBoardDataPg } from "@/app/lib/db/blocking-repo";
 import { getShowCallerBootstrapPg } from "@/app/lib/db/show-week-repo";
 import { canControlShowWeek, hasPermission, isStaffRole } from "@/app/lib/permissions";
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
+import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import BlockingBoardClient from "./BlockingBoardClient";
 
@@ -23,6 +25,9 @@ export default async function BlockingBoardPage({
 }) {
   const resolvedParams = await params;
   const tenant = resolvedParams.tenant;
+  const signedIn = await requireAuthenticatedUser();
+  if (!signedIn.ok) redirect("/login");
+
   const cookieStore = await cookies();
 
   const routeId =
@@ -64,12 +69,11 @@ export default async function BlockingBoardPage({
   const realSessionRole = sessionUser?.role || "Guest";
   const sessionUserId = Number(sessionUser?.id);
 
-  const [userProfile, realProductionRole, boardData, familyMembers] = await Promise.all([
+  const [userProfile, realProductionRole, familyMembers] = await Promise.all([
     userEmail ? getUserProfile(tenant, userEmail).catch(() => null) : Promise.resolve(null),
     !isStaffRole(realSessionRole) && Number.isFinite(sessionUserId) && sessionUserId > 0
       ? getUserProductionRole(tenant, sessionUserId, show.id).catch(() => null)
       : Promise.resolve(null),
-    getBlockingBoardDataPg(tenant, show.id),
     userEmail ? getFamilyMembers(tenant, userEmail).catch(() => []) : Promise.resolve([]),
   ]);
 
@@ -101,6 +105,9 @@ export default async function BlockingBoardPage({
       : realProductionRole;
 
   const canEdit = hasPermission(effectiveGlobalRole, effectiveProductionRole, "manage_casting");
+  const boardData = await getBlockingBoardDataPg(tenant, show.id, {
+    sharedOnly: !canEdit,
+  });
   const canControlCues = canControlShowWeek(effectiveGlobalRole, effectiveProductionRole);
   const showCallerData = canControlCues
     ? await getShowCallerBootstrapPg(tenant, show.id).catch(() => null)

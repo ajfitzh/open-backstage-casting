@@ -1,6 +1,7 @@
 import { BaserowClient } from "@/app/lib/BaserowClient";
 import { isPostgresEnabled } from "@/db";
 import { getAcademyAdminOptionsPg } from "@/app/lib/db/admin-crud-repo";
+import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
 import EducationGrid from "./EducationGrid";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,12 @@ export default async function EducationPage({
   params: Promise<{ tenant: string }> | { tenant: string };
 }) {
   const { tenant } = await params;
+  const productionId = await resolveProductionIdForGuard(tenant);
+  const access = await enforcePagePermission(tenant, "edit_compliance", productionId, {
+    title: "Academy Access Restricted",
+    message: "You need compliance access to manage classes, teachers, and enrollments.",
+  });
+  if (!access.ok) return access.denied;
 
   const [classes, adminOptions] = await Promise.all([
     BaserowClient.getAllClasses(tenant),

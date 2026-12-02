@@ -1,11 +1,8 @@
 // app/[tenant]/(main)/production/[id]/auditions/page.tsx
 import { BaserowClient } from '@/app/lib/BaserowClient';
-import { getUserProductionRole } from '@/app/lib/baserow';
 import { getAuditionDeckDataPg } from '@/app/lib/db/audition-panel-repo';
-import { hasPermission } from '@/app/lib/permissions';
+import { enforcePagePermission } from '@/app/lib/page-access';
 import AuditionsClient from '@/app/components/auditions/AuditionsClient';
-import { auth } from '@/auth';
-import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,29 +13,15 @@ export default async function AuditionsPage({
 }) {
   const { tenant, id } = await params;
   const showId = Number.parseInt(id, 10);
-  const session = await auth();
-
-  if (!session?.user?.email) {
-    redirect('/login');
+  if (!Number.isFinite(showId)) {
+    return <div className="p-10 text-zinc-500">Production #{id} not found.</div>;
   }
 
-  const user = session.user as { id?: string; email?: string; name?: string; role?: string };
-  const globalRole = user.role || 'Guest';
-  const prodRole =
-    user.id && !Number.isNaN(Number(user.id))
-      ? await getUserProductionRole(tenant, Number(user.id), showId)
-      : null;
-
-  if (!hasPermission(globalRole, prodRole, 'view_auditions')) {
-    return (
-      <div className="p-10 text-center text-zinc-400">
-        <p className="text-sm font-bold text-white mb-1">Audition Deck Access Restricted</p>
-        <p className="text-xs text-zinc-500">
-          You need a staff or judging role on this production to view the audition panel.
-        </p>
-      </div>
-    );
-  }
+  const access = await enforcePagePermission(tenant, "view_auditions", showId, {
+    title: "Audition Deck Access Restricted",
+    message: "You need a staff or judging role on this production to view the audition panel.",
+  });
+  if (!access.ok) return access.denied;
 
   const [production, deckData] = await Promise.all([
     BaserowClient.getProduction(tenant, showId),
@@ -55,9 +38,9 @@ export default async function AuditionsPage({
         tenant={tenant}
         productionId={showId}
         productionTitle={String(production.title || 'Active Production')}
-        serverJudgeName={user.name || user.email || 'Judge'}
-        serverJudgeEmail={user.email || ''}
-        serverJudgeRole={prodRole || globalRole || 'Judge'}
+        serverJudgeName={access.user.name || access.user.email || 'Judge'}
+        serverJudgeEmail={access.user.email || ''}
+        serverJudgeRole={access.user.role || 'Judge'}
         initialPerformers={deckData?.performers || []}
         blueprintRoles={deckData?.blueprintRoles || []}
       />

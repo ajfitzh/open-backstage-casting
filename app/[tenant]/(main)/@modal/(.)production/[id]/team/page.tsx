@@ -1,7 +1,9 @@
 import React from 'react';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { auth } from '@/auth';
 import { getCreativeTeam, getShowById, getUserProductionRole, getUserProfile } from '@/app/lib/baserow';
+import { requireAuthenticatedUser } from '@/app/lib/auth-guard';
 import { canViewContactInfo } from '@/app/lib/permissions';
 import { canSimulateInTenant, resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from '@/app/lib/simulation-cookies';
@@ -15,6 +17,9 @@ export default async function InterceptedTeamPage({
 }) {
   const { tenant, id } = await params;
   const productionId = parseInt(id, 10);
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) redirect('/login');
+
   const session = await auth();
   const realSessionRole = (session?.user as { role?: string } | undefined)?.role || 'Guest';
   const sessionUserId = Number((session?.user as { id?: string | number } | undefined)?.id);

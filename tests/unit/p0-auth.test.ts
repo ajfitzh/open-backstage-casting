@@ -126,7 +126,7 @@ describe("password changes", () => {
     }
   });
 
-  it("lets a reset or invite token replace an existing password", () => {
+  it("rejects reset and invite tokens in the account setup flow", () => {
     for (const purpose of ["reset", "invite"] as const) {
       const decision = decidePasswordChange({
         intent: "set_password",
@@ -137,11 +137,9 @@ describe("password changes", () => {
         sessionEmail: null,
         token: token({ purpose }),
       });
-      assert.equal(decision.ok, true);
-      if (decision.ok) {
-        assert.equal(decision.allowOverwrite, true);
-        assert.equal(decision.consumeToken, true);
-        assert.equal(decision.upgradeGuest, false);
+      assert.equal(decision.ok, false);
+      if (!decision.ok) {
+        assert.match(decision.error, /cannot be used to set up an account/i);
       }
     }
   });
@@ -185,10 +183,24 @@ describe("password changes", () => {
       roles: ["Guest"],
       targetEmail: target,
       sessionEmail: null,
-      token: token({ purpose: "invite" }),
+      token: token({ purpose: "setup" }),
     });
     assert.equal(allowed.ok, true);
     if (allowed.ok) assert.equal(allowed.upgradeGuest, true);
+
+    const invite = decidePasswordChange({
+      intent: "upgrade_guest",
+      accountExists: true,
+      hasPassword: false,
+      roles: ["Guest"],
+      targetEmail: target,
+      sessionEmail: null,
+      token: token({ purpose: "invite" }),
+    });
+    assert.equal(invite.ok, false);
+    if (!invite.ok) {
+      assert.match(invite.error, /cannot be used to set up an account/i);
+    }
 
     const staff = decidePasswordChange({
       intent: "upgrade_guest",

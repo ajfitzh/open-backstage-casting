@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getActiveProduction, getShowById } from "@/app/lib/baserow";
 import { isPostgresEnabled } from "@/db";
 import { getBoxOfficeDashboardPg } from "@/app/lib/db/tickets-repo";
+import { enforcePagePermission } from "@/app/lib/page-access";
 import BoxOfficeClient from "@/app/components/tickets/BoxOfficeClient";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,12 @@ export default async function BoxOfficePage({
       </div>
     );
   }
+
+  const access = await enforcePagePermission(tenant, "view_checkin", Number(show.id), {
+    title: "Box Office Restricted",
+    message: "You need check-in access to view ticket orders and performance sales.",
+  });
+  if (!access.ok) return access.denied;
 
   const dashboard = await getBoxOfficeDashboardPg(tenant, Number(show.id));
   if (!dashboard) {

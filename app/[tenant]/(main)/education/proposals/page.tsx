@@ -1,5 +1,5 @@
 import { BaserowClient } from "@/app/lib/BaserowClient";
-// 🟢 THE FIX: Correctly import the new client component we just made!
+import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
 import ProposalsClient from "@/app/components/education/ProposalsClient";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +8,13 @@ export const dynamic = "force-dynamic";
 export default async function ProposalsPage({ params }: { params: { tenant: string } }) {
   // 🟢 2. Extract the tenant
   const tenant = params.tenant;
+  const productionId = await resolveProductionIdForGuard(tenant);
+  const access = await enforcePagePermission(tenant, "edit_compliance", productionId, {
+    title: "Proposals Access Restricted",
+    message: "You need compliance access to review class proposals and teaching bounties.",
+  });
+  if (!access.ok) return access.denied;
 
-  // 🟢 3. Pass the tenant string to the fetcher
-  // Use the clean, type-safe client!
   const proposals = await BaserowClient.getProposals(tenant);
 
   return (

@@ -2,6 +2,7 @@
 import { cookies } from 'next/headers';
 import { getShowById, getActiveProduction } from '@/app/lib/baserow';
 import { getPlaybillDataPg } from '@/app/lib/db/operations-repo';
+import { enforcePagePermission } from '@/app/lib/page-access';
 import PlaybillExporterClient from '@/app/components/reports/PlaybillExporterClient';
 
 export const dynamic = 'force-dynamic';
@@ -32,6 +33,12 @@ export default async function PlaybillPage({
     if (!show) {
         return <div className="p-20 text-center text-zinc-500 font-bold uppercase tracking-widest">No Active Show Found</div>;
     }
+
+    const access = await enforcePagePermission(tenant, "view_financials", show.id, {
+        title: "Playbill Export Restricted",
+        message: "You need financial access to export the playbill cast list.",
+    });
+    if (!access.ok) return access.denied;
 
     const castData = await getPlaybillData(tenant, show.id);
 

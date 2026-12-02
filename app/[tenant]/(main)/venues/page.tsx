@@ -1,6 +1,7 @@
 import { isPostgresEnabled } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { getVenueExplorerBundlePg } from "@/app/lib/db/phase3-repo";
+import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
 import VenueExplorerClient from "@/app/components/venues/VenueExplorerClient";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +12,12 @@ export default async function VenuesPage({
   params: Promise<{ tenant: string }> | { tenant: string };
 }) {
   const { tenant } = await params;
+  const productionId = await resolveProductionIdForGuard(tenant);
+  const access = await enforcePagePermission(tenant, "view_cast_list", productionId, {
+    title: "Venue Explorer Restricted",
+    message: "You need cast-list access to view venues, household areas, and cost estimates.",
+  });
+  if (!access.ok) return access.denied;
 
   if (!isPostgresEnabled()) {
     return (

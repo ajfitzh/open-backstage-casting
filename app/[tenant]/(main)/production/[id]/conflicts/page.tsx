@@ -1,6 +1,7 @@
 // app/[tenant]/(main)/production/[id]/conflicts/page.tsx
 import { BaserowClient } from "@/app/lib/BaserowClient";
 import ConflictsClient from "@/app/components/conflicts/ConflictsClient";
+import { enforcePagePermission } from "@/app/lib/page-access";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,15 @@ export default async function ConflictMatrixPage({
 }) {
   const { tenant, id } = await params;
   const showId = parseInt(id, 10);
+  if (!Number.isFinite(showId)) {
+    return <div className="p-10 text-zinc-500">Production not found.</div>;
+  }
+
+  const access = await enforcePagePermission(tenant, "view_cast_list", showId, {
+    title: "Conflict Matrix Restricted",
+    message: "You need cast-list access for this production to view scheduling conflicts.",
+  });
+  if (!access.ok) return access.denied;
 
   const [production, conflicts, events, roster] = await Promise.all([
     BaserowClient.getProduction(tenant, showId),

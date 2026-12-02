@@ -1,17 +1,21 @@
 
 
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
-import { isStaffRole } from "@/app/lib/permissions";
+import { requireStaffAccess } from "@/app/lib/auth-guard";
 
-export default async function StaffLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const userRole = (session.user as { role?: string }).role || "Guest";
-  if (!isStaffRole(userRole)) {
+export default async function StaffLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ tenant: string }> | { tenant: string };
+}) {
+  const { tenant } = await params;
+  const guard = await requireStaffAccess(tenant);
+  if (!guard.ok) {
+    if (guard.error.startsWith("Unauthorized")) {
+      redirect("/login");
+    }
     redirect("/");
   }
 

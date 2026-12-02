@@ -1,5 +1,7 @@
 import React from 'react';
+import { redirect } from 'next/navigation';
 import { getAssignments, getShowById } from '@/app/lib/baserow';
+import { requireAuthenticatedUser, requireStaffAccess } from '@/app/lib/auth-guard';
 import Modal from '@/app/components/Modal';
 import ClickablePeopleGrid from '@/app/components/ClickablePeopleGrid';
 
@@ -10,6 +12,18 @@ export default async function InterceptedCastPage({
 }) {
   const { tenant, id } = await params;
   const productionId = parseInt(id, 10);
+  if (!Number.isFinite(productionId)) {
+    return (
+      <Modal>
+        <div className="p-8 text-white">Production not found.</div>
+      </Modal>
+    );
+  }
+
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) redirect("/login");
+  const staff = await requireStaffAccess(tenant);
+  const canSeeContact = staff.ok;
 
   const [show, assignments] = await Promise.all([
     getShowById(tenant, productionId),
@@ -42,8 +56,8 @@ export default async function InterceptedCastPage({
       name: extractString(assignment.personName || assignment.Person) || 'Unknown Actor',
       roleName: cleanRoleName,
       headshot: headshotUrl,
-      email: extractString(assignment.email || assignment.Email),
-      phone: extractString(assignment.phone || assignment.Phone),
+      email: canSeeContact ? extractString(assignment.email || assignment.Email) : '',
+      phone: canSeeContact ? extractString(assignment.phone || assignment.Phone) : '',
     };
   });
 

@@ -244,7 +244,8 @@ async function resolveProductionRow(orgId: number, externalProdId: number) {
 
 export async function getBlockingBoardDataPg(
   tenantSlug: string,
-  externalProdId: number
+  externalProdId: number,
+  options?: { sharedOnly?: boolean }
 ): Promise<BlockingBoardData | null> {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
@@ -288,7 +289,11 @@ export async function getBlockingBoardDataPg(
       ),
   ]);
 
-  const internalSceneIds = sceneRows.map((s) => s.id);
+  const visibleSceneRows = options?.sharedOnly
+    ? sceneRows.filter((row) => normalizeBlockingData(row.blockingData).shareWithCast)
+    : sceneRows;
+
+  const internalSceneIds = visibleSceneRows.map((s) => s.id);
   const scriptLineRows =
     internalSceneIds.length > 0
       ? await db
@@ -323,7 +328,7 @@ export async function getBlockingBoardDataPg(
     linesByInternalSceneId.set(row.sceneId, list);
   }
 
-  const scenes: BlockingSceneItem[] = sceneRows
+  const scenes: BlockingSceneItem[] = visibleSceneRows
     .map((row) => {
       const normalized = normalizeBlockingData(row.blockingData);
       const externalSceneId = extId(row);

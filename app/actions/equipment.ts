@@ -23,7 +23,9 @@ async function toQrDataUrl(payload: string): Promise<string> {
   });
 }
 
-export async function getEquipmentInventoryWithQr(tenant: string) {
+export async function getEquipmentInventoryWithQr(tenant: string, productionId?: number) {
+  const guard = await requirePermission(tenant, "view_cast_list", productionId);
+  if (!guard.ok) return { success: false as const, error: guard.error, items: [] };
   if (!isPostgresEnabled()) return { success: true as const, items: [] };
   const items = await listEquipmentPg(tenant);
   const withQr = await Promise.all(
@@ -70,7 +72,9 @@ export async function updateEquipmentStatus(
   return { success: true as const, item: res.item };
 }
 
-export async function getEquipmentCheckoutOptions(tenant: string) {
+export async function getEquipmentCheckoutOptions(tenant: string, productionId?: number) {
+  const guard = await requirePermission(tenant, "view_cast_list", productionId);
+  if (!guard.ok) return { productions: [], people: [] };
   if (!isPostgresEnabled()) return { productions: [], people: [] };
   return getCheckoutPickerOptionsPg(tenant);
 }
@@ -85,7 +89,13 @@ export async function deleteEquipmentItem(tenant: string, equipmentId: number) {
   return res;
 }
 
-export async function lookupEquipmentBySku(tenant: string, skuOrQr: string) {
+export async function lookupEquipmentBySku(
+  tenant: string,
+  skuOrQr: string,
+  productionId?: number
+) {
+  const guard = await requirePermission(tenant, "view_cast_list", productionId);
+  if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
   const item = await getEquipmentBySkuPg(tenant, skuOrQr);
   if (!item) return { success: false as const, error: `No equipment found matching "${skuOrQr}".` };
