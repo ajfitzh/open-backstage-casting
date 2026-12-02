@@ -12,7 +12,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import type {
   SceneBlockingData,
@@ -35,6 +35,13 @@ async function main() {
   const db = getDb();
 
   console.log(`\n🎭 Open Backstage — QA Tenant Seeder (slug: "${QA_SLUG}")`);
+
+  // The shared CI database predates attendance.updated_at, which the check-in
+  // queries select. Adding the column is a no-op once it exists.
+  await db.execute(sql`
+    ALTER TABLE attendance
+    ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()
+  `);
   if (shouldReset) {
     console.log("🔄 --reset flag detected: removing existing `qa` organization if present...");
     const existing = await db
