@@ -128,20 +128,6 @@ export async function POST(
       );
     }
 
-    if (
-      !process.env.DO_SPACES_BUCKET ||
-      !process.env.DO_SPACES_KEY ||
-      !process.env.DO_SPACES_SECRET
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Cloud storage is not configured on this server.",
-        },
-        { status: 503 }
-      );
-    }
-
     const filename =
       typeof body.filename === "string"
         ? body.filename
@@ -170,6 +156,21 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    if (
+      !process.env.DO_SPACES_BUCKET ||
+      !process.env.DO_SPACES_KEY ||
+      !process.env.DO_SPACES_SECRET
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Cloud storage is not configured on this server.",
+        },
+        { status: 503 }
+      );
+    }
+
 
     const requestedFolder =
       sanitizePrefixSegment(body.folder) ||
