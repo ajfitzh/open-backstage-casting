@@ -30,7 +30,12 @@ export default auth((req) => {
   if (pathname.startsWith("/sandbox")) {
     if (pathname !== "/sandbox/login") {
       const sandboxAuth = req.cookies.get("sandbox_access")?.value;
-      if (sandboxAuth !== process.env.SANDBOX_PASSWORD) {
+      const configuredSandboxPassword = process.env.SANDBOX_PASSWORD;
+
+      if (
+        !configuredSandboxPassword ||
+        sandboxAuth !== configuredSandboxPassword
+      ) {
         return NextResponse.redirect(new URL("/sandbox/login", req.url));
       }
     }
