@@ -11,6 +11,14 @@ dotenv.config({ path: path.resolve(__dirname, '.env.local') });/**
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
+// Presigning is local cryptographic work and does not contact this endpoint.
+// Real environment values, when supplied, always take precedence.
+process.env.DO_SPACES_BUCKET ||= "staged-playwright";
+process.env.DO_SPACES_ENDPOINT ||= "https://playwright.invalid";
+process.env.DO_SPACES_REGION ||= "us-east-1";
+process.env.DO_SPACES_KEY ||= "playwright-access-key";
+process.env.DO_SPACES_SECRET ||= "playwright-secret-key";
+
 export default defineConfig({
   testDir: './tests',
   testIgnore: '**/unit/**',
