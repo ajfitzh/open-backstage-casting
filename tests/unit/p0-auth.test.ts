@@ -16,6 +16,7 @@ import {
   isGuestOnlyAccount,
   resolveActorEmail,
   resolveIntercomTenantRole,
+  isPasswordResetCompletionPurpose,
   type PasswordTokenProof,
 } from "../../app/lib/p0-auth.ts";
 
@@ -31,6 +32,16 @@ function token(overrides: Partial<PasswordTokenProof> = {}): PasswordTokenProof 
     ...overrides,
   };
 }
+
+describe("password reset completion purpose", () => {
+  it("allows only reset and invite tokens to complete password reset", () => {
+    assert.equal(isPasswordResetCompletionPurpose("reset"), true);
+    assert.equal(isPasswordResetCompletionPurpose("invite"), true);
+    assert.equal(isPasswordResetCompletionPurpose("setup"), false);
+    assert.equal(isPasswordResetCompletionPurpose("handoff"), false);
+    assert.equal(isPasswordResetCompletionPurpose(null), false);
+  });
+});
 
 describe("platform admin role", () => {
   it("treats only SuperAdmin as a platform admin", () => {

@@ -1,6 +1,8 @@
 // app/actions/password-reset.ts
 "use server";
 
+import { isPasswordResetCompletionPurpose } from "@/app/lib/p0-auth";
+
 import { headers } from "next/headers";
 import bcrypt from "bcryptjs";
 import { Resend } from "resend";
@@ -250,7 +252,10 @@ export async function completePasswordResetAction(
     )
     .limit(1);
 
-  if (!tokenRow) {
+  if (
+    !tokenRow ||
+    !isPasswordResetCompletionPurpose(tokenRow.purpose)
+  ) {
     return {
       success: false,
       error: "This reset link is invalid or has expired. Please request a new one.",

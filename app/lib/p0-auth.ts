@@ -13,6 +13,12 @@ export type PasswordTokenPurpose = "reset" | "invite" | "setup";
 export type PasswordChangeIntent = "set_password" | "upgrade_guest";
 export type AccountSetupState = "passwordless" | "has_password" | "unavailable";
 
+export function isPasswordResetCompletionPurpose(
+  purpose: unknown
+): purpose is "reset" | "invite" {
+  return purpose === "reset" || purpose === "invite";
+}
+
 export interface PasswordTokenProof {
   valid: boolean;
   purpose: PasswordTokenPurpose | null;
