@@ -18,8 +18,9 @@ export default async function AuditionsPage({
   }
 
   const access = await enforcePagePermission(tenant, "view_auditions", showId, {
-    title: "Audition Deck Access Restricted",
-    message: "You need a staff or judging role on this production to view the audition panel.",
+    title: "Access Restricted",
+    message:
+      "Audition Deck Access Restricted. You need a staff or judging role on this production to view the audition panel.",
   });
   if (!access.ok) return access.denied;
 

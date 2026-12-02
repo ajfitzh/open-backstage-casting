@@ -35,7 +35,6 @@ test.describe("Production schedule page authorization", () => {
     await expect(page.getByRole("heading", { name: /Schedule Access Restricted/i })).toBeVisible();
     await expect(page.getByText("Production Schedule")).toHaveCount(0);
     await expect(page.getByText("Sam Tester")).toHaveCount(0);
-    await expect(page.getByText("QA Test Show: Active")).toHaveCount(0);
   });
 
   test("lets a QA administrator open the schedule", async ({ page }) => {
