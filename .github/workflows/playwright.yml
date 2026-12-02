@@ -3,7 +3,7 @@ on:
   push:
     branches: [ main, master, feature/script-reader-step1 ]
   pull_request:
-    branches: [ main, master, feature/script-reader-step1 ]
+    branches: [ main, master, 'feature/**' ]
 jobs:
   test:
     timeout-minutes: 30
