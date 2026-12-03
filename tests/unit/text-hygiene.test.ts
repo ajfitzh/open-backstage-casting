@@ -16,6 +16,7 @@ import {
   summarizePersonTextChanges,
   summarizeProductionTextChanges,
   totalReferenceCount,
+  type PersonNameFields,
 } from "../../app/lib/text-hygiene.ts";
 
 const CURLY_APOSTROPHE = "\u2019";
@@ -127,6 +128,132 @@ describe("person name normalization", () => {
       lastName: "",
       fullName: "McDonald",
     });
+  });
+
+  it("keeps a 2-letter all-caps first name when the last name is not all-caps", () => {
+    const rows = [
+      ["AJ", "King"],
+      ["BJ", "Elliott"],
+      ["BJ", "Mitchem"],
+      ["JT", "Stenger"],
+      ["TJ", "Simms"],
+      ["BO", "Smith"],
+    ];
+    for (const [firstName, lastName] of rows) {
+      assert.deepEqual(
+        normalizePersonNameFields({
+          firstName,
+          lastName,
+          fullName: `${firstName} ${lastName}`,
+        }),
+        { firstName, lastName, fullName: `${firstName} ${lastName}` }
+      );
+    }
+    assert.deepEqual(
+      normalizePersonNameFields({ firstName: "  AJ  ", lastName: "King", fullName: "AJ King" }),
+      { firstName: "AJ", lastName: "King", fullName: "AJ King" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({ firstName: "AJ", lastName: "", fullName: "" }),
+      { firstName: "AJ", lastName: "", fullName: "AJ" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({ firstName: "jt", lastName: "Stenger", fullName: "jt Stenger" }),
+      { firstName: "Jt", lastName: "Stenger", fullName: "Jt Stenger" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({ firstName: "AJ", lastName: "KING", fullName: "AJ KING" }),
+      { firstName: "Aj", lastName: "King", fullName: "Aj King" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({ firstName: "JOHN", lastName: "KIN", fullName: "JOHN KIN" }),
+      { firstName: "John", lastName: "Kin", fullName: "John Kin" }
+    );
+  });
+
+  it("rebuilds fullName when it is only the first and last name and one half changes case", () => {
+    const rows: Array<[PersonNameFields, PersonNameFields]> = [
+      [
+        { firstName: "BeccaJoy", lastName: "MCCABE", fullName: "BeccaJoy MCCABE" },
+        { firstName: "BeccaJoy", lastName: "McCabe", fullName: "BeccaJoy McCabe" },
+      ],
+      [
+        { firstName: "Calli", lastName: "KNIGHT", fullName: "Calli KNIGHT" },
+        { firstName: "Calli", lastName: "Knight", fullName: "Calli Knight" },
+      ],
+      [
+        { firstName: "camille", lastName: "Ojeda", fullName: "camille Ojeda" },
+        { firstName: "Camille", lastName: "Ojeda", fullName: "Camille Ojeda" },
+      ],
+      [
+        { firstName: "Grace", lastName: "wielgoszinski", fullName: "Grace wielgoszinski" },
+        { firstName: "Grace", lastName: "Wielgoszinski", fullName: "Grace Wielgoszinski" },
+      ],
+      [
+        { firstName: "REBECCA", lastName: "Snoeyenbos", fullName: "REBECCA Snoeyenbos" },
+        { firstName: "Rebecca", lastName: "Snoeyenbos", fullName: "Rebecca Snoeyenbos" },
+      ],
+      [
+        { firstName: "BeccaJoy", lastName: "MCCABE", fullName: "  BeccaJoy   MCCABE  " },
+        { firstName: "BeccaJoy", lastName: "McCabe", fullName: "BeccaJoy McCabe" },
+      ],
+    ];
+    for (const [input, expected] of rows) {
+      const once = normalizePersonNameFields(input);
+      assert.deepEqual(once, expected);
+      assert.deepEqual(normalizePersonNameFields(once), once);
+    }
+  });
+
+  it("keeps custom full names, including parenthetical nicknames, and recases only the matching part", () => {
+    assert.deepEqual(
+      normalizePersonNameFields({
+        firstName: "Mary",
+        lastName: "Smith",
+        fullName: "Mary (Meg) Smith",
+      }),
+      { firstName: "Mary", lastName: "Smith", fullName: "Mary (Meg) Smith" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({
+        firstName: "JOHN",
+        lastName: "SMITH",
+        fullName: "JOHN (JOHNNY) SMITH",
+      }),
+      { firstName: "John", lastName: "Smith", fullName: "John (Johnny) Smith" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({
+        firstName: "Sarah",
+        lastName: "BLOOM",
+        fullName: "Sarah (Sally) BLOOM",
+      }),
+      { firstName: "Sarah", lastName: "Bloom", fullName: "Sarah (Sally) Bloom" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({
+        firstName: "Mary",
+        lastName: "Smith",
+        fullName: "Mary Ann Smith",
+      }),
+      { firstName: "Mary", lastName: "Smith", fullName: "Mary Ann Smith" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({
+        firstName: "Mary",
+        lastName: "SMITH",
+        fullName: "Mary Ann SMITH",
+      }),
+      { firstName: "Mary", lastName: "Smith", fullName: "Mary Ann Smith" }
+    );
+    assert.deepEqual(
+      normalizePersonNameFields({
+        firstName: "JOHN",
+        lastName: "SMITH",
+        fullName: "SMITH, JOHN",
+      }),
+      { firstName: "John", lastName: "Smith", fullName: "Smith, John" }
+    );
   });
 });
 
@@ -320,6 +447,59 @@ describe("text hygiene repair plans", () => {
     );
     assert.equal(summarizeProductionTextChanges(11, productions).titleUpdates, 6);
     assert.equal(summarizeProductionTextChanges(11, productions).sessionUpdates, 4);
+  });
+
+  it("plans initialisms and split-case names without rewriting nicknames", () => {
+    const changes = planPersonTextChanges([
+      { id: 1, firstName: "AJ", lastName: "King", fullName: "AJ King" },
+      { id: 2, firstName: "JT", lastName: "Stenger", fullName: "JT Stenger" },
+      { id: 3, firstName: "BeccaJoy", lastName: "MCCABE", fullName: "BeccaJoy MCCABE" },
+      { id: 4, firstName: "Calli", lastName: "KNIGHT", fullName: "Calli KNIGHT" },
+      { id: 5, firstName: "camille", lastName: "Ojeda", fullName: "camille Ojeda" },
+      { id: 6, firstName: "Grace", lastName: "wielgoszinski", fullName: "Grace wielgoszinski" },
+      { id: 7, firstName: "JOHN", lastName: "KIN", fullName: "JOHN KIN" },
+      { id: 8, firstName: "Mary", lastName: "Smith", fullName: "Mary (Meg) Smith" },
+    ]);
+    assert.deepEqual(
+      changes.map((change) => ({
+        id: change.id,
+        firstName: change.nextFirstName,
+        lastName: change.nextLastName,
+        fullName: change.nextFullName,
+        category: change.category,
+      })),
+      [
+        {
+          id: 3,
+          firstName: "BeccaJoy",
+          lastName: "McCabe",
+          fullName: "BeccaJoy McCabe",
+          category: "upper",
+        },
+        {
+          id: 4,
+          firstName: "Calli",
+          lastName: "Knight",
+          fullName: "Calli Knight",
+          category: "upper",
+        },
+        {
+          id: 5,
+          firstName: "Camille",
+          lastName: "Ojeda",
+          fullName: "Camille Ojeda",
+          category: "lower",
+        },
+        {
+          id: 6,
+          firstName: "Grace",
+          lastName: "Wielgoszinski",
+          fullName: "Grace Wielgoszinski",
+          category: "lower",
+        },
+        { id: 7, firstName: "John", lastName: "Kin", fullName: "John Kin", category: "upper" },
+      ]
+    );
   });
 
   it("tracks the people foreign keys the repair script must count before any delete", () => {
