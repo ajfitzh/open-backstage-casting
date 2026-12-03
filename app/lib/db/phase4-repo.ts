@@ -15,6 +15,7 @@ import {
   sanitizeProvisionSlug,
 } from "../phase4-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
+import { splitPersonName } from "@/app/lib/text-hygiene";
 
 export async function recordAuditLogPg(
   tenantSlug: string,
@@ -217,12 +218,12 @@ export async function approveOnboardingRequestPg(
   );
 
   // Create initial Admin user
-  const nameParts = reqRow.contactName.trim().split(/\s+/);
+  const names = splitPersonName(reqRow.contactName);
   await db.insert(schema.people).values({
     organizationId: newOrg.id,
-    firstName: nameParts[0] || reqRow.contactName,
-    lastName: nameParts.slice(1).join(" "),
-    fullName: reqRow.contactName.trim(),
+    firstName: names.firstName || reqRow.contactName.trim() || "Admin",
+    lastName: names.lastName,
+    fullName: names.fullName || reqRow.contactName.trim(),
     email: adminEmail,
     roles: ["Admin", "Director"],
   });

@@ -35,6 +35,12 @@ import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { sanitizePersonEmail } from "../app/lib/person-email.ts";
 import {
+  normalizePersonNameFields,
+  normalizeProductionTitle,
+  normalizeSessionLabel,
+  splitPersonName,
+} from "../app/lib/text-hygiene.ts";
+import {
   planHistoricalCastSizeBackfill,
   summarizeHistoricalCastSizeBackfill,
 } from "../app/lib/cast-size.ts";
@@ -102,14 +108,7 @@ function cleanRolePosition(raw: string): string {
 }
 
 function splitName(fullName: string): { firstName: string; lastName: string; fullName: string } {
-  const clean = fullName.replace(/\s+/g, " ").trim();
-  const parts = clean.split(" ");
-  if (parts.length <= 1) return { firstName: clean, lastName: "", fullName: clean };
-  return {
-    firstName: parts[0],
-    lastName: parts.slice(1).join(" "),
-    fullName: clean,
-  };
+  return splitPersonName(fullName);
 }
 
 async function main() {
@@ -244,9 +243,10 @@ async function main() {
   const toInsertPeople: (typeof schema.people.$inferInsert)[] = [];
 
   for (const u of raw.users || []) {
-    const firstName = (u.firstName || "").trim();
-    const lastName = (u.lastName || "").trim();
-    const fullName = `${firstName} ${lastName}`.trim();
+    const { firstName, lastName, fullName } = normalizePersonNameFields({
+      firstName: u.firstName,
+      lastName: u.lastName,
+    });
     if (!fullName || fullName === ".") continue;
 
     const extId = u.mycytPersonId ? String(u.mycytPersonId) : null;
@@ -373,14 +373,15 @@ async function main() {
   const now = new Date();
 
   for (const sh of raw.shows || []) {
-    const rawTitle = (sh.title || "").trim();
+    const rawTitle = normalizeProductionTitle(sh.title || "");
     if (!rawTitle || /^do not use/i.test(rawTitle) || /\btest\b/i.test(rawTitle)) {
       stats.showsSkippedJunk++;
       continue;
     }
 
-    const sessionLabel = cleanSessionLabel(sh.sessionName || "");
-    const targetSeasonName = seasonNameFromSession(sessionLabel);
+    const sessionLabelWithYear = cleanSessionLabel(sh.sessionName || "");
+    const sessionLabel = normalizeSessionLabel(sessionLabelWithYear) ?? "";
+    const targetSeasonName = seasonNameFromSession(sessionLabelWithYear);
     const targetSeason = targetSeasonName ? seasonByName.get(targetSeasonName.toLowerCase()) : undefined;
     const normTitle = norm(rawTitle);
 
@@ -389,7 +390,7 @@ async function main() {
       (p) =>
         norm(p.title) === normTitle &&
         ((targetSeason && p.seasonId === targetSeason.id) ||
-          (sessionLabel && norm(p.sessionLabel) === norm(sessionLabel)))
+          (sessionLabel && (normalizeSessionLabel(p.sessionLabel) ?? "") === sessionLabel))
     );
     if (!prod) {
       // Try prefix/fuzzy match in same season (e.g. "Wizard of Oz" vs "The Wizard of Oz", "The Little Mermaid" vs "Little Mermaid Jr.")

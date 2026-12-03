@@ -10,6 +10,7 @@ import {
   deriveWorkspaceDisplayRole,
 } from "./role-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
+import { normalizePersonNameFields, splitPersonName } from "@/app/lib/text-hygiene";
 
 export { derivePrimaryAppRole, deriveWorkspaceDisplayRole };
 
@@ -233,10 +234,10 @@ export async function createGoogleUserPg(
   const org = await getOrganizationBySlugPg(tenantSlug);
   const cleanEmail = sanitizePersonEmail(googleUser.email);
   if (!org || !cleanEmail) return null;
-  const fullName = (googleUser.name || "Unknown User").trim();
-  const parts = fullName.split(/\s+/);
-  const firstName = parts[0] || "User";
-  const lastName = parts.length > 1 ? parts.slice(1).join(" ") : "";
+  const names = splitPersonName(googleUser.name || "Unknown User");
+  const firstName = names.firstName || "User";
+  const lastName = names.lastName;
+  const fullName = names.fullName || "Unknown User";
 
   const db = getDb();
   const [created] = await db
@@ -322,7 +323,8 @@ export async function provisionOrganizationPg(input: {
   if (!cleanEmail) {
     return { success: false as const, error: "A valid email address is required." };
   }
-  const cleanName = input.creatorName.trim() || cleanEmail;
+  const typedName = input.creatorName.trim();
+  const cleanName = typedName || cleanEmail;
 
   const existing = await getOrganizationBySlugPg(cleanSlug);
   if (existing) {
@@ -344,9 +346,10 @@ export async function provisionOrganizationPg(input: {
     })
     .returning();
 
-  const nameParts = cleanName.split(/\s+/);
-  const firstName = nameParts[0] || "Admin";
-  const lastName = nameParts.slice(1).join(" ");
+  const names = typedName ? splitPersonName(typedName) : null;
+  const firstName = names?.firstName || cleanName || "Admin";
+  const lastName = names?.lastName || "";
+  const fullName = names?.fullName || cleanName;
 
   const currentYear = new Date().getFullYear();
 
@@ -355,7 +358,7 @@ export async function provisionOrganizationPg(input: {
       organizationId: org.id,
       firstName,
       lastName,
-      fullName: cleanName,
+      fullName,
       email: cleanEmail,
       roles: ["Admin"],
     }),
@@ -688,11 +691,15 @@ export async function registerUserPg(
     return { success: false as const, error: "An account with this email already exists." };
   }
 
+  const names = normalizePersonNameFields({
+    firstName: data.firstName,
+    lastName: data.lastName,
+  });
   await db.insert(schema.people).values({
     organizationId: org.id,
-    firstName: (data.firstName || "").trim() || "Member",
-    lastName: (data.lastName || "").trim(),
-    fullName: `${data.firstName || ""} ${data.lastName || ""}`.trim() || cleanEmail,
+    firstName: names.firstName || "Member",
+    lastName: names.lastName,
+    fullName: names.fullName || cleanEmail,
     email: cleanEmail,
     roles: ["User"],
     passwordHash: data.hashedPassword,

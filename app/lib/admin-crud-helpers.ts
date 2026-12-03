@@ -1,6 +1,7 @@
 // Pure helpers for Admin Self-Service CRUD (Node ESM unit-test friendly: no @/ aliases)
 
 import { sanitizePersonEmail } from "./person-email.ts";
+import { splitPersonName } from "./text-hygiene.ts";
 
 export const VALID_AUDITION_STATUSES = [
   "Pending",
@@ -44,19 +45,7 @@ export function splitFullName(fullName: string): {
   lastName: string;
   fullName: string;
 } {
-  const cleaned = (fullName || "").trim().replace(/\s+/g, " ");
-  if (!cleaned) {
-    return { firstName: "", lastName: "", fullName: "" };
-  }
-  const parts = cleaned.split(" ");
-  if (parts.length === 1) {
-    return { firstName: parts[0], lastName: "", fullName: parts[0] };
-  }
-  return {
-    firstName: parts[0],
-    lastName: parts.slice(1).join(" "),
-    fullName: cleaned,
-  };
+  return splitPersonName(fullName);
 }
 
 export function normalizeAuditionStatus(raw: string | null | undefined): AuditionStatus {

@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { pickUniqueAuditionNumber, formatHeightFromInches, computeAgeFromDob } from "./role-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
+import { splitPersonName } from "@/app/lib/text-hygiene";
 
 function extId(row: { id: number; baserowId: number | null }): number {
   return row.baserowId ?? row.id;
@@ -577,10 +578,10 @@ export async function submitRealAuditionPg(
   const db = getDb();
   const cleanEmail = sanitizePersonEmail(lookupEmail);
   if (!cleanEmail) return { success: false as const, error: "A valid email address is required." };
-  const fullName = (formData.fullName || "").trim();
-  const nameParts = fullName.split(/\s+/);
-  const firstName = nameParts[0] || "Student";
-  const lastName = nameParts.length > 1 ? nameParts.slice(1).join(" ") : "";
+  const names = splitPersonName(formData.fullName || "");
+  const firstName = names.firstName || "Student";
+  const lastName = names.lastName;
+  const fullName = names.fullName || firstName;
   const heightInches = (parseInt(formData.heightFt) || 0) * 12 + (parseInt(formData.heightIn) || 0);
 
   // 1. Resolve or create student in people
@@ -904,11 +905,10 @@ export async function saveCheckInPg(
     if (person) {
       const updates: Partial<typeof schema.people.$inferInsert> = { updatedAt: new Date() };
       if (updatedName?.trim()) {
-        const clean = updatedName.trim();
-        const parts = clean.split(/\s+/);
-        updates.firstName = parts[0];
-        updates.lastName = parts.slice(1).join(" ");
-        updates.fullName = clean;
+        const names = splitPersonName(updatedName);
+        updates.firstName = names.firstName;
+        updates.lastName = names.lastName;
+        updates.fullName = names.fullName;
       }
       if (updatedPhone) updates.phone = updatedPhone.trim();
       if (cleanUpdatedEmail) updates.email = cleanUpdatedEmail;

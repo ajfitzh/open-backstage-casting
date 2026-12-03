@@ -27,6 +27,11 @@ import {
   safeParseJson,
 } from "./baserow-import-helpers";
 import { mapImportedPersonEmails } from "../app/lib/person-email.ts";
+import {
+  normalizePersonNameFields,
+  normalizeProductionTitle,
+  normalizeSessionLabel,
+} from "../app/lib/text-hygiene.ts";
 import { reconcileHistoricalCastSizes } from "../app/lib/db/cast-size-repo.ts";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_BASEROW_URL || "https://api.baserow.io").replace(
@@ -270,10 +275,12 @@ async function main() {
       .insert(schema.people)
       .values(
         chunk.map((r) => {
-          const firstName = extractText(r[F.FIRST_NAME]) ?? "";
-          const lastName = extractText(r[F.LAST_NAME]) ?? "";
-          const fullName =
-            extractText(r[F.FULL_NAME]) ?? `${firstName} ${lastName}`.trim() ?? "Unknown";
+          const names = normalizePersonNameFields({
+            firstName: extractText(r[F.FIRST_NAME]) ?? "",
+            lastName: extractText(r[F.LAST_NAME]) ?? "",
+            fullName: extractText(r[F.FULL_NAME]) ?? "",
+          });
+          const { firstName, lastName, fullName } = names;
           // field_6132 ("CYT Account Personal Email") holds Baserow datetimes
           // (`YYYY-MM-DD HH:MM:SS`) for most cytfred rows. mapImportedPersonEmails
           // drops those and uses the national individual email instead. It does
@@ -394,7 +401,9 @@ async function main() {
         chunk.map((r) => ({
           organizationId: orgId,
           baserowId: Number(r.id),
-          title: extractText(r[F.SHOW_TITLE] ?? r[F.COMPLETE_TITLE]) ?? "Untitled Show",
+          title: normalizeProductionTitle(
+            extractText(r[F.SHOW_TITLE] ?? r[F.COMPLETE_TITLE]) ?? "Untitled Show"
+          ),
           licensor: extractText(r[F.LICENSOR]),
           minimumCast: extractInt(r[F.MINIMUM_CAST]),
           maximumCast: extractInt(r[F.MAXIMUM_CAST]),
@@ -628,8 +637,10 @@ async function main() {
           seasonId: mapLinkedId(r[F.SEASON_LINKED], seasonMap),
           sessionId: mapLinkedId(r[F.SESSIONS], sessionMap),
           venueId: mapLinkedId(r[F.VENUE], venueMap),
-          title: extractText(r[F.TITLE] ?? r[F.FULL_TITLE]) ?? `Production ${r.id}`,
-          sessionLabel: extractSelect(r[F.SESSION]),
+          title: normalizeProductionTitle(
+            extractText(r[F.TITLE] ?? r[F.FULL_TITLE]) ?? `Production ${r.id}`
+          ),
+          sessionLabel: normalizeSessionLabel(extractSelect(r[F.SESSION])),
           type: extractSelect(r[F.TYPE]),
           status: extractSelect(r[F.STATUS]) ?? "Planning",
           location: extractSelect(r[F.LOCATION]),

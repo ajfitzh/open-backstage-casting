@@ -5,6 +5,7 @@ import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { pickNextUpcomingShow } from "@/app/lib/show-switcher-helpers";
+import { normalizeProductionTitle } from "@/app/lib/text-hygiene";
 
 function extId(row: { id: number; baserowId: number | null }): number {
   return row.baserowId ?? row.id;
@@ -531,7 +532,7 @@ export async function createProductionPg(
     .insert(schema.productions)
     .values({
       organizationId: org.id,
-      title: data.title,
+      title: normalizeProductionTitle(data.title) || data.title.trim(),
       status: data.status,
       location: data.location?.trim() || "General",
       productionFee: data.productionFee,

@@ -17,6 +17,7 @@ import {
   type SeasonTerm,
   type SlotTrack,
 } from "@/app/lib/season-planner-helpers";
+import { normalizeProductionTitle, normalizeSessionLabel } from "@/app/lib/text-hygiene";
 
 export interface SeasonPlannerBootstrapData {
   seasons: SeasonOption[];
@@ -265,8 +266,8 @@ export async function assignShowToSeasonSlotPg(
       organizationId: org.id,
       masterShowId: masterShow.id,
       seasonId: season.id,
-      title: masterShow.title,
-      sessionLabel: input.term,
+      title: normalizeProductionTitle(masterShow.title),
+      sessionLabel: normalizeSessionLabel(input.term) ?? input.term,
       type: input.track,
       status: "Planning",
     })

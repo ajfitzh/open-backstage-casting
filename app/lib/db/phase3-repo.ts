@@ -9,6 +9,7 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
+import { splitPersonName } from "@/app/lib/text-hygiene";
 import { resolveProductionCastSize } from "@/app/lib/cast-size";
 import { getDistinctCastCountsByProductionPg } from "./cast-size-repo";
 import type { QrLabelItem } from "../label-pdf";
@@ -106,10 +107,10 @@ export async function findOrCreateClassStudentPg(
 
   const cleanEmail = sanitizePersonEmail(input.studentEmail);
   if (!cleanEmail) return null;
-  const cleanName = input.studentName.trim();
-  const parts = cleanName.split(/\s+/);
-  const firstName = parts[0] || cleanName;
-  const lastName = parts.slice(1).join(" ");
+  const names = splitPersonName(input.studentName);
+  const firstName = names.firstName || input.studentName.trim();
+  const lastName = names.lastName;
+  const cleanName = names.fullName || firstName;
 
   const db = getDb();
   const [existing] = await db
