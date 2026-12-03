@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   serial,
@@ -9,6 +10,7 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 import { organizations, people } from "./core.ts";
 import { productions, sessions, spaces } from "./productions.ts";
@@ -72,6 +74,8 @@ export const garmentInventory = pgTable(
     }),
     checkedOutAt: timestamp("checked_out_at", { withTimezone: true }),
     notes: text("notes"),
+    isRentable: boolean("is_rentable").notNull().default(true),
+    replacementValueCents: integer("replacement_value_cents"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -80,6 +84,10 @@ export const garmentInventory = pgTable(
     uniqueIndex("garment_inventory_org_sku_uidx").on(table.organizationId, table.sku),
     index("garment_inventory_org_cat_idx").on(table.organizationId, table.category),
     index("garment_inventory_org_prod_idx").on(table.organizationId, table.assignedProductionId),
+    check(
+      "garment_replacement_value_chk",
+      sql`${table.replacementValueCents} IS NULL OR ${table.replacementValueCents} >= 0`
+    ),
   ]
 );
 
@@ -175,6 +183,8 @@ export const techEquipment = pgTable(
     specs: jsonb("specs").$type<Record<string, unknown>>().default({}),
     notes: text("notes"),
     lastStatusUpdate: text("last_status_update"),
+    isRentable: boolean("is_rentable").notNull().default(true),
+    replacementValueCents: integer("replacement_value_cents"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -186,5 +196,9 @@ export const techEquipment = pgTable(
     uniqueIndex("tech_equipment_org_sku_uidx").on(table.organizationId, table.sku),
     index("tech_equipment_org_dept_idx").on(table.organizationId, table.department),
     index("tech_equipment_org_prod_idx").on(table.organizationId, table.assignedProductionId),
+    check(
+      "tech_replacement_value_chk",
+      sql`${table.replacementValueCents} IS NULL OR ${table.replacementValueCents} >= 0`
+    ),
   ]
 );

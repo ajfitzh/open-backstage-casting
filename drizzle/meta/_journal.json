@@ -29,6 +29,13 @@
       "when": 1796315009206,
       "tag": "0003_ticketing_seating_constraints",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796316441133,
+      "tag": "0004_rentals_phase1",
+      "breakpoints": true
     }
   ]
 }

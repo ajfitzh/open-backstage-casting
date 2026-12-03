@@ -52,17 +52,22 @@ describe("PostgreSQL multi-tenant Drizzle schema", () => {
     schema.measurements,
     schema.garmentInventory,
     schema.techEquipment,
+    schema.propInventory,
+    schema.rentalCustomers,
+    schema.rentalItemRates,
+    schema.rentalOrders,
+    schema.rentalOrderItems,
     schema.classes,
     schema.classEnrollments,
   ];
 
-  it("defines organizations + onboarding requests + all 40 tenant-scoped tables", () => {
+  it("defines organizations + onboarding requests + all 45 tenant-scoped tables", () => {
     assert.equal(getTableName(schema.organizations), "organizations");
     assert.equal(
       getTableName(schema.organizationOnboardingRequests),
       "organization_onboarding_requests"
     );
-    assert.equal(tenantScopedTables.length, 40);
+    assert.equal(tenantScopedTables.length, 45);
   });
 
   it("ensures every tenant-scoped table has an organizationId foreign-key column", () => {
