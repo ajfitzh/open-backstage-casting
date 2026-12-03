@@ -6,10 +6,13 @@ import {
 import type {
   ActorBuildType,
   ActorFootprintSvg,
+  ActorMovementMetric,
   ActorPhysicalDimensions,
   ActorPhysicalInput,
   ArchitecturalGridGeometry,
   ArchitecturalGridLine,
+  BeatTimingInfo,
+  BlockingBeat,
   BlockingCastMember,
   BlockingExportStats,
   BlockingFrameLike,
@@ -26,13 +29,17 @@ import type {
   InterpolatedActorPose,
   InterpolatedBlockingFrame,
   MotionArrowSvgGeometry,
+  MovementPaceTier,
   NormalizedPositionsMap,
   NormalizedSetPiece,
   NormalizedStageCoord,
   PiecePreset,
+  ResolvedBeatDuration,
   ResolvedVenueLightFixture,
   SceneBlockingData,
+  SceneMovementAnalysis,
   SceneScriptLineDto,
+  SceneTimeline,
   StageActorMarker,
   StageArchitectureMeters,
   StageDimensionPreset,
@@ -44,6 +51,7 @@ import type {
   StageZoneKey,
   SvgPoint,
   TheatricalSpotFixture,
+  TimelineSample,
   VenueLightFixture,
   VenueLightingRig,
   VenueRigValidationResult,
@@ -1230,6 +1238,7 @@ export function buildStageActorMarkers(params: {
   canEdit: boolean;
   facingAngles?: Readonly<Record<string, number>> | null;
   actorOpacities?: Readonly<Record<string, number>> | null;
+  actorMovements?: Readonly<Record<string, ActorMovementMetric>> | null;
 }): StageActorMarker[] {
   const {
     activePositions,
@@ -1241,6 +1250,7 @@ export function buildStageActorMarkers(params: {
     canEdit,
     facingAngles,
     actorOpacities,
+    actorMovements,
   } = params;
 
   return Object.entries(activePositions).map(([personId, pos]) => {
@@ -1303,6 +1313,7 @@ export function buildStageActorMarkers(params: {
       heightInches,
       buildType,
       dimensions,
+      movement: actorMovements?.[personId] ?? null,
     };
   });
 }
@@ -2413,3 +2424,376 @@ export function areVenueStageProfilesEqual(
     JSON.stringify(a.defaultLightingRig) === JSON.stringify(b.defaultLightingRig)
   );
 }
+
+export const ESTIMATED_SPEECH_WPM = 145;
+export const ESTIMATED_ACTION_BUFFER_SEC = 1.5;
+export const MIN_ESTIMATED_BEAT_DURATION_SEC = 2.0;
+export const DEFAULT_EMPTY_BEAT_DURATION_SEC = 4.0;
+
+export const STATIONARY_DISTANCE_FT = 0.5;
+export const NORMAL_MAX_SPEED_FT_PER_SEC = 4.8;
+export const BRISK_MAX_SPEED_FT_PER_SEC = 7.5;
+
+function roundToHundredth(val: number): number {
+  return Math.round(val * 100) / 100;
+}
+
+function countWords(text?: string | null): number {
+  if (!text) return 0;
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Resolves a beat's real-time duration in seconds.
+ * Uses explicit `beat.durationSec` (> 0) when provided; otherwise estimates from
+ * dialogue (`cueLine`) and `notes` word count at 145 WPM + 1.5s action buffer
+ * (min 2.0s, default 4.0s when empty).
+ */
+export function resolveBeatDurationSec(
+  beat?: Pick<BlockingBeat, "durationSec" | "cueLine" | "notes"> | null
+): ResolvedBeatDuration {
+  if (
+    beat &&
+    typeof beat.durationSec === "number" &&
+    Number.isFinite(beat.durationSec) &&
+    beat.durationSec > 0
+  ) {
+    return {
+      durationSec: roundToHundredth(beat.durationSec),
+      isEstimated: false,
+    };
+  }
+
+  const wordCount = countWords(beat?.cueLine) + countWords(beat?.notes);
+  if (wordCount === 0) {
+    return {
+      durationSec: DEFAULT_EMPTY_BEAT_DURATION_SEC,
+      isEstimated: true,
+    };
+  }
+
+  const rawSec =
+    (wordCount / ESTIMATED_SPEECH_WPM) * 60 + ESTIMATED_ACTION_BUFFER_SEC;
+  return {
+    durationSec: roundToHundredth(
+      Math.max(MIN_ESTIMATED_BEAT_DURATION_SEC, rawSec)
+    ),
+    isEstimated: true,
+  };
+}
+
+/**
+ * Builds a cumulative real-time scene timeline from an ordered array of beats.
+ */
+export function buildSceneTimeline(
+  beats: readonly Pick<BlockingBeat, "id" | "label" | "durationSec" | "cueLine" | "notes">[]
+): SceneTimeline {
+  const entries: BeatTimingInfo[] = [];
+  let cursor = 0;
+
+  for (let i = 0; i < beats.length; i += 1) {
+    const beat = beats[i];
+    const { durationSec, isEstimated } = resolveBeatDurationSec(beat);
+    const startTimeSec = roundToHundredth(cursor);
+    const endTimeSec = roundToHundredth(cursor + durationSec);
+    entries.push({
+      beatId: beat.id,
+      beatIndex: i,
+      label: beat.label || `Beat ${i + 1}`,
+      durationSec,
+      isEstimated,
+      startTimeSec,
+      endTimeSec,
+    });
+    cursor = endTimeSec;
+  }
+
+  return {
+    beats: entries,
+    totalDurationSec: roundToHundredth(cursor),
+  };
+}
+
+/**
+ * Samples a continuous scene timeline at `timeSec`, returning the active beat index,
+ * target next beat index, local interpolation progress in [0, 1], and clamped playhead.
+ */
+export function sampleTimelineAtTime(
+  timeline: SceneTimeline,
+  timeSec: number
+): TimelineSample {
+  const count = timeline.beats.length;
+  if (count === 0) {
+    return {
+      beatIndex: 0,
+      nextBeatIndex: 0,
+      progress: 0,
+      clampedTimeSec: 0,
+    };
+  }
+
+  const total = Math.max(0, timeline.totalDurationSec);
+  const safeTime = Number.isFinite(timeSec) ? timeSec : 0;
+  const clampedTimeSec = roundToHundredth(clamp(safeTime, 0, total));
+
+  if (count === 1) {
+    const only = timeline.beats[0];
+    const progress =
+      only.durationSec > 0
+        ? roundToThousandth(clamp(clampedTimeSec / only.durationSec, 0, 1))
+        : 0;
+    return {
+      beatIndex: 0,
+      nextBeatIndex: 0,
+      progress,
+      clampedTimeSec,
+    };
+  }
+
+  if (clampedTimeSec >= total) {
+    const lastIdx = count - 1;
+    return {
+      beatIndex: lastIdx,
+      nextBeatIndex: lastIdx,
+      progress: 1,
+      clampedTimeSec: total,
+    };
+  }
+
+  for (let i = 0; i < count; i += 1) {
+    const entry = timeline.beats[i];
+    const isLast = i === count - 1;
+    if (clampedTimeSec < entry.endTimeSec || isLast) {
+      const span = Math.max(0.001, entry.endTimeSec - entry.startTimeSec);
+      const localProgress = clamp((clampedTimeSec - entry.startTimeSec) / span, 0, 1);
+      return {
+        beatIndex: i,
+        nextBeatIndex: isLast ? i : i + 1,
+        progress: roundToThousandth(localProgress),
+        clampedTimeSec,
+      };
+    }
+  }
+
+  const lastIdx = count - 1;
+  return {
+    beatIndex: lastIdx,
+    nextBeatIndex: lastIdx,
+    progress: 1,
+    clampedTimeSec: total,
+  };
+}
+
+function toNormalizedCoord(
+  pos: StagePercentPosition | NormalizedStageCoord
+): NormalizedStageCoord {
+  if ("z" in pos) {
+    return {
+      x: clamp(pos.x, 0, 1),
+      z: clamp(pos.z, 0, 1),
+    };
+  }
+  return percentToNormalized(pos);
+}
+
+/**
+ * Evaluates real-world stage cross distance (ft), velocity (ft/s), and physical pace tier
+ * for an actor moving between two stage positions over `durationSec`.
+ */
+export function evaluateActorCrossSpeed(params: {
+  personId: string;
+  actorName: string;
+  fromPosition: StagePercentPosition | NormalizedStageCoord;
+  toPosition: StagePercentPosition | NormalizedStageCoord;
+  durationSec: number;
+  stageConfig: Pick<BlockingStageConfig, "widthFt" | "depthFt">;
+  fromBeatIndex?: number;
+  beatIndex?: number;
+}): ActorMovementMetric {
+  const {
+    personId,
+    actorName,
+    fromPosition,
+    toPosition,
+    durationSec,
+    stageConfig,
+    fromBeatIndex = 0,
+    beatIndex = 1,
+  } = params;
+
+  const widthFt =
+    Number.isFinite(stageConfig.widthFt) && stageConfig.widthFt > 0
+      ? stageConfig.widthFt
+      : DEFAULT_STAGE_CONFIG.widthFt;
+  const depthFt =
+    Number.isFinite(stageConfig.depthFt) && stageConfig.depthFt > 0
+      ? stageConfig.depthFt
+      : DEFAULT_STAGE_CONFIG.depthFt;
+
+  const fromNorm = toNormalizedCoord(fromPosition);
+  const toNorm = toNormalizedCoord(toPosition);
+  const dxFt = (toNorm.x - fromNorm.x) * widthFt;
+  const dzFt = (toNorm.z - fromNorm.z) * depthFt;
+  const rawDistanceFt = Math.hypot(dxFt, dzFt);
+  const safeDurationSec =
+    Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 0.1;
+
+  const distanceFt = roundToTenth(rawDistanceFt);
+  const roundedDurationSec = roundToHundredth(safeDurationSec);
+
+  if (rawDistanceFt < STATIONARY_DISTANCE_FT) {
+    return {
+      personId,
+      actorName,
+      fromBeatIndex,
+      beatIndex,
+      distanceFt,
+      durationSec: roundedDurationSec,
+      speedFtPerSec: 0,
+      paceTier: "stationary",
+      warning: null,
+    };
+  }
+
+  const rawSpeedFtPerSec = rawDistanceFt / safeDurationSec;
+  const speedFtPerSec = roundToTenth(rawSpeedFtPerSec);
+
+  let paceTier: MovementPaceTier;
+  let warning: string | null = null;
+
+  if (rawSpeedFtPerSec <= NORMAL_MAX_SPEED_FT_PER_SEC) {
+    paceTier = "normal";
+  } else if (rawSpeedFtPerSec <= BRISK_MAX_SPEED_FT_PER_SEC) {
+    paceTier = "brisk";
+  } else {
+    paceTier = "sprint";
+    warning = `${actorName}: ${distanceFt.toFixed(1)} ft in ${roundedDurationSec.toFixed(
+      1
+    )}s (${speedFtPerSec.toFixed(1)} ft/s) — sprint/impossible cross`;
+  }
+
+  return {
+    personId,
+    actorName,
+    fromBeatIndex,
+    beatIndex,
+    distanceFt,
+    durationSec: roundedDurationSec,
+    speedFtPerSec,
+    paceTier,
+    warning,
+  };
+}
+
+/**
+ * Evaluates all beat-to-beat actor crosses across a scene using the active stage's
+ * real-world dimensions and each beat's resolved duration.
+ */
+export function evaluateSceneMovementMetrics(
+  beats: readonly BlockingBeat[],
+  stageConfig: Pick<BlockingStageConfig, "widthFt" | "depthFt">,
+  castById: ReadonlyMap<string, Pick<BlockingCastMember, "name" | "roleName">>
+): SceneMovementAnalysis {
+  const timeline = buildSceneTimeline(beats);
+  const outgoingByBeat: Record<number, Record<string, ActorMovementMetric>> = {};
+  const incomingByBeat: Record<number, Record<string, ActorMovementMetric>> = {};
+  const warnings: ActorMovementMetric[] = [];
+  const briskMetrics: ActorMovementMetric[] = [];
+
+  for (let i = 0; i < beats.length - 1; i += 1) {
+    const fromBeat = beats[i];
+    const toBeat = beats[i + 1];
+    const durationSec =
+      timeline.beats[i]?.durationSec ?? DEFAULT_EMPTY_BEAT_DURATION_SEC;
+
+    for (const [personId, fromPos] of Object.entries(fromBeat.positions || {})) {
+      const toPos = toBeat.positions?.[personId];
+      if (!toPos) continue;
+
+      const castMember = castById.get(personId);
+      const actorName =
+        castMember?.roleName?.split("/")[0]?.trim() ||
+        castMember?.name ||
+        `Actor #${personId}`;
+
+      const metric = evaluateActorCrossSpeed({
+        personId,
+        actorName,
+        fromPosition: fromPos,
+        toPosition: toPos,
+        durationSec,
+        stageConfig,
+        fromBeatIndex: i,
+        beatIndex: i + 1,
+      });
+
+      if (!outgoingByBeat[i]) outgoingByBeat[i] = {};
+      if (!incomingByBeat[i + 1]) incomingByBeat[i + 1] = {};
+      outgoingByBeat[i][personId] = metric;
+      incomingByBeat[i + 1][personId] = metric;
+
+      if (metric.paceTier === "sprint") {
+        warnings.push(metric);
+      } else if (metric.paceTier === "brisk") {
+        briskMetrics.push(metric);
+      }
+    }
+  }
+
+  return {
+    timeline,
+    outgoingByBeat,
+    incomingByBeat,
+    warnings,
+    briskMetrics,
+  };
+}
+
+/**
+ * Formats seconds as MM:SS for timeline transport readouts.
+ */
+export function formatTimecodeMMSS(totalSeconds: number): string {
+  const safe = Number.isFinite(totalSeconds) ? Math.max(0, totalSeconds) : 0;
+  const roundedWhole = Math.floor(safe + 1e-6);
+  const mins = Math.floor(roundedWhole / 60);
+  const secs = roundedWhole % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+/**
+ * Returns the startTimeSec of the next beat in `timeline`, clamping cleanly at the
+ * final beat (or returning 0 for an empty timeline).
+ */
+export function getNextBeatStartTime(
+  timeline: SceneTimeline,
+  currentBeatIndex: number
+): number {
+  const count = timeline.beats.length;
+  if (count === 0) return 0;
+  const safeCurrent = Number.isFinite(currentBeatIndex)
+    ? clamp(Math.floor(currentBeatIndex), 0, count - 1)
+    : 0;
+  const nextIndex = Math.min(count - 1, safeCurrent + 1);
+  return timeline.beats[nextIndex]?.startTimeSec ?? 0;
+}
+
+/**
+ * Returns the startTimeSec of the previous beat in `timeline`, clamping cleanly at
+ * beat 0 (or returning 0 for an empty timeline).
+ */
+export function getPrevBeatStartTime(
+  timeline: SceneTimeline,
+  currentBeatIndex: number
+): number {
+  const count = timeline.beats.length;
+  if (count === 0) return 0;
+  const safeCurrent = Number.isFinite(currentBeatIndex)
+    ? clamp(Math.floor(currentBeatIndex), 0, count - 1)
+    : 0;
+  const prevIndex = Math.max(0, safeCurrent - 1);
+  return timeline.beats[prevIndex]?.startTimeSec ?? 0;
+}
+
+

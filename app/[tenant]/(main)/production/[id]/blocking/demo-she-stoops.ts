@@ -9,7 +9,7 @@ import type {
   StagePercentPosition,
   StageZoneKey,
 } from "./blocking-types";
-import { getActorColor } from "./blocking-math";
+import { getActorColor } from "./blocking-math.ts";
 
 export interface BlockingDemoFixture {
   productionTitle: string;
@@ -326,6 +326,7 @@ function buildAct1Scene1(): BlockingSceneItem {
       id: "s1-b1",
       order: 1,
       label: "Beat 1: Town vs. Country Debate",
+      durationSec: 6.5,
       pageRef: "3",
       cueLine: "I love everything that's old: old friends, old times, old manners...",
       notes: "Hardcastle holds CSL near the settee; Mrs. Hardcastle paces CSR defending London fashions.",
@@ -340,30 +341,33 @@ function buildAct1Scene1(): BlockingSceneItem {
       id: "s1-b2",
       order: 2,
       label: "Beat 2: Tony's Boisterous Entrance",
+      durationSec: 2.0,
       pageRef: "5",
       cueLine: "Mother, I say I won't be snubbed—I'm off to the Three Pigeons!",
-      notes: "Tony bursts in from Stage Left wing, cutting between his parents at CS before dashing off.",
+      notes: "Tony bursts in from Stage Left wing, dashing full-stage toward Stage Right ahead of his mother.",
       lightingCue: "LX 101",
       lightingZones: WARM_PARLOR_WASH,
       positions: {
         [String(CAST_ID.HARDCASTLE)]: pos(26, 66, 290),
         [String(CAST_ID.MRS_HARDCASTLE)]: pos(68, 60, 65),
-        [String(CAST_ID.TONY)]: pos(46, 54, 330),
+        [String(CAST_ID.TONY)]: pos(14, 58, 280),
       },
     },
     {
       id: "s1-b3",
       order: 3,
       label: "Beat 3: Kate Enters & News of Marlow",
+      durationSec: 5.5,
       pageRef: "7",
       cueLine: "Young Marlow is the most modest man in the world.",
-      notes: "Tony exits SL and Mrs. Hardcastle chases SR; Kate enters SR in fine dress to meet her father CS.",
+      notes: "Tony sprints across to SR wing with Mrs. Hardcastle chasing; Kate enters SR in fine dress to meet her father CS.",
       lightingCue: "LX 102 — Warm Parlor Build",
       lightingZones: WARM_PARLOR_WASH,
       positions: {
         [String(CAST_ID.HARDCASTLE)]: pos(40, 56, 305),
         [String(CAST_ID.KATE)]: pos(64, 58, 55),
         [String(CAST_ID.MRS_HARDCASTLE)]: pos(93, 44, 270),
+        [String(CAST_ID.TONY)]: pos(90, 44, 270),
       },
     },
     {
@@ -542,6 +546,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       id: "s2-b1",
       order: 1,
       label: "Beat 1: Tony's Drinking Song",
+      durationSec: 8.0,
       pageRef: "13",
       cueLine: "Let schoolmasters puzzle their brain with grammar, and nonsense, and learning...",
       notes: "Tony leads a rowdy chorus at the CS alehouse table; Landlord pours behind the USC bar.",
@@ -559,6 +564,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       id: "s2-b2",
       order: 2,
       label: "Beat 2: Lost Travelers Enter SR",
+      durationSec: 5.0,
       pageRef: "15",
       cueLine: "Pray, honest friend, can you direct us to Mr. Hardcastle's house?",
       notes: "Diggory slips off SL; Marlow and Hastings enter SR wing travel-weary while Landlord steps out to greet them.",
@@ -575,6 +581,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       id: "s2-b3",
       order: 3,
       label: "Beat 3: Tony Springs the Inn Prank",
+      durationSec: 6.0,
       pageRef: "17",
       cueLine: "A long, dark, boggy, dirty, dangerous way—but there's a very good inn a mile ahead!",
       notes: "Tony swaggers CS between the travelers and the bar, spinning his tale of 'The Buck's Head' inn.",
@@ -591,6 +598,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       id: "s2-b4",
       order: 4,
       label: "Beat 4: Describing the 'Innkeeper'",
+      durationSec: 2.2,
       pageRef: "19",
       cueLine: "You'll know it by a pair of stag's horns over the gate—and the landlord wants to be thought a gentleman!",
       notes: "Tony leans DSC gesturing grandly; Marlow & Hastings confer eagerly before departing.",

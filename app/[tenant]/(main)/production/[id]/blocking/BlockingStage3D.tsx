@@ -1590,7 +1590,11 @@ function ActorMannequin3D({
           />
           <meshBasicMaterial
             color={
-              actor.isHighlighted
+              actor.movement?.paceTier === "sprint"
+                ? "#ef4444"
+                : actor.movement?.paceTier === "brisk"
+                ? "#f59e0b"
+                : actor.isHighlighted
                 ? "#fbbf24"
                 : isSelected
                 ? "#60a5fa"
@@ -1598,7 +1602,12 @@ function ActorMannequin3D({
             }
             transparent
             opacity={
-              (actor.isHighlighted || isSelected ? 0.9 : 0.35) * actor.opacity
+              (actor.movement?.paceTier === "sprint" ||
+              actor.movement?.paceTier === "brisk" ||
+              actor.isHighlighted ||
+              isSelected
+                ? 0.9
+                : 0.35) * actor.opacity
             }
           />
         </mesh>
@@ -1707,6 +1716,20 @@ function ActorMannequin3D({
         style={{ pointerEvents: "none" }}
       >
         <div className="flex flex-col items-center gap-1" style={{ opacity: actor.opacity }}>
+          {actor.movement &&
+            (actor.movement.paceTier === "sprint" ||
+              actor.movement.paceTier === "brisk") && (
+              <div
+                className={`px-1.5 py-0.5 rounded-md border text-[9.5px] font-mono font-bold whitespace-nowrap shadow-lg backdrop-blur-sm ${
+                  actor.movement.paceTier === "sprint"
+                    ? "bg-red-950/95 border-red-400/90 text-red-200"
+                    : "bg-amber-950/95 border-amber-400/80 text-amber-200"
+                }`}
+              >
+                {actor.movement.paceTier === "sprint" ? "⚠ " : ""}
+                {actor.movement.speedFtPerSec.toFixed(1)} ft/s
+              </div>
+            )}
           {isRotating && (
             <div className="px-2 py-0.5 rounded-md bg-amber-950/95 border border-amber-400/80 text-[10px] font-mono font-bold text-amber-200 whitespace-nowrap shadow-lg backdrop-blur-sm">
               {formatFacingReadout(actor.facingDeg)}
@@ -1721,6 +1744,10 @@ function ActorMannequin3D({
             className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shadow-lg backdrop-blur-sm ${
               isRotating
                 ? "bg-amber-600/95 text-amber-50 border-amber-300"
+                : actor.movement?.paceTier === "sprint"
+                ? "bg-red-950/95 text-red-100 border-red-400/90"
+                : actor.movement?.paceTier === "brisk"
+                ? "bg-amber-950/95 text-amber-100 border-amber-400/80"
                 : actor.isHighlighted
                 ? "bg-amber-600/95 text-amber-50 border-amber-300"
                 : isSelected || isDragging

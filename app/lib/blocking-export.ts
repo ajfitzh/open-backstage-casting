@@ -663,6 +663,16 @@ export function parseAndValidateBlockingJson(
     }
 
     const fixtureOverrides = sanitizeFixtureCueOverrides(b.fixtureOverrides);
+    const rawDuration =
+      b.durationSec !== undefined &&
+      b.durationSec !== null &&
+      b.durationSec !== ""
+        ? Number(b.durationSec)
+        : NaN;
+    const durationSec =
+      Number.isFinite(rawDuration) && rawDuration > 0
+        ? Math.round(rawDuration * 100) / 100
+        : undefined;
 
     normalizedBeats.push({
       id:
@@ -674,6 +684,7 @@ export function parseAndValidateBlockingJson(
         typeof b.label === "string" && b.label.trim()
           ? b.label.trim().slice(0, 100)
           : `Beat ${i + 1}`,
+      ...(durationSec !== undefined ? { durationSec } : {}),
       pageRef: typeof b.pageRef === "string" ? b.pageRef.slice(0, 30) : "",
       cueLine: typeof b.cueLine === "string" ? b.cueLine.slice(0, 240) : "",
       notes: typeof b.notes === "string" ? b.notes.slice(0, 2000) : "",

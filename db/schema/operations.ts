@@ -109,6 +109,7 @@ export interface BlockingBeat {
   id: string;
   order: number;
   label: string;
+  durationSec?: number | null;
   pageRef?: string;
   cueLine?: string;
   notes?: string;

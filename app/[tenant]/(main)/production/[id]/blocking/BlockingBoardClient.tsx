@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Plus,
   Play,
+  Pause,
   Square,
   Save,
   Share2,
@@ -20,6 +21,8 @@ import {
   Sparkles,
   Check,
   AlertCircle,
+  AlertTriangle,
+  Clock,
   Eye,
   Lock,
   Box,
@@ -40,6 +43,9 @@ import {
   BookOpen,
   SlidersHorizontal,
   MapPin,
+  ScrollText,
+  RotateCcw,
+  SkipForward,
 } from "lucide-react";
 import { hapticLight } from "@/app/lib/haptics";
 import {
@@ -73,12 +79,14 @@ import PasteScriptModal from "./PasteScriptModal";
 import ScriptPanel from "./ScriptPanel";
 import CueScrubberBar from "./CueScrubberBar";
 import BlockingStage2D from "./BlockingStage2D";
+import BlockingTeleprompterPanel from "./BlockingTeleprompterPanel";
 import RigCustomizerModal from "./RigCustomizerModal";
 import {
   createSheStoopsDemoFixture,
   type BlockingDemoFixture,
 } from "./demo-she-stoops";
 import type {
+  ActorMovementMetric,
   AiModalTab,
   BlockingBeat,
   BlockingBoardClientProps,
@@ -89,6 +97,8 @@ import type {
   MobileBlockingView,
   NormalizedStageCoord,
   PiecePreset,
+  PlaybackPacingMode,
+  PlaybackSpeed,
   PresignedUploadResponse,
   SaveToastState,
   SceneBlockingData,
@@ -111,6 +121,7 @@ import {
   PIECE_PRESETS,
   STAGE_DIMENSION_PRESETS,
   areVenueStageProfilesEqual,
+  buildSceneTimeline,
   buildStageActorMarkers,
   clamp,
   computeDefaultActorPlacement,
@@ -118,17 +129,23 @@ import {
   computeExportStats,
   countScriptKeyframes,
   ensureInitialBeat,
+  evaluateSceneMovementMetrics,
   filterCastMembers,
+  formatTimecodeMMSS,
   getActorColor,
   getInitials,
   getLightingRigPresetById,
+  getNextBeatStartTime,
+  getPrevBeatStartTime,
   getStagePresetById,
   interpolateBlockingFrame,
   mergeInitialMicAssignments,
   normalizeAngleDeg,
   normalizedToPercent,
+  resolveBeatDurationSec,
   resolveVenueStageProfile,
   roundToTenth,
+  sampleTimelineAtTime,
   setPieceToNormalized,
   slugifyFilename,
   stagePresetToVenueProfile,
@@ -237,7 +254,14 @@ export default function BlockingBoardClient({
     initialScenes[0]?.id ?? null
   );
   const [beatIndex, setBeatIndex] = useState(0);
-  const [beatScrubProgress, setBeatScrubProgress] = useState<number | null>(null);
+  const [playheadSec, setPlayheadSec] = useState(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
+  const [pacingMode, setPacingMode] = useState<PlaybackPacingMode>("auto");
+  const [isHoldingCue, setIsHoldingCue] = useState(false);
+  const [manualCueRunId, setManualCueRunId] = useState(0);
+  const [readThroughOpen, setReadThroughOpen] = useState(false);
+  const [isScrubbingTimeline, setIsScrubbingTimeline] = useState(false);
+  const [warningCursorIndex, setWarningCursorIndex] = useState(0);
   const [stageViewMode, setStageViewMode] = useState<StageViewMode>("2d");
   const [savedVenueProfile, setSavedVenueProfile] =
     useState<VenueStageProfile | null>(() => venue?.stageProfile ?? null);
@@ -292,6 +316,8 @@ export default function BlockingBoardClient({
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef(1);
   const scriptDragDirtyRef = useRef<ScriptLineBlockingState | null>(null);
+  const playheadRef = useRef(0);
+  const manualStopAtSecRef = useRef<number | null>(null);
 
   const currentScene = useMemo(
     () => activeScenes.find((s) => s.id === selectedSceneId) ?? null,
@@ -309,23 +335,57 @@ export default function BlockingBoardClient({
   const prevBeat: BlockingBeat | null =
     safeBeatIndex > 0 ? beats[safeBeatIndex - 1] ?? null : null;
 
-  const clampedBeatScrub =
-    beatScrubProgress !== null && beats.length > 1
-      ? clamp(beatScrubProgress, 0, beats.length - 1)
-      : null;
-  const isScrubbingBeats = clampedBeatScrub !== null;
+  const rawStageConfig = currentData?.stageConfig ?? DEFAULT_STAGE_CONFIG;
+  const stageConfig = useMemo(
+    () => ({
+      ...rawStageConfig,
+      widthFt: stageProfileDraft.widthFeet,
+      depthFt: stageProfileDraft.depthFeet,
+    }),
+    [rawStageConfig, stageProfileDraft.widthFeet, stageProfileDraft.depthFeet]
+  );
+
+  const sceneMovement = useMemo(
+    () => evaluateSceneMovementMetrics(beats, stageConfig, castById),
+    [beats, stageConfig, castById]
+  );
+  const sceneTimeline = sceneMovement.timeline;
+  const clampedPlayheadSec = clamp(playheadSec, 0, sceneTimeline.totalDurationSec);
+
+  const timelineSample = useMemo(
+    () => sampleTimelineAtTime(sceneTimeline, clampedPlayheadSec),
+    [sceneTimeline, clampedPlayheadSec]
+  );
+
+  const isContinuousTimelineActive =
+    beats.length > 1 &&
+    (isPlaying ||
+      isScrubbingTimeline ||
+      (timelineSample.progress > 0.001 &&
+        timelineSample.beatIndex !== timelineSample.nextBeatIndex));
 
   const interpolatedBeatFrame = useMemo(() => {
-    if (clampedBeatScrub === null || beats.length <= 1) return null;
-    const lowerIdx = Math.floor(clampedBeatScrub);
-    const upperIdx = Math.min(beats.length - 1, lowerIdx + 1);
-    const localProgress = clampedBeatScrub - lowerIdx;
+    if (!isContinuousTimelineActive || beats.length <= 1) return null;
     return interpolateBlockingFrame(
-      beats[lowerIdx] ?? null,
-      beats[upperIdx] ?? null,
-      localProgress
+      beats[timelineSample.beatIndex] ?? null,
+      beats[timelineSample.nextBeatIndex] ?? null,
+      timelineSample.progress
     );
-  }, [clampedBeatScrub, beats]);
+  }, [isContinuousTimelineActive, beats, timelineSample]);
+
+  const activeBeatDurationEstimate = useMemo(
+    () =>
+      resolveBeatDurationSec(
+        currentBeat
+          ? {
+              durationSec: null,
+              cueLine: currentBeat.cueLine,
+              notes: currentBeat.notes,
+            }
+          : null
+      ),
+    [currentBeat]
+  );
 
   const currentScriptLines = useMemo(() => {
     if (selectedSceneId === null) return [];
@@ -381,16 +441,6 @@ export default function BlockingBoardClient({
     }
     return prevBeat?.positions ?? null;
   }, [hasScriptLines, resolvedScriptBlocking, prevBeat]);
-
-  const rawStageConfig = currentData?.stageConfig ?? DEFAULT_STAGE_CONFIG;
-  const stageConfig = useMemo(
-    () => ({
-      ...rawStageConfig,
-      widthFt: stageProfileDraft.widthFeet,
-      depthFt: stageProfileDraft.depthFeet,
-    }),
-    [rawStageConfig, stageProfileDraft.widthFeet, stageProfileDraft.depthFeet]
-  );
 
   const activeStagePreset = useMemo(
     () => getStagePresetById(stageProfileDraft.stagePresetId),
@@ -490,20 +540,328 @@ export default function BlockingBoardClient({
     [beats.length, keyframeLineIndices]
   );
 
-  // Playback timer for Virtual Tech Demo
-  useEffect(() => {
-    if (!isPlaying || beats.length <= 1) return;
-    const timer = window.setInterval(() => {
-      setBeatIndex((prev) => {
-        const next = (prev + 1) % beats.length;
-        if (keyframeLineIndices.length > 0 && keyframeLineIndices[next] !== undefined) {
-          setActiveLineIndex(keyframeLineIndices[next]);
-        }
-        return next;
+  const jumpToTimeSec = useCallback(
+    (targetSec: number) => {
+      const clampedSec = clamp(targetSec, 0, sceneTimeline.totalDurationSec);
+      const sampled = sampleTimelineAtTime(sceneTimeline, clampedSec);
+      setIsPlaying(false);
+      stopAudio();
+      setIsScrubbingTimeline(false);
+      setIsHoldingCue(false);
+      manualStopAtSecRef.current = null;
+      playheadRef.current = clampedSec;
+      setPlayheadSec(clampedSec);
+      selectBeatAndSyncScript(sampled.beatIndex);
+    },
+    [sceneTimeline, stopAudio, selectBeatAndSyncScript]
+  );
+
+  const resetPlayhead = useCallback(() => {
+    jumpToTimeSec(0);
+  }, [jumpToTimeSec]);
+
+  const jumpToBeat = useCallback(
+    (nextBeatIdx: number) => {
+      const clampedBeat = beats.length > 0 ? clamp(nextBeatIdx, 0, beats.length - 1) : 0;
+      const startSec = sceneTimeline.beats[clampedBeat]?.startTimeSec ?? 0;
+      setIsPlaying(false);
+      stopAudio();
+      setIsScrubbingTimeline(false);
+      setIsHoldingCue(false);
+      manualStopAtSecRef.current = null;
+      playheadRef.current = startSec;
+      setPlayheadSec(startSec);
+      selectBeatAndSyncScript(clampedBeat);
+    },
+    [beats.length, sceneTimeline.beats, stopAudio, selectBeatAndSyncScript]
+  );
+
+  const togglePlayPause = useCallback(() => {
+    if (beats.length === 0) return;
+    if (isPlaying) {
+      setIsPlaying(false);
+      stopAudio();
+      return;
+    }
+    setIsScrubbingTimeline(false);
+    setIsHoldingCue(false);
+    manualStopAtSecRef.current = null;
+    if (
+      sceneTimeline.totalDurationSec > 0 &&
+      clampedPlayheadSec >= sceneTimeline.totalDurationSec - 0.02
+    ) {
+      playheadRef.current = 0;
+      setPlayheadSec(0);
+      selectBeatAndSyncScript(0);
+    }
+    setIsPlaying(true);
+  }, [
+    beats.length,
+    isPlaying,
+    stopAudio,
+    sceneTimeline.totalDurationSec,
+    clampedPlayheadSec,
+    selectBeatAndSyncScript,
+  ]);
+
+  const advanceManualCue = useCallback(() => {
+    if (beats.length === 0 || sceneTimeline.totalDurationSec <= 0) return;
+    setIsScrubbingTimeline(false);
+
+    if (isPlaying) {
+      // Mid-transition in Manual Cue: snap cleanly to next beat start and play its transition
+      const nextStartSec = getNextBeatStartTime(sceneTimeline, timelineSample.beatIndex);
+      const nextSample = sampleTimelineAtTime(sceneTimeline, nextStartSec);
+      playheadRef.current = nextStartSec;
+      setPlayheadSec(nextStartSec);
+      selectBeatAndSyncScript(nextSample.beatIndex);
+
+      if (nextSample.beatIndex >= beats.length - 1) {
+        manualStopAtSecRef.current = null;
+        setIsPlaying(false);
+        setIsHoldingCue(false);
+        return;
+      }
+
+      manualStopAtSecRef.current =
+        sceneTimeline.beats[nextSample.beatIndex]?.endTimeSec ??
+        sceneTimeline.totalDurationSec;
+      setIsHoldingCue(false);
+      setManualCueRunId((id) => id + 1);
+      return;
+    }
+
+    // Restart from beat 1 if already at the end of the scene
+    if (clampedPlayheadSec >= sceneTimeline.totalDurationSec - 0.02) {
+      playheadRef.current = 0;
+      setPlayheadSec(0);
+      selectBeatAndSyncScript(0);
+      manualStopAtSecRef.current =
+        sceneTimeline.beats[0]?.endTimeSec ?? sceneTimeline.totalDurationSec;
+      setIsHoldingCue(false);
+      setManualCueRunId((id) => id + 1);
+      setIsPlaying(true);
+      return;
+    }
+
+    const currentIdx = timelineSample.beatIndex;
+    const stopTarget =
+      sceneTimeline.beats[currentIdx]?.endTimeSec ??
+      sceneTimeline.totalDurationSec;
+    manualStopAtSecRef.current = stopTarget;
+    setIsHoldingCue(false);
+    setManualCueRunId((id) => id + 1);
+    setIsPlaying(true);
+  }, [
+    beats.length,
+    sceneTimeline,
+    isPlaying,
+    timelineSample.beatIndex,
+    clampedPlayheadSec,
+    selectBeatAndSyncScript,
+  ]);
+
+  const handleChangePacingMode = useCallback(
+    (nextMode: PlaybackPacingMode) => {
+      setPacingMode(nextMode);
+      setIsHoldingCue(false);
+      if (nextMode === "auto") {
+        manualStopAtSecRef.current = null;
+      } else if (isPlaying) {
+        const activeIdx = sampleTimelineAtTime(sceneTimeline, playheadRef.current).beatIndex;
+        manualStopAtSecRef.current =
+          sceneTimeline.beats[activeIdx]?.endTimeSec ??
+          sceneTimeline.totalDurationSec;
+      }
+    },
+    [isPlaying, sceneTimeline]
+  );
+
+  const handleJumpToNextFastCross = useCallback(() => {
+    const warnings = sceneMovement.warnings;
+    if (warnings.length === 0) return;
+    const idx = warningCursorIndex % warnings.length;
+    const targetWarning = warnings[idx];
+    setWarningCursorIndex((idx + 1) % warnings.length);
+    jumpToBeat(targetWarning.fromBeatIndex);
+    setSelectedActorId(targetWarning.personId);
+    setSelectedPieceId(null);
+    if (canEdit) {
+      setPanelOpen(true);
+      setPanelTab("notes");
+    }
+    if (targetWarning.warning) {
+      setSaveToast({
+        type: "error",
+        text: targetWarning.warning,
       });
-    }, 2200);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, beats.length, keyframeLineIndices]);
+    }
+  }, [sceneMovement.warnings, warningCursorIndex, jumpToBeat, canEdit]);
+
+  // Keep playheadRef synchronized for requestAnimationFrame startup
+  useEffect(() => {
+    playheadRef.current = clampedPlayheadSec;
+  }, [clampedPlayheadSec]);
+
+  // Real-time requestAnimationFrame playback loop driven by sceneTimeline, playbackSpeed, and pacingMode
+  useEffect(() => {
+    if (!isPlaying || sceneTimeline.totalDurationSec <= 0) return;
+    let rafId = 0;
+    let lastTs: number | null = null;
+    let currentTime =
+      playheadRef.current >= sceneTimeline.totalDurationSec - 0.02
+        ? 0
+        : playheadRef.current;
+    let lastBeatIdx = sampleTimelineAtTime(sceneTimeline, currentTime).beatIndex;
+
+    const manualTargetSec =
+      pacingMode === "manual"
+        ? manualStopAtSecRef.current ??
+          sceneTimeline.beats[lastBeatIdx]?.endTimeSec ??
+          sceneTimeline.totalDurationSec
+        : null;
+
+    const step = (now: number) => {
+      if (lastTs !== null) {
+        const dtSec = Math.min(0.1, Math.max(0, (now - lastTs) / 1000)) * playbackSpeed;
+        currentTime += dtSec;
+      }
+      lastTs = now;
+
+      if (manualTargetSec !== null && currentTime >= manualTargetSec) {
+        const stopSec = Math.min(manualTargetSec, sceneTimeline.totalDurationSec);
+        playheadRef.current = stopSec;
+        setPlayheadSec(stopSec);
+        const arrivedSample = sampleTimelineAtTime(sceneTimeline, stopSec);
+        if (arrivedSample.beatIndex !== lastBeatIdx) {
+          lastBeatIdx = arrivedSample.beatIndex;
+          setBeatIndex(arrivedSample.beatIndex);
+          if (
+            keyframeLineIndices.length > 0 &&
+            keyframeLineIndices[arrivedSample.beatIndex] !== undefined
+          ) {
+            setActiveLineIndex(keyframeLineIndices[arrivedSample.beatIndex]);
+          }
+        }
+        manualStopAtSecRef.current = null;
+        setIsPlaying(false);
+        setIsHoldingCue(stopSec < sceneTimeline.totalDurationSec - 0.01);
+        return;
+      }
+
+      if (currentTime >= sceneTimeline.totalDurationSec) {
+        const endSec = sceneTimeline.totalDurationSec;
+        playheadRef.current = endSec;
+        setPlayheadSec(endSec);
+        const endSample = sampleTimelineAtTime(sceneTimeline, endSec);
+        if (endSample.beatIndex !== lastBeatIdx) {
+          lastBeatIdx = endSample.beatIndex;
+          setBeatIndex(endSample.beatIndex);
+          if (
+            keyframeLineIndices.length > 0 &&
+            keyframeLineIndices[endSample.beatIndex] !== undefined
+          ) {
+            setActiveLineIndex(keyframeLineIndices[endSample.beatIndex]);
+          }
+        }
+        manualStopAtSecRef.current = null;
+        setIsHoldingCue(false);
+        setIsPlaying(false);
+        return;
+      }
+
+      playheadRef.current = currentTime;
+      setPlayheadSec(currentTime);
+      const sampled = sampleTimelineAtTime(sceneTimeline, currentTime);
+      if (sampled.beatIndex !== lastBeatIdx) {
+        lastBeatIdx = sampled.beatIndex;
+        setBeatIndex(sampled.beatIndex);
+        if (
+          keyframeLineIndices.length > 0 &&
+          keyframeLineIndices[sampled.beatIndex] !== undefined
+        ) {
+          setActiveLineIndex(keyframeLineIndices[sampled.beatIndex]);
+        }
+      }
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    isPlaying,
+    playbackSpeed,
+    pacingMode,
+    manualCueRunId,
+    sceneTimeline,
+    keyframeLineIndices,
+  ]);
+
+  // Global Runner Keyboard Shortcuts (Space, ArrowRight, ArrowLeft, R)
+  // Strictly ignored when focus is inside inputs, textareas, selects, or contentEditable
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (beats.length === 0) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (pacingMode === "manual") {
+          advanceManualCue();
+        } else {
+          togglePlayPause();
+        }
+        return;
+      }
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        const activeIdx = isContinuousTimelineActive
+          ? timelineSample.beatIndex
+          : safeBeatIndex;
+        jumpToTimeSec(getNextBeatStartTime(sceneTimeline, activeIdx));
+        return;
+      }
+
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        const activeIdx = isContinuousTimelineActive
+          ? timelineSample.beatIndex
+          : safeBeatIndex;
+        jumpToTimeSec(getPrevBeatStartTime(sceneTimeline, activeIdx));
+        return;
+      }
+
+      if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        resetPlayhead();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    beats.length,
+    pacingMode,
+    advanceManualCue,
+    togglePlayPause,
+    isContinuousTimelineActive,
+    timelineSample.beatIndex,
+    safeBeatIndex,
+    sceneTimeline,
+    jumpToTimeSec,
+    resetPlayhead,
+  ]);
 
   // Trigger audio cue automatically when stepping beats in Virtual Demo / Play mode
   useEffect(() => {
@@ -573,7 +931,12 @@ export default function BlockingBoardClient({
     setSharedMicAssignments(fixture.micAssignments);
     setSelectedSceneId(fixture.scenes[0]?.id ?? null);
     setBeatIndex(0);
-    setBeatScrubProgress(null);
+    playheadRef.current = 0;
+    setPlayheadSec(0);
+    setIsScrubbingTimeline(false);
+    setIsHoldingCue(false);
+    manualStopAtSecRef.current = null;
+    setWarningCursorIndex(0);
     setActiveLineIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
@@ -644,7 +1007,12 @@ export default function BlockingBoardClient({
       });
       setVenueDefaultRig(baselineVenueProfile.defaultLightingRig);
     }
-    setBeatScrubProgress(null);
+    playheadRef.current = 0;
+    setPlayheadSec(0);
+    setIsScrubbingTimeline(false);
+    setIsHoldingCue(false);
+    manualStopAtSecRef.current = null;
+    setWarningCursorIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
     scriptDragDirtyRef.current = null;
@@ -733,7 +1101,12 @@ export default function BlockingBoardClient({
     stopAudio();
     setSelectedSceneId(nextSceneId);
     setBeatIndex(0);
-    setBeatScrubProgress(null);
+    playheadRef.current = 0;
+    setPlayheadSec(0);
+    setIsScrubbingTimeline(false);
+    setIsHoldingCue(false);
+    manualStopAtSecRef.current = null;
+    setWarningCursorIndex(0);
     setActiveLineIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
@@ -942,7 +1315,7 @@ export default function BlockingBoardClient({
     if (!canEdit || !currentData) return;
     setIsPlaying(false);
     stopAudio();
-    setBeatScrubProgress(null);
+    setIsScrubbingTimeline(false);
     const basePositions = currentBeat ? { ...currentBeat.positions } : {};
     const baseZones = currentBeat?.lightingZones ? { ...currentBeat.lightingZones } : {};
     const nextOrder = currentData.beats.length + 1;
@@ -961,10 +1334,19 @@ export default function BlockingBoardClient({
       lightingZones: baseZones,
       positions: basePositions,
     };
+    const nextBeats = [...currentData.beats, newBeat].map((b, idx) => ({
+      ...b,
+      order: idx + 1,
+    }));
+    const nextTimeline = buildSceneTimeline(nextBeats);
+    const newBeatStartSec =
+      nextTimeline.beats[nextBeats.length - 1]?.startTimeSec ?? 0;
     updateCurrentData((prev) => ({
       ...prev,
       beats: [...prev.beats, newBeat].map((b, idx) => ({ ...b, order: idx + 1 })),
     }));
+    playheadRef.current = newBeatStartSec;
+    setPlayheadSec(newBeatStartSec);
     setBeatIndex(currentData.beats.length);
   };
 
@@ -972,14 +1354,22 @@ export default function BlockingBoardClient({
     if (!canEdit || !currentData || currentData.beats.length <= 1) return;
     setIsPlaying(false);
     stopAudio();
-    setBeatScrubProgress(null);
+    setIsScrubbingTimeline(false);
+    const nextIdx = Math.max(0, safeBeatIndex - 1);
+    const filteredBeats = currentData.beats
+      .filter((_, idx) => idx !== safeBeatIndex)
+      .map((b, idx) => ({ ...b, order: idx + 1 }));
+    const nextTimeline = buildSceneTimeline(filteredBeats);
+    const targetStartSec = nextTimeline.beats[nextIdx]?.startTimeSec ?? 0;
     updateCurrentData((prev) => {
       const filtered = prev.beats
         .filter((_, idx) => idx !== safeBeatIndex)
         .map((b, idx) => ({ ...b, order: idx + 1 }));
       return { ...prev, beats: filtered };
     });
-    setBeatIndex((prev) => Math.max(0, prev - 1));
+    playheadRef.current = targetStartSec;
+    setPlayheadSec(targetStartSec);
+    setBeatIndex(nextIdx);
   };
 
   const updateCurrentBeat = (patch: Partial<BlockingBeat>) => {
@@ -1244,11 +1634,15 @@ export default function BlockingBoardClient({
 
   const handleMoveActor = (personId: string, coord: NormalizedStageCoord) => {
     if (!canEdit) return;
-    const targetBeatIdx =
-      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
-    if (clampedBeatScrub !== null) {
+    const targetBeatIdx = isContinuousTimelineActive
+      ? timelineSample.beatIndex
+      : safeBeatIndex;
+    if (isContinuousTimelineActive) {
+      const startSec = sceneTimeline.beats[targetBeatIdx]?.startTimeSec ?? 0;
       setBeatIndex(targetBeatIdx);
-      setBeatScrubProgress(null);
+      playheadRef.current = startSec;
+      setPlayheadSec(startSec);
+      setIsScrubbingTimeline(false);
     }
     const existingFacing =
       activePositions[personId]?.facingDeg ??
@@ -1320,11 +1714,15 @@ export default function BlockingBoardClient({
 
   const handleRotateActor = (personId: string, facingDeg: number) => {
     if (!canEdit) return;
-    const targetBeatIdx =
-      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
-    if (clampedBeatScrub !== null) {
+    const targetBeatIdx = isContinuousTimelineActive
+      ? timelineSample.beatIndex
+      : safeBeatIndex;
+    if (isContinuousTimelineActive) {
+      const startSec = sceneTimeline.beats[targetBeatIdx]?.startTimeSec ?? 0;
       setBeatIndex(targetBeatIdx);
-      setBeatScrubProgress(null);
+      playheadRef.current = startSec;
+      setPlayheadSec(startSec);
+      setIsScrubbingTimeline(false);
     }
 
     const existingPos =
@@ -1549,11 +1947,15 @@ export default function BlockingBoardClient({
 
   const handleUpsertFixtureOverride = (override: FixtureCueOverride) => {
     if (!canEdit) return;
-    const targetBeatIdx =
-      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
-    if (clampedBeatScrub !== null) {
+    const targetBeatIdx = isContinuousTimelineActive
+      ? timelineSample.beatIndex
+      : safeBeatIndex;
+    if (isContinuousTimelineActive) {
+      const startSec = sceneTimeline.beats[targetBeatIdx]?.startTimeSec ?? 0;
       setBeatIndex(targetBeatIdx);
-      setBeatScrubProgress(null);
+      playheadRef.current = startSec;
+      setPlayheadSec(startSec);
+      setIsScrubbingTimeline(false);
     }
     updateCurrentData((prev) => ({
       ...prev,
@@ -1575,8 +1977,9 @@ export default function BlockingBoardClient({
 
   const handleClearFixtureOverride = (fixtureId: string) => {
     if (!canEdit) return;
-    const targetBeatIdx =
-      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
+    const targetBeatIdx = isContinuousTimelineActive
+      ? timelineSample.beatIndex
+      : safeBeatIndex;
     updateCurrentData((prev) => ({
       ...prev,
       beats: prev.beats.map((b, idx) => {
@@ -1612,9 +2015,13 @@ export default function BlockingBoardClient({
 
   const handleDropActor = (personId: string, coord: NormalizedStageCoord) => {
     if (!canEdit) return;
-    if (clampedBeatScrub !== null) {
-      setBeatIndex(Math.round(clampedBeatScrub));
-      setBeatScrubProgress(null);
+    if (isContinuousTimelineActive) {
+      const targetBeatIdx = timelineSample.beatIndex;
+      const startSec = sceneTimeline.beats[targetBeatIdx]?.startTimeSec ?? 0;
+      setBeatIndex(targetBeatIdx);
+      playheadRef.current = startSec;
+      setPlayheadSec(startSec);
+      setIsScrubbingTimeline(false);
     }
     hapticLight();
     placeActorOnStage(personId, normalizedToPercent(coord));
@@ -1751,7 +2158,12 @@ export default function BlockingBoardClient({
       setSharedMicAssignments(nextData.micAssignments);
     }
     setBeatIndex(0);
-    setBeatScrubProgress(null);
+    playheadRef.current = 0;
+    setPlayheadSec(0);
+    setIsScrubbingTimeline(false);
+    setIsHoldingCue(false);
+    manualStopAtSecRef.current = null;
+    setWarningCursorIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
 
@@ -1834,11 +2246,39 @@ export default function BlockingBoardClient({
     return map;
   }, [interpolatedBeatFrame]);
 
+  const activeActorMovements = useMemo<Record<string, ActorMovementMetric>>(() => {
+    if (isContinuousTimelineActive) {
+      return sceneMovement.outgoingByBeat[timelineSample.beatIndex] ?? {};
+    }
+    const incoming = sceneMovement.incomingByBeat[safeBeatIndex] ?? {};
+    const outgoing = sceneMovement.outgoingByBeat[safeBeatIndex] ?? {};
+    const merged: Record<string, ActorMovementMetric> = { ...incoming };
+    const tierRank: Record<ActorMovementMetric["paceTier"], number> = {
+      stationary: 0,
+      normal: 1,
+      brisk: 2,
+      sprint: 3,
+    };
+    for (const [personId, outMetric] of Object.entries(outgoing)) {
+      const existing = merged[personId];
+      if (!existing || tierRank[outMetric.paceTier] > tierRank[existing.paceTier]) {
+        merged[personId] = outMetric;
+      }
+    }
+    return merged;
+  }, [
+    isContinuousTimelineActive,
+    sceneMovement.outgoingByBeat,
+    sceneMovement.incomingByBeat,
+    timelineSample.beatIndex,
+    safeBeatIndex,
+  ]);
+
   const stageActors = useMemo(
     () =>
       buildStageActorMarkers({
         activePositions: displayPositions,
-        previousPositions: isScrubbingBeats ? null : previousPositions,
+        previousPositions: isContinuousTimelineActive ? null : previousPositions,
         castById,
         effectiveMicAssignments,
         highlightedSet,
@@ -1846,10 +2286,11 @@ export default function BlockingBoardClient({
         canEdit,
         facingAngles: interpolatedBeatFrame?.facingAngles ?? null,
         actorOpacities,
+        actorMovements: activeActorMovements,
       }),
     [
       displayPositions,
-      isScrubbingBeats,
+      isContinuousTimelineActive,
       previousPositions,
       castById,
       effectiveMicAssignments,
@@ -1858,6 +2299,7 @@ export default function BlockingBoardClient({
       canEdit,
       interpolatedBeatFrame,
       actorOpacities,
+      activeActorMovements,
     ]
   );
 
@@ -1998,16 +2440,11 @@ export default function BlockingBoardClient({
             )}
           </div>
 
-          {/* Center: Beat Stepper + Play/Stop + Mute */}
+          {/* Center: Beat Stepper + Play/Pause + Mute */}
           <div className="flex items-center gap-1 bg-zinc-950 border border-zinc-800 rounded-xl p-1">
             <button
               type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                stopAudio();
-                setBeatScrubProgress(null);
-                selectBeatAndSyncScript(Math.max(0, safeBeatIndex - 1));
-              }}
+              onClick={() => jumpToBeat(Math.max(0, safeBeatIndex - 1))}
               disabled={safeBeatIndex === 0}
               className="p-1.5 rounded-lg text-zinc-300 hover:bg-zinc-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
               title="Previous Beat"
@@ -2021,12 +2458,7 @@ export default function BlockingBoardClient({
 
             <button
               type="button"
-              onClick={() => {
-                setIsPlaying(false);
-                stopAudio();
-                setBeatScrubProgress(null);
-                selectBeatAndSyncScript(Math.min(beats.length - 1, safeBeatIndex + 1));
-              }}
+              onClick={() => jumpToBeat(Math.min(beats.length - 1, safeBeatIndex + 1))}
               disabled={safeBeatIndex >= beats.length - 1}
               className="p-1.5 rounded-lg text-zinc-300 hover:bg-zinc-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
               title="Next Beat"
@@ -2038,34 +2470,56 @@ export default function BlockingBoardClient({
 
             <button
               type="button"
-              onClick={() => {
-                setBeatScrubProgress(null);
-                if (isPlaying) {
-                  setIsPlaying(false);
-                  stopAudio();
-                } else {
-                  setIsPlaying(true);
-                }
-              }}
+              onClick={pacingMode === "manual" ? advanceManualCue : togglePlayPause}
               disabled={beats.length <= 1 && !currentBeat.audioUrl}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-35 ${
                 isPlaying
                   ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                  : isHoldingCue
+                  ? "bg-amber-500 text-zinc-950 font-bold"
                   : "text-zinc-200 hover:bg-zinc-800"
               }`}
-              title={isPlaying ? "Stop Virtual Demo" : "Play Virtual Tech Demo"}
+              title={
+                pacingMode === "manual"
+                  ? "Advance Manual Cue (Space)"
+                  : isPlaying
+                  ? "Pause Timeline (Space)"
+                  : "Play Timeline (Space)"
+              }
             >
-              {isPlaying ? (
+              {pacingMode === "manual" ? (
                 <>
-                  <Square className="w-3.5 h-3.5 fill-current" />
-                  <span className="hidden sm:inline">Stop</span>
+                  <SkipForward className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">
+                    {isHoldingCue ? "GO Cue" : isPlaying ? "Next Cue" : "GO Cue"}
+                  </span>
+                </>
+              ) : isPlaying ? (
+                <>
+                  <Pause className="w-3.5 h-3.5 fill-current" />
+                  <span className="hidden sm:inline">Pause</span>
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  <span className="hidden sm:inline">Demo</span>
+                  <span className="hidden sm:inline">Play</span>
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReadThroughOpen((open) => !open)}
+              aria-pressed={readThroughOpen}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                readThroughOpen
+                  ? "bg-amber-500/20 text-amber-200 border-amber-400/50"
+                  : "bg-transparent text-zinc-300 border-transparent hover:bg-zinc-800 hover:text-white"
+              }`}
+              title="Toggle Live Read-Through Script Teleprompter"
+            >
+              <ScrollText className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Read-Through</span>
             </button>
 
             <button
@@ -2298,7 +2752,8 @@ export default function BlockingBoardClient({
             activeLineIndex={safeLineIndex}
             canEdit={canEdit}
             onSelectLine={(idx, switchToStage) => {
-              setBeatScrubProgress(null);
+              setIsPlaying(false);
+              setIsScrubbingTimeline(false);
               setActiveLineIndex(idx);
               if (switchToStage) {
                 setMobileView("stage");
@@ -2332,6 +2787,23 @@ export default function BlockingBoardClient({
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
                   LX: {currentBeat.lightingCue}
                 </span>
+              )}
+              {sceneMovement.warnings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleJumpToNextFastCross}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/50 transition"
+                  title={sceneMovement.warnings
+                    .map((w) => w.warning)
+                    .filter(Boolean)
+                    .join("\n")}
+                >
+                  <AlertTriangle className="w-3 h-3 text-red-400 shrink-0" />
+                  <span>
+                    ⚠️ {sceneMovement.warnings.length} fast{" "}
+                    {sceneMovement.warnings.length === 1 ? "cross" : "crosses"}
+                  </span>
+                </button>
               )}
               {(currentBeat.soundCueNumber || currentBeat.audioUrl) && (
                 <button
@@ -2571,132 +3043,347 @@ export default function BlockingBoardClient({
             </div>
           )}
 
-          {/* 2D TOP-DOWN OR 3D PROSCENIUM STAGE CANVAS */}
-          {stageViewMode === "3d" ? (
-            <BlockingStage3D
-              stageConfig={stageConfig}
-              stageArchitecture={stageArchitectureMeters}
-              stagePresetLabel={activeStageLabel}
-              showFiveFootGrid={showFiveFootGrid}
-              lightingZones={
-                interpolatedBeatFrame
-                  ? interpolatedBeatFrame.lightingZones
-                  : currentBeat.lightingZones
-              }
-              venueRig={activeVenueRig}
-              fixtureOverrides={currentBeat.fixtureOverrides}
-              setPieces={normalizedSetPieces}
-              actors={stageActors}
-              selectedActorId={selectedActorId}
-              selectedPieceId={selectedPieceId}
-              canEdit={canEdit}
-              isPlaying={isPlaying}
-              isScrubbing={isScrubbingBeats}
-              onSelectActor={handleSelectActor}
-              onSelectPiece={handleSelectPiece}
-              onClearSelection={handleClearStageSelection}
-              onMoveActor={handleMoveActor}
-              onRotateActor={handleRotateActor}
-              onMovePiece={handleMovePiece}
-              onMoveFixtureFocus={handleMoveFixtureFocus}
-              onActorDragEnd={handleActorDragEnd}
-              onActorRotateEnd={handleActorRotateEnd}
-              onPieceDragEnd={handlePieceDragEnd}
-              onFixtureFocusDragEnd={handleFixtureFocusDragEnd}
-            />
-          ) : (
-            <BlockingStage2D
-              stageConfig={stageConfig}
-              stageDimensionsMeters={stageArchitectureMeters}
-              showFiveFootGrid={showFiveFootGrid}
-              isScrubbing={isScrubbingBeats}
-              lightingZones={
-                interpolatedBeatFrame
-                  ? interpolatedBeatFrame.lightingZones
-                  : currentBeat.lightingZones
-              }
-              setPieces={normalizedSetPieces}
-              actors={stageActors}
-              selectedPieceId={selectedPieceId}
-              canEdit={canEdit}
-              isPlaying={isPlaying}
-              onSelectActor={handleSelectActor}
-              onSelectPiece={handleSelectPiece}
-              onClearSelection={handleClearStageSelection}
-              onMoveActor={handleMoveActor}
-              onMovePiece={handleMovePiece}
-              onActorDragEnd={handleActorDragEnd}
-              onPieceDragEnd={handlePieceDragEnd}
-              onDropActor={handleDropActor}
-            />
-          )}
+          {/* STAGE CANVAS + TRANSPORT BAR + OPTIONAL SIDE-BY-SIDE TELEPROMPTER */}
+          <div
+            className={
+              readThroughOpen
+                ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] gap-3 items-start"
+                : "flex flex-col gap-3"
+            }
+          >
+            <div className="flex flex-col gap-3 min-w-0">
+              {/* 2D TOP-DOWN OR 3D PROSCENIUM STAGE CANVAS */}
+              {stageViewMode === "3d" ? (
+                <BlockingStage3D
+                  stageConfig={stageConfig}
+                  stageArchitecture={stageArchitectureMeters}
+                  stagePresetLabel={activeStageLabel}
+                  showFiveFootGrid={showFiveFootGrid}
+                  lightingZones={
+                    interpolatedBeatFrame
+                      ? interpolatedBeatFrame.lightingZones
+                      : currentBeat.lightingZones
+                  }
+                  venueRig={activeVenueRig}
+                  fixtureOverrides={currentBeat.fixtureOverrides}
+                  setPieces={normalizedSetPieces}
+                  actors={stageActors}
+                  selectedActorId={selectedActorId}
+                  selectedPieceId={selectedPieceId}
+                  canEdit={canEdit}
+                  isPlaying={isPlaying}
+                  isScrubbing={isContinuousTimelineActive}
+                  onSelectActor={handleSelectActor}
+                  onSelectPiece={handleSelectPiece}
+                  onClearSelection={handleClearStageSelection}
+                  onMoveActor={handleMoveActor}
+                  onRotateActor={handleRotateActor}
+                  onMovePiece={handleMovePiece}
+                  onMoveFixtureFocus={handleMoveFixtureFocus}
+                  onActorDragEnd={handleActorDragEnd}
+                  onActorRotateEnd={handleActorRotateEnd}
+                  onPieceDragEnd={handlePieceDragEnd}
+                  onFixtureFocusDragEnd={handleFixtureFocusDragEnd}
+                />
+              ) : (
+                <BlockingStage2D
+                  stageConfig={stageConfig}
+                  stageDimensionsMeters={stageArchitectureMeters}
+                  showFiveFootGrid={showFiveFootGrid}
+                  isScrubbing={isContinuousTimelineActive}
+                  lightingZones={
+                    interpolatedBeatFrame
+                      ? interpolatedBeatFrame.lightingZones
+                      : currentBeat.lightingZones
+                  }
+                  setPieces={normalizedSetPieces}
+                  actors={stageActors}
+                  selectedPieceId={selectedPieceId}
+                  canEdit={canEdit}
+                  isPlaying={isPlaying}
+                  onSelectActor={handleSelectActor}
+                  onSelectPiece={handleSelectPiece}
+                  onClearSelection={handleClearStageSelection}
+                  onMoveActor={handleMoveActor}
+                  onMovePiece={handleMovePiece}
+                  onActorDragEnd={handleActorDragEnd}
+                  onPieceDragEnd={handlePieceDragEnd}
+                  onDropActor={handleDropActor}
+                />
+              )}
 
-          {/* SMOOTH BEAT TIMELINE SCRUBBER */}
-          {beats.length > 1 && (
-            <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 px-3 py-2 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-zinc-300">
-                  {clampedBeatScrub !== null &&
-                  Math.abs(clampedBeatScrub - Math.round(clampedBeatScrub)) > 0.005
-                    ? `Transition: Beat ${Math.floor(clampedBeatScrub) + 1} → Beat ${
-                        Math.min(beats.length, Math.floor(clampedBeatScrub) + 2)
-                      } (${Math.round(
-                        (clampedBeatScrub - Math.floor(clampedBeatScrub)) * 100
-                      )}%)`
-                    : `Beat ${safeBeatIndex + 1}: ${
-                        currentBeat.label || `Beat ${safeBeatIndex + 1}`
-                      }`}
-                </span>
-                <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
-                  {beats.length} beats
-                </span>
-              </div>
-              <input
-                type="range"
-                aria-label="Beat Timeline Scrubber"
-                min={0}
-                max={beats.length - 1}
-                step={0.01}
-                value={clampedBeatScrub ?? safeBeatIndex}
-                onChange={(e) => {
-                  const nextVal = Number(e.target.value);
-                  setIsPlaying(false);
-                  stopAudio();
-                  setBeatScrubProgress(nextVal);
-                  selectBeatAndSyncScript(Math.round(nextVal));
-                }}
-                className="w-full h-1.5 accent-amber-400 bg-zinc-800 rounded-lg cursor-pointer"
-              />
-              <div className="flex items-center justify-between gap-1 overflow-x-auto">
-                {beats.map((b, idx) => {
-                  const isActive =
-                    clampedBeatScrub !== null
-                      ? Math.round(clampedBeatScrub) === idx
-                      : safeBeatIndex === idx;
-                  return (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => {
-                        setIsPlaying(false);
-                        stopAudio();
-                        setBeatScrubProgress(null);
-                        selectBeatAndSyncScript(idx);
-                      }}
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded transition shrink-0 ${
-                        isActive
-                          ? "bg-amber-500/20 text-amber-300 font-bold"
-                          : "text-zinc-500 hover:text-zinc-300"
-                      }`}
-                      title={b.label || `Beat ${idx + 1}`}
-                    >
-                      B{idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* REAL-TIME PLAYBACK TRANSPORT BAR */}
+              {beats.length > 0 && (
+                <div className="rounded-xl bg-zinc-900/85 border border-zinc-800 px-3 py-2 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={
+                          pacingMode === "manual" ? advanceManualCue : togglePlayPause
+                        }
+                        disabled={sceneTimeline.totalDurationSec <= 0}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition disabled:opacity-40 ${
+                          pacingMode === "manual" && isHoldingCue
+                            ? "bg-amber-500 text-zinc-950 border-amber-300 shadow-sm"
+                            : isPlaying
+                            ? "bg-amber-500/20 text-amber-200 border-amber-500/45"
+                            : "bg-zinc-950 hover:bg-zinc-800 text-zinc-100 border-zinc-700"
+                        }`}
+                        title={
+                          pacingMode === "manual"
+                            ? "Advance to next cue (Space)"
+                            : isPlaying
+                            ? "Pause (Space)"
+                            : "Play (Space)"
+                        }
+                      >
+                        {pacingMode === "manual" ? (
+                          <>
+                            <SkipForward className="w-3.5 h-3.5" />
+                            <span>
+                              {isHoldingCue
+                                ? "GO Cue"
+                                : isPlaying
+                                ? "Next Cue"
+                                : "GO Cue"}
+                            </span>
+                          </>
+                        ) : isPlaying ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5 fill-current" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            <span>Play</span>
+                          </>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={resetPlayhead}
+                        className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 border border-zinc-800 transition"
+                        title="Reset to 00:00 (R)"
+                        aria-label="Reset Timeline"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+
+                      {/* Pacing Mode Toggle: Auto | Manual Cue */}
+                      <div
+                        role="group"
+                        aria-label="Pacing Mode"
+                        className="inline-flex items-center p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleChangePacingMode("auto")}
+                          aria-pressed={pacingMode === "auto"}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                            pacingMode === "auto"
+                              ? "bg-amber-500 text-zinc-950"
+                              : "text-zinc-400 hover:text-zinc-200"
+                          }`}
+                          title="Auto: play continuously across beats using durations & WPM estimates"
+                        >
+                          Auto
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChangePacingMode("manual")}
+                          aria-pressed={pacingMode === "manual"}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                            pacingMode === "manual"
+                              ? "bg-amber-500 text-zinc-950"
+                              : "text-zinc-400 hover:text-zinc-200"
+                          }`}
+                          title="Manual Cue: play each beat transition and hold at the boundary until you press Space"
+                        >
+                          Manual Cue
+                        </button>
+                      </div>
+
+                      {/* Playback Speed Selector: 0.5x | 1x | 2x */}
+                      <div
+                        role="group"
+                        aria-label="Playback Speed"
+                        className="inline-flex items-center p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"
+                      >
+                        {([0.5, 1, 2] as const).map((speed) => (
+                          <button
+                            key={speed}
+                            type="button"
+                            onClick={() => setPlaybackSpeed(speed)}
+                            aria-pressed={playbackSpeed === speed}
+                            className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold transition ${
+                              playbackSpeed === speed
+                                ? "bg-amber-500 text-zinc-950"
+                                : "text-zinc-400 hover:text-zinc-200"
+                            }`}
+                            title={`Playback speed ${speed}x`}
+                          >
+                            {speed}x
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setReadThroughOpen((open) => !open)}
+                        aria-pressed={readThroughOpen}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                          readThroughOpen
+                            ? "bg-amber-500/20 text-amber-200 border-amber-400/50"
+                            : "bg-zinc-950 hover:bg-zinc-800 text-zinc-300 border-zinc-800"
+                        }`}
+                        title="Toggle Live Read-Through Script Teleprompter"
+                      >
+                        <ScrollText className="w-3 h-3" />
+                        <span>Read-Through</span>
+                      </button>
+                    </div>
+
+                    {/* Live Scene Timer: Elapsed / Total · Beat X of N · Holding Pill */}
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-300 tabular-nums shrink-0">
+                      {isHoldingCue && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-sans font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 animate-pulse">
+                          Holding on Cue
+                        </span>
+                      )}
+                      <span className="text-[10px] font-sans font-semibold text-zinc-400">
+                        Beat{" "}
+                        {(isContinuousTimelineActive
+                          ? timelineSample.beatIndex
+                          : safeBeatIndex) + 1}{" "}
+                        of {beats.length}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-zinc-500" />
+                        <span>
+                          {formatTimecodeMMSS(clampedPlayheadSec)} /{" "}
+                          {formatTimecodeMMSS(sceneTimeline.totalDurationSec)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Continuous Timeline Scrubber (0 to totalDurationSec) */}
+                  <input
+                    type="range"
+                    aria-label="Scene Timeline Scrubber"
+                    min={0}
+                    max={Math.max(0.1, sceneTimeline.totalDurationSec)}
+                    step={0.05}
+                    value={clampedPlayheadSec}
+                    onChange={(e) => {
+                      const nextSec = clamp(
+                        Number(e.target.value),
+                        0,
+                        sceneTimeline.totalDurationSec
+                      );
+                      setIsPlaying(false);
+                      stopAudio();
+                      setIsHoldingCue(false);
+                      manualStopAtSecRef.current = null;
+                      setIsScrubbingTimeline(true);
+                      playheadRef.current = nextSec;
+                      setPlayheadSec(nextSec);
+                      const sampled = sampleTimelineAtTime(sceneTimeline, nextSec);
+                      selectBeatAndSyncScript(sampled.beatIndex);
+                    }}
+                    onPointerUp={() => setIsScrubbingTimeline(false)}
+                    className="w-full h-1.5 accent-amber-400 bg-zinc-800 rounded-lg cursor-pointer"
+                  />
+
+                  {/* Beat Pills with Duration & Fast-Cross Status Dots */}
+                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                    {beats.map((b, idx) => {
+                      const timing = sceneTimeline.beats[idx];
+                      const isActive = isContinuousTimelineActive
+                        ? timelineSample.beatIndex === idx
+                        : safeBeatIndex === idx;
+                      const outgoingMetrics = Object.values(
+                        sceneMovement.outgoingByBeat[idx] ?? {}
+                      );
+                      const hasSprint = outgoingMetrics.some(
+                        (m) => m.paceTier === "sprint"
+                      );
+                      const hasBrisk =
+                        !hasSprint &&
+                        outgoingMetrics.some((m) => m.paceTier === "brisk");
+
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => jumpToBeat(idx)}
+                          className={`inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border transition shrink-0 ${
+                            isActive
+                              ? "bg-amber-500/20 text-amber-200 border-amber-500/40 font-bold"
+                              : hasSprint
+                              ? "bg-red-500/10 text-red-300 border-red-500/35 hover:bg-red-500/20"
+                              : hasBrisk
+                              ? "bg-amber-500/10 text-amber-300/90 border-amber-500/25 hover:bg-amber-500/20"
+                              : "bg-zinc-950/60 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                          }`}
+                          title={`${b.label || `Beat ${idx + 1}`} · ${
+                            timing
+                              ? `${timing.isEstimated ? "~" : ""}${timing.durationSec.toFixed(1)}s`
+                              : ""
+                          }${hasSprint ? " · Fast/impossible cross warning" : hasBrisk ? " · Brisk cross" : ""}`}
+                        >
+                          <span>B{idx + 1}</span>
+                          {timing && (
+                            <span className="text-[9px] opacity-75">
+                              {timing.isEstimated ? "~" : ""}
+                              {timing.durationSec.toFixed(1)}s
+                            </span>
+                          )}
+                          {hasSprint && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                          )}
+                          {hasBrisk && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+
+            {readThroughOpen && (
+              <BlockingTeleprompterPanel
+                beats={beats}
+                timeline={sceneTimeline}
+                activeBeatIndex={
+                  isContinuousTimelineActive
+                    ? timelineSample.beatIndex
+                    : safeBeatIndex
+                }
+                beatProgress={
+                  isContinuousTimelineActive
+                    ? timelineSample.progress
+                    : sceneTimeline.totalDurationSec > 0 &&
+                      clampedPlayheadSec >= sceneTimeline.totalDurationSec - 0.01
+                    ? 1
+                    : 0
+                }
+                playheadSec={clampedPlayheadSec}
+                movementMetrics={sceneMovement}
+                pacingMode={pacingMode}
+                isPlaying={isPlaying}
+                isHoldingCue={isHoldingCue}
+                onJumpToBeat={jumpToBeat}
+                onAdvanceManualCue={advanceManualCue}
+                onClose={() => setReadThroughOpen(false)}
+              />
+            )}
+          </div>
 
           {/* ACTIVE LINE BANNER + HORIZONTAL CUE SCRUBBER */}
           {hasScriptLines && resolvedScriptBlocking && (
@@ -2707,7 +3394,8 @@ export default function BlockingBoardClient({
               canEdit={canEdit}
               savingKeyframe={savingLineKeyframe}
               onSelectLine={(idx) => {
-                setBeatScrubProgress(null);
+                setIsPlaying(false);
+                setIsScrubbingTimeline(false);
                 setActiveLineIndex(idx);
               }}
               onClearKeyframe={() => {
@@ -3075,7 +3763,35 @@ export default function BlockingBoardClient({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                            Duration (s)
+                          </label>
+                          <input
+                            type="number"
+                            aria-label="Beat Duration (s)"
+                            min={0.5}
+                            max={600}
+                            step={0.5}
+                            value={currentBeat.durationSec ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              if (!raw) {
+                                updateCurrentBeat({ durationSec: undefined });
+                                return;
+                              }
+                              const parsed = Number(raw);
+                              if (Number.isFinite(parsed) && parsed > 0) {
+                                updateCurrentBeat({
+                                  durationSec: Math.round(parsed * 100) / 100,
+                                });
+                              }
+                            }}
+                            placeholder={`~${activeBeatDurationEstimate.durationSec.toFixed(1)}s (est)`}
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          />
+                        </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
                             Page #
@@ -3087,7 +3803,7 @@ export default function BlockingBoardClient({
                               updateCurrentBeat({ pageRef: e.target.value })
                             }
                             placeholder="e.g., 14"
-                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                           />
                         </div>
                         <div>
@@ -3101,10 +3817,48 @@ export default function BlockingBoardClient({
                               updateCurrentBeat({ lightingCue: e.target.value })
                             }
                             placeholder="e.g., LQ 12"
-                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
                           />
                         </div>
                       </div>
+
+                      {(() => {
+                        const outgoingFast = Object.values(
+                          sceneMovement.outgoingByBeat[safeBeatIndex] ?? {}
+                        ).filter(
+                          (m) => m.paceTier === "sprint" || m.paceTier === "brisk"
+                        );
+                        if (outgoingFast.length === 0) return null;
+                        return (
+                          <div className="space-y-1">
+                            {outgoingFast.map((metric) => {
+                              const isSprint = metric.paceTier === "sprint";
+                              return (
+                                <div
+                                  key={`beat-pace-${metric.personId}`}
+                                  className={`flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] ${
+                                    isSprint
+                                      ? "bg-red-500/15 border-red-500/40 text-red-200"
+                                      : "bg-amber-500/15 border-amber-500/35 text-amber-200"
+                                  }`}
+                                >
+                                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                  <span>
+                                    {metric.warning ??
+                                      `${metric.actorName}: ${metric.distanceFt.toFixed(
+                                        1
+                                      )} ft in ${metric.durationSec.toFixed(
+                                        1
+                                      )}s (${metric.speedFtPerSec.toFixed(
+                                        1
+                                      )} ft/s) — brisk cross`}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
 
                       <div>
                         <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
