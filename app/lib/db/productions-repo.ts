@@ -127,6 +127,7 @@ function mapPgShow(row: {
     Performances: row.prod.legacyPerformancesJson || null,
     openingNight: row.prod.openingNight || null,
     closingNight: row.prod.closingNight || null,
+    historicalCastSize: row.prod.historicalCastSize ?? null,
   };
 }
 

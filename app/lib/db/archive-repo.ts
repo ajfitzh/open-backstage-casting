@@ -2,6 +2,8 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { sortShowsBySession } from "@/app/lib/show-switcher-helpers";
+import { resolveProductionCastSize } from "@/app/lib/cast-size";
+import { getDistinctCastCountsByProductionPg } from "./cast-size-repo";
 
 export interface ArchiveShowSummary {
   id: number;
@@ -69,14 +71,7 @@ export async function getPublicShowArchivePg(
       .where(eq(schema.productions.organizationId, org.id))
       .orderBy(desc(schema.productions.id)),
 
-    db
-      .select({
-        productionId: schema.assignments.productionId,
-        count: sql<number>`count(distinct ${schema.assignments.personId})::int`,
-      })
-      .from(schema.assignments)
-      .where(eq(schema.assignments.organizationId, org.id))
-      .groupBy(schema.assignments.productionId),
+    getDistinctCastCountsByProductionPg(org.id),
 
     db
       .select({
@@ -97,9 +92,6 @@ export async function getPublicShowArchivePg(
       .groupBy(schema.assets.productionId),
   ]);
 
-  const castMap = new Map(
-    castCounts.filter((c) => c.productionId != null).map((c) => [c.productionId!, c.count])
-  );
   const crewMap = new Map(
     crewCounts.filter((c) => c.productionId != null).map((c) => [c.productionId!, c.count])
   );
@@ -128,7 +120,11 @@ export async function getPublicShowArchivePg(
       image: row.prod.showImageUrl || null,
       openingNight: row.prod.openingNight || null,
       closingNight: row.prod.closingNight || null,
-      castCount: castMap.get(row.prod.id) || 0,
+      castCount:
+        resolveProductionCastSize(
+          castCounts.get(row.prod.id) ?? 0,
+          row.prod.historicalCastSize
+        ) ?? 0,
       crewCount: crewMap.get(row.prod.id) || 0,
       photoCount: assetMap.get(row.prod.id) || (row.prod.showImageUrl ? 1 : 0),
     });

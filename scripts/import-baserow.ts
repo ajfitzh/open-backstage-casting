@@ -27,6 +27,7 @@ import {
   safeParseJson,
 } from "./baserow-import-helpers";
 import { mapImportedPersonEmails } from "../app/lib/person-email.ts";
+import { reconcileHistoricalCastSizes } from "../app/lib/db/cast-size-repo.ts";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_BASEROW_URL || "https://api.baserow.io").replace(
   /\/$/,
@@ -639,6 +640,8 @@ async function main() {
           legacyPerformancesJson: extractText(r[F.PERFORMANCES]),
           castListHtml: extractText(r[F.CAST_LIST_HTML]),
           allowResellers: extractBool(r[F.ALLOW_RESELLERS]),
+          // Legacy fallback only. After assignments load, this is replaced with
+          // COUNT(DISTINCT person_id) for every production that has a roster.
           historicalCastSize: extractInt(r[F.HISTORICAL_CAST_SIZE]),
           workflowOverrides: extractMultiSelect(r[F.WORKFLOW_OVERRIDES]),
         }))
@@ -924,8 +927,12 @@ async function main() {
         set: { processed: sql`excluded.processed` },
       });
   }
+  const castRepair = await reconcileHistoricalCastSizes(orgId);
   console.log(
     `   ✓ roles: ${roleMap.size}, audition_slots: ${slotMap.size}, auditions: ${auditionMap.size}, assignments: ${raw.ASSIGNMENTS.length}`
+  );
+  console.log(
+    `   ✓ historical_cast_size: updated ${castRepair.updated} productions to distinct assigned people; ${castRepair.summary.untouchedNoRoster} with no roster left untouched`
   );
 
   // 9. Events, Scenes, Scene Assignments, Schedule Slots, Attendance, Conflicts, Assets, Committees

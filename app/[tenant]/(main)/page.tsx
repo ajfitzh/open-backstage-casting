@@ -26,6 +26,7 @@ import {
 } from '@/app/lib/baserow';
 import { getSelectedProduction } from '@/app/lib/production-context';
 import { pickNextUpcomingShow } from '@/app/lib/show-switcher-helpers';
+import { resolveProductionCastSize } from '@/app/lib/cast-size';
 import { evaluateHouseholdEligibility } from '@/app/lib/household-eligibility';
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from '@/app/lib/simulation-cookies';
 import { getFamilyMembers } from '@/app/actions/family';
@@ -375,9 +376,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   } else if (uniqueAuditionees.size > 0) {
       displayCount = uniqueAuditionees.size;
       displayLabel = "Auditioning";
-  } else {
+  } else if (uniqueRegistered.size > 0) {
       displayCount = uniqueRegistered.size;
       displayLabel = "Registered";
+  } else {
+      const historicalCast = resolveProductionCastSize(0, show?.historicalCastSize);
+      displayCount = historicalCast ?? 0;
+      displayLabel = historicalCast ? "Cast" : "Registered";
   }
 
   const rawTags = show.workflowOverrides?.map((tag: any) => tag.value) || [];
