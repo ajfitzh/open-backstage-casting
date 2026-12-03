@@ -9,6 +9,11 @@ import type {
   ScriptLineType,
   StageZoneKey,
 } from "@/db/schema/operations";
+import type { VenueStageProfile } from "@/db/schema/productions";
+import {
+  sanitizeFixtureCueOverrides,
+  sanitizeVenueLightingRig,
+} from "@/app/lib/blocking-export";
 import {
   normalizeScriptLineBlockingState,
   normalizeScriptLineType,
@@ -18,6 +23,7 @@ import {
 import {
   deriveBuildType,
   parseHeightInches,
+  sanitizeVenueStageProfile,
 } from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-math";
 import type { ActorBuildType } from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-types";
 import { getOrganizationBySlugPg } from "./core-repo";
@@ -66,9 +72,16 @@ export interface BlockingCastMember {
   tShirtSize?: string | null;
 }
 
+export interface BlockingVenueInfo {
+  id: number;
+  name: string;
+  stageProfile: VenueStageProfile | null;
+}
+
 export interface BlockingBoardData {
   productionId: number;
   productionTitle: string;
+  venue: BlockingVenueInfo | null;
   scenes: BlockingSceneItem[];
   cast: BlockingCastMember[];
 }
@@ -143,17 +156,22 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
         b.positions && typeof b.positions === "object"
           ? (b.positions as Record<string, unknown>)
           : {};
-      const positions: Record<string, { x: number; y: number }> = {};
+      const positions: Record<string, { x: number; y: number; facingDeg?: number }> = {};
       for (const [key, value] of Object.entries(rawPositions)) {
         if (!key || !value || typeof value !== "object") continue;
         const pos = value as Record<string, unknown>;
         const x = Number(pos.x);
         const y = Number(pos.y);
         if (Number.isFinite(x) && Number.isFinite(y)) {
-          positions[String(key)] = {
+          const rawFacing = pos.facingDeg !== undefined ? Number(pos.facingDeg) : NaN;
+          const entry: { x: number; y: number; facingDeg?: number } = {
             x: Math.round(clamp(x, 0, 100) * 10) / 10,
             y: Math.round(clamp(y, 0, 100) * 10) / 10,
           };
+          if (Number.isFinite(rawFacing)) {
+            entry.facingDeg = Math.round((((rawFacing % 360) + 360) % 360) * 10) / 10;
+          }
+          positions[String(key)] = entry;
         }
       }
 
@@ -171,6 +189,8 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
           lightingZones[zKey as StageZoneKey] = zVal.trim().slice(0, 30);
         }
       }
+
+      const fixtureOverrides = sanitizeFixtureCueOverrides(b.fixtureOverrides);
 
       return {
         id: typeof b.id === "string" && b.id.trim() ? b.id.trim() : `beat-${idx + 1}`,
@@ -198,6 +218,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
         audioUrl:
           typeof b.audioUrl === "string" ? b.audioUrl.trim().slice(0, 1000) : "",
         lightingZones,
+        ...(fixtureOverrides && fixtureOverrides.length > 0 ? { fixtureOverrides } : {}),
         positions,
       };
     })
@@ -216,9 +237,12 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
     }
   }
 
+  const rigConfig = sanitizeVenueLightingRig(obj.rigConfig);
+
   return {
     shareWithCast: Boolean(obj.shareWithCast),
     stageConfig,
+    ...(rigConfig ? { rigConfig } : {}),
     setPieces,
     beats,
     micAssignments,
@@ -264,7 +288,7 @@ export async function getBlockingBoardDataPg(
   if (!prod) return null;
 
   const db = getDb();
-  const [sceneRows, assignmentRows] = await Promise.all([
+  const [sceneRows, assignmentRows, venueRow] = await Promise.all([
     db
       .select()
       .from(schema.scenes)
@@ -300,6 +324,41 @@ export async function getBlockingBoardDataPg(
           eq(schema.assignments.productionId, prod.id)
         )
       ),
+    prod.venueId
+      ? db
+          .select({
+            id: schema.venues.id,
+            name: schema.venues.name,
+            stageProfile: schema.venues.stageProfile,
+          })
+          .from(schema.venues)
+          .where(
+            and(
+              eq(schema.venues.organizationId, org.id),
+              eq(schema.venues.id, prod.venueId)
+            )
+          )
+          .limit(1)
+          .then((rows) => rows[0] ?? null)
+          .catch(async () => {
+            const fallbackRows = await db
+              .select({
+                id: schema.venues.id,
+                name: schema.venues.name,
+              })
+              .from(schema.venues)
+              .where(
+                and(
+                  eq(schema.venues.organizationId, org.id),
+                  eq(schema.venues.id, prod.venueId!)
+                )
+              )
+              .limit(1)
+              .catch(() => []);
+            const row = fallbackRows[0];
+            return row ? { id: row.id, name: row.name, stageProfile: null } : null;
+          })
+      : Promise.resolve(null),
   ]);
 
   const visibleSceneRows = options?.sharedOnly
@@ -476,12 +535,57 @@ export async function getBlockingBoardDataPg(
     a.name.localeCompare(b.name)
   );
 
+  const venue: BlockingVenueInfo | null = venueRow
+    ? {
+        id: venueRow.id,
+        name: venueRow.name,
+        stageProfile: sanitizeVenueStageProfile(venueRow.stageProfile),
+      }
+    : null;
+
   return {
     productionId: extId(prod),
     productionTitle: prod.title || "Active Production",
+    venue,
     scenes,
     cast,
   };
+}
+
+export async function saveVenueStageProfilePg(
+  tenantSlug: string,
+  venueId: number,
+  rawProfile: VenueStageProfile
+): Promise<
+  { ok: true; stageProfile: VenueStageProfile } | { ok: false; error: string }
+> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ok: false, error: "Organization not found." };
+
+  const sanitized = sanitizeVenueStageProfile(rawProfile);
+  if (!sanitized) {
+    return { ok: false, error: "Invalid venue stage profile." };
+  }
+
+  const db = getDb();
+  const [updated] = await db
+    .update(schema.venues)
+    .set({ stageProfile: sanitized })
+    .where(
+      and(
+        eq(schema.venues.organizationId, org.id),
+        eq(schema.venues.id, venueId)
+      )
+    )
+    .returning({
+      id: schema.venues.id,
+    });
+
+  if (!updated) {
+    return { ok: false, error: "Venue not found in this organization." };
+  }
+
+  return { ok: true, stageProfile: sanitized };
 }
 
 export async function saveSceneBlockingDataPg(

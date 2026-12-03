@@ -22,6 +22,13 @@
       "when": 1796174636672,
       "tag": "0002_promo_code_and_attendance_updated_at",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796331270005,
+      "tag": "0003_venue_stage_profile",
+      "breakpoints": true
     }
   ]
 }

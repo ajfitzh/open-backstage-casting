@@ -1,0 +1,1 @@
+ALTER TABLE "venues" ADD COLUMN "stage_profile" jsonb;

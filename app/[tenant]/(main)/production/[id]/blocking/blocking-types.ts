@@ -15,9 +15,11 @@ import type {
   VenueLightFixture,
   VenueLightingRig,
 } from "@/db/schema/operations";
+import type { VenueStageProfile } from "@/db/schema/productions";
 import type {
   BlockingCastMember,
   BlockingSceneItem,
+  BlockingVenueInfo,
 } from "@/app/lib/db/blocking-repo";
 import type {
   ActiveMicEntry,
@@ -37,6 +39,7 @@ export type {
   BlockingSceneItem,
   BlockingSetPiece,
   BlockingStageConfig,
+  BlockingVenueInfo,
   ExportableScene,
   FixtureCapability,
   FixtureCueOverride,
@@ -54,6 +57,7 @@ export type {
   StageZoneKey,
   VenueLightFixture,
   VenueLightingRig,
+  VenueStageProfile,
 };
 
 /**
@@ -281,9 +285,11 @@ export interface BlockingBoardClientProps {
   tenant: string;
   productionId: number;
   productionTitle: string;
+  venue?: BlockingVenueInfo | null;
   initialScenes: BlockingSceneItem[];
   cast: BlockingCastMember[];
   canEdit: boolean;
+  canSaveVenueDefaults?: boolean;
   highlightedPersonIds: number[];
   showCallerData?: ShowCallerBootstrapDto | null;
 }
@@ -306,6 +312,7 @@ export interface StageDimensionPreset {
   wingWidthFt: number;
   prosceniumHeightFt: number;
   deckElevationFt: number;
+  defaultLightingRigId: string;
 }
 
 export interface StageArchitectureMeters extends StageDimensionsMeters {

@@ -39,6 +39,7 @@ import {
   Ruler,
   BookOpen,
   SlidersHorizontal,
+  MapPin,
 } from "lucide-react";
 import { hapticLight } from "@/app/lib/haptics";
 import {
@@ -58,6 +59,7 @@ import {
   deleteScriptLine,
   saveLineBlocking,
   saveSceneBlockingAction,
+  saveVenueStageProfileAction,
   upsertScriptLine,
 } from "@/app/actions/blocking";
 import {
@@ -98,9 +100,9 @@ import type {
   StageViewMode,
   StageZoneKey,
   VenueLightingRig,
+  VenueStageProfile,
 } from "./blocking-types";
 import {
-  DEFAULT_LIGHTING_RIG_ID,
   DEFAULT_STAGE_CONFIG,
   DEFAULT_STAGE_PRESET_ID,
   LIGHTING_RIG_PRESETS,
@@ -108,6 +110,7 @@ import {
   PIECE_COLORS,
   PIECE_PRESETS,
   STAGE_DIMENSION_PRESETS,
+  areVenueStageProfilesEqual,
   buildStageActorMarkers,
   clamp,
   computeDefaultActorPlacement,
@@ -119,15 +122,17 @@ import {
   getActorColor,
   getInitials,
   getLightingRigPresetById,
-  getStageArchitectureMeters,
   getStagePresetById,
   interpolateBlockingFrame,
   mergeInitialMicAssignments,
   normalizeAngleDeg,
   normalizedToPercent,
+  resolveVenueStageProfile,
   roundToTenth,
   setPieceToNormalized,
   slugifyFilename,
+  stagePresetToVenueProfile,
+  venueStageProfileToArchitectureMeters,
 } from "./blocking-math";
 
 const BlockingStage3D = dynamic(() => import("./BlockingStage3D"), {
@@ -155,12 +160,19 @@ export default function BlockingBoardClient({
   tenant,
   productionId,
   productionTitle,
+  venue = null,
   initialScenes,
   cast,
   canEdit,
+  canSaveVenueDefaults = false,
   highlightedPersonIds,
   showCallerData = null,
 }: BlockingBoardClientProps) {
+  const initialVenueProfile = useMemo(
+    () => resolveVenueStageProfile(venue),
+    [venue]
+  );
+
   const [demoFixture, setDemoFixture] = useState<BlockingDemoFixture | null>(null);
   const isDemoMode = demoFixture !== null;
   const activeScenes = demoFixture ? demoFixture.scenes : initialScenes;
@@ -176,6 +188,8 @@ export default function BlockingBoardClient({
     selectedSceneId: number | null;
     beatIndex: number;
     activeLineIndex: number;
+    stageProfileDraft: Omit<VenueStageProfile, "defaultLightingRig">;
+    venueDefaultRig: VenueLightingRig;
   } | null>(null);
 
   const highlightedSet = useMemo(
@@ -225,8 +239,23 @@ export default function BlockingBoardClient({
   const [beatIndex, setBeatIndex] = useState(0);
   const [beatScrubProgress, setBeatScrubProgress] = useState<number | null>(null);
   const [stageViewMode, setStageViewMode] = useState<StageViewMode>("2d");
-  const [stagePresetId, setStagePresetId] = useState<string>(DEFAULT_STAGE_PRESET_ID);
-  const [rigPresetId, setRigPresetId] = useState<string>(DEFAULT_LIGHTING_RIG_ID);
+  const [savedVenueProfile, setSavedVenueProfile] =
+    useState<VenueStageProfile | null>(() => venue?.stageProfile ?? null);
+  const [stageProfileDraft, setStageProfileDraft] = useState<
+    Omit<VenueStageProfile, "defaultLightingRig">
+  >(() => ({
+    stagePresetId: initialVenueProfile.stagePresetId,
+    widthFeet: initialVenueProfile.widthFeet,
+    depthFeet: initialVenueProfile.depthFeet,
+    apronFeet: initialVenueProfile.apronFeet,
+    wingWidthFeet: initialVenueProfile.wingWidthFeet,
+    prosceniumHeightFeet: initialVenueProfile.prosceniumHeightFeet,
+    deckElevationFeet: initialVenueProfile.deckElevationFeet,
+  }));
+  const [venueDefaultRig, setVenueDefaultRig] = useState<VenueLightingRig>(
+    () => initialVenueProfile.defaultLightingRig
+  );
+  const [savingVenueProfile, setSavingVenueProfile] = useState(false);
   const [rigModalOpen, setRigModalOpen] = useState(false);
   const [showFiveFootGrid, setShowFiveFootGrid] = useState(false);
   const [activeLineIndex, setActiveLineIndex] = useState(0);
@@ -353,19 +382,57 @@ export default function BlockingBoardClient({
     return prevBeat?.positions ?? null;
   }, [hasScriptLines, resolvedScriptBlocking, prevBeat]);
 
-  const stageConfig = currentData?.stageConfig ?? DEFAULT_STAGE_CONFIG;
-  const activeStagePreset = useMemo(
-    () => getStagePresetById(stagePresetId),
-    [stagePresetId]
-  );
-  const stageArchitectureMeters = useMemo(
-    () => getStageArchitectureMeters(activeStagePreset),
-    [activeStagePreset]
+  const rawStageConfig = currentData?.stageConfig ?? DEFAULT_STAGE_CONFIG;
+  const stageConfig = useMemo(
+    () => ({
+      ...rawStageConfig,
+      widthFt: stageProfileDraft.widthFeet,
+      depthFt: stageProfileDraft.depthFeet,
+    }),
+    [rawStageConfig, stageProfileDraft.widthFeet, stageProfileDraft.depthFeet]
   );
 
+  const activeStagePreset = useMemo(
+    () => getStagePresetById(stageProfileDraft.stagePresetId),
+    [stageProfileDraft.stagePresetId]
+  );
+
+  const stageArchitectureMeters = useMemo(
+    () => venueStageProfileToArchitectureMeters(stageProfileDraft),
+    [stageProfileDraft]
+  );
+
+  const activeStageLabel = useMemo(() => {
+    const presetBaseName = activeStagePreset.label.split(" (")[0] ?? activeStagePreset.label;
+    const isExactPreset =
+      Math.abs(stageProfileDraft.widthFeet - activeStagePreset.widthFt) < 0.05 &&
+      Math.abs(stageProfileDraft.depthFeet - activeStagePreset.depthFt) < 0.05;
+    return isExactPreset
+      ? activeStagePreset.label
+      : `${presetBaseName} (${stageProfileDraft.widthFeet}' × ${stageProfileDraft.depthFeet}')`;
+  }, [activeStagePreset, stageProfileDraft.widthFeet, stageProfileDraft.depthFeet]);
+
   const activeVenueRig = useMemo<VenueLightingRig>(
-    () => currentData?.rigConfig ?? getLightingRigPresetById(rigPresetId),
-    [currentData?.rigConfig, rigPresetId]
+    () => currentData?.rigConfig ?? venueDefaultRig,
+    [currentData?.rigConfig, venueDefaultRig]
+  );
+
+  const baselineVenueProfile = useMemo<VenueStageProfile>(
+    () => savedVenueProfile ?? initialVenueProfile,
+    [savedVenueProfile, initialVenueProfile]
+  );
+
+  const currentVenueStageProfile = useMemo<VenueStageProfile>(
+    () => ({
+      ...stageProfileDraft,
+      defaultLightingRig: activeVenueRig,
+    }),
+    [stageProfileDraft, activeVenueRig]
+  );
+
+  const hasVenueProfileChanges = useMemo(
+    () => !areVenueStageProfilesEqual(currentVenueStageProfile, baselineVenueProfile),
+    [currentVenueStageProfile, baselineVenueProfile]
   );
 
   const effectiveMicAssignments = useMemo(
@@ -483,6 +550,8 @@ export default function BlockingBoardClient({
         selectedSceneId,
         beatIndex,
         activeLineIndex,
+        stageProfileDraft,
+        venueDefaultRig,
       };
     }
 
@@ -494,6 +563,10 @@ export default function BlockingBoardClient({
       nextScriptMap[scene.id] = scene.scriptLines ?? [];
     }
 
+    const demoStageProfile = stagePresetToVenueProfile(
+      getStagePresetById(DEFAULT_STAGE_PRESET_ID)
+    );
+
     setDemoFixture(fixture);
     setSceneDataMap(nextSceneMap);
     setScriptLinesMap(nextScriptMap);
@@ -504,7 +577,16 @@ export default function BlockingBoardClient({
     setActiveLineIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
-    setStagePresetId(DEFAULT_STAGE_PRESET_ID);
+    setStageProfileDraft({
+      stagePresetId: demoStageProfile.stagePresetId,
+      widthFeet: demoStageProfile.widthFeet,
+      depthFeet: demoStageProfile.depthFeet,
+      apronFeet: demoStageProfile.apronFeet,
+      wingWidthFeet: demoStageProfile.wingWidthFeet,
+      prosceniumHeightFeet: demoStageProfile.prosceniumHeightFeet,
+      deckElevationFeet: demoStageProfile.deckElevationFeet,
+    });
+    setVenueDefaultRig(demoStageProfile.defaultLightingRig);
     scriptDragDirtyRef.current = null;
     setSaveToast({
       type: "success",
@@ -519,6 +601,8 @@ export default function BlockingBoardClient({
     selectedSceneId,
     beatIndex,
     activeLineIndex,
+    stageProfileDraft,
+    venueDefaultRig,
   ]);
 
   const handleExitDemo = useCallback(() => {
@@ -534,6 +618,8 @@ export default function BlockingBoardClient({
       setSelectedSceneId(saved.selectedSceneId);
       setBeatIndex(saved.beatIndex);
       setActiveLineIndex(saved.activeLineIndex);
+      setStageProfileDraft(saved.stageProfileDraft);
+      setVenueDefaultRig(saved.venueDefaultRig);
     } else {
       const resetSceneMap: Record<number, SceneBlockingData> = {};
       const resetScriptMap: Record<number, SceneScriptLineDto[]> = {};
@@ -547,13 +633,23 @@ export default function BlockingBoardClient({
       setSelectedSceneId(initialScenes[0]?.id ?? null);
       setBeatIndex(0);
       setActiveLineIndex(0);
+      setStageProfileDraft({
+        stagePresetId: baselineVenueProfile.stagePresetId,
+        widthFeet: baselineVenueProfile.widthFeet,
+        depthFeet: baselineVenueProfile.depthFeet,
+        apronFeet: baselineVenueProfile.apronFeet,
+        wingWidthFeet: baselineVenueProfile.wingWidthFeet,
+        prosceniumHeightFeet: baselineVenueProfile.prosceniumHeightFeet,
+        deckElevationFeet: baselineVenueProfile.deckElevationFeet,
+      });
+      setVenueDefaultRig(baselineVenueProfile.defaultLightingRig);
     }
     setBeatScrubProgress(null);
     setSelectedActorId(null);
     setSelectedPieceId(null);
     scriptDragDirtyRef.current = null;
     setSaveToast({ type: "success", text: "Returned to production blocking board" });
-  }, [stopAudio, initialScenes]);
+  }, [stopAudio, initialScenes, baselineVenueProfile]);
 
   const updateCurrentData = useCallback(
     (updater: (prev: SceneBlockingData) => SceneBlockingData) => {
@@ -1336,9 +1432,64 @@ export default function BlockingBoardClient({
     hapticLight();
   };
 
+  const handleSelectStagePreset = (nextPresetId: string) => {
+    const preset = getStagePresetById(nextPresetId);
+    const nextProfile = stagePresetToVenueProfile(preset);
+    setStageProfileDraft({
+      stagePresetId: nextProfile.stagePresetId,
+      widthFeet: nextProfile.widthFeet,
+      depthFeet: nextProfile.depthFeet,
+      apronFeet: nextProfile.apronFeet,
+      wingWidthFeet: nextProfile.wingWidthFeet,
+      prosceniumHeightFeet: nextProfile.prosceniumHeightFeet,
+      deckElevationFeet: nextProfile.deckElevationFeet,
+    });
+    setVenueDefaultRig(nextProfile.defaultLightingRig);
+    if (canEdit) {
+      updateCurrentData((prev) => ({
+        ...prev,
+        stageConfig: {
+          ...(prev.stageConfig || DEFAULT_STAGE_CONFIG),
+          widthFt: nextProfile.widthFeet,
+          depthFt: nextProfile.depthFeet,
+        },
+        rigConfig: nextProfile.defaultLightingRig,
+      }));
+    }
+  };
+
+  const handleStageDimensionChange = (
+    field: "widthFeet" | "depthFeet",
+    rawValue: string
+  ) => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) return;
+    const clampedVal =
+      field === "widthFeet"
+        ? roundToTenth(clamp(parsed, 10, 120))
+        : roundToTenth(clamp(parsed, 8, 80));
+    setStageProfileDraft((prev) => ({
+      ...prev,
+      [field]: clampedVal,
+    }));
+    if (canEdit) {
+      updateCurrentData((prev) => {
+        const baseStageConfig = prev.stageConfig || DEFAULT_STAGE_CONFIG;
+        return {
+          ...prev,
+          stageConfig: {
+            ...baseStageConfig,
+            widthFt: field === "widthFeet" ? clampedVal : baseStageConfig.widthFt,
+            depthFt: field === "depthFeet" ? clampedVal : baseStageConfig.depthFt,
+          },
+        };
+      });
+    }
+  };
+
   const handleSelectLightingRigPreset = (nextPresetId: string) => {
     const presetRig = getLightingRigPresetById(nextPresetId);
-    setRigPresetId(presetRig.id);
+    setVenueDefaultRig(presetRig);
     if (canEdit) {
       updateCurrentData((prev) => ({
         ...prev,
@@ -1348,12 +1499,51 @@ export default function BlockingBoardClient({
   };
 
   const handleUpdateVenueRig = (nextRig: VenueLightingRig) => {
-    setRigPresetId(nextRig.id);
+    setVenueDefaultRig(nextRig);
     if (canEdit) {
       updateCurrentData((prev) => ({
         ...prev,
         rigConfig: nextRig,
       }));
+    }
+  };
+
+  const handleSaveVenueDefaults = async () => {
+    if (!canSaveVenueDefaults || !venue || isDemoMode || savingVenueProfile) {
+      return;
+    }
+    setSavingVenueProfile(true);
+    setSaveToast(null);
+    const result = await saveVenueStageProfileAction(
+      tenant,
+      venue.id,
+      currentVenueStageProfile,
+      productionId
+    );
+    setSavingVenueProfile(false);
+
+    if (result.ok) {
+      const persisted = result.stageProfile ?? currentVenueStageProfile;
+      setSavedVenueProfile(persisted);
+      setStageProfileDraft({
+        stagePresetId: persisted.stagePresetId,
+        widthFeet: persisted.widthFeet,
+        depthFeet: persisted.depthFeet,
+        apronFeet: persisted.apronFeet,
+        wingWidthFeet: persisted.wingWidthFeet,
+        prosceniumHeightFeet: persisted.prosceniumHeightFeet,
+        deckElevationFeet: persisted.deckElevationFeet,
+      });
+      setVenueDefaultRig(persisted.defaultLightingRig);
+      setSaveToast({
+        type: "success",
+        text: `Saved stage & lighting defaults for ${venue.name}`,
+      });
+    } else {
+      setSaveToast({
+        type: "error",
+        text: result.error || `Failed to save defaults for ${venue.name}`,
+      });
     }
   };
 
@@ -1730,6 +1920,32 @@ export default function BlockingBoardClient({
                 {activeProductionTitle}
               </span>
             </div>
+
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap max-w-[200px] ${
+                isDemoMode
+                  ? "bg-indigo-500/15 text-indigo-200 border-indigo-400/35"
+                  : venue
+                  ? "bg-emerald-500/10 text-emerald-200 border-emerald-500/30"
+                  : "bg-zinc-950 text-zinc-400 border-zinc-800"
+              }`}
+              title={
+                isDemoMode
+                  ? "In-memory demo stage (Spotsylvania HS default)"
+                  : venue
+                  ? `Assigned production venue: ${venue.name}`
+                  : "No venue assigned to this production yet — using stage preset fallback"
+              }
+            >
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="truncate">
+                {isDemoMode
+                  ? "Demo Stage"
+                  : venue
+                  ? `Venue: ${venue.name}`
+                  : "Venue: Unassigned"}
+              </span>
+            </span>
 
             <select
               aria-label="Select Scene"
@@ -2175,13 +2391,13 @@ export default function BlockingBoardClient({
                 </button>
               </div>
 
-              {/* Stage Dimension Preset Selector (defaults to Spotsylvania HS) */}
+              {/* Stage Dimension Preset Selector (defaults to production venue or Spotsylvania HS) */}
               <select
                 aria-label="Stage Dimension Preset"
-                value={stagePresetId}
-                onChange={(e) => setStagePresetId(e.target.value)}
+                value={stageProfileDraft.stagePresetId ?? DEFAULT_STAGE_PRESET_ID}
+                onChange={(e) => handleSelectStagePreset(e.target.value)}
                 className="bg-zinc-950 border border-zinc-800 text-zinc-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                title="Select stage dimensions & proscenium architecture preset"
+                title="Select stage dimensions, proscenium architecture & paired lighting rig preset"
               >
                 {STAGE_DIMENSION_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
@@ -2189,6 +2405,40 @@ export default function BlockingBoardClient({
                   </option>
                 ))}
               </select>
+
+              {canEdit && (
+                <div
+                  className="inline-flex items-center gap-1 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-0.5 text-[11px] text-zinc-400"
+                  title="Tweak playing area width × depth (feet)"
+                >
+                  <input
+                    type="number"
+                    aria-label="Stage Width (ft)"
+                    min={10}
+                    max={120}
+                    step={1}
+                    value={stageProfileDraft.widthFeet}
+                    onChange={(e) =>
+                      handleStageDimensionChange("widthFeet", e.target.value)
+                    }
+                    className="w-10 bg-transparent text-zinc-100 font-mono text-right focus:outline-none"
+                  />
+                  <span className="text-zinc-500">&apos;×</span>
+                  <input
+                    type="number"
+                    aria-label="Stage Depth (ft)"
+                    min={8}
+                    max={80}
+                    step={1}
+                    value={stageProfileDraft.depthFeet}
+                    onChange={(e) =>
+                      handleStageDimensionChange("depthFeet", e.target.value)
+                    }
+                    className="w-10 bg-transparent text-zinc-100 font-mono text-right focus:outline-none"
+                  />
+                  <span className="text-zinc-500">&apos;</span>
+                </div>
+              )}
 
               {/* Venue Lighting Rig Preset Selector */}
               <select
@@ -2204,7 +2454,7 @@ export default function BlockingBoardClient({
                   }
                 }}
                 className="bg-zinc-950 border border-zinc-800 text-zinc-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-amber-500"
-                title="Select venue lighting rig preset (Proscenium, KBC Sanctuary, CYT Lite)"
+                title="Select venue lighting rig preset (Proscenium, KBC Sanctuary, CYT Lite, Studio)"
               >
                 {LIGHTING_RIG_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
@@ -2227,6 +2477,27 @@ export default function BlockingBoardClient({
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" />
                   Customize Rig
+                </button>
+              )}
+
+              {canSaveVenueDefaults && venue && hasVenueProfileChanges && (
+                <button
+                  type="button"
+                  onClick={() => void handleSaveVenueDefaults()}
+                  disabled={isDemoMode || savingVenueProfile}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={
+                    isDemoMode
+                      ? "Exit demo mode to save stage & lighting defaults to your venue"
+                      : `Persist current stage dimensions & lighting rig as default for ${venue.name}`
+                  }
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>
+                    {savingVenueProfile
+                      ? `Saving ${venue.name}...`
+                      : `Save as Default for ${venue.name}`}
+                  </span>
                 </button>
               )}
 
@@ -2305,7 +2576,7 @@ export default function BlockingBoardClient({
             <BlockingStage3D
               stageConfig={stageConfig}
               stageArchitecture={stageArchitectureMeters}
-              stagePresetLabel={activeStagePreset.label}
+              stagePresetLabel={activeStageLabel}
               showFiveFootGrid={showFiveFootGrid}
               lightingZones={
                 interpolatedBeatFrame

@@ -6,6 +6,8 @@ import {
   DEFAULT_STAGE_PRESET_ID,
   LIGHTING_RIG_PRESETS,
   MAX_SHADOW_SPOTLIGHTS,
+  STAGE_DIMENSION_PRESETS,
+  areVenueStageProfilesEqual,
   buildStageActorMarkers,
   computeArchitecturalGrid,
   computeCycloramaPalette,
@@ -24,6 +26,7 @@ import {
   getStageArchitectureMeters,
   getStageDimensionsMeters,
   getStagePresetById,
+  inferStagePresetFromVenueName,
   interpolateAngleDeg,
   interpolateBlockingFrame,
   normalizedToStageMeters,
@@ -31,7 +34,11 @@ import {
   parseAndValidateVenueLightingRigJson,
   parseHeightInches,
   resolveVenueRigFixtures,
+  resolveVenueStageProfile,
+  sanitizeVenueStageProfile,
   shortestAngleDeltaDeg,
+  stagePresetToVenueProfile,
+  venueStageProfileToArchitectureMeters,
   worldMetersToNormalized,
 } from "../../app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts";
 import {
@@ -497,10 +504,16 @@ describe("customizable VenueLightingRig presets, effects, and JSON schema", () =
     getStagePresetById(DEFAULT_STAGE_PRESET_ID)
   );
 
-  it("provides the 4 built-in venue rig presets with accurate fixture counts, mounts, and spill profiles", () => {
+  it("provides the 5 built-in venue rig presets with accurate fixture counts, mounts, and spill profiles", () => {
     assert.deepEqual(
       LIGHTING_RIG_PRESETS.map((r) => r.id),
-      ["full-wash", "kbc-house-plus-booth", "kbc-booth-plus-tree", "cyt-lite-4"]
+      [
+        "full-wash",
+        "kbc-house-plus-booth",
+        "kbc-booth-plus-tree",
+        "cyt-lite-4",
+        "studio-portable",
+      ]
     );
 
     const fullWash = getLightingRigPresetById(DEFAULT_LIGHTING_RIG_ID);
@@ -536,6 +549,13 @@ describe("customizable VenueLightingRig presets, effects, and JSON schema", () =
     assert.equal(
       formatRigHudSummary(cytLite),
       "CYT Lite: 2 Trees + 2 Effect Bars · Low Spill"
+    );
+
+    const studioPortable = getLightingRigPresetById("studio-portable");
+    assert.equal(studioPortable.fixtures.length, 2);
+    assert.equal(
+      formatRigHudSummary(studioPortable),
+      "Studio Portable: 2 Washes · House Spill"
     );
   });
 
@@ -668,6 +688,184 @@ describe("customizable VenueLightingRig presets, effects, and JSON schema", () =
   });
 });
 
+describe("venue stage profiles, presets, and name-matcher", () => {
+  it("defines all 5 built-in venue/room presets paired with their default VenueLightingRig", () => {
+    assert.deepEqual(
+      STAGE_DIMENSION_PRESETS.map((p) => p.id),
+      [
+        "spotsylvania-hs",
+        "king-george-hs",
+        "fredericksburg-academy",
+        "kingdom-baptist-church",
+        "small-studio-blackbox",
+      ]
+    );
 
+    const shs = getStagePresetById("spotsylvania-hs");
+    assert.equal(shs.widthFt, 44);
+    assert.equal(shs.depthFt, 30);
+    assert.equal(shs.apronDepthFt, 6);
+    assert.equal(shs.wingWidthFt, 12);
+    assert.equal(shs.prosceniumHeightFt, 20);
+    assert.equal(shs.deckElevationFt, 3.25);
+    assert.equal(shs.defaultLightingRigId, "full-wash");
 
+    const kghs = getStagePresetById("king-george-hs");
+    assert.equal(kghs.widthFt, 48);
+    assert.equal(kghs.depthFt, 32);
+    assert.equal(kghs.apronDepthFt, 6);
+    assert.equal(kghs.wingWidthFt, 14);
+    assert.equal(kghs.prosceniumHeightFt, 22);
+    assert.equal(kghs.deckElevationFt, 3.5);
+    assert.equal(kghs.defaultLightingRigId, "full-wash");
 
+    const fa = getStagePresetById("fredericksburg-academy");
+    assert.equal(fa.widthFt, 36);
+    assert.equal(fa.depthFt, 24);
+    assert.equal(fa.apronDepthFt, 4);
+    assert.equal(fa.wingWidthFt, 8);
+    assert.equal(fa.prosceniumHeightFt, 16);
+    assert.equal(fa.deckElevationFt, 2.5);
+    assert.equal(fa.defaultLightingRigId, "full-wash");
+
+    const kbc = getStagePresetById("kingdom-baptist-church");
+    assert.equal(kbc.widthFt, 32);
+    assert.equal(kbc.depthFt, 18);
+    assert.equal(kbc.apronDepthFt, 3);
+    assert.equal(kbc.wingWidthFt, 4);
+    assert.equal(kbc.prosceniumHeightFt, 12);
+    assert.equal(kbc.deckElevationFt, 1.5);
+    assert.equal(kbc.defaultLightingRigId, "kbc-house-plus-booth");
+
+    const studio = getStagePresetById("small-studio-blackbox");
+    assert.equal(studio.widthFt, 22);
+    assert.equal(studio.depthFt, 14);
+    assert.equal(studio.apronDepthFt, 0);
+    assert.equal(studio.wingWidthFt, 2);
+    assert.equal(studio.prosceniumHeightFt, 9);
+    assert.equal(studio.deckElevationFt, 0);
+    assert.equal(studio.defaultLightingRigId, "studio-portable");
+  });
+
+  it("infers the closest built-in preset from venue.name when stageProfile is NULL", () => {
+    assert.equal(
+      inferStagePresetFromVenueName("Spotsylvania High School Auditorium").id,
+      "spotsylvania-hs"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("King George High School").id,
+      "king-george-hs"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("Fredericksburg Academy Arts Center").id,
+      "fredericksburg-academy"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("Kingdom Baptist Church").id,
+      "kingdom-baptist-church"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("KBC Sanctuary").id,
+      "kingdom-baptist-church"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("Woodland Cabin Studio").id,
+      "small-studio-blackbox"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("Downtown Black Box").id,
+      "small-studio-blackbox"
+    );
+    assert.equal(
+      inferStagePresetFromVenueName("Unknown Civic Center").id,
+      "spotsylvania-hs"
+    );
+    assert.equal(inferStagePresetFromVenueName(null).id, "spotsylvania-hs");
+  });
+
+  it("resolves saved venue stageProfile first and falls back to name-matched preset with paired rig", () => {
+    const inferredKbc = resolveVenueStageProfile({
+      name: "Kingdom Baptist Church",
+      stageProfile: null,
+    });
+    assert.equal(inferredKbc.stagePresetId, "kingdom-baptist-church");
+    assert.equal(inferredKbc.widthFeet, 32);
+    assert.equal(inferredKbc.depthFeet, 18);
+    assert.equal(inferredKbc.defaultLightingRig.id, "kbc-house-plus-booth");
+
+    const inferredStudio = resolveVenueStageProfile({
+      name: "CYT Rehearsal Room / Cabin",
+      stageProfile: null,
+    });
+    assert.equal(inferredStudio.stagePresetId, "small-studio-blackbox");
+    assert.equal(inferredStudio.defaultLightingRig.id, "studio-portable");
+
+    const unassigned = resolveVenueStageProfile(null);
+    assert.equal(unassigned.stagePresetId, "spotsylvania-hs");
+    assert.equal(unassigned.widthFeet, 44);
+    assert.equal(unassigned.defaultLightingRig.id, "full-wash");
+
+    // Saved DB stageProfile takes precedence over name inference
+    const customRig = getLightingRigPresetById("kbc-booth-plus-tree");
+    const saved = resolveVenueStageProfile({
+      name: "Spotsylvania High School",
+      stageProfile: {
+        stagePresetId: "kingdom-baptist-church",
+        widthFeet: 34,
+        depthFeet: 20,
+        apronFeet: 4,
+        wingWidthFeet: 5,
+        prosceniumHeightFeet: 13,
+        deckElevationFeet: 2,
+        defaultLightingRig: customRig,
+      },
+    });
+    assert.equal(saved.stagePresetId, "kingdom-baptist-church");
+    assert.equal(saved.widthFeet, 34);
+    assert.equal(saved.depthFeet, 20);
+    assert.equal(saved.defaultLightingRig.id, "kbc-booth-plus-tree");
+  });
+
+  it("sanitizes untrusted VenueStageProfile payloads, converts to meters, and compares equality", () => {
+    assert.equal(sanitizeVenueStageProfile(null), null);
+    assert.equal(sanitizeVenueStageProfile({ widthFeet: "bad" }), null);
+
+    const sanitized = sanitizeVenueStageProfile({
+      stagePresetId: "small-studio-blackbox",
+      widthFeet: 250,
+      depthFeet: 4,
+      apronFeet: -2,
+      wingWidthFeet: 50,
+      prosceniumHeightFeet: 3,
+      deckElevationFeet: 12,
+      defaultLightingRig: { invalid: true },
+    });
+    assert.ok(sanitized);
+    assert.equal(sanitized.widthFeet, 120);
+    assert.equal(sanitized.depthFeet, 8);
+    assert.equal(sanitized.apronFeet, 0);
+    assert.equal(sanitized.wingWidthFeet, 30);
+    assert.equal(sanitized.prosceniumHeightFeet, 8);
+    assert.equal(sanitized.deckElevationFeet, 8);
+    assert.equal(sanitized.defaultLightingRig.id, "studio-portable");
+
+    const kbcProfile = stagePresetToVenueProfile(
+      getStagePresetById("kingdom-baptist-church")
+    );
+    const kbcArch = venueStageProfileToArchitectureMeters(kbcProfile);
+    assert.equal(kbcArch.widthMeters, 9.754);
+    assert.equal(kbcArch.depthMeters, 5.486);
+    assert.equal(kbcArch.apronDepthMeters, 0.914);
+    assert.equal(kbcArch.prosceniumHeightMeters, 3.658);
+
+    const kbcClone = resolveVenueStageProfile({
+      name: "Kingdom Baptist Church",
+      stageProfile: kbcProfile,
+    });
+    assert.equal(areVenueStageProfilesEqual(kbcProfile, kbcClone), true);
+    assert.equal(
+      areVenueStageProfilesEqual(kbcProfile, { ...kbcClone, widthFeet: 35 }),
+      false
+    );
+  });
+});

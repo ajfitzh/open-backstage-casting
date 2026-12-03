@@ -166,15 +166,19 @@ export default async function BlockingBoardPage({
     }
   }
 
+  const canSaveVenueDefaults = isStaffRole(effectiveGlobalRole, null);
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
       <BlockingBoardClient
         tenant={tenant}
         productionId={boardData.productionId}
         productionTitle={boardData.productionTitle}
+        venue={boardData.venue}
         initialScenes={visibleScenes}
         cast={boardData.cast}
         canEdit={canEdit}
+        canSaveVenueDefaults={canSaveVenueDefaults}
         highlightedPersonIds={Array.from(highlightedIds)}
         showCallerData={showCallerData}
       />

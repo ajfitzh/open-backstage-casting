@@ -47,6 +47,7 @@ import type {
   VenueLightFixture,
   VenueLightingRig,
   VenueRigValidationResult,
+  VenueStageProfile,
 } from "./blocking-types";
 
 export const VIEWBOX_W = 100;
@@ -68,43 +69,58 @@ export const DEFAULT_STAGE_PRESET_ID = "spotsylvania-hs";
 export const STAGE_DIMENSION_PRESETS: readonly StageDimensionPreset[] = [
   {
     id: "spotsylvania-hs",
-    label: "Spotsylvania HS (44' × 30')",
+    label: "Spotsylvania High School (44' × 30')",
     widthFt: 44,
     depthFt: 30,
     apronDepthFt: 6,
     wingWidthFt: 12,
     prosceniumHeightFt: 20,
     deckElevationFt: 3.25,
+    defaultLightingRigId: "full-wash",
   },
   {
-    id: "standard-proscenium",
-    label: "Standard Proscenium (36' × 24')",
+    id: "king-george-hs",
+    label: "King George High School (48' × 32')",
+    widthFt: 48,
+    depthFt: 32,
+    apronDepthFt: 6,
+    wingWidthFt: 14,
+    prosceniumHeightFt: 22,
+    deckElevationFt: 3.5,
+    defaultLightingRigId: "full-wash",
+  },
+  {
+    id: "fredericksburg-academy",
+    label: "Fredericksburg Academy (36' × 24')",
     widthFt: 36,
     depthFt: 24,
-    apronDepthFt: 5,
-    wingWidthFt: 10,
-    prosceniumHeightFt: 18,
-    deckElevationFt: 3.0,
+    apronDepthFt: 4,
+    wingWidthFt: 8,
+    prosceniumHeightFt: 16,
+    deckElevationFt: 2.5,
+    defaultLightingRigId: "full-wash",
   },
   {
-    id: "black-box",
-    label: "Black Box / Studio (30' × 26')",
-    widthFt: 30,
-    depthFt: 26,
+    id: "kingdom-baptist-church",
+    label: "Kingdom Baptist Church — CYT Lite (32' × 18')",
+    widthFt: 32,
+    depthFt: 18,
     apronDepthFt: 3,
-    wingWidthFt: 6,
-    prosceniumHeightFt: 14,
-    deckElevationFt: 0,
+    wingWidthFt: 4,
+    prosceniumHeightFt: 12,
+    deckElevationFt: 1.5,
+    defaultLightingRigId: "kbc-house-plus-booth",
   },
   {
-    id: "large-auditorium",
-    label: "Large Auditorium (52' × 36')",
-    widthFt: 52,
-    depthFt: 36,
-    apronDepthFt: 8,
-    wingWidthFt: 14,
-    prosceniumHeightFt: 24,
-    deckElevationFt: 3.5,
+    id: "small-studio-blackbox",
+    label: "Small Studio / Cabin / Black Box (22' × 14')",
+    widthFt: 22,
+    depthFt: 14,
+    apronDepthFt: 0,
+    wingWidthFt: 2,
+    prosceniumHeightFt: 9,
+    deckElevationFt: 0,
+    defaultLightingRigId: "studio-portable",
   },
 ];
 
@@ -1795,6 +1811,40 @@ export const LIGHTING_RIG_PRESETS: readonly VenueLightingRig[] = [
       },
     ],
   },
+  {
+    id: "studio-portable",
+    name: "Studio / Cabin — Portable Single Wash",
+    ambientFill: 0.18,
+    ambientColor: "#e2e8f0",
+    fixtures: [
+      {
+        id: "studio-wash-sl",
+        label: "Portable Wash SL",
+        type: "led-wash",
+        dmxChannel: 1,
+        mountPositionMeters: { x: -2.4, y: 2.55, z: 1.8 },
+        defaultTargetNormalized: { x: 0.42, z: 0.55 },
+        beamAngleDeg: 50,
+        penumbra: 0.72,
+        maxCandela: 140,
+        colorTempOrHex: "#fbbf24",
+        capabilities: ["dimmer", "rgb-wash", "pulse"],
+      },
+      {
+        id: "studio-wash-sr",
+        label: "Portable Wash SR",
+        type: "led-wash",
+        dmxChannel: 2,
+        mountPositionMeters: { x: 2.4, y: 2.55, z: 1.8 },
+        defaultTargetNormalized: { x: 0.58, z: 0.55 },
+        beamAngleDeg: 50,
+        penumbra: 0.72,
+        maxCandela: 140,
+        colorTempOrHex: "#fde68a",
+        capabilities: ["dimmer", "rgb-wash", "pulse"],
+      },
+    ],
+  },
 ];
 
 export function cloneVenueLightingRig(rig: VenueLightingRig): VenueLightingRig {
@@ -2150,6 +2200,9 @@ export function formatRigHudSummary(rig: VenueLightingRig): string {
   if (rig.id === "full-wash") {
     return `Proscenium Wash: ${rig.fixtures.length} ERS Spots · ${spillLabel}`;
   }
+  if (rig.id === "studio-portable") {
+    return `Studio Portable: ${counts.washes} Washes · ${spillLabel}`;
+  }
 
   const countText = `${rig.fixtures.length} Fixture${rig.fixtures.length === 1 ? "" : "s"}`;
   return `${rig.name}: ${countText} · ${spillLabel}`;
@@ -2182,4 +2235,181 @@ export function parseAndValidateVenueLightingRigJson(
     };
   }
   return { ok: true, rig };
+}
+
+export function stagePresetToVenueProfile(
+  preset: StageDimensionPreset
+): VenueStageProfile {
+  return {
+    stagePresetId: preset.id,
+    widthFeet: preset.widthFt,
+    depthFeet: preset.depthFt,
+    apronFeet: preset.apronDepthFt,
+    wingWidthFeet: preset.wingWidthFt,
+    prosceniumHeightFeet: preset.prosceniumHeightFt,
+    deckElevationFeet: preset.deckElevationFt,
+    defaultLightingRig: getLightingRigPresetById(preset.defaultLightingRigId),
+  };
+}
+
+export function venueStageProfileToArchitectureMeters(
+  profile: Pick<
+    VenueStageProfile,
+    | "widthFeet"
+    | "depthFeet"
+    | "apronFeet"
+    | "wingWidthFeet"
+    | "prosceniumHeightFeet"
+    | "deckElevationFeet"
+  >
+): StageArchitectureMeters {
+  const widthFt = profile.widthFeet > 0 ? profile.widthFeet : DEFAULT_STAGE_CONFIG.widthFt;
+  const depthFt = profile.depthFeet > 0 ? profile.depthFeet : DEFAULT_STAGE_CONFIG.depthFt;
+  return {
+    widthMeters: roundToThousandth(widthFt * FEET_TO_METERS),
+    depthMeters: roundToThousandth(depthFt * FEET_TO_METERS),
+    apronDepthMeters: roundToThousandth(Math.max(0, profile.apronFeet) * FEET_TO_METERS),
+    wingWidthMeters: roundToThousandth(Math.max(0, profile.wingWidthFeet) * FEET_TO_METERS),
+    prosceniumHeightMeters: roundToThousandth(
+      Math.max(8, profile.prosceniumHeightFeet) * FEET_TO_METERS
+    ),
+    deckElevationMeters: roundToThousandth(
+      Math.max(0, profile.deckElevationFeet) * FEET_TO_METERS
+    ),
+  };
+}
+
+/**
+ * Infers the closest built-in StageDimensionPreset from a venue's name when
+ * `venues.stage_profile` is NULL in Postgres.
+ */
+export function inferStagePresetFromVenueName(
+  venueName?: string | null
+): StageDimensionPreset {
+  const normalized = (venueName ?? "").trim().toLowerCase();
+  if (!normalized) {
+    return getStagePresetById(DEFAULT_STAGE_PRESET_ID);
+  }
+
+  if (normalized.includes("spotsylvania") || /\bshs\b/.test(normalized)) {
+    return getStagePresetById("spotsylvania-hs");
+  }
+  if (normalized.includes("king george") || /\bkghs\b/.test(normalized)) {
+    return getStagePresetById("king-george-hs");
+  }
+  if (
+    normalized.includes("fredericksburg academy") ||
+    normalized.includes("fred academy") ||
+    normalized.includes("fredericksburg acad")
+  ) {
+    return getStagePresetById("fredericksburg-academy");
+  }
+  if (
+    normalized.includes("kingdom baptist") ||
+    /\bkbc\b/.test(normalized) ||
+    normalized.includes("sanctuary") ||
+    normalized.includes("church")
+  ) {
+    return getStagePresetById("kingdom-baptist-church");
+  }
+  if (
+    normalized.includes("cabin") ||
+    normalized.includes("studio") ||
+    normalized.includes("black box") ||
+    normalized.includes("blackbox") ||
+    normalized.includes("rehearsal room")
+  ) {
+    return getStagePresetById("small-studio-blackbox");
+  }
+
+  return getStagePresetById(DEFAULT_STAGE_PRESET_ID);
+}
+
+/**
+ * Sanitizes an untrusted VenueStageProfile payload (from DB JSONB or client action).
+ */
+export function sanitizeVenueStageProfile(
+  raw: unknown
+): VenueStageProfile | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+
+  const widthFeet = Number(obj.widthFeet);
+  const depthFeet = Number(obj.depthFeet);
+  if (!Number.isFinite(widthFeet) || !Number.isFinite(depthFeet)) {
+    return null;
+  }
+
+  const stagePresetId =
+    typeof obj.stagePresetId === "string" && obj.stagePresetId.trim()
+      ? obj.stagePresetId.trim().slice(0, 64)
+      : undefined;
+  const fallbackPreset = getStagePresetById(stagePresetId);
+
+  const rawApron = Number(obj.apronFeet);
+  const rawWings = Number(obj.wingWidthFeet);
+  const rawTrim = Number(obj.prosceniumHeightFeet);
+  const rawDeck = Number(obj.deckElevationFeet);
+
+  const sanitizedRig = sanitizeVenueLightingRig(obj.defaultLightingRig);
+
+  return {
+    ...(stagePresetId ? { stagePresetId } : {}),
+    widthFeet: roundToTenth(clamp(widthFeet, 10, 120)),
+    depthFeet: roundToTenth(clamp(depthFeet, 8, 80)),
+    apronFeet: roundToTenth(
+      Number.isFinite(rawApron) ? clamp(rawApron, 0, 24) : fallbackPreset.apronDepthFt
+    ),
+    wingWidthFeet: roundToTenth(
+      Number.isFinite(rawWings) ? clamp(rawWings, 0, 30) : fallbackPreset.wingWidthFt
+    ),
+    prosceniumHeightFeet: roundToTenth(
+      Number.isFinite(rawTrim)
+        ? clamp(rawTrim, 8, 45)
+        : fallbackPreset.prosceniumHeightFt
+    ),
+    deckElevationFeet: roundToTenth(
+      Number.isFinite(rawDeck)
+        ? clamp(rawDeck, 0, 8)
+        : fallbackPreset.deckElevationFt
+    ),
+    defaultLightingRig:
+      sanitizedRig ??
+      getLightingRigPresetById(fallbackPreset.defaultLightingRigId),
+  };
+}
+
+/**
+ * Resolves the effective VenueStageProfile for a production's assigned venue:
+ * uses the saved `venue.stageProfile` JSONB when present, otherwise infers the
+ * closest built-in preset from `venue.name` before falling back to Spotsylvania HS.
+ */
+export function resolveVenueStageProfile(
+  venue?: { name?: string | null; stageProfile?: VenueStageProfile | null } | null
+): VenueStageProfile {
+  const saved = sanitizeVenueStageProfile(venue?.stageProfile);
+  if (saved) {
+    return {
+      ...saved,
+      defaultLightingRig: cloneVenueLightingRig(saved.defaultLightingRig),
+    };
+  }
+  const matchedPreset = inferStagePresetFromVenueName(venue?.name);
+  return stagePresetToVenueProfile(matchedPreset);
+}
+
+export function areVenueStageProfilesEqual(
+  a: VenueStageProfile,
+  b: VenueStageProfile
+): boolean {
+  return (
+    (a.stagePresetId ?? "") === (b.stagePresetId ?? "") &&
+    Math.abs(a.widthFeet - b.widthFeet) < 0.05 &&
+    Math.abs(a.depthFeet - b.depthFeet) < 0.05 &&
+    Math.abs(a.apronFeet - b.apronFeet) < 0.05 &&
+    Math.abs(a.wingWidthFeet - b.wingWidthFeet) < 0.05 &&
+    Math.abs(a.prosceniumHeightFeet - b.prosceniumHeightFeet) < 0.05 &&
+    Math.abs(a.deckElevationFeet - b.deckElevationFeet) < 0.05 &&
+    JSON.stringify(a.defaultLightingRig) === JSON.stringify(b.defaultLightingRig)
+  );
 }
