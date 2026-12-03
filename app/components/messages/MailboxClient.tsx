@@ -23,6 +23,7 @@ import {
   User,
   Users,
   X,
+  ZoomIn,
 } from "lucide-react";
 import type {
   MailboxContextDTO,
@@ -42,6 +43,8 @@ import {
   unclaimSignupSlotAction,
 } from "@/app/actions/messaging";
 import { formatAttachmentSize } from "@/app/lib/messaging-helpers";
+import PhotoLightboxModal from "@/app/components/PhotoLightboxModal";
+import { isPreviewableImageType } from "@/app/lib/parent-qa-helpers";
 
 type FilterTab = "all" | "unread" | "direct" | "announcements" | "signups" | "archived";
 
@@ -128,6 +131,11 @@ export default function MailboxClient({
   const [selectedThreadId, setSelectedThreadId] = useState<number | null>(null);
   const [threadDetail, setThreadDetail] = useState<MailboxThreadDetailDTO | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [previewAttachment, setPreviewAttachment] = useState<{
+    previewUrl: string;
+    downloadUrl: string;
+    fileName: string;
+  } | null>(null);
 
   // Reply state
   const [replyBody, setReplyBody] = useState("");
@@ -1065,34 +1073,81 @@ export default function MailboxClient({
                         {/* Secure Attachments */}
                         {msg.attachments.length > 0 && (
                           <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-2">
-                            {msg.attachments.map((att) => (
-                              <a
-                                key={att.id}
-                                href={`/api/messages/attachments/${att.id}?tenant=${encodeURIComponent(
-                                  tenant
-                                )}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-white/10 transition-colors group"
-                              >
-                                <div className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
-                                  <FileText size={14} />
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold text-white truncate max-w-[200px] flex items-center gap-1">
-                                    <Lock size={10} className="text-emerald-400 shrink-0" />
-                                    {att.fileName}
+                            {msg.attachments.map((att) => {
+                              const inlineUrl = `/api/messages/attachments/${att.id}?tenant=${encodeURIComponent(
+                                tenant
+                              )}`;
+                              const downloadUrl = `${inlineUrl}&download=1`;
+                              const isImage = isPreviewableImageType(
+                                att.contentType,
+                                att.fileName
+                              );
+
+                              if (isImage) {
+                                return (
+                                  <button
+                                    key={att.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewAttachment({
+                                        previewUrl: inlineUrl,
+                                        downloadUrl,
+                                        fileName: att.fileName,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-2.5 p-2 pr-3 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-white/10 transition-colors group text-left"
+                                    title={`Preview ${att.fileName}`}
+                                  >
+                                    <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
+                                      <img
+                                        src={inlineUrl}
+                                        alt={att.fileName}
+                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                                      />
+                                      <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                                        <ZoomIn size={14} />
+                                      </span>
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold text-white truncate max-w-[200px] flex items-center gap-1">
+                                        <Lock size={10} className="text-emerald-400 shrink-0" />
+                                        {att.fileName}
+                                      </div>
+                                      <div className="text-[10px] text-zinc-400">
+                                        {formatAttachmentSize(att.sizeBytes)} • Click to preview
+                                      </div>
+                                    </div>
+                                  </button>
+                                );
+                              }
+
+                              return (
+                                <a
+                                  key={att.id}
+                                  href={downloadUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-white/10 transition-colors group"
+                                >
+                                  <div className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                                    <FileText size={14} />
                                   </div>
-                                  <div className="text-[10px] text-zinc-500">
-                                    {formatAttachmentSize(att.sizeBytes)} • Private Secure File
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-bold text-white truncate max-w-[200px] flex items-center gap-1">
+                                      <Lock size={10} className="text-emerald-400 shrink-0" />
+                                      {att.fileName}
+                                    </div>
+                                    <div className="text-[10px] text-zinc-500">
+                                      {formatAttachmentSize(att.sizeBytes)} • Private Secure File
+                                    </div>
                                   </div>
-                                </div>
-                                <Download
-                                  size={14}
-                                  className="text-zinc-500 group-hover:text-white shrink-0"
-                                />
-                              </a>
-                            ))}
+                                  <Download
+                                    size={14}
+                                    className="text-zinc-500 group-hover:text-white shrink-0"
+                                  />
+                                </a>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -1752,6 +1807,16 @@ export default function MailboxClient({
           </div>
         </div>
       )}
+
+      <PhotoLightboxModal
+        isOpen={Boolean(previewAttachment)}
+        onClose={() => setPreviewAttachment(null)}
+        imageUrl={previewAttachment?.previewUrl || null}
+        downloadUrl={previewAttachment?.downloadUrl || null}
+        downloadFileName={previewAttachment?.fileName}
+        title={previewAttachment?.fileName || "Attached Photo"}
+        subtitle="Secure Attachment Preview"
+      />
     </div>
   );
 }

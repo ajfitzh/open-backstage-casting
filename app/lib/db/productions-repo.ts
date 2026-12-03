@@ -425,6 +425,7 @@ export async function updatePersonProfilePg(
     phone?: string;
     address?: string;
     city?: string;
+    dateOfBirth?: string;
     headshotUrl?: string;
   }
 ) {
@@ -460,6 +461,9 @@ export async function updatePersonProfilePg(
   if (typeof data.phone === "string") updates.phone = data.phone.trim();
   if (typeof data.address === "string") updates.address = data.address.trim();
   if (typeof data.city === "string") updates.city = data.city.trim();
+  if (typeof data.dateOfBirth === "string") {
+    updates.dateOfBirth = data.dateOfBirth.trim() || null;
+  }
   if (typeof data.headshotUrl === "string" && data.headshotUrl.startsWith("https://")) {
     updates.headshotUrl = data.headshotUrl;
   }

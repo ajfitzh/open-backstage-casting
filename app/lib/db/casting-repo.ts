@@ -7,6 +7,11 @@ import { getOrganizationBySlugPg } from "./core-repo";
 import { pickUniqueAuditionNumber, formatHeightFromInches, computeAgeFromDob } from "./role-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
 import { splitPersonName } from "@/app/lib/text-hygiene";
+import {
+  normalizeDateOfBirthInput,
+  parseLegacyEmergencyContact,
+} from "@/app/lib/parent-qa-helpers";
+import { extractSignedAgreements } from "@/app/lib/parent-hub-helpers";
 
 function extId(row: { id: number; baserowId: number | null }): number {
   return row.baserowId ?? row.id;
@@ -860,12 +865,123 @@ export async function acceptRoleAndSignPg(
   const aud = await resolveAudition(org.id, auditionId);
   if (!aud) return { success: false as const, error: "Audition not found." };
 
+  const hasCharacter = signatures
+    .split(",")
+    .some((token) => token.trim().toLowerCase() === "character");
+
   const db = getDb();
   await db
     .update(schema.auditions)
-    .set({ signaturesText: signatures, updatedAt: new Date() })
+    .set({
+      signaturesText: signatures,
+      commitmentToCharacter: hasCharacter || Boolean(aud.commitmentToCharacter),
+      updatedAt: new Date(),
+    })
     .where(eq(schema.auditions.id, aud.id));
   return { success: true as const };
+}
+
+export async function getFamilySignedAgreementsPg(tenantSlug: string, email: string) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { agreements: [], organizationWaiverText: "" };
+
+  const members = await getFamilyMembersPg(tenantSlug, email);
+  if (!members || members.length === 0) {
+    return {
+      agreements: [],
+      organizationWaiverText: org.settings?.waiverText || "",
+    };
+  }
+
+  const cleanEmail = (email || "").trim().toLowerCase();
+  const db = getDb();
+  const memberExternalIds = members.map((m) => m.id).filter((id) => Number.isFinite(id) && id > 0);
+  if (memberExternalIds.length === 0) {
+    return {
+      agreements: [],
+      organizationWaiverText: org.settings?.waiverText || "",
+    };
+  }
+
+  const householdPeople = await db
+    .select({
+      id: schema.people.id,
+      baserowId: schema.people.baserowId,
+      firstName: schema.people.firstName,
+      lastName: schema.people.lastName,
+      fullName: schema.people.fullName,
+    })
+    .from(schema.people)
+    .where(
+      and(
+        eq(schema.people.organizationId, org.id),
+        or(
+          inArray(schema.people.id, memberExternalIds),
+          inArray(schema.people.baserowId, memberExternalIds),
+          eq(schema.people.email, cleanEmail),
+          eq(schema.people.secondaryEmail, cleanEmail),
+          eq(schema.people.familyEmail, cleanEmail)
+        )
+      )
+    );
+
+  const internalPersonIds = householdPeople.map((p) => p.id);
+  if (internalPersonIds.length === 0) {
+    return {
+      agreements: [],
+      organizationWaiverText: org.settings?.waiverText || "",
+    };
+  }
+
+  const rows = await db
+    .select({
+      aud: schema.auditions,
+      person: schema.people,
+      prod: schema.productions,
+      roleName: schema.blueprintRoles.roleName,
+    })
+    .from(schema.auditions)
+    .innerJoin(schema.people, eq(schema.auditions.performerId, schema.people.id))
+    .innerJoin(schema.productions, eq(schema.auditions.productionId, schema.productions.id))
+    .leftJoin(
+      schema.assignments,
+      and(
+        eq(schema.assignments.productionId, schema.productions.id),
+        eq(schema.assignments.personId, schema.people.id)
+      )
+    )
+    .leftJoin(schema.blueprintRoles, eq(schema.assignments.roleId, schema.blueprintRoles.id))
+    .where(
+      and(
+        eq(schema.auditions.organizationId, org.id),
+        inArray(schema.auditions.performerId, internalPersonIds)
+      )
+    );
+
+  const byAudId = new Map<number, (typeof rows)[number]>();
+  for (const row of rows) {
+    if (!byAudId.has(row.aud.id)) byAudId.set(row.aud.id, row);
+  }
+
+  const sources = Array.from(byAudId.values()).map(({ aud, person, prod, roleName }) => ({
+    auditionId: extId(aud),
+    studentId: extId(person),
+    studentName:
+      person.fullName?.trim() || `${person.firstName} ${person.lastName}`.trim() || "Student",
+    showTitle: prod.title || `Production #${extId(prod)}`,
+    roleName: prod.castPublishedAt ? roleName || null : null,
+    signaturesText: aud.signaturesText || "",
+    offBookAgreement: Boolean(aud.offBookAgreement),
+    parentHelpAgreement: Boolean(aud.parentHelpAgreement),
+    commitmentToCharacter: Boolean(aud.commitmentToCharacter),
+    signedAtIso: (aud.updatedAt || aud.createdAt)?.toISOString?.() ?? null,
+  }));
+
+  const organizationWaiverText = org.settings?.waiverText || "";
+  return {
+    agreements: extractSignedAgreements(sources, organizationWaiverText),
+    organizationWaiverText,
+  };
 }
 
 export async function saveCheckInPg(
@@ -996,21 +1112,31 @@ export async function getFamilyMembersPg(tenantSlug: string, email: string) {
     }
   }
 
-  return Array.from(byId.values()).map((p) => ({
-    id: extId(p),
-    firstName: p.firstName || "",
-    lastName: p.lastName || "",
-    fullName: p.fullName || `${p.firstName || ""} ${p.lastName || ""}`.trim(),
-    roles: p.roles || [],
-    dateOfBirth: p.dateOfBirth || "Not Set",
-    headshot: p.headshotUrl || null,
-    address: p.address || "",
-    emergencyContact: p.emergencyContactName || "",
-    tShirtSize: p.tShirtSize || "",
-    allergies: p.medicalNotes || "",
-    tylenol: Boolean(p.tylenolApproval),
-    ibuprofen: Boolean(p.ibuprofenApproval),
-  }));
+  return Array.from(byId.values()).map((p) => {
+    const parsedEmergency = parseLegacyEmergencyContact(
+      p.emergencyContactName,
+      p.emergencyContactPhone
+    );
+    const normalizedDob = normalizeDateOfBirthInput(p.dateOfBirth);
+    return {
+      id: extId(p),
+      firstName: p.firstName || "",
+      lastName: p.lastName || "",
+      fullName: p.fullName || `${p.firstName || ""} ${p.lastName || ""}`.trim(),
+      roles: p.roles || [],
+      dateOfBirth: normalizedDob || "Not Set",
+      dobValue: normalizedDob,
+      headshot: p.headshotUrl || null,
+      address: p.address || "",
+      emergencyContact: p.emergencyContactName || "",
+      emergencyContactName: parsedEmergency.name,
+      emergencyContactPhone: parsedEmergency.phone,
+      tShirtSize: p.tShirtSize || "",
+      allergies: p.medicalNotes || "",
+      tylenol: Boolean(p.tylenolApproval),
+      ibuprofen: Boolean(p.ibuprofenApproval),
+    };
+  });
 }
 
 export async function getAuditionGuardContextPg(tenantSlug: string, auditionId: number) {
@@ -1059,12 +1185,16 @@ export async function updateStudentMasterProfilePg(
   tenantSlug: string,
   personId: number,
   data: {
+    dateOfBirth?: string;
     address?: string;
     emergencyContact?: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
     tShirtSize?: string;
     allergies?: string;
     tylenol?: boolean;
     ibuprofen?: boolean;
+    headshotUrl?: string;
   }
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -1073,18 +1203,42 @@ export async function updateStudentMasterProfilePg(
   const person = await resolvePerson(org.id, personId);
   if (!person) return { success: false as const, error: "Person not found." };
 
+  const resolvedEmergency =
+    data.emergencyContactName !== undefined || data.emergencyContactPhone !== undefined
+      ? {
+          name: (data.emergencyContactName || "").trim(),
+          phone: (data.emergencyContactPhone || "").trim(),
+        }
+      : parseLegacyEmergencyContact(data.emergencyContact, person.emergencyContactPhone);
+
+  const updates: Partial<typeof schema.people.$inferInsert> = {
+    updatedAt: new Date(),
+  };
+
+  if (typeof data.address === "string") updates.address = data.address.trim();
+  if (
+    data.emergencyContactName !== undefined ||
+    data.emergencyContactPhone !== undefined ||
+    data.emergencyContact !== undefined
+  ) {
+    updates.emergencyContactName = resolvedEmergency.name || null;
+    updates.emergencyContactPhone = resolvedEmergency.phone || null;
+  }
+  if (typeof data.dateOfBirth === "string") {
+    updates.dateOfBirth = normalizeDateOfBirthInput(data.dateOfBirth) || null;
+  }
+  if (typeof data.tShirtSize === "string") updates.tShirtSize = data.tShirtSize;
+  if (typeof data.allergies === "string") updates.medicalNotes = data.allergies;
+  if (typeof data.tylenol === "boolean") updates.tylenolApproval = data.tylenol;
+  if (typeof data.ibuprofen === "boolean") updates.ibuprofenApproval = data.ibuprofen;
+  if (typeof data.headshotUrl === "string" && data.headshotUrl.startsWith("https://")) {
+    updates.headshotUrl = data.headshotUrl;
+  }
+
   const db = getDb();
   await db
     .update(schema.people)
-    .set({
-      address: data.address || "",
-      emergencyContactName: data.emergencyContact || "",
-      tShirtSize: data.tShirtSize || "",
-      medicalNotes: data.allergies || "",
-      tylenolApproval: Boolean(data.tylenol),
-      ibuprofenApproval: Boolean(data.ibuprofen),
-      updatedAt: new Date(),
-    })
+    .set(updates)
     .where(eq(schema.people.id, person.id));
 
   return { success: true as const };

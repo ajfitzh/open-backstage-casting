@@ -58,7 +58,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       setToasts((prev) => [...prev.slice(-3), { id, message, variant }]);
       window.setTimeout(() => {
         dismiss(id);
-      }, 4500);
+      }, message.length > 90 ? 7500 : 4500);
     },
     [dismiss]
   );
@@ -95,7 +95,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+        className="fixed bottom-5 right-5 z-[250] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
       >
         {toasts.map((item) => {
           const style = styleByVariant[item.variant];

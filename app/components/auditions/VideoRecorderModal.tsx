@@ -145,10 +145,13 @@ export default function VideoRecorderModal({
         setCameraReady(true);
       } catch (err: any) {
         if (cancelled) return;
+        const name = String(err?.name || "");
         const msg =
-          err?.name === "NotAllowedError"
-            ? "Camera/microphone permission was denied. Allow access in browser settings or use Upload Video."
-            : "Could not access camera. Check if another app is using it, or use Upload Video.";
+          name === "NotAllowedError" || name === "PermissionDeniedError"
+            ? "Camera/microphone access is blocked in your browser settings (common on iPadOS Safari). Allow Camera & Microphone in Safari settings, or switch to Upload / Native Camera below."
+            : name === "NotFoundError" || name === "DevicesNotFoundError"
+            ? "No live camera or microphone was detected on this device. Use Upload / Native Camera below instead."
+            : "Could not access camera. Check if another app is using it, or use Upload / Native Camera below.";
         setCameraReady(false);
         setCameraError(msg);
       }

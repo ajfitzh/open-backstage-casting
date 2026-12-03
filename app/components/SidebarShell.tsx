@@ -68,7 +68,7 @@ export default function SidebarShell({ children }: { children: React.ReactNode }
         {/* Toggle Button */}
         <button 
             onClick={toggleSidebar}
-            className="absolute -right-3 top-20 z-50 bg-zinc-900 border border-zinc-700 text-zinc-400 hover:text-white p-1 rounded-full shadow-xl transition-transform hover:scale-110 flex items-center justify-center"
+            className="absolute -right-3 top-20 z-50 bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-white p-1 rounded-full shadow-md dark:shadow-xl transition-transform hover:scale-110 flex items-center justify-center"
             title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
         >
             {/* Show icon based on state */}
@@ -76,7 +76,7 @@ export default function SidebarShell({ children }: { children: React.ReactNode }
         </button>
 
         {/* Content Container */}
-        <div className="h-full w-full overflow-hidden bg-zinc-950 border-r border-zinc-800">
+        <div className="h-full w-full overflow-hidden bg-white dark:bg-zinc-950 border-r border-slate-200 dark:border-zinc-800">
             {children}
         </div>
       </aside>

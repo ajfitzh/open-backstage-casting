@@ -20,7 +20,9 @@ import {
   submitFamilyConflictPg,
   togglePromoCodePg,
   updateAssignmentCastTrackPg,
+  updateFamilyConflictPg,
   validatePromoCodePg,
+  withdrawFamilyConflictPg,
 } from "@/app/lib/db/phase2-repo";
 import {
   buildRehearsalReportEmailHtml,
@@ -199,6 +201,40 @@ export async function submitFamilyConflictAction(
   const guard = await requireAuthenticatedUser();
   if (!guard.ok) return { success: false as const, error: guard.error };
   const res = await submitFamilyConflictPg(tenant, productionId, guard.user.email, input);
+  if (res.success) {
+    revalidatePath(`/${tenant}`);
+    revalidatePath(`/${tenant}/production/${productionId}/conflicts`);
+  }
+  return res;
+}
+
+export async function updateFamilyConflictAction(
+  tenant: string,
+  productionId: number,
+  conflictId: number,
+  input: {
+    conflictType: string;
+    notes: string;
+  }
+) {
+  const guard = await requireAuthenticatedUser();
+  if (!guard.ok) return { success: false as const, error: guard.error };
+  const res = await updateFamilyConflictPg(tenant, guard.user.email, conflictId, input);
+  if (res.success) {
+    revalidatePath(`/${tenant}`);
+    revalidatePath(`/${tenant}/production/${productionId}/conflicts`);
+  }
+  return res;
+}
+
+export async function withdrawFamilyConflictAction(
+  tenant: string,
+  productionId: number,
+  conflictId: number
+) {
+  const guard = await requireAuthenticatedUser();
+  if (!guard.ok) return { success: false as const, error: guard.error };
+  const res = await withdrawFamilyConflictPg(tenant, guard.user.email, conflictId);
   if (res.success) {
     revalidatePath(`/${tenant}`);
     revalidatePath(`/${tenant}/production/${productionId}/conflicts`);

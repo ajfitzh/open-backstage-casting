@@ -10,13 +10,14 @@ import {
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { canAccessIntercom, canPageDownstairs } from "@/app/lib/permissions";
+import { canAccessIntercom, canPageDownstairs, isStaffRole } from "@/app/lib/permissions";
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { SimulationProvider } from '@/app/context/SimulationContext';
 import { TenantProvider } from '@/app/components/TenantProvider';
+import ThemeSurfaceWrapper from '@/app/components/ThemeSurfaceWrapper';
 import GlobalHeader from '@/app/components/globalappheader/globalappheader';
 import StaffSidebar from '@/app/components/StaffSidebar';
 import SidebarShell from '@/app/components/SidebarShell';
@@ -81,6 +82,19 @@ export default async function MainLayout({
     ? cookieStore.get(SIM_PROD_ROLE_COOKIE)?.value || null
     : null;
 
+  const effectiveGlobalRole = initialSimGlobalRole || globalRole;
+  const effectiveProductionRole =
+    initialSimProdRole !== null
+      ? initialSimProdRole === "None"
+        ? null
+        : initialSimProdRole
+      : initialSimGlobalRole
+      ? null
+      : productionRole;
+  const initialSurface = isStaffRole(effectiveGlobalRole, effectiveProductionRole)
+    ? "staff"
+    : "parent";
+
   let isOnShowTeam = false;
   if (email && userProfile?.id && !canPageDownstairs(globalRole, productionRole)) {
     const numericId = Number(userProfile.id);
@@ -109,12 +123,15 @@ export default async function MainLayout({
   
   return (
     <TenantProvider tenant={currentTenant}>
-      <div className="app-shell-lock flex h-[100dvh] w-full max-w-[100vw] bg-zinc-950 text-white overflow-hidden font-sans">
-        <SimulationProvider
-          realGlobalRole={globalRole}
-          realProductionRole={productionRole}
-          initialSimGlobalRole={initialSimGlobalRole}
-          initialSimProdRole={initialSimProdRole}
+      <SimulationProvider
+        realGlobalRole={globalRole}
+        realProductionRole={productionRole}
+        initialSimGlobalRole={initialSimGlobalRole}
+        initialSimProdRole={initialSimProdRole}
+      >
+        <ThemeSurfaceWrapper
+          initialSurface={initialSurface}
+          className="app-shell-lock flex h-[100dvh] w-full max-w-[100vw] bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white overflow-hidden font-sans"
         >
             <KioskChromeGate>
               <SidebarShell>
@@ -145,7 +162,7 @@ export default async function MainLayout({
                   />
                 )}
               </KioskChromeGate>
-              <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-zinc-950 safe-bottom">
+              <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-slate-50 dark:bg-zinc-950 safe-bottom">
                 {children}
               </main>
               {modal}
@@ -159,8 +176,8 @@ export default async function MainLayout({
                 />
               </KioskChromeGate>
             )}
-        </SimulationProvider>
-      </div>
+        </ThemeSurfaceWrapper>
+      </SimulationProvider>
     </TenantProvider>
   );
 }

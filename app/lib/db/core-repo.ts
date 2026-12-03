@@ -221,6 +221,7 @@ export async function getUserProfilePg(tenantSlug: string, email: string) {
     email: cleanEmail,
     phone: person.phone || "",
     address: [person.address, person.city].filter(Boolean).join(", "),
+    dateOfBirth: person.dateOfBirth || "",
     role: person.roles?.[0] || "User",
     image: person.headshotUrl || null,
     familyMembers,

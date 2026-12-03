@@ -14,16 +14,25 @@ import { canControlShowWeek, hasPermission, isStaffRole } from "@/app/lib/permis
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
+import { resolveBlockingFocusForViewer } from "@/app/lib/parent-qa-helpers";
 import BlockingBoardClient from "./BlockingBoardClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function BlockingBoardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenant: string; id?: string }> | { tenant: string; id?: string };
+  searchParams?:
+    | Promise<{ studentId?: string | string[] }>
+    | { studentId?: string | string[] };
 }) {
   const resolvedParams = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+  const rawStudentId = Array.isArray(resolvedSearchParams.studentId)
+    ? resolvedSearchParams.studentId[0]
+    : resolvedSearchParams.studentId;
   const tenant = resolvedParams.tenant;
   const signedIn = await requireAuthenticatedUser();
   if (!signedIn.ok) redirect("/login");
@@ -132,39 +141,50 @@ export default async function BlockingBoardPage({
     ? boardData.scenes
     : boardData.scenes.filter((scene) => scene.shareWithCast);
 
-  // Collect logged-in user + household person IDs for Cast View highlighting
-  const highlightedIds = new Set<number>();
-  const highlightedNames = new Set<string>();
-
+  const userPersonIds: number[] = [];
   if (userProfile?.id && Number.isFinite(Number(userProfile.id))) {
-    highlightedIds.add(Number(userProfile.id));
+    userPersonIds.push(Number(userProfile.id));
   }
   if (Number.isFinite(sessionUserId) && sessionUserId > 0) {
-    highlightedIds.add(sessionUserId);
-  }
-  if (sessionUser?.name) {
-    highlightedNames.add(sessionUser.name.trim().toLowerCase());
-  }
-  if (Array.isArray(familyMembers)) {
-    for (const member of familyMembers as Array<{ id?: number | string; name?: string; firstName?: string; lastName?: string }>) {
-      const mid = Number(member.id);
-      if (Number.isFinite(mid) && mid > 0) highlightedIds.add(mid);
-      const mName = (
-        member.name ||
-        `${member.firstName || ""} ${member.lastName || ""}`
-      )
-        .trim()
-        .toLowerCase();
-      if (mName) highlightedNames.add(mName);
-    }
+    userPersonIds.push(sessionUserId);
   }
 
-  // Also match by name against cast list in case IDs differ between baserowId / internal id
-  for (const actor of boardData.cast) {
-    if (highlightedNames.has(actor.name.trim().toLowerCase())) {
-      highlightedIds.add(actor.personId);
-    }
-  }
+  const normalizedHousehold = Array.isArray(familyMembers)
+    ? (
+        familyMembers as Array<{
+          id?: number | string;
+          name?: string;
+          fullName?: string;
+          firstName?: string;
+          lastName?: string;
+        }>
+      )
+        .map((member) => {
+          const mid = Number(member.id);
+          const fullName = (
+            member.fullName ||
+            member.name ||
+            `${member.firstName || ""} ${member.lastName || ""}`
+          ).trim();
+          return {
+            id: Number.isFinite(mid) ? mid : 0,
+            name: fullName,
+            firstName: member.firstName || null,
+          };
+        })
+        .filter((m) => m.id > 0 || Boolean(m.name))
+    : [];
+
+  const focusResolution = resolveBlockingFocusForViewer({
+    requestedStudentId: rawStudentId,
+    cast: boardData.cast.map((actor) => ({
+      personId: actor.personId,
+      name: actor.name,
+    })),
+    householdMembers: normalizedHousehold,
+    userPersonIds,
+    userName: sessionUser?.name || null,
+  });
 
   const canSaveVenueDefaults = isStaffRole(effectiveGlobalRole, null);
 
@@ -179,7 +199,9 @@ export default async function BlockingBoardPage({
         cast={boardData.cast}
         canEdit={canEdit}
         canSaveVenueDefaults={canSaveVenueDefaults}
-        highlightedPersonIds={Array.from(highlightedIds)}
+        highlightedPersonIds={focusResolution.highlightedPersonIds}
+        blockingFocusBanner={focusResolution.focusBanner}
+        focusedStudentName={focusResolution.focusedStudentName}
         showCallerData={showCallerData}
       />
     </main>

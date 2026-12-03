@@ -144,8 +144,14 @@ export default function EditAuditionForm({
       }
 
       // Only upload new audio if they attached a new local file
-      if (!formData.usePresetSong && audioFile) {
-        finalMusicUrl = await uploadToSpaces(audioFile, audioFile.name, audioFile.type || 'audio/mpeg');
+      if (!formData.usePresetSong && !formData.trackDeferred) {
+        if (audioFile) {
+          finalMusicUrl = await uploadToSpaces(audioFile, audioFile.name, audioFile.type || 'audio/mpeg');
+        } else if (formData.musicFileName && /^https?:\/\//i.test(formData.musicFileName.trim())) {
+          finalMusicUrl = formData.musicFileName.trim();
+        }
+      } else if (formData.trackDeferred) {
+        finalMusicUrl = "";
       }
 
       const selectedPreset = PRESET_SONGS.find(s => s.title === formData.songTitle);
@@ -194,20 +200,21 @@ export default function EditAuditionForm({
       </div>
 
       {/* TABS */}
-      <div className="flex gap-2 overflow-x-auto pb-3 border-b border-zinc-200 dark:border-zinc-800 mb-6 shrink-0 custom-scrollbar mask-linear-fade">
+      <div className="flex gap-2 overflow-x-auto pb-3 border-b border-slate-200 dark:border-zinc-800 mb-6 shrink-0 custom-scrollbar mask-linear-fade">
         {TABS.map(t => {
           const isActive = activeTab === t.id;
           return (
             <button 
+              type="button"
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`px-4 py-2 text-[10px] sm:text-xs font-black uppercase tracking-widest rounded-xl flex items-center gap-2 whitespace-nowrap transition-all ${
+              className={`px-4 py-2 text-[10px] sm:text-xs font-black uppercase tracking-widest rounded-xl flex items-center gap-2 whitespace-nowrap transition-all border ${
                 isActive 
-                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
-                  : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
+                  : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800'
               }`}
             >
-              <t.icon size={16} className={isActive ? "text-white" : "text-zinc-400"} /> {t.label}
+              <t.icon size={16} className={isActive ? "text-white" : "text-slate-500 dark:text-zinc-400"} /> {t.label}
             </button>
           )
         })}
@@ -225,25 +232,27 @@ export default function EditAuditionForm({
       </div>
 
       {/* FOOTER / SAVE BUTTON */}
-      <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800 shrink-0 bg-white dark:bg-zinc-950">
+      <div className="pt-4 border-t border-slate-200 dark:border-zinc-800 shrink-0 bg-white dark:bg-zinc-950">
         {error && (
-          <div className="p-4 mb-4 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm font-bold rounded-xl border border-red-200 dark:border-red-900/50">
+          <div className="p-4 mb-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 text-sm font-bold rounded-xl border border-red-200 dark:border-red-900/50">
             {error}
           </div>
         )}
 
         {isReadOnly ? (
           <button 
+            type="button"
             onClick={() => onSuccess && onSuccess()} 
-            className="w-full bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black uppercase tracking-widest transition-all shadow-sm text-sm flex items-center justify-center"
+            className="w-full bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-800 dark:text-white border border-slate-300 dark:border-zinc-700 py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black uppercase tracking-widest transition-all shadow-xs text-sm flex items-center justify-center"
           >
             Close Viewer
           </button>
         ) : (
           <button 
+            type="button"
             onClick={handleSave} 
             disabled={isSaving}
-            className="w-full bg-blue-600 hover:bg-blue-500 text-white py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black uppercase tracking-widest transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-xl active:scale-[0.98] text-sm"
+            className="w-full bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black uppercase tracking-widest transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] text-sm"
           >
             {isSaving ? <Loader2 size={18} className="animate-spin" /> : (success ? <CheckCircle2 size={18} /> : "Save Profile Updates")}
           </button>
@@ -252,17 +261,17 @@ export default function EditAuditionForm({
 
       {/* MODAL OVERLAY FOR COMMITTEE GUIDE */}
       {showCommitteeGuide && (
-         <div className="fixed inset-0 bg-zinc-950/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4" onClick={() => setShowCommitteeGuide(false)}>
-           <div className="bg-white dark:bg-zinc-900 w-full max-w-2xl max-h-[85vh] rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border border-zinc-200 dark:border-zinc-800" onClick={e => e.stopPropagation()}>
+         <div className="fixed inset-0 bg-slate-950/75 dark:bg-zinc-950/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4" onClick={() => setShowCommitteeGuide(false)}>
+           <div className="bg-white dark:bg-zinc-900 w-full max-w-2xl max-h-[85vh] rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border border-slate-200 dark:border-zinc-800" onClick={e => e.stopPropagation()}>
             
-            <div className="p-6 border-b border-zinc-200 dark:border-zinc-800 flex justify-between items-center bg-zinc-50 dark:bg-zinc-950 shrink-0">
-              <h3 className="font-black text-xl uppercase italic tracking-widest text-zinc-900 dark:text-white">Committee Guide</h3>
-              <button onClick={() => setShowCommitteeGuide(false)} className="text-zinc-500 hover:text-zinc-900 dark:hover:text-white text-3xl leading-none">&times;</button>
+            <div className="p-6 border-b border-slate-200 dark:border-zinc-800 flex justify-between items-center bg-slate-50 dark:bg-zinc-950 shrink-0">
+              <h3 className="font-black text-xl uppercase italic tracking-widest text-slate-900 dark:text-white">Committee Guide</h3>
+              <button type="button" onClick={() => setShowCommitteeGuide(false)} aria-label="Close committee guide" className="text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-white text-3xl leading-none">&times;</button>
             </div>
             
             <div className="p-6 overflow-y-auto custom-scrollbar space-y-8">
               {/* OMITTED FOR BREVITY */}
-              <button onClick={() => setShowCommitteeGuide(false)} className="w-full mt-4 bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-900 dark:text-white py-4 rounded-xl font-black uppercase tracking-widest text-xs transition-colors">
+              <button type="button" onClick={() => setShowCommitteeGuide(false)} className="w-full mt-4 bg-white hover:bg-slate-100 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-white border border-slate-300 dark:border-zinc-700 py-4 rounded-xl font-black uppercase tracking-widest text-xs transition-colors">
                 Close Guide
               </button>
             </div>

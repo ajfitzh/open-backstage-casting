@@ -16,6 +16,7 @@ import {
 import { isAdminRole } from "@/app/lib/permissions";
 import { isPostgresEnabled } from "@/db";
 import { getOrganizationBillingPg } from "@/app/lib/db/core-repo";
+import { getFamilySignedAgreementsPg } from "@/app/lib/db/casting-repo";
 import SettingsClient from "@/app/components/settings/SettingsClient";
 import PlatformAdminPanel from "@/app/components/settings/PlatformAdminPanel";
 import DuplicatePeoplePanel from "@/app/components/settings/DuplicatePeoplePanel";
@@ -60,6 +61,7 @@ export default async function SettingsPage({
     auditionSlots,
     showTeam,
     orgBilling,
+    signedAgreementsData,
   ] = await Promise.all([
     userProfile && effectiveActiveId
       ? getUserProductionRole(tenant, Number(userProfile.id), effectiveActiveId)
@@ -71,22 +73,28 @@ export default async function SettingsPage({
     isAdmin && effectiveActiveId ? getAuditionSlots(tenant, effectiveActiveId) : Promise.resolve([]),
     isAdmin && effectiveActiveId ? getCreativeTeam(tenant, effectiveActiveId) : Promise.resolve([]),
     isAdmin && isPostgresEnabled() ? getOrganizationBillingPg(tenant).catch(() => null) : Promise.resolve(null),
+    isPostgresEnabled()
+      ? getFamilySignedAgreementsPg(tenant, session.user.email).catch(() => ({
+          agreements: [],
+          organizationWaiverText: null,
+        }))
+      : Promise.resolve({ agreements: [], organizationWaiverText: null }),
   ]);
 
   if (!userProfile) {
     return (
-        <div className="min-h-screen bg-zinc-950 flex items-center justify-center text-white">
+        <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 flex items-center justify-center text-slate-900 dark:text-white">
             <div className="text-center">
                 <h1 className="text-xl font-bold">Profile Not Found</h1>
-                <p className="text-zinc-500">Could not find a record for {session.user.email} in this workspace.</p>
-                <p className="text-xs text-zinc-600 mt-2">Please contact your administrator.</p>
+                <p className="text-slate-600 dark:text-zinc-500">Could not find a record for {session.user.email} in this workspace.</p>
+                <p className="text-xs text-slate-500 dark:text-zinc-600 mt-2">Please contact your administrator.</p>
             </div>
         </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 p-6 lg:p-12 text-white">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-4 sm:p-6 lg:p-12 text-slate-900 dark:text-white">
       <SettingsClient 
         tenant={tenant}
         shows={allShows} 
@@ -111,6 +119,8 @@ export default async function SettingsPage({
           role: t.role,
         }))}
         orgBilling={orgBilling}
+        signedAgreements={signedAgreementsData.agreements}
+        organizationWaiverText={signedAgreementsData.organizationWaiverText}
       />
       {isAdmin && (
         <div className="mt-8 space-y-8">

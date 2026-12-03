@@ -223,12 +223,12 @@ export default function GlobalHeaderClient({
 
   return (
     <>
-      <header className="safe-header w-full max-w-[100vw] bg-zinc-950 border-b border-zinc-800 flex items-center justify-between gap-2 px-4 shrink-0 relative z-50">
+      <header className="safe-header w-full max-w-[100vw] bg-white dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 px-4 shrink-0 relative z-50">
         {/* LEFT: NAV & CONTEXT */}
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
           <button
             onClick={() => setIsNavOpen(!isNavOpen)}
-            className="p-2 -ml-2 text-zinc-400 md:hidden shrink-0"
+            className="p-2 -ml-2 text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-white md:hidden shrink-0"
             aria-label="Toggle navigation"
           >
             {isNavOpen ? <X size={24} /> : <Menu size={24} />}
@@ -242,22 +242,22 @@ export default function GlobalHeaderClient({
               aria-haspopup="listbox"
               className={`flex flex-col items-start max-w-full min-w-0 px-2.5 py-1.5 rounded-xl border transition-all text-left ${
                 isViewingHistorical
-                  ? 'bg-blue-950/40 border-blue-500/30 hover:bg-blue-950/60'
+                  ? 'bg-blue-50 border-blue-200 hover:bg-blue-100/70 dark:bg-blue-950/40 dark:border-blue-500/30 dark:hover:bg-blue-950/60'
                   : isContextOpen
-                  ? 'bg-zinc-900 border-zinc-700'
-                  : 'border-transparent hover:bg-zinc-900/70 hover:border-zinc-800'
+                  ? 'bg-slate-100 border-slate-300 dark:bg-zinc-900 dark:border-zinc-700'
+                  : 'border-transparent hover:bg-slate-100 hover:border-slate-200 dark:hover:bg-zinc-900/70 dark:hover:border-zinc-800'
               }`}
             >
               <div className="flex items-center gap-1.5 max-w-full min-w-0">
-                <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest shrink-0">
+                <span className="text-[10px] font-black text-slate-500 dark:text-zinc-500 uppercase tracking-widest shrink-0">
                   Production
                 </span>
                 {isViewingHistorical ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 border border-blue-500/30 text-[9px] font-black uppercase tracking-wider text-blue-300 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-100 border border-blue-300 text-blue-800 dark:bg-blue-500/20 dark:border-blue-500/30 text-[9px] font-black uppercase tracking-wider dark:text-blue-300 shrink-0">
                     <History size={9} /> Historical
                   </span>
                 ) : activeBucket === 'upcoming' ? (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider text-amber-300 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 dark:bg-amber-500/15 dark:border-amber-500/30 text-[9px] font-black uppercase tracking-wider dark:text-amber-300 shrink-0">
                     Upcoming
                   </span>
                 ) : (
@@ -265,40 +265,40 @@ export default function GlobalHeaderClient({
                 )}
               </div>
               <div className="flex items-center gap-2 mt-0.5 w-full min-w-0">
-                <span className="text-sm font-bold text-white min-w-0 truncate sm:max-w-[260px] md:max-w-[340px]">
+                <span className="text-sm font-bold text-slate-900 dark:text-white min-w-0 truncate sm:max-w-[260px] md:max-w-[340px]">
                   {activeShow.title}
                 </span>
                 {activeShow.season && (
-                  <span className="hidden sm:inline text-[11px] font-semibold text-zinc-400 shrink-0">
+                  <span className="hidden sm:inline text-[11px] font-semibold text-slate-600 dark:text-zinc-400 shrink-0">
                     ({activeShow.season})
                   </span>
                 )}
                 {isPending ? (
-                  <Loader2 size={13} className="text-blue-400 animate-spin shrink-0" />
+                  <Loader2 size={13} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
                 ) : (
-                  <ChevronsUpDown size={13} className="text-zinc-500 shrink-0" />
+                  <ChevronsUpDown size={13} className="text-slate-500 dark:text-zinc-500 shrink-0" />
                 )}
               </div>
             </button>
 
             {isContextOpen && (
-              <div className="absolute top-full left-0 mt-2 w-[min(22rem,calc(100vw-2rem))] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden z-50 flex flex-col max-h-[78vh] animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="absolute top-full left-0 mt-2 w-[min(22rem,calc(100vw-2rem))] bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-2xl overflow-hidden z-50 flex flex-col max-h-[78vh] animate-in fade-in slide-in-from-top-2 duration-150">
                 {/* RETURN TO ACTIVE SHOW BANNER */}
                 {isViewingHistorical && defaultActiveShow && defaultActiveShow.id !== resolvedShowId && (
-                  <div className="px-3 py-2.5 bg-blue-950/60 border-b border-blue-500/20 flex items-center justify-between gap-2">
+                  <div className="px-3 py-2.5 bg-blue-50 dark:bg-blue-950/60 border-b border-blue-200 dark:border-blue-500/20 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-blue-300">
+                      <p className="text-[9px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-300">
                         Viewing Archive
                       </p>
-                      <p className="text-[11px] text-zinc-300 truncate">
-                        Active: <span className="font-bold text-white">{defaultActiveShow.title}</span>
+                      <p className="text-[11px] text-slate-700 dark:text-zinc-300 truncate">
+                        Active: <span className="font-bold text-slate-950 dark:text-white">{defaultActiveShow.title}</span>
                       </p>
                     </div>
                     <button
                       type="button"
                       disabled={isPending}
                       onClick={() => handleSelectShow(defaultActiveShow.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider shrink-0 transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-wider shrink-0 transition-colors disabled:opacity-50"
                     >
                       <RotateCcw size={11} /> Active
                     </button>
@@ -306,11 +306,11 @@ export default function GlobalHeaderClient({
                 )}
 
                 {/* SEARCH INPUT */}
-                <div className="p-2.5 bg-zinc-950/80 border-b border-white/5">
+                <div className="p-2.5 bg-slate-50 dark:bg-zinc-950/80 border-b border-slate-200 dark:border-white/5">
                   <div className="relative">
                     <Search
                       size={13}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 pointer-events-none"
                     />
                     <input
                       ref={searchInputRef}
@@ -318,13 +318,13 @@ export default function GlobalHeaderClient({
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search shows or seasons..."
-                      className="w-full pl-8 pr-7 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500/60"
+                      className="w-full pl-8 pr-7 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                     />
                     {searchQuery && (
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white"
                         aria-label="Clear search"
                       >
                         <X size={13} />
@@ -335,18 +335,18 @@ export default function GlobalHeaderClient({
 
                 {/* TABS (hidden while searching) */}
                 {!searchQuery.trim() && (
-                  <div className="bg-zinc-950/60 px-2.5 py-2 border-b border-white/5 grid grid-cols-2 gap-2">
+                  <div className="bg-slate-50 dark:bg-zinc-950/60 px-2.5 py-2 border-b border-slate-200 dark:border-white/5 grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setViewMode('current')}
                       className={`py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 ${
                         viewMode === 'current'
-                          ? 'bg-emerald-600 text-white shadow-lg'
-                          : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-blue-600 text-white shadow-sm dark:bg-emerald-600'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-950 dark:border-transparent dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-zinc-200'
                       }`}
                     >
                       Current
-                      <span className="px-1.5 py-0.5 rounded bg-black/25 text-[9px]">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] ${viewMode === 'current' ? 'bg-black/20' : 'bg-slate-100 dark:bg-black/25'}`}>
                         {groupedData.currentCount}
                       </span>
                     </button>
@@ -355,12 +355,12 @@ export default function GlobalHeaderClient({
                       onClick={() => setViewMode('archive')}
                       className={`py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 ${
                         viewMode === 'archive'
-                          ? 'bg-blue-600 text-white shadow-lg'
-                          : 'bg-zinc-800/80 text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-950 dark:border-transparent dark:bg-zinc-800/80 dark:text-zinc-400 dark:hover:text-zinc-200'
                       }`}
                     >
                       History
-                      <span className="px-1.5 py-0.5 rounded bg-black/25 text-[9px]">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] ${viewMode === 'archive' ? 'bg-black/20' : 'bg-slate-100 dark:bg-black/25'}`}>
                         {groupedData.archiveCount}
                       </span>
                     </button>
@@ -372,7 +372,7 @@ export default function GlobalHeaderClient({
                   {searchQuery.trim() ? (
                     <div className="space-y-1">
                       {searchResults.length === 0 ? (
-                        <div className="py-8 text-center text-xs text-zinc-500">
+                        <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-500">
                           No productions match &ldquo;{searchQuery.trim()}&rdquo;
                         </div>
                       ) : (
@@ -392,7 +392,7 @@ export default function GlobalHeaderClient({
                     /* TAB: CURRENT */
                     <div className="space-y-5">
                       {groupedData.currentCount === 0 && (
-                        <div className="py-6 text-center text-xs text-zinc-500">
+                        <div className="py-6 text-center text-xs text-slate-500 dark:text-zinc-500">
                           No active or upcoming productions. Switch to History to browse past shows.
                         </div>
                       )}
@@ -403,13 +403,13 @@ export default function GlobalHeaderClient({
 
                         return (
                           <div key={season} className="space-y-2.5">
-                            <div className="px-3 py-1 text-[9px] font-black text-zinc-400 uppercase tracking-widest bg-zinc-950/60 rounded-md">
+                            <div className="px-3 py-1 text-[9px] font-black text-slate-600 dark:text-zinc-400 uppercase tracking-widest bg-slate-100 dark:bg-zinc-950/60 rounded-md">
                               Season {season}
                             </div>
 
                             {hasActive && (
                               <div className="space-y-1">
-                                <div className="px-3 flex items-center gap-1.5 text-[9px] font-bold text-emerald-400 uppercase tracking-wider">
+                                <div className="px-3 flex items-center gap-1.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
                                   <Clock size={10} /> Now Playing
                                 </div>
                                 {groupedData.active[season].map((prod) => (
@@ -426,7 +426,7 @@ export default function GlobalHeaderClient({
 
                             {hasUpcoming && (
                               <div className="space-y-1">
-                                <div className="px-3 flex items-center gap-1.5 text-[9px] font-bold text-amber-400 uppercase tracking-wider">
+                                <div className="px-3 flex items-center gap-1.5 text-[9px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
                                   <Rocket size={10} /> Pre-Production
                                 </div>
                                 {groupedData.upcoming[season].map((prod) => (
@@ -448,7 +448,7 @@ export default function GlobalHeaderClient({
                     /* TAB: HISTORY */
                     <div className="space-y-1.5">
                       {groupedData.archiveCount === 0 && (
-                        <div className="py-6 text-center text-xs text-zinc-500">
+                        <div className="py-6 text-center text-xs text-slate-500 dark:text-zinc-500">
                           No historical productions archived yet.
                         </div>
                       )}
@@ -462,22 +462,22 @@ export default function GlobalHeaderClient({
                           <details
                             key={season}
                             open={defaultOpen}
-                            className="group rounded-xl border border-white/5 bg-zinc-950/30 overflow-hidden"
+                            className="group rounded-xl border border-slate-200 dark:border-white/5 bg-slate-50/70 dark:bg-zinc-950/30 overflow-hidden"
                           >
-                            <summary className="flex items-center justify-between px-3 py-2.5 text-[10px] font-black text-zinc-300 uppercase tracking-wider bg-zinc-950/60 cursor-pointer hover:bg-zinc-800/80 list-none transition-colors">
+                            <summary className="flex items-center justify-between px-3 py-2.5 text-[10px] font-black text-slate-700 dark:text-zinc-300 uppercase tracking-wider bg-slate-100/80 dark:bg-zinc-950/60 cursor-pointer hover:bg-slate-200/70 dark:hover:bg-zinc-800/80 list-none transition-colors">
                               <div className="flex items-center gap-2 min-w-0">
-                                <Calendar size={12} className="text-blue-400 shrink-0" />
+                                <Calendar size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
                                 <span className="truncate">{season}</span>
-                                <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-[9px] font-bold text-zinc-400">
+                                <span className="px-1.5 py-0.5 rounded bg-white dark:bg-zinc-800 border border-slate-200 dark:border-transparent text-[9px] font-bold text-slate-600 dark:text-zinc-400">
                                   {seasonShows.length}
                                 </span>
                                 {containsActiveShow && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400 shrink-0" />
                                 )}
                               </div>
                               <ChevronRight
                                 size={13}
-                                className="text-zinc-500 group-open:rotate-90 transition-transform duration-200 shrink-0"
+                                className="text-slate-500 dark:text-zinc-500 group-open:rotate-90 transition-transform duration-200 shrink-0"
                               />
                             </summary>
                             <div className="p-1.5 space-y-1">
@@ -507,17 +507,17 @@ export default function GlobalHeaderClient({
           {isSimulating && (
             <div
               role="status"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-bold shadow-sm"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-300 text-[11px] font-bold shadow-sm"
             >
-              <Eye size={12} className="text-amber-400 shrink-0" />
+              <Eye size={12} className="text-amber-700 dark:text-amber-400 shrink-0" />
               <span className="max-w-[140px] sm:max-w-[220px] truncate">
-                Previewing as <strong className="text-amber-100">{previewRoleLabel}</strong>
+                Previewing as <strong className="text-amber-950 dark:text-amber-100">{previewRoleLabel}</strong>
               </span>
-              <span className="text-amber-500/60" aria-hidden="true">•</span>
+              <span className="text-amber-600/60 dark:text-amber-500/60" aria-hidden="true">•</span>
               <button
                 type="button"
                 onClick={reset}
-                className="text-amber-200 hover:text-white underline underline-offset-2 font-black uppercase tracking-wider text-[10px] transition-colors shrink-0"
+                className="text-amber-900 hover:text-amber-950 dark:text-amber-200 dark:hover:text-white underline underline-offset-2 font-black uppercase tracking-wider text-[10px] transition-colors shrink-0"
               >
                 Reset
               </button>
@@ -527,7 +527,9 @@ export default function GlobalHeaderClient({
           <button
             onClick={() => setShowDebug(!showDebug)}
             className={`hidden md:block p-2 rounded-full transition-all ${
-              showDebug ? 'text-amber-500 bg-amber-500/10' : 'text-zinc-700 hover:text-zinc-400'
+              showDebug
+                ? 'text-amber-700 bg-amber-100 dark:text-amber-500 dark:bg-amber-500/10'
+                : 'text-slate-400 hover:text-slate-700 dark:text-zinc-700 dark:hover:text-zinc-400'
             }`}
             aria-label="Toggle data stream debug"
           >
@@ -537,24 +539,24 @@ export default function GlobalHeaderClient({
           <div className="relative" ref={profileRef}>
             <button onClick={() => setIsProfileOpen(!isProfileOpen)} className="flex items-center gap-3 group">
               <div className="hidden md:flex flex-col items-end leading-tight text-right">
-                <span className="text-xs font-bold text-zinc-200 group-hover:text-white transition-colors">
+                <span className="text-xs font-bold text-slate-800 group-hover:text-slate-950 dark:text-zinc-200 dark:group-hover:text-white transition-colors">
                   {user?.name || 'Sign In'}
                 </span>
                 <span
                   className={`text-[10px] font-black uppercase tracking-tighter ${
-                    isSimulating ? 'text-red-500 animate-pulse' : 'text-zinc-500'
+                    isSimulating ? 'text-amber-600 dark:text-amber-400 animate-pulse' : 'text-slate-500 dark:text-zinc-500'
                   }`}
                 >
                   {effectiveRole || 'Guest'}
                 </span>
               </div>
               <div
-                className={`w-8 h-8 rounded-full bg-zinc-800 border flex items-center justify-center text-xs font-bold text-zinc-400 group-hover:border-emerald-500/50 transition-all ${
-                  isSimulating ? 'border-red-500/50 ring-2 ring-red-500/20' : 'border-zinc-700'
+                className={`w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 border flex items-center justify-center text-xs font-bold text-slate-700 dark:text-zinc-400 group-hover:border-blue-500/60 dark:group-hover:border-emerald-500/50 transition-all ${
+                  isSimulating ? 'border-amber-500/60 ring-2 ring-amber-500/20' : 'border-slate-300 dark:border-zinc-700'
                 }`}
               >
                 {user?.image ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
+                   
                   <img src={user.image} alt="User Avatar" className="w-full h-full rounded-full object-cover" />
                 ) : (
                   userInitials
@@ -563,32 +565,33 @@ export default function GlobalHeaderClient({
             </button>
 
             {isProfileOpen && (
-              <div className="absolute top-full right-0 mt-2 w-48 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl p-1 z-50 animate-in fade-in slide-in-from-top-2">
-                <div className="px-3 py-2 border-b border-white/5 bg-zinc-950/50 rounded-t-lg mb-1">
-                  <p className="text-[9px] font-black text-zinc-500 uppercase tracking-widest mb-0.5">
+              <div className="absolute top-full right-0 mt-2 w-52 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-2xl p-1 z-50 animate-in fade-in slide-in-from-top-2">
+                <div className="px-3 py-2 border-b border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-zinc-950/50 rounded-t-lg mb-1">
+                  <p className="text-[9px] font-black text-slate-500 dark:text-zinc-500 uppercase tracking-widest mb-0.5">
                     Session Account
                   </p>
-                  <p className="text-[11px] font-bold text-white truncate">
+                  <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
                     {user?.email || 'No email linked'}
                   </p>
                 </div>
                 <Link
                   href="/settings#avatar"
                   onClick={() => setIsProfileOpen(false)}
-                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-zinc-400 hover:bg-zinc-800 hover:text-white rounded-lg transition-colors"
+                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white rounded-lg transition-colors"
                 >
                   <Camera size={14} /> Change Photo
                 </Link>
                 <Link
                   href="/settings"
                   onClick={() => setIsProfileOpen(false)}
-                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-zinc-400 hover:bg-zinc-800 hover:text-white rounded-lg transition-colors"
+                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white rounded-lg transition-colors"
                 >
                   <Settings size={14} /> Settings
                 </Link>
                 <button
+                  type="button"
                   onClick={() => handleLogout()}
-                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
+                  className="flex items-center gap-2 w-full p-2 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white rounded-lg transition-colors"
                 >
                   <LogOut size={14} /> Sign Out
                 </button>
@@ -604,16 +607,16 @@ export default function GlobalHeaderClient({
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setIsNavOpen(false)} />
           <div
             ref={navRef}
-            className="relative w-72 max-w-[85vw] bg-zinc-900 h-full border-r border-zinc-800 shadow-2xl flex flex-col animate-in slide-in-from-left duration-300"
+            className="relative w-72 max-w-[85vw] bg-white dark:bg-zinc-900 h-full border-r border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col animate-in slide-in-from-left duration-300"
           >
-            <div className="safe-header px-5 border-b border-white/5 flex items-center justify-between shrink-0">
-              <span className="text-sm font-black tracking-tighter text-blue-500">
-                OPEN<span className="text-white">BACKSTAGE</span>
+            <div className="safe-header px-5 border-b border-slate-200 dark:border-white/5 flex items-center justify-between shrink-0">
+              <span className="text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500">
+                OPEN<span className="text-slate-900 dark:text-white">BACKSTAGE</span>
               </span>
               <button
                 type="button"
                 onClick={() => setIsNavOpen(false)}
-                className="p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
+                className="p-2 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800"
                 aria-label="Close navigation menu"
               >
                 <X size={18} />
@@ -656,7 +659,7 @@ export default function GlobalHeaderClient({
                   <div key={section.title}>
                     <div
                       className={`px-3 mb-2 text-[10px] font-black uppercase tracking-widest mt-2 ${
-                        section.color || 'text-zinc-600'
+                        section.color || 'text-slate-500 dark:text-zinc-600'
                       }`}
                     >
                       {section.title}
@@ -668,9 +671,9 @@ export default function GlobalHeaderClient({
                           return (
                             <div
                               key={item.label}
-                              className="pl-2 border-l border-zinc-800 ml-2 mt-2 mb-2 space-y-1"
+                              className="pl-2 border-l border-slate-200 dark:border-zinc-800 ml-2 mt-2 mb-2 space-y-1"
                             >
-                              <div className="text-[9px] font-bold text-zinc-500 uppercase px-3 py-1">
+                              <div className="text-[9px] font-bold text-slate-500 dark:text-zinc-500 uppercase px-3 py-1">
                                 {item.label}
                               </div>
                               {item.children.map((child: any) => {
@@ -713,10 +716,11 @@ export default function GlobalHeaderClient({
               })}
             </div>
 
-            <div className="p-4 safe-bottom border-t border-white/5 bg-zinc-950/50">
+            <div className="p-4 safe-bottom border-t border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-zinc-950/50">
               <button
+                type="button"
                 onClick={() => handleLogout()}
-                className="flex items-center gap-3 w-full p-2 text-zinc-500 hover:text-red-400 transition-colors"
+                className="flex items-center gap-3 w-full p-2 text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-white transition-colors"
               >
                 <LogOut size={16} /> <span className="text-xs font-bold uppercase">Sign Out</span>
               </button>
@@ -759,13 +763,13 @@ function MenuLink({ href, icon, label, active, onClick }: any) {
       onClick={onClick}
       className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all min-w-0 select-none [-webkit-touch-callout:none] ${
         active
-          ? 'bg-emerald-600 text-white shadow-lg'
-          : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+          ? 'bg-blue-600 text-white shadow-sm dark:bg-emerald-600'
+          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'
       }`}
     >
       <span className="shrink-0">{icon}</span>
       <span className="font-bold text-sm min-w-0 flex-1 truncate">{label}</span>
-      {active && <ChevronRight size={14} className="ml-auto opacity-50 shrink-0" />}
+      {active && <ChevronRight size={14} className="ml-auto opacity-70 shrink-0" />}
     </Link>
   );
 }
@@ -798,22 +802,24 @@ function ContextButton({
       onClick={onSelect}
       className={`w-full flex items-center gap-2.5 p-2 rounded-lg transition-all text-left group ${
         isActive
-          ? 'bg-zinc-800 ring-1 ring-blue-500/40'
-          : 'hover:bg-zinc-800/60'
+          ? 'bg-blue-50 ring-1 ring-blue-500/40 dark:bg-zinc-800 dark:ring-blue-500/40'
+          : 'hover:bg-slate-100 dark:hover:bg-zinc-800/60'
       } disabled:opacity-60`}
     >
       <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
       <div className="flex-1 min-w-0">
         <div
           className={`text-xs truncate ${
-            isActive ? 'text-white font-bold' : 'text-zinc-200 group-hover:text-white'
+            isActive
+              ? 'text-blue-950 font-bold dark:text-white'
+              : 'text-slate-800 group-hover:text-slate-950 dark:text-zinc-200 dark:group-hover:text-white'
           }`}
         >
           {prod.title}
         </div>
-        <div className="text-[10px] font-semibold text-zinc-500 truncate flex items-center gap-1.5">
+        <div className="text-[10px] font-semibold text-slate-500 dark:text-zinc-500 truncate flex items-center gap-1.5">
           {prod.productionSession && (
-            <span className="text-[9px] font-black uppercase tracking-wider text-zinc-400">
+            <span className="text-[9px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-400">
               {prod.productionSession}
             </span>
           )}
@@ -825,9 +831,9 @@ function ContextButton({
         </div>
       </div>
       {isLoading ? (
-        <Loader2 size={13} className="text-blue-400 animate-spin shrink-0" />
+        <Loader2 size={13} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
       ) : isActive ? (
-        <Check size={13} className="text-blue-400 shrink-0" />
+        <Check size={13} className="text-blue-600 dark:text-blue-400 shrink-0" />
       ) : null}
     </button>
   );

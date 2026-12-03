@@ -3,8 +3,15 @@
 
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { CalendarPlus, Check, Copy, Printer, QrCode, X } from "lucide-react";
+import { CalendarPlus, Check, Copy, Download, Printer, QrCode, X } from "lucide-react";
 import { buildStudentQrPayload } from "@/app/lib/features-helpers";
+import { getSemanticButtonClass } from "@/app/lib/parent-theme";
+import { toast } from "@/app/components/ToastProvider";
+import {
+  buildWebcalUrl,
+  CALENDAR_COPY_INSTRUCTIONS,
+  QR_PASS_SUBTITLE,
+} from "@/app/lib/parent-qa-helpers";
 
 interface StudentQrPassModalProps {
   isOpen: boolean;
@@ -52,24 +59,38 @@ export default function StudentQrPassModal({
 
   if (!isOpen) return null;
 
+  const webcalHref =
+    typeof window !== "undefined" && icsUrl
+      ? buildWebcalUrl(window.location.origin, icsUrl)
+      : icsUrl;
+
+  const handleClose = () => {
+    setCopiedFeed(false);
+    onClose();
+  };
+
   const handleCopyCalendarFeed = async () => {
     try {
       const fullUrl = `${window.location.origin}${icsUrl}`;
       await navigator.clipboard.writeText(fullUrl);
       setCopiedFeed(true);
-      setTimeout(() => setCopiedFeed(false), 2000);
+      toast.success(CALENDAR_COPY_INSTRUCTIONS);
     } catch {
-      window.open(icsUrl, "_blank");
+      setCopiedFeed(true);
+      toast.info(CALENDAR_COPY_INSTRUCTIONS);
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-[110] bg-slate-950/75 dark:bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+      onClick={handleClose}
     >
       <div
-        className="bg-zinc-950 border border-white/15 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl print:border-black print:bg-white print:text-black"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Backstage Check-In Pass for ${studentName}`}
+        className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/15 rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl print:border-black print:bg-white print:text-black"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -82,8 +103,8 @@ export default function StudentQrPassModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            onClick={handleClose}
+            className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors"
             aria-label="Close QR pass"
           >
             <X size={16} />
@@ -93,38 +114,38 @@ export default function StudentQrPassModal({
         {/* Badge Content */}
         <div className="p-6 text-center space-y-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-400 print:text-black">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-700 dark:text-blue-400 print:text-black">
               {showTitle}
             </p>
-            <h3 className="text-2xl font-black text-white tracking-tight mt-0.5 print:text-black">
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5 print:text-black">
               {studentName}
             </h3>
             {roleName && (
-              <span className="inline-block mt-1.5 px-3 py-0.5 rounded-full bg-zinc-900 border border-white/10 text-[11px] font-bold text-zinc-300 print:border-black print:text-black">
+              <span className="inline-block mt-1.5 px-3 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-300 dark:border-white/15 text-[11px] font-bold text-slate-800 dark:text-zinc-200 print:border-black print:text-black">
                 {roleName}
               </span>
             )}
           </div>
 
-          <div className="bg-white p-4 rounded-2xl inline-flex items-center justify-center shadow-inner border border-white/10">
+          {/* Pure white quiet zone preserved in BOTH Light and Dark modes for instant camera scanning */}
+          <div className="bg-white p-4 rounded-2xl inline-flex items-center justify-center shadow-sm border-2 border-slate-200 dark:border-white/20">
             {qrDataUrl ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={qrDataUrl}
                 alt={`Check-in QR pass for ${studentName}`}
                 className="w-52 h-52"
               />
             ) : (
-              <div className="w-52 h-52 flex items-center justify-center text-zinc-400 text-xs font-bold">
+              <div className="w-52 h-52 flex items-center justify-center text-slate-600 text-xs font-bold">
                 Generating Pass...
               </div>
             )}
           </div>
 
-          <p className="text-[11px] text-zinc-400 leading-relaxed print:text-black">
-            Show this QR pass at Audition Check-In or Daily Rehearsal Check-In for instant 1-second scan.
+          <p className="text-xs font-medium text-slate-700 dark:text-zinc-200 leading-snug print:text-black">
+            {QR_PASS_SUBTITLE}
           </p>
-          <p className="text-[10px] font-mono text-zinc-600 select-all">ID #{studentId}</p>
+          <p className="text-[11px] font-mono font-semibold text-slate-500 dark:text-zinc-400 select-all">ID #{studentId}</p>
         </div>
 
         {/* Actions */}
@@ -133,30 +154,55 @@ export default function StudentQrPassModal({
             <button
               type="button"
               onClick={() => window.print()}
-              className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
+              className={getSemanticButtonClass(
+                "secondary",
+                "py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              )}
             >
               <Printer size={14} /> Print Badge
             </button>
             {icsUrl ? (
               <a
-                href={icsUrl}
-                download
-                className="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-colors"
+                href={webcalHref || icsUrl}
+                className={getSemanticButtonClass(
+                  "primary",
+                  "py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                )}
               >
-                <CalendarPlus size={14} /> Add to Cal
+                <CalendarPlus size={14} /> Add to Calendar
               </a>
             ) : null}
           </div>
           {icsUrl ? (
-            <button
-              type="button"
-              onClick={handleCopyCalendarFeed}
-              className="w-full py-2 px-3 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-white/5 text-[11px] font-bold text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
-            >
-              {copiedFeed ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-              {copiedFeed ? "Calendar Subscription Link Copied!" : "Copy Live .ICS Feed URL"}
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={icsUrl}
+                download
+                className={getSemanticButtonClass(
+                  "secondary",
+                  "py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+                )}
+              >
+                <Download size={13} /> Download .ICS
+              </a>
+              <button
+                type="button"
+                onClick={handleCopyCalendarFeed}
+                className={getSemanticButtonClass(
+                  "secondary",
+                  "py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+                )}
+              >
+                {copiedFeed ? <Check size={13} className="text-emerald-600 dark:text-emerald-400" /> : <Copy size={13} />}
+                {copiedFeed ? "Link Copied!" : "Copy Cal Link"}
+              </button>
+            </div>
           ) : null}
+          {copiedFeed && (
+            <div className="rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 p-3 text-[11px] font-medium text-blue-950 dark:text-blue-100 leading-relaxed text-left">
+              {CALENDAR_COPY_INSTRUCTIONS}
+            </div>
+          )}
         </div>
       </div>
     </div>

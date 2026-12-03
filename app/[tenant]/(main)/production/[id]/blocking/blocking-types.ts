@@ -349,6 +349,8 @@ export interface BlockingBoardClientProps {
   canEdit: boolean;
   canSaveVenueDefaults?: boolean;
   highlightedPersonIds: number[];
+  blockingFocusBanner?: { tone: "warning" | "info"; message: string } | null;
+  focusedStudentName?: string | null;
   showCallerData?: ShowCallerBootstrapDto | null;
 }
 

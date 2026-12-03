@@ -8,8 +8,11 @@ import {
   Ticket, Mic, Scissors, LayoutGrid, Heart, BookOpen
 } from 'lucide-react';
 import FamilyHubStudentCard from '@/app/components/casting/FamilyHubStudentCard';
-import FamilyConflictModal from '@/app/components/casting/FamilyConflictModal';
+import FamilyRehearsalScheduleSection from '@/app/components/casting/FamilyRehearsalScheduleSection';
+import FamilyConflictsSection from '@/app/components/casting/FamilyConflictsSection';
+import SignedAgreementsSection from '@/app/components/casting/SignedAgreementsSection';
 import ChairLogbook from '@/app/components/committees/ChairLogbook';
+import ParentThemeToggle from '@/app/components/ParentThemeToggle';
 import { 
   getAssignments, 
   getCreativeTeam, 
@@ -36,6 +39,8 @@ import { getOrgLeadershipPg } from '@/app/lib/db/productions-repo';
 import { getProductionAssetsPg } from '@/app/lib/db/operations-repo';
 import { getSharedBlockingProductionIdsPg } from '@/app/lib/db/blocking-repo';
 import { getProductionLiveStatePg, getStudentShowPlotsForFamilyPg } from '@/app/lib/db/show-week-repo';
+import { getFamilyHubRehearsalSchedulePg, getFamilyConflictsPg } from '@/app/lib/db/phase2-repo';
+import { getFamilySignedAgreementsPg } from '@/app/lib/db/casting-repo';
 import FamilyPickupBanner from '@/app/components/show-week/FamilyPickupBanner';
 import { getTenantTableConfig } from '@/app/lib/tenant-config';
 import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
@@ -135,7 +140,17 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
         .filter((id) => Number.isFinite(id) && id > 0)
     )
   );
-  const [sharedBlockingIdsArr, familyShowPlots, activeLiveState] = await Promise.all([
+  const allFamilyShowIds = Array.from(
+    new Set([Number(show.id), ...myShowIds].filter((id) => Number.isFinite(id) && id > 0))
+  );
+  const [
+    sharedBlockingIdsArr,
+    familyShowPlots,
+    activeLiveState,
+    familyRehearsals,
+    familyConflicts,
+    signedAgreementsData,
+  ] = await Promise.all([
     myShowIds.length > 0 && isPostgresEnabled()
       ? getSharedBlockingProductionIdsPg(tenant, myShowIds).catch(() => [])
       : Promise.resolve([]),
@@ -145,6 +160,18 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     isPostgresEnabled()
       ? getProductionLiveStatePg(tenant, show.id).catch(() => null)
       : Promise.resolve(null),
+    userEmail && allFamilyShowIds.length > 0 && isPostgresEnabled()
+      ? getFamilyHubRehearsalSchedulePg(tenant, userEmail, allFamilyShowIds).catch(() => [])
+      : Promise.resolve([]),
+    userEmail && allFamilyShowIds.length > 0 && isPostgresEnabled()
+      ? getFamilyConflictsPg(tenant, userEmail, allFamilyShowIds).catch(() => [])
+      : Promise.resolve([]),
+    userEmail && isPostgresEnabled()
+      ? getFamilySignedAgreementsPg(tenant, userEmail).catch(() => ({
+          agreements: [],
+          organizationWaiverText: null,
+        }))
+      : Promise.resolve({ agreements: [], organizationWaiverText: null }),
   ]);
   const sharedBlockingShowIds = new Set<number>(sharedBlockingIdsArr);
   const uniqueMyShows = Array.from(
@@ -190,6 +217,20 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     activeAuditions: myAuditions,
     upcomingShow,
   });
+  const uniqueFamilyStudents = Array.from(
+    new Map(
+      myAuditions
+        .map((s: any) => ({
+          studentId: Number(s.studentId || s.id),
+          name: String(s.name || "Student"),
+        }))
+        .filter((s) => Number.isFinite(s.studentId) && s.studentId > 0)
+        .map((s) => [s.studentId, s])
+    ).values()
+  );
+  const hasCastStudents = myAuditions.some(
+    (s: any) => String(s.status || "").toLowerCase() === "cast"
+  );
 
   // ==========================================
   // 👨‍👩‍👧‍👦 THE FAMILY HUB (Parents & Students)
@@ -203,17 +244,20 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
         Boolean(upcomingShow) && (eligibility.showAuditionBanner || !eligibility.hasAnyDobOnFile);
 
       return (
-        <div className="min-h-screen bg-zinc-950 p-4 sm:p-6 pb-20">
+        <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-4 sm:p-6 pb-20">
            <div className="max-w-4xl mx-auto space-y-8">
               
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                  <div>
-                    <h1 className="text-3xl font-black text-white uppercase italic tracking-tighter">Family Hub</h1>
-                    <p className="text-zinc-400 text-sm font-medium">Logged in as {userEmail}</p>
+                    <h1 className="text-3xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">Family Hub</h1>
+                    <p className="text-slate-600 dark:text-zinc-400 text-sm font-medium">Logged in as {userEmail}</p>
                  </div>
-                 <span className="px-3 py-1 bg-zinc-900 border border-white/10 rounded-full text-[10px] text-zinc-400 font-black uppercase tracking-widest">
-                    {tenantDisplayName}
-                 </span>
+                 <div className="flex flex-wrap items-center gap-2.5">
+                    <ParentThemeToggle variant="compact" />
+                    <span className="px-3 py-1.5 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 rounded-full text-[10px] text-slate-700 dark:text-zinc-300 font-black uppercase tracking-widest shadow-xs">
+                       {tenantDisplayName}
+                    </span>
+                 </div>
               </div>
 
               {/* LIVE REHEARSAL DISMISSAL / READY FOR PICKUP BANNER */}
@@ -238,21 +282,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
               )}
 
               <div className="space-y-4">
-                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2">
-                   <h2 className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">My Students</h2>
-                   <FamilyConflictModal
-                     tenant={tenant}
-                     productionId={show.id}
-                     students={myAuditions.map((s: any) => ({
-                       studentId: Number(s.studentId || s.id),
-                       name: String(s.name || "Student"),
-                     }))}
-                   />
+                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2.5">
+                   <h2 className="text-[11px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-wider">My Students</h2>
                  </div>
                  
                  {myAuditions.length === 0 ? (
-                    <div className="bg-zinc-900/50 border border-dashed border-zinc-800 p-10 rounded-3xl text-center">
-                       <p className="text-zinc-500 font-bold">No students registered for active shows.</p>
+                    <div className="bg-white dark:bg-zinc-900/50 border border-dashed border-slate-300 dark:border-zinc-800 p-10 rounded-3xl text-center">
+                       <p className="text-slate-600 dark:text-zinc-400 font-bold">No students registered for active shows.</p>
                     </div>
                  ) : (
                     <div className="grid gap-4">
@@ -266,6 +302,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                              hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
                              hasScript={scriptAvailableShowIds.has(Number(student._show.id))}
                              showPlot={resolveFamilyShowPlot(student)}
+                             organizationWaiverText={signedAgreementsData.organizationWaiverText}
                              calendarFeedPath={buildCalendarFeedPath({
                                tenant,
                                productionId: Number(student._show?.id),
@@ -277,22 +314,43 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                  )}
               </div>
 
+              {/* PARENT REHEARSAL SCHEDULE (Filtered to cast students in this household) */}
+              <FamilyRehearsalScheduleSection
+                rehearsals={familyRehearsals}
+                hasCastStudents={hasCastStudents}
+              />
+
+              {/* SUBMITTED REHEARSAL CONFLICTS (Persistent list + Edit / Withdraw) */}
+              <FamilyConflictsSection
+                tenant={tenant}
+                productionId={show.id}
+                students={uniqueFamilyStudents}
+                initialConflicts={familyConflicts}
+                rehearsals={familyRehearsals}
+              />
+
+              {/* SIGNED AGREEMENTS & WAIVERS ARCHIVE */}
+              <SignedAgreementsSection
+                agreements={signedAgreementsData.agreements}
+                organizationWaiverText={signedAgreementsData.organizationWaiverText}
+              />
+
               {/* UPCOMING SHOW BANNER FOR PARENTS */}
               {upcomingShow && showFamilyAuditionBanner && (
-                 <div className="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-500/30 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden group shadow-xl">
+                 <div className="bg-gradient-to-r from-blue-50 via-white to-indigo-50 dark:from-blue-900/40 dark:via-blue-950/50 dark:to-indigo-900/40 border border-blue-200 dark:border-blue-500/30 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden group shadow-sm dark:shadow-xl">
                     {upcomingShow.image && (
-                      /* eslint-disable-next-line @next/next/no-img-element */
+                       
                       <img
                         src={upcomingShow.image}
                         alt=""
                         aria-hidden="true"
-                        className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none"
+                        className="absolute inset-0 w-full h-full object-cover opacity-5 dark:opacity-15 pointer-events-none"
                       />
                     )}
                     <div className="relative z-10 flex items-center gap-4">
                        {upcomingShow.image && (
-                         <div className="h-14 w-28 sm:w-32 rounded-2xl bg-black/50 border border-white/15 p-1.5 shadow-lg shrink-0 flex items-center justify-center">
-                           {/* eslint-disable-next-line @next/next/no-img-element */}
+                         <div className="h-14 w-28 sm:w-32 rounded-2xl bg-white dark:bg-black/50 border border-slate-200 dark:border-white/15 p-1.5 shadow-sm dark:shadow-lg shrink-0 flex items-center justify-center">
+                           { }
                            <img
                              src={upcomingShow.image}
                              alt={upcomingShow.title}
@@ -301,12 +359,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                          </div>
                        )}
                        <div>
-                         <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-400 mb-1 flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span> Upcoming Auditions
+                         <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-700 dark:text-blue-400 mb-1 flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-500 animate-ping"></span> Upcoming Auditions
                          </h3>
-                         <h2 className="text-2xl md:text-3xl font-black text-white italic tracking-tighter">{upcomingShow.title}</h2>
+                         <h2 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white italic tracking-tighter">{upcomingShow.title}</h2>
                          {eligibility.eligibleChildNames.length > 0 && (
-                           <p className="text-xs text-blue-200/80 font-medium mt-1">
+                           <p className="text-xs text-slate-700 dark:text-blue-200/80 font-medium mt-1">
                              Eligible in your household: {eligibility.eligibleChildNames.join(", ")}
                            </p>
                          )}
@@ -314,7 +372,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                     </div>
                     <Link 
                         href="/audition-form"
-                        className="relative z-10 flex items-center justify-center gap-2 px-8 py-4 bg-white text-blue-900 rounded-2xl font-black uppercase tracking-widest shadow-xl hover:bg-blue-50 transition-all w-full md:w-auto text-xs shrink-0"
+                        className="relative z-10 flex items-center justify-center gap-2 px-8 py-4 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-2xl font-black uppercase tracking-widest shadow-sm transition-all w-full md:w-auto text-xs shrink-0"
                     >
                         Sign Up <ChevronRight size={16} />
                     </Link>
@@ -451,7 +509,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       <div className={`relative overflow-hidden bg-zinc-900 border border-white/10 rounded-3xl p-6 md:p-8 shadow-2xl transition-all duration-1000 bg-gradient-to-br ${theme.bg}`}>
          {show?.image ? (
            <>
-             {/* eslint-disable-next-line @next/next/no-img-element */}
+             { }
              <img
                src={show.image}
                alt=""
@@ -555,7 +613,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
           </div>
           {show?.image && (
             <div className="hidden sm:flex shrink-0 items-center justify-center max-w-[240px] md:max-w-[300px] max-h-44 rounded-2xl bg-black/45 border border-white/15 p-2 shadow-2xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img
                 src={show.image}
                 alt={show.title}
@@ -606,19 +664,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
             </div>
           </summary>
 
-          <div className="px-5 pb-5 pt-3 border-t border-white/5 space-y-4 bg-zinc-950/40">
+          <div className="px-5 pb-5 pt-3 border-t border-white/5 space-y-5 bg-zinc-950/40">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                 Household Cast &amp; Audition Tasks
               </p>
-              <FamilyConflictModal
-                tenant={tenant}
-                productionId={show.id}
-                students={myAuditions.map((s: any) => ({
-                  studentId: Number(s.studentId || s.id),
-                  name: String(s.name || "Student"),
-                }))}
-              />
             </div>
             <div className="grid gap-4">
               {myAuditions.map((student: any) => (
@@ -631,6 +681,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                   hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
                   hasScript={scriptAvailableShowIds.has(Number(student._show.id))}
                   showPlot={resolveFamilyShowPlot(student)}
+                  organizationWaiverText={signedAgreementsData.organizationWaiverText}
                   calendarFeedPath={buildCalendarFeedPath({
                     tenant,
                     productionId: Number(student._show?.id),
@@ -639,6 +690,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                 />
               ))}
             </div>
+            <FamilyConflictsSection
+              tenant={tenant}
+              productionId={show.id}
+              students={uniqueFamilyStudents}
+              initialConflicts={familyConflicts}
+              rehearsals={familyRehearsals}
+            />
           </div>
         </details>
       )}
@@ -652,7 +710,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       {upcomingShow && eligibility.showAuditionBanner && (
         <div className="bg-gradient-to-r from-blue-900/35 to-indigo-900/35 border border-blue-500/25 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative overflow-hidden group shadow-lg">
            {upcomingShow.image && (
-             /* eslint-disable-next-line @next/next/no-img-element */
+              
              <img
                src={upcomingShow.image}
                alt=""
@@ -663,7 +721,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
            <div className="relative z-10 flex items-center gap-3.5 min-w-0">
               {upcomingShow.image ? (
                 <div className="h-11 w-24 sm:w-28 rounded-xl bg-black/50 border border-white/15 p-1 shadow shrink-0 flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  { }
                   <img
                     src={upcomingShow.image}
                     alt={upcomingShow.title}

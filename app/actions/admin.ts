@@ -16,6 +16,8 @@ import {
   updateProductionImagePg,
 } from "@/app/lib/db/productions-repo";
 
+import { validateDateOfBirth } from "@/app/lib/parent-qa-helpers";
+
 const ALLOWED_ROLE_SET = new Set([
   ...ASSIGNABLE_GLOBAL_ROLES,
   "Student",
@@ -33,17 +35,31 @@ export async function updateMyProfile(
     phone?: string;
     address?: string;
     city?: string;
+    dateOfBirth?: string;
     headshotUrl?: string;
   }
 ) {
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { success: false, error: authResult.error };
 
+  let normalizedDob: string | undefined;
+  if (typeof data.dateOfBirth === "string") {
+    const dobCheck = validateDateOfBirth(data.dateOfBirth);
+    if (!dobCheck.ok) {
+      return { success: false, error: dobCheck.error };
+    }
+    normalizedDob = dobCheck.value;
+  }
+
   try {
-    const pgRes = await updatePersonProfilePg(tenant, authResult.user.email, data);
+    const pgRes = await updatePersonProfilePg(tenant, authResult.user.email, {
+      ...data,
+      ...(normalizedDob !== undefined ? { dateOfBirth: normalizedDob } : {}),
+    });
     if (!pgRes.success) return pgRes;
     invalidatePeopleCache(tenant);
     revalidatePath(`/${tenant}/settings`);
+    revalidatePath(`/${tenant}/settings/family`);
     return { success: true };
   } catch (error) {
     console.error("updateMyProfile error:", error);

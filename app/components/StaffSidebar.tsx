@@ -125,22 +125,22 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
   };
 
   return (
-    <nav className={`w-full flex flex-col h-full bg-zinc-900 transition-all duration-300 ${isSimulating ? 'border-r-4 border-red-500/30' : ''}`}>
+    <nav className={`w-full flex flex-col h-full bg-white dark:bg-zinc-900 transition-all duration-300 ${isSimulating ? 'border-r-4 border-amber-500/50 dark:border-red-500/30' : ''}`}>
       
       {/* HEADER LOGO */}
-      <Link href="/" className={`h-16 flex items-center border-b border-white/5 mb-4 shrink-0 hover:bg-white/5 transition-colors group ${isCollapsed ? 'justify-center px-0' : 'px-6'}`}>
+      <Link href="/" className={`h-16 flex items-center border-b border-slate-200 dark:border-white/5 mb-4 shrink-0 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors group ${isCollapsed ? 'justify-center px-0' : 'px-6'}`}>
         {isCollapsed ? (
-            <div className="flex items-center justify-center w-10 h-10 bg-blue-500/10 rounded-lg text-blue-500">
+            <div className="flex items-center justify-center w-10 h-10 bg-blue-600/10 dark:bg-blue-500/10 rounded-lg text-blue-600 dark:text-blue-500">
                 <Layers size={24} />
             </div>
         ) : (
             <div className="flex flex-col">
-                <h1 className="text-sm font-black tracking-tighter text-blue-500 group-hover:text-blue-400 transition-colors">
-                OPEN<span className="text-white">BACKSTAGE</span>
+                <h1 className="text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors">
+                OPEN<span className="text-slate-900 dark:text-white">BACKSTAGE</span>
                 </h1>
-                <span className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest group-hover:text-zinc-500">
+                <span className="text-[9px] font-bold text-slate-500 dark:text-zinc-600 uppercase tracking-widest group-hover:text-slate-700 dark:group-hover:text-zinc-500">
                     {isSimulating ? (
-                        <span className="text-red-500 animate-pulse">GOD MODE ACTIVE</span>
+                        <span className="text-amber-600 dark:text-red-500 animate-pulse">GOD MODE ACTIVE</span>
                     ) : isStaff ? (
                         "Staff Portal"
                     ) : (
@@ -166,11 +166,11 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
            return (
              <div key={idx} className="animate-in slide-in-from-left-2 duration-300">
                 {!isCollapsed && (
-                    <div className={`text-[10px] font-black uppercase tracking-widest mb-2 px-2 flex items-center gap-2 truncate ${section.color || 'text-zinc-500'}`}>
+                    <div className={`text-[10px] font-black uppercase tracking-widest mb-2 px-2 flex items-center gap-2 truncate ${section.color || 'text-slate-500 dark:text-zinc-500'}`}>
                         {section.title}
                     </div>
                 )}
-                {isCollapsed && <div className="h-px bg-white/5 w-1/2 mx-auto mb-2" />}
+                {isCollapsed && <div className="h-px bg-slate-200 dark:bg-white/5 w-1/2 mx-auto mb-2" />}
 
                 <div className="space-y-1">
                     {section.items.map((item: any) => {
@@ -202,16 +202,16 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
                                 <div key={item.label}>
                                     <button 
                                         onClick={() => toggleGroup(item.label)}
-                                        className={`w-full flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all justify-between ${isGroupActive ? 'text-white' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}`}
+                                        className={`w-full flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all justify-between ${isGroupActive ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-zinc-200'}`}
                                     >
                                         <div className="flex items-center">
-                                            <item.icon size={18} className={`shrink-0 ${isGroupActive ? "text-blue-400" : "text-zinc-500"}`}/>
+                                            <item.icon size={18} className={`shrink-0 ${isGroupActive ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-zinc-500"}`}/>
                                             <span className="ml-3 truncate">{item.label}</span>
                                         </div>
                                         {isGroupOpen ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}
                                     </button>
                                     {isGroupOpen && (
-                                        <div className="mt-1 space-y-1 ml-4 pl-4 border-l border-white/10 animate-in slide-in-from-left-2 duration-200">
+                                        <div className="mt-1 space-y-1 ml-4 pl-4 border-l border-slate-200 dark:border-white/10 animate-in slide-in-from-left-2 duration-200">
                                             {validChildren.map((child: any) => (
                                                 <SubNavItem key={child.href} href={getFinalHref(child.href)} icon={<child.icon size={14}/>} label={child.label} active={isPathActive(child.href)} isCollapsed={false} />
                                             ))}
@@ -240,7 +240,7 @@ export default function StaffSidebar({ activeProductionId, userGroups = [], unre
       </div>
 
       {canSeeSystemSettings && (
-        <div className="p-3 border-t border-white/5">
+        <div className="p-3 border-t border-slate-200 dark:border-white/5">
           <NavItem href="/settings" icon={<Settings size={18}/>} label="System Settings" active={isPathActive('/settings')} isCollapsed={isCollapsed} />
         </div>
       )}
@@ -267,8 +267,8 @@ function FlyoutMenu({ label, icon: Icon, active, items, pathname }: any) {
 
     return (
         <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} className="w-full relative">
-            <button className={`w-full flex items-center justify-center px-3 py-2 rounded-lg text-xs font-bold transition-all ${active ? 'text-white bg-white/5' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200'}`}>
-                <Icon size={18} className={active ? "text-blue-400" : "text-zinc-500"}/>
+            <button className={`w-full flex items-center justify-center px-3 py-2 rounded-lg text-xs font-bold transition-all ${active ? 'text-slate-900 bg-slate-100 dark:text-white dark:bg-white/5' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-200'}`}>
+                <Icon size={18} className={active ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-zinc-500"}/>
             </button>
             {isOpen && createPortal(
                 <div 
@@ -312,12 +312,12 @@ function NavItem({ href, icon, label, active, isCollapsed, badge }: any) {
             <Link 
                 href={href} 
                 prefetch
-                className={`flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all relative ${isCollapsed ? 'justify-center' : ''} ${active ? 'bg-zinc-800 text-white border border-white/5 shadow-sm' : 'text-zinc-400 hover:bg-white/5 hover:text-zinc-200 border border-transparent'}`}
+                className={`flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all relative ${isCollapsed ? 'justify-center' : ''} ${active ? 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-zinc-800 dark:text-white dark:border-white/5 shadow-xs' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-200 border border-transparent'}`}
             >
                 <div className="shrink-0 relative">
                     {icon}
                     {isCollapsed && badge ? (
-                        <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-1 rounded-full bg-blue-500 text-white text-[9px] font-black flex items-center justify-center">
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-1 rounded-full bg-blue-600 dark:bg-blue-500 text-white text-[9px] font-black flex items-center justify-center">
                             {badge > 9 ? '9+' : badge}
                         </span>
                     ) : null}
@@ -326,7 +326,7 @@ function NavItem({ href, icon, label, active, isCollapsed, badge }: any) {
                     {label}
                 </span>
                 {!isCollapsed && badge ? (
-                    <span className="ml-2 px-1.5 py-0.5 rounded-full bg-blue-500 text-white text-[10px] font-black leading-none">
+                    <span className="ml-2 px-1.5 py-0.5 rounded-full bg-blue-600 dark:bg-blue-500 text-white text-[10px] font-black leading-none">
                         {badge > 99 ? '99+' : badge}
                     </span>
                 ) : null}
@@ -340,7 +340,7 @@ function SubNavItem({ href, icon, label, active, isCollapsed }: any) {
         <Link 
             href={href} 
             prefetch
-            className={`flex items-center px-3 py-2 rounded-lg text-xs font-medium transition-all relative ${isCollapsed ? 'justify-center w-full' : ''} ${active ? 'text-white bg-white/5' : 'text-zinc-500 hover:text-zinc-300'}`}
+            className={`flex items-center px-3 py-2 rounded-lg text-xs font-medium transition-all relative ${isCollapsed ? 'justify-center w-full' : ''} ${active ? 'text-blue-700 bg-blue-50 dark:text-white dark:bg-white/5' : 'text-slate-600 hover:text-slate-950 dark:text-zinc-500 dark:hover:text-zinc-300'}`}
         >
             <div className="shrink-0">{icon}</div>
             <span className="ml-3 truncate">{label}</span>

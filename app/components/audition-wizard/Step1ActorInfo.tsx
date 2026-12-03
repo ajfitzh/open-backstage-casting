@@ -2,7 +2,12 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { Camera, Image as ImageIcon, AlertCircle } from "lucide-react";
+import { Camera, Image as ImageIcon, AlertCircle, AlertTriangle, ZoomIn } from "lucide-react";
+import PhotoLightboxModal from "@/app/components/PhotoLightboxModal";
+import {
+  getCameraPermissionGuidance,
+  type CameraPermissionGuidance,
+} from "@/app/lib/parent-qa-helpers";
 import { AuditionFormData, GRADES } from "./types";
 
 interface Props {
@@ -13,9 +18,12 @@ interface Props {
 
 export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [cameraGuidance, setCameraGuidance] = useState<CameraPermissionGuidance | null>(null);
+  const [isHeadshotPreviewOpen, setIsHeadshotPreviewOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const headshotInputRef = useRef<HTMLInputElement>(null);
+  const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   
   // 🟢 FIX: Store the stream in a ref so we can stop it even after the DOM unmounts
   const streamRef = useRef<MediaStream | null>(null);
@@ -46,19 +54,39 @@ export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
       canvasRef.current.height = videoRef.current.videoHeight;
       context?.drawImage(videoRef.current, 0, 0);
       updateForm({ headshotUrl: canvasRef.current.toDataURL("image/jpeg") });
+      setCameraGuidance(null);
       stopCamera();
     }
   };
 
+  const handleHeadshotFile = (file?: File | null) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (f) => {
+      updateForm({ headshotUrl: f.target?.result as string });
+      setCameraGuidance(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
   const startCamera = () => {
-    setIsCameraOpen(true); 
+    setCameraGuidance(null);
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setCameraGuidance(getCameraPermissionGuidance({ name: "UnsupportedError" }));
+      return;
+    }
+
+    setIsCameraOpen(true);
     setTimeout(() => { 
       navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
         .then(s => { 
           streamRef.current = s; // Save the stream specifically
           if (videoRef.current) videoRef.current.srcObject = s; 
         })
-        .catch(err => console.error("Camera error:", err));
+        .catch(err => {
+          stopCamera();
+          setCameraGuidance(getCameraPermissionGuidance(err));
+        });
     }, 100);
   };
 
@@ -66,47 +94,104 @@ export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
     <div className="space-y-8 sm:space-y-12 animate-in slide-in-from-right-8 duration-500">
       <div className="flex flex-col md:flex-row gap-8 sm:gap-12">
         <div className="w-full md:w-64 space-y-4">
-            <div className="aspect-[4/5] bg-zinc-100 dark:bg-zinc-950 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-dashed border-zinc-300 dark:border-zinc-800 overflow-hidden relative shadow-inner group">
+            <div className="aspect-[4/5] bg-slate-100 dark:bg-zinc-950 rounded-[1.5rem] sm:rounded-[2.5rem] border-2 border-dashed border-slate-300 dark:border-zinc-800 overflow-hidden relative shadow-inner group">
               {isCameraOpen ? (
                   <><video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover scale-x-[-1]" /><canvas ref={canvasRef} className="hidden" /></>
               ) : formData.headshotUrl ? (
-                <img src={formData.headshotUrl} alt="Headshot" className="w-full h-full object-cover object-top" />
+                <button
+                  type="button"
+                  onClick={() => setIsHeadshotPreviewOpen(true)}
+                  className="w-full h-full relative block focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  title="Preview headshot"
+                  aria-label="Preview headshot"
+                >
+                  <img src={formData.headshotUrl} alt="Headshot" className="w-full h-full object-cover object-top" />
+                  <span className="absolute inset-0 bg-slate-950/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 text-slate-900 text-[10px] font-black uppercase tracking-widest shadow">
+                      <ZoomIn size={13} /> Preview
+                    </span>
+                  </span>
+                </button>
               ) : (
-                  <div className="h-full flex flex-col items-center justify-center text-zinc-300 gap-4"><ImageIcon size={48} className="opacity-20" /><p className="text-[9px] font-black uppercase tracking-widest">Headshot Required</p></div>
+                  <div className="h-full flex flex-col items-center justify-center text-slate-500 dark:text-zinc-500 gap-4"><ImageIcon size={48} className="opacity-35" /><p className="text-[9px] font-black uppercase tracking-widest">Headshot Required</p></div>
               )}
             </div>
+
+            {cameraGuidance && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300 dark:border-amber-500/35 p-3.5 space-y-2.5 text-left"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertTriangle size={15} className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-[11px] font-black uppercase tracking-wide text-amber-950 dark:text-amber-200 leading-snug">
+                      {cameraGuidance.title}
+                    </p>
+                    <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200/90 leading-relaxed">
+                      {cameraGuidance.message}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => nativeCameraInputRef.current?.click()}
+                  className="w-full bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white py-2.5 px-3 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                >
+                  <Camera size={13} /> Take Photo or Choose from Library
+                </button>
+              </div>
+            )}
 
             <div className="flex gap-2">
               {isCameraOpen ? (
                 <>
-                  <button type="button" onClick={capturePhoto} className="flex-1 bg-blue-600 text-white py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest flex items-center justify-center gap-2"><Camera size={14} /> Capture</button>
-                  <button type="button" onClick={stopCamera} className="px-4 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest border border-zinc-200">Cancel</button>
+                  <button type="button" onClick={capturePhoto} className="flex-1 bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest flex items-center justify-center gap-2 transition-colors shadow-sm"><Camera size={14} /> Capture</button>
+                  <button type="button" onClick={stopCamera} className="px-4 bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest border border-slate-300 dark:border-zinc-700 transition-colors">Cancel</button>
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={startCamera} className="flex-1 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-600 transition-colors">
+                  <button type="button" onClick={startCamera} className="flex-1 bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest flex items-center justify-center gap-2 transition-colors shadow-sm">
                     <Camera size={14} /> {formData.headshotUrl ? "Retake" : "Camera"}
                   </button>
-                  <button type="button" onClick={() => headshotInputRef.current?.click()} className="flex-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest border border-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
+                  <button type="button" onClick={() => headshotInputRef.current?.click()} className="flex-1 bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-200 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[9px] uppercase tracking-widest border border-slate-300 dark:border-zinc-700 transition-colors">
                     Upload {formData.headshotUrl ? "New" : ""}
                   </button>
                 </>
               )}
-              <input type="file" ref={headshotInputRef} className="hidden" accept="image/*" onChange={(e) => {
-                if(e.target.files?.[0]) { const reader = new FileReader(); reader.onload = (f) => updateForm({ headshotUrl: f.target?.result as string }); reader.readAsDataURL(e.target.files[0]); }
-              }} />
+              <input
+                type="file"
+                ref={nativeCameraInputRef}
+                className="hidden"
+                accept="image/*"
+                capture="user"
+                onChange={(e) => {
+                  handleHeadshotFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <input
+                type="file"
+                ref={headshotInputRef}
+                className="hidden"
+                accept="image/*"
+                onChange={(e) => {
+                  handleHeadshotFile(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
             </div>
         </div>
         
         <div className="flex-1 space-y-6 sm:space-y-10">
-            <h2 className="text-2xl sm:text-4xl font-black dark:text-white uppercase italic tracking-tighter">The Actor</h2>
+            <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">The Actor</h2>
             
             {/* CYT REGISTRATION GATEKEEPER */}
-            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4 sm:p-5 rounded-2xl mb-6">
-              <h3 className="text-amber-800 dark:text-amber-400 font-black uppercase tracking-widest text-xs flex items-center gap-2 mb-2">
+            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-800 p-4 sm:p-5 rounded-2xl mb-6">
+              <h3 className="text-amber-900 dark:text-amber-300 font-black uppercase tracking-widest text-xs flex items-center gap-2 mb-2">
                 <AlertCircle size={16} /> Stop! CYT Registration Required
               </h3>
-              <p className="text-amber-700/90 dark:text-amber-500/90 text-xs sm:text-sm font-medium mb-4">
+              <p className="text-amber-900/90 dark:text-amber-200/90 text-xs sm:text-sm font-medium mb-4">
                 For this trial production, you <strong>must</strong> be officially registered for the show on the main CYT website before filling out this digital audition paperwork.
               </p>
               <label className="flex items-start gap-3 cursor-pointer group">
@@ -115,9 +200,9 @@ export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
                   required 
                   checked={(formData as any).cytWebsiteRegistered || false}
                   onChange={e => updateForm({ cytWebsiteRegistered: e.target.checked } as any)}
-                  className="mt-0.5 w-5 h-5 rounded border-amber-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                  className="mt-0.5 w-5 h-5 rounded border-amber-400 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
                 />
-                <span className="text-sm font-bold text-amber-900 dark:text-amber-200 group-hover:text-amber-700 transition-colors">
+                <span className="text-sm font-bold text-amber-950 dark:text-amber-100 group-hover:text-amber-800 dark:group-hover:text-white transition-colors">
                   I confirm that I have already registered this student for the show on the main CYT website.
                 </span>
               </label>
@@ -125,42 +210,50 @@ export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
 
             <div className="space-y-4 sm:space-y-6">
               <div id="field-fullName">
-                <label className="block text-[10px] font-black uppercase text-zinc-400 tracking-widest mb-2">Full Name</label>
+                <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">Full Name</label>
                 <input 
                   type="text" 
                   required
                   value={formData.fullName} 
                   onChange={e => updateForm({fullName: e.target.value})} 
-                  className={`w-full p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border font-bold outline-none text-lg transition-colors focus:ring-2 ${errors.fullName ? "border-red-500 bg-red-50 focus:ring-red-200" : "border-zinc-200 dark:border-zinc-800 focus:ring-blue-200"}`} 
+                  className={`w-full p-4 rounded-xl bg-white dark:bg-zinc-950 text-slate-900 dark:text-white border font-bold outline-none text-lg transition-colors focus:ring-2 ${errors.fullName ? "border-red-500 bg-red-50 dark:bg-red-950/20 focus:ring-red-200" : "border-slate-300 dark:border-zinc-800 focus:border-blue-600 focus:ring-blue-200"}`} 
                 />
-                {errors.fullName && <p className="text-red-500 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.fullName}</p>}
+                {errors.fullName && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.fullName}</p>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div id="field-dob">
-                    <label className="block text-[10px] font-black uppercase text-zinc-400 tracking-widest mb-2">DOB</label>
+                    <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">DOB</label>
                     <input 
                       type="date" 
                       required
                       value={formData.dob} 
                       onChange={e => updateForm({ dob: e.target.value })} 
-                      className={`w-full p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950 border font-bold outline-none text-lg transition-colors focus:ring-2 ${errors.dob ? "border-red-500 bg-red-50 focus:ring-red-200" : "border-zinc-200 dark:border-zinc-800 focus:ring-blue-200"}`} 
+                      className={`w-full p-4 rounded-xl bg-white dark:bg-zinc-950 text-slate-900 dark:text-white border font-bold outline-none text-lg transition-colors focus:ring-2 ${errors.dob ? "border-red-500 bg-red-50 dark:bg-red-950/20 focus:ring-red-200" : "border-slate-300 dark:border-zinc-800 focus:border-blue-600 focus:ring-blue-200"}`} 
                     />
-                    {errors.dob && <p className="text-red-500 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.dob}</p>}
+                    {errors.dob && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.dob}</p>}
                   </div>
                   <div id="field-grade">
-                    <label className="block text-[10px] font-black uppercase text-zinc-400 tracking-widest mb-2">Grade</label>
-                    <div className={`grid grid-cols-4 gap-1.5 p-1 rounded-xl transition-colors ${errors.grade ? "bg-red-50 border border-red-200" : ""}`}>
+                    <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">Grade</label>
+                    <div className={`grid grid-cols-4 gap-1.5 p-1 rounded-xl transition-colors ${errors.grade ? "bg-red-50 dark:bg-red-950/20 border border-red-300 dark:border-red-800" : ""}`}>
                       {GRADES.map(g => (
-                        <button key={g} type="button" onClick={() => updateForm({ grade: g })} className={`py-2 rounded-lg font-black text-[9px] transition-all ${formData.grade === g ? "bg-zinc-900 dark:bg-white text-white dark:text-zinc-900" : "bg-zinc-100 dark:bg-zinc-800 text-zinc-400"}`}>{g}</button>
+                        <button key={g} type="button" onClick={() => updateForm({ grade: g })} className={`py-2 rounded-lg font-black text-[9px] border transition-all ${formData.grade === g ? "bg-blue-600 border-blue-600 text-white shadow-xs" : "bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"}`}>{g}</button>
                       ))}
                     </div>
-                    {errors.grade && <p className="text-red-500 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.grade}</p>}
+                    {errors.grade && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.grade}</p>}
                   </div>
               </div>
             </div>
         </div>
       </div>
+
+      <PhotoLightboxModal
+        isOpen={isHeadshotPreviewOpen}
+        onClose={() => setIsHeadshotPreviewOpen(false)}
+        imageUrl={formData.headshotUrl || null}
+        title={formData.fullName ? `${formData.fullName} — Headshot` : "Actor Headshot"}
+        subtitle="Audition Profile Photo"
+      />
     </div>
   );
 }

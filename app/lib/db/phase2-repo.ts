@@ -6,7 +6,7 @@
 // - Cast Track ("All" | "Cast A" | "Cast B" | "Understudy") Updates
 // - Family Self-Service Conflict Submission
 
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { buildTicketQrPayload, generateTicketCode } from "../ticketing-helpers";
@@ -24,6 +24,11 @@ import {
   SeatConflictError,
   ticketingConflictFromError,
 } from "../ticketing-integrity";
+import {
+  evaluateConflictEditability,
+  type FamilyConflictRecord,
+  type FamilyRehearsalItem,
+} from "../parent-hub-helpers";
 
 async function resolveProduction(orgId: number, externalId: number) {
   const db = getDb();
@@ -484,6 +489,372 @@ export async function updateAssignmentCastTrackPg(
   return { success: true as const, castTrack: normalized };
 }
 
+async function resolveHouseholdPeoplePg(orgId: number, userEmail: string) {
+  const cleanEmail = (userEmail || "").trim().toLowerCase();
+  if (!cleanEmail) return [];
+
+  const db = getDb();
+  const directRows = await db
+    .select()
+    .from(schema.people)
+    .where(
+      and(
+        eq(schema.people.organizationId, orgId),
+        or(
+          eq(schema.people.email, cleanEmail),
+          eq(schema.people.secondaryEmail, cleanEmail),
+          eq(schema.people.familyEmail, cleanEmail)
+        )
+      )
+    );
+
+  const byId = new Map<number, (typeof directRows)[number]>();
+  for (const row of directRows) byId.set(row.id, row);
+
+  const parentIds = directRows.map((r) => r.id);
+  const familyIds = Array.from(
+    new Set(directRows.map((r) => r.familyId).filter((fid): fid is number => typeof fid === "number"))
+  );
+
+  if (parentIds.length > 0 || familyIds.length > 0) {
+    const linkConditions = [];
+    if (parentIds.length > 0) {
+      linkConditions.push(inArray(schema.people.parent1Id, parentIds));
+      linkConditions.push(inArray(schema.people.parent2Id, parentIds));
+      linkConditions.push(inArray(schema.people.parent3Id, parentIds));
+    }
+    if (familyIds.length > 0) {
+      linkConditions.push(inArray(schema.people.familyId, familyIds));
+    }
+
+    const linkedRows = await db
+      .select()
+      .from(schema.people)
+      .where(and(eq(schema.people.organizationId, orgId), or(...linkConditions)));
+
+    for (const row of linkedRows) {
+      if (!byId.has(row.id)) byId.set(row.id, row);
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+export async function getFamilyHubRehearsalSchedulePg(
+  tenantSlug: string,
+  userEmail: string,
+  productionExternalIds: number[]
+): Promise<FamilyRehearsalItem[]> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const householdPeople = await resolveHouseholdPeoplePg(org.id, userEmail);
+  if (householdPeople.length === 0) return [];
+
+  const uniqueExtProdIds = Array.from(
+    new Set(productionExternalIds.filter((id) => Number.isFinite(id) && id > 0))
+  );
+  if (uniqueExtProdIds.length === 0) return [];
+
+  const db = getDb();
+  const prods = await db
+    .select({
+      prod: schema.productions,
+      venueName: schema.venues.name,
+    })
+    .from(schema.productions)
+    .leftJoin(schema.venues, eq(schema.productions.venueId, schema.venues.id))
+    .where(
+      and(
+        eq(schema.productions.organizationId, org.id),
+        or(
+          inArray(schema.productions.id, uniqueExtProdIds),
+          inArray(schema.productions.baserowId, uniqueExtProdIds)
+        )
+      )
+    );
+
+  if (prods.length === 0) return [];
+
+  const internalProdIds = prods.map((p) => p.prod.id);
+  const internalPersonIds = householdPeople.map((p) => p.id);
+  const personById = new Map(householdPeople.map((p) => [p.id, p]));
+  const prodById = new Map(prods.map((p) => [p.prod.id, p]));
+
+  const [castRows, eventRows, slotRows, sceneRows, sceneAssignRows] = await Promise.all([
+    db
+      .select({
+        productionId: schema.assignments.productionId,
+        personId: schema.assignments.personId,
+        roleName: schema.blueprintRoles.roleName,
+      })
+      .from(schema.assignments)
+      .leftJoin(schema.blueprintRoles, eq(schema.assignments.roleId, schema.blueprintRoles.id))
+      .where(
+        and(
+          eq(schema.assignments.organizationId, org.id),
+          inArray(schema.assignments.productionId, internalProdIds),
+          inArray(schema.assignments.personId, internalPersonIds)
+        )
+      ),
+    db
+      .select()
+      .from(schema.events)
+      .where(
+        and(
+          eq(schema.events.organizationId, org.id),
+          inArray(schema.events.productionId, internalProdIds)
+        )
+      )
+      .orderBy(asc(schema.events.eventDate), asc(schema.events.startTime)),
+    db
+      .select()
+      .from(schema.scheduleSlots)
+      .where(
+        and(
+          eq(schema.scheduleSlots.organizationId, org.id),
+          inArray(schema.scheduleSlots.productionId, internalProdIds)
+        )
+      ),
+    db
+      .select()
+      .from(schema.scenes)
+      .where(
+        and(
+          eq(schema.scenes.organizationId, org.id),
+          inArray(schema.scenes.productionId, internalProdIds)
+        )
+      ),
+    db
+      .select({
+        productionId: schema.sceneAssignments.productionId,
+        sceneId: schema.sceneAssignments.sceneId,
+        personId: schema.sceneAssignments.personId,
+      })
+      .from(schema.sceneAssignments)
+      .where(
+        and(
+          eq(schema.sceneAssignments.organizationId, org.id),
+          inArray(schema.sceneAssignments.productionId, internalProdIds),
+          inArray(schema.sceneAssignments.personId, internalPersonIds)
+        )
+      ),
+  ]);
+
+  // Group cast students per production (respecting castPublishedAt)
+  const castByProd = new Map<
+    number,
+    Map<number, { studentId: number; studentName: string; roles: string[] }>
+  >();
+  for (const row of castRows) {
+    if (!row.productionId || !row.personId) continue;
+    const prodEntry = prodById.get(row.productionId);
+    if (!prodEntry) continue;
+    const person = personById.get(row.personId);
+    if (!person) continue;
+
+    let prodCastMap = castByProd.get(row.productionId);
+    if (!prodCastMap) {
+      prodCastMap = new Map();
+      castByProd.set(row.productionId, prodCastMap);
+    }
+    const existing = prodCastMap.get(row.personId) || {
+      studentId: person.baserowId ?? person.id,
+      studentName:
+        person.fullName?.trim() || `${person.firstName || ""} ${person.lastName || ""}`.trim() || "Student",
+      roles: [],
+    };
+    if (prodEntry.prod.castPublishedAt && row.roleName && !existing.roles.includes(row.roleName)) {
+      existing.roles.push(row.roleName);
+    }
+    prodCastMap.set(row.personId, existing);
+  }
+
+  // Track which scenes each household student is called for in each production
+  const scenesByProdPerson = new Map<string, Set<number>>();
+  for (const sa of sceneAssignRows) {
+    if (!sa.productionId || !sa.personId || !sa.sceneId) continue;
+    const key = `${sa.productionId}:${sa.personId}`;
+    let set = scenesByProdPerson.get(key);
+    if (!set) {
+      set = new Set();
+      scenesByProdPerson.set(key, set);
+    }
+    set.add(sa.sceneId);
+  }
+
+  const sceneNameMap = new Map(sceneRows.map((s) => [s.id, s.sceneName]));
+  const slotsByEvent = new Map<number, typeof slotRows>();
+  for (const slot of slotRows) {
+    if (!slot.eventId) continue;
+    const list = slotsByEvent.get(slot.eventId) || [];
+    list.push(slot);
+    slotsByEvent.set(slot.eventId, list);
+  }
+
+  const items: FamilyRehearsalItem[] = [];
+  for (const ev of eventRows) {
+    if (!ev.productionId || !ev.eventDate) continue;
+    const prodEntry = prodById.get(ev.productionId);
+    const prodCastMap = castByProd.get(ev.productionId);
+    if (!prodEntry || !prodCastMap || prodCastMap.size === 0) continue;
+
+    const evSlots = slotsByEvent.get(ev.id) || [];
+    const evType = (ev.eventType || "Rehearsal").trim();
+    const isFullCastType =
+      Boolean(ev.isRequired) ||
+      /performance|tech|dress|full\s*run|full\s*cast|read\s*through|sitzprobe|orientation/i.test(
+        evType
+      );
+
+    const calledStudents: FamilyRehearsalItem["calledStudents"] = [];
+    const callGroupSet = new Set<string>();
+
+    if (evSlots.length === 0 || isFullCastType) {
+      for (const [, castInfo] of prodCastMap) {
+        calledStudents.push({
+          studentId: castInfo.studentId,
+          studentName: castInfo.studentName,
+          roleName: castInfo.roles.join(" / ") || "Cast",
+        });
+      }
+      if (evSlots.length > 0) {
+        for (const sl of evSlots) {
+          const label = sl.sceneId ? sceneNameMap.get(sl.sceneId) : sl.name;
+          if (label) callGroupSet.add(label);
+        }
+      }
+      if (callGroupSet.size === 0) {
+        callGroupSet.add(isFullCastType ? "Full Cast" : evType);
+      }
+    } else {
+      for (const [internalPersonId, castInfo] of prodCastMap) {
+        const studentScenes = scenesByProdPerson.get(`${ev.productionId}:${internalPersonId}`);
+        // If student has scene assignments in this show, match against the event's scheduled scene slots;
+        // if scene assignments aren't populated yet, include the student so they aren't hidden in an empty schedule.
+        const matchingSlots =
+          studentScenes && studentScenes.size > 0
+            ? evSlots.filter((sl) => (sl.sceneId ? studentScenes.has(sl.sceneId) : true))
+            : evSlots;
+
+        if (matchingSlots.length > 0) {
+          calledStudents.push({
+            studentId: castInfo.studentId,
+            studentName: castInfo.studentName,
+            roleName: castInfo.roles.join(" / ") || "Cast",
+          });
+          for (const sl of matchingSlots) {
+            const label = sl.sceneId ? sceneNameMap.get(sl.sceneId) : sl.name;
+            if (label) callGroupSet.add(label);
+          }
+        }
+      }
+    }
+
+    if (calledStudents.length === 0) continue;
+
+    const location =
+      prodEntry.venueName?.trim() ||
+      prodEntry.prod.location?.trim() ||
+      org.name;
+
+    items.push({
+      eventId: ev.baserowId ?? ev.id,
+      productionId: prodEntry.prod.baserowId ?? prodEntry.prod.id,
+      productionTitle: prodEntry.prod.title || `Production #${prodEntry.prod.id}`,
+      eventDate: ev.eventDate,
+      startTime: ev.startTime || "",
+      endTime: ev.endTime || "",
+      eventType: evType,
+      isRequired: Boolean(ev.isRequired),
+      conflictAllowed: ev.conflictAllowed !== false,
+      location,
+      notes: ev.notes || "",
+      calledStudents,
+      callGroups: Array.from(callGroupSet),
+    });
+  }
+
+  return items;
+}
+
+export async function getFamilyConflictsPg(
+  tenantSlug: string,
+  userEmail: string,
+  productionExternalIds: number[]
+): Promise<FamilyConflictRecord[]> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const householdPeople = await resolveHouseholdPeoplePg(org.id, userEmail);
+  if (householdPeople.length === 0) return [];
+
+  const uniqueExtProdIds = Array.from(
+    new Set(productionExternalIds.filter((id) => Number.isFinite(id) && id > 0))
+  );
+  const db = getDb();
+  const internalPersonIds = householdPeople.map((p) => p.id);
+
+  let internalProdIds: number[] = [];
+  if (uniqueExtProdIds.length > 0) {
+    const prods = await db
+      .select({ id: schema.productions.id })
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, org.id),
+          or(
+            inArray(schema.productions.id, uniqueExtProdIds),
+            inArray(schema.productions.baserowId, uniqueExtProdIds)
+          )
+        )
+      );
+    internalProdIds = prods.map((p) => p.id);
+  }
+
+  const conditions = [
+    eq(schema.conflicts.organizationId, org.id),
+    inArray(schema.conflicts.personId, internalPersonIds),
+  ];
+  if (internalProdIds.length > 0) {
+    conditions.push(inArray(schema.conflicts.productionId, internalProdIds));
+  }
+
+  const rows = await db
+    .select({
+      conflict: schema.conflicts,
+      person: schema.people,
+      event: schema.events,
+      prod: schema.productions,
+    })
+    .from(schema.conflicts)
+    .innerJoin(schema.people, eq(schema.conflicts.personId, schema.people.id))
+    .leftJoin(schema.events, eq(schema.conflicts.eventId, schema.events.id))
+    .leftJoin(schema.productions, eq(schema.conflicts.productionId, schema.productions.id))
+    .where(and(...conditions))
+    .orderBy(desc(schema.conflicts.createdAt));
+
+  return rows.map(({ conflict, person, event, prod }) => ({
+    id: conflict.id,
+    productionId: prod ? prod.baserowId ?? prod.id : conflict.productionId ?? 0,
+    productionTitle: prod?.title || "Active Production",
+    studentId: person.baserowId ?? person.id,
+    studentName:
+      person.fullName?.trim() || `${person.firstName || ""} ${person.lastName || ""}`.trim() || "Student",
+    eventId: event ? event.baserowId ?? event.id : null,
+    eventDate: event?.eventDate || null,
+    eventStartTime: event?.startTime || null,
+    eventEndTime: event?.endTime || null,
+    eventType: event?.eventType || null,
+    conflictAllowed: event ? event.conflictAllowed !== false : true,
+    isRequired: event ? Boolean(event.isRequired) : false,
+    conflictType: conflict.conflictType || "Absent",
+    notes: conflict.notes || "",
+    submittedVia: conflict.submittedVia || "Family Hub",
+    createdAtIso: conflict.createdAt?.toISOString?.() || new Date().toISOString(),
+  }));
+}
+
 export async function submitFamilyConflictPg(
   tenantSlug: string,
   productionId: number,
@@ -501,37 +872,20 @@ export async function submitFamilyConflictPg(
   const prod = await resolveProduction(org.id, productionId);
   if (!prod) return { success: false as const, error: "Production not found." };
 
-  const cleanEmail = (userEmail || "").trim().toLowerCase();
-  const db = getDb();
-
-  // Verify the student belongs to this family's email
-  const [student] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, org.id),
-        or(
-          eq(schema.people.baserowId, input.studentExternalId),
-          eq(schema.people.id, input.studentExternalId)
-        ),
-        or(
-          eq(schema.people.email, cleanEmail),
-          eq(schema.people.secondaryEmail, cleanEmail),
-          eq(schema.people.familyEmail, cleanEmail)
-        )
-      )
-    )
-    .limit(1);
+  const householdPeople = await resolveHouseholdPeoplePg(org.id, userEmail);
+  const student = householdPeople.find(
+    (p) => p.baserowId === input.studentExternalId || p.id === input.studentExternalId
+  );
 
   if (!student) {
     return { success: false as const, error: "You can only log conflicts for your own students." };
   }
 
-  let internalEventId: number | null = null;
+  const db = getDb();
+  let linkedEvent: typeof schema.events.$inferSelect | null = null;
   if (input.eventExternalId) {
     const [ev] = await db
-      .select({ id: schema.events.id })
+      .select()
       .from(schema.events)
       .where(
         and(
@@ -543,18 +897,175 @@ export async function submitFamilyConflictPg(
         )
       )
       .limit(1);
-    internalEventId = ev?.id ?? null;
+    linkedEvent = ev ?? null;
+    if (linkedEvent) {
+      const editCheck = evaluateConflictEditability({
+        eventDate: linkedEvent.eventDate,
+        conflictAllowed: linkedEvent.conflictAllowed,
+        isRequired: linkedEvent.isRequired,
+      });
+      if (!editCheck.editable) {
+        return {
+          success: false as const,
+          error: editCheck.lockReason || "Conflicts are locked for this rehearsal date.",
+        };
+      }
+    }
   }
 
-  await db.insert(schema.conflicts).values({
-    organizationId: org.id,
-    productionId: prod.id,
-    personId: student.id,
-    eventId: internalEventId,
-    conflictType: (input.conflictType || "Absent").trim(),
-    notes: (input.notes || "").trim(),
-    submittedVia: "Family Hub",
-  });
+  const [created] = await db
+    .insert(schema.conflicts)
+    .values({
+      organizationId: org.id,
+      productionId: prod.id,
+      personId: student.id,
+      eventId: linkedEvent?.id ?? null,
+      conflictType: (input.conflictType || "Absent").trim(),
+      notes: (input.notes || "").trim(),
+      submittedVia: "Family Hub",
+    })
+    .returning();
 
+  const record: FamilyConflictRecord = {
+    id: created.id,
+    productionId: prod.baserowId ?? prod.id,
+    productionTitle: prod.title || "Active Production",
+    studentId: student.baserowId ?? student.id,
+    studentName:
+      student.fullName?.trim() || `${student.firstName || ""} ${student.lastName || ""}`.trim() || "Student",
+    eventId: linkedEvent ? linkedEvent.baserowId ?? linkedEvent.id : null,
+    eventDate: linkedEvent?.eventDate || null,
+    eventStartTime: linkedEvent?.startTime || null,
+    eventEndTime: linkedEvent?.endTime || null,
+    eventType: linkedEvent?.eventType || null,
+    conflictAllowed: linkedEvent ? linkedEvent.conflictAllowed !== false : true,
+    isRequired: linkedEvent ? Boolean(linkedEvent.isRequired) : false,
+    conflictType: created.conflictType || "Absent",
+    notes: created.notes || "",
+    submittedVia: created.submittedVia || "Family Hub",
+    createdAtIso: created.createdAt?.toISOString?.() || new Date().toISOString(),
+  };
+
+  return { success: true as const, conflict: record };
+}
+
+export async function updateFamilyConflictPg(
+  tenantSlug: string,
+  userEmail: string,
+  conflictId: number,
+  input: {
+    conflictType: string;
+    notes: string;
+  }
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const householdPeople = await resolveHouseholdPeoplePg(org.id, userEmail);
+  const ownedIds = new Set(householdPeople.map((p) => p.id));
+  if (ownedIds.size === 0) {
+    return { success: false as const, error: "You can only edit your own household conflicts." };
+  }
+
+  const db = getDb();
+  const [row] = await db
+    .select({
+      conflict: schema.conflicts,
+      event: schema.events,
+    })
+    .from(schema.conflicts)
+    .leftJoin(schema.events, eq(schema.conflicts.eventId, schema.events.id))
+    .where(
+      and(
+        eq(schema.conflicts.organizationId, org.id),
+        eq(schema.conflicts.id, conflictId)
+      )
+    )
+    .limit(1);
+
+  if (!row || !row.conflict.personId || !ownedIds.has(row.conflict.personId)) {
+    return { success: false as const, error: "Conflict not found or access denied." };
+  }
+
+  const editCheck = evaluateConflictEditability({
+    eventDate: row.event?.eventDate ?? null,
+    conflictAllowed: row.event?.conflictAllowed ?? true,
+    isRequired: row.event?.isRequired ?? false,
+  });
+  if (!editCheck.editable) {
+    return {
+      success: false as const,
+      error: editCheck.lockReason || "This conflict is locked and cannot be edited.",
+    };
+  }
+
+  const cleanType = (input.conflictType || "Absent").trim();
+  const cleanNotes = (input.notes || "").trim();
+  if (!cleanNotes) {
+    return { success: false as const, error: "Please include the date and reason for the conflict." };
+  }
+
+  await db
+    .update(schema.conflicts)
+    .set({
+      conflictType: cleanType,
+      notes: cleanNotes,
+    })
+    .where(eq(schema.conflicts.id, row.conflict.id));
+
+  return {
+    success: true as const,
+    conflictType: cleanType,
+    notes: cleanNotes,
+  };
+}
+
+export async function withdrawFamilyConflictPg(
+  tenantSlug: string,
+  userEmail: string,
+  conflictId: number
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const householdPeople = await resolveHouseholdPeoplePg(org.id, userEmail);
+  const ownedIds = new Set(householdPeople.map((p) => p.id));
+  if (ownedIds.size === 0) {
+    return { success: false as const, error: "You can only withdraw your own household conflicts." };
+  }
+
+  const db = getDb();
+  const [row] = await db
+    .select({
+      conflict: schema.conflicts,
+      event: schema.events,
+    })
+    .from(schema.conflicts)
+    .leftJoin(schema.events, eq(schema.conflicts.eventId, schema.events.id))
+    .where(
+      and(
+        eq(schema.conflicts.organizationId, org.id),
+        eq(schema.conflicts.id, conflictId)
+      )
+    )
+    .limit(1);
+
+  if (!row || !row.conflict.personId || !ownedIds.has(row.conflict.personId)) {
+    return { success: false as const, error: "Conflict not found or access denied." };
+  }
+
+  const editCheck = evaluateConflictEditability({
+    eventDate: row.event?.eventDate ?? null,
+    conflictAllowed: row.event?.conflictAllowed ?? true,
+    isRequired: row.event?.isRequired ?? false,
+  });
+  if (!editCheck.editable) {
+    return {
+      success: false as const,
+      error: editCheck.lockReason || "This conflict is locked and cannot be withdrawn.",
+    };
+  }
+
+  await db.delete(schema.conflicts).where(eq(schema.conflicts.id, row.conflict.id));
   return { success: true as const };
 }

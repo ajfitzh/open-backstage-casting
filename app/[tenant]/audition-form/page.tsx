@@ -18,10 +18,13 @@ export default async function PublicAuditionPage({ params }: { params: { tenant:
 
   if (!activeProduction) {
     return (
-      <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col items-center justify-center p-4">
-        <div className="bg-white dark:bg-zinc-900 p-8 rounded-3xl text-center max-w-md border border-zinc-200 dark:border-zinc-800 shadow-xl">
-          <h2 className="text-2xl font-black dark:text-white uppercase italic mb-2 tracking-tighter">Auditions Closed</h2>
-          <p className="text-zinc-500 dark:text-zinc-400 text-sm font-medium">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white flex flex-col items-center justify-center p-4"
+      >
+        <div className="bg-white dark:bg-zinc-900 p-8 rounded-3xl text-center max-w-md border border-slate-200 dark:border-zinc-800 shadow-sm dark:shadow-xl">
+          <h2 className="text-2xl font-black text-slate-900 dark:text-white uppercase italic mb-2 tracking-tighter">Auditions Closed</h2>
+          <p className="text-slate-600 dark:text-zinc-400 text-sm font-medium">
             We aren&apos;t currently accepting auditions for any upcoming shows. Please check back later! </p>
         </div>
       </div>
@@ -45,7 +48,10 @@ export default async function PublicAuditionPage({ params }: { params: { tenant:
   const existingAuditions = await getExistingAuditions(tenant, userEmail, activeProduction.id);
 
   return (
-    <main className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+    <main
+      data-theme-surface="parent"
+      className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100"
+    >
       <AuditionWizardClient 
         tenant={tenant} 
         productionId={activeProduction.id} 

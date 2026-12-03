@@ -11,7 +11,10 @@ export default async function FamilySettingsPage({ params }: { params: { tenant:
   const familyMembers = await getFamilyMembers(params.tenant, userEmail);
 
   return (
-     <div className="min-h-screen bg-zinc-950 p-6 pb-20">
+     <div
+       data-theme-surface="parent"
+       className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white p-4 sm:p-6 pb-20"
+     >
         <FamilyProfileClient 
            tenant={params.tenant} 
            initialFamily={familyMembers} 

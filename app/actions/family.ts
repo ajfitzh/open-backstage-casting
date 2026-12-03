@@ -2,6 +2,7 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import { getAuthenticatedUser, requireAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
@@ -19,6 +20,10 @@ import {
   canAccessOtherHouseholds,
   resolveActorEmail,
 } from "@/app/lib/p0-auth";
+import {
+  validateDateOfBirth,
+  validateEmergencyContactPhone,
+} from "@/app/lib/parent-qa-helpers";
 
 async function householdStaffFlag(tenant: string) {
   const session = await getAuthenticatedUser();
@@ -139,7 +144,30 @@ export async function updateStudentMasterProfile(tenant: string, personId: numbe
     });
     if (!decision.ok) return { success: false as const, error: decision.error };
 
-    return await updateStudentMasterProfilePg(tenant, personId, data);
+    const sanitizedPayload: Record<string, any> = { ...data };
+
+    if (typeof data?.dateOfBirth === "string") {
+      const dobCheck = validateDateOfBirth(data.dateOfBirth);
+      if (!dobCheck.ok) {
+        return { success: false as const, error: dobCheck.error };
+      }
+      sanitizedPayload.dateOfBirth = dobCheck.value;
+    }
+
+    if (typeof data?.emergencyContactPhone === "string") {
+      const phoneCheck = validateEmergencyContactPhone(data.emergencyContactPhone);
+      if (!phoneCheck.ok) {
+        return { success: false as const, error: phoneCheck.error };
+      }
+      sanitizedPayload.emergencyContactPhone = phoneCheck.formatted;
+    }
+
+    const res = await updateStudentMasterProfilePg(tenant, personId, sanitizedPayload);
+    if (res.success) {
+      revalidatePath(`/${tenant}/settings/family`);
+      revalidatePath(`/${tenant}/settings`);
+    }
+    return res;
   } catch (error) {
     console.error("Profile Save Error:", error);
     return { success: false, error: "Failed to connect to the database." };

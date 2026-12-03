@@ -3,6 +3,7 @@ import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
 import { getAuthorizedAttachmentPg } from "@/app/lib/db/messaging-repo";
+import { resolveAttachmentContentDisposition } from "@/app/lib/parent-qa-helpers";
 
 const rawEndpoint = process.env.DO_SPACES_ENDPOINT || "nyc3.digitaloceanspaces.com";
 const cleanEndpoint = rawEndpoint.replace(/^https?:\/\//, "");
@@ -47,6 +48,9 @@ export async function GET(
 
     const url = new URL(request.url);
     const tenant = (url.searchParams.get("tenant") || "").trim().toLowerCase();
+    const forceDownload =
+      url.searchParams.get("download") === "1" ||
+      url.searchParams.get("download") === "true";
     if (!tenant) {
       return NextResponse.json({ error: "Missing organization tenant." }, { status: 400 });
     }
@@ -63,12 +67,16 @@ export async function GET(
       );
     }
 
-    const safeDownloadName = attachment.fileName.replace(/["\r\n]/g, "");
+    const contentDisposition = resolveAttachmentContentDisposition({
+      contentType: attachment.contentType,
+      fileName: attachment.fileName,
+      forceDownload,
+    });
     const s3Client = createSpacesClient();
     const command = new GetObjectCommand({
       Bucket: process.env.DO_SPACES_BUCKET,
       Key: attachment.objectKey,
-      ResponseContentDisposition: `attachment; filename="${safeDownloadName}"`,
+      ResponseContentDisposition: contentDisposition,
       ResponseContentType: attachment.contentType,
     });
 

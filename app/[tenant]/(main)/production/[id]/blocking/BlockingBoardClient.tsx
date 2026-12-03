@@ -183,6 +183,8 @@ export default function BlockingBoardClient({
   canEdit,
   canSaveVenueDefaults = false,
   highlightedPersonIds,
+  blockingFocusBanner = null,
+  focusedStudentName = null,
   showCallerData = null,
 }: BlockingBoardClientProps) {
   const initialVenueProfile = useMemo(
@@ -3031,14 +3033,45 @@ export default function BlockingBoardClient({
             </div>
           </div>
 
+          {/* Kid-specific blocking fallback notice (when requested child is not cast yet) */}
+          {blockingFocusBanner && !isDemoMode && (
+            <div
+              role="status"
+              className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-medium ${
+                blockingFocusBanner.tone === "warning"
+                  ? "bg-amber-500/15 border-amber-400/40 text-amber-100"
+                  : "bg-blue-500/15 border-blue-400/40 text-blue-100"
+              }`}
+            >
+              <AlertCircle
+                className={`w-4 h-4 shrink-0 ${
+                  blockingFocusBanner.tone === "warning"
+                    ? "text-amber-300"
+                    : "text-blue-300"
+                }`}
+              />
+              <span>{blockingFocusBanner.message}</span>
+            </div>
+          )}
+
           {/* Read-only cast callout */}
           {!canEdit && myHighlightedInScene && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
               <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                Your mark is highlighted in <strong>gold</strong>. Tap{" "}
-                <strong>Next</strong> or <strong>Demo</strong> to step through your
-                blocking transitions.
+                {focusedStudentName ? (
+                  <>
+                    <strong>{focusedStudentName}&apos;s</strong> mark is highlighted in{" "}
+                    <strong>gold</strong>.
+                  </>
+                ) : (
+                  <>
+                    Your mark is highlighted in <strong>gold</strong>.
+                  </>
+                )}{" "}
+                Tap <strong>Next</strong> or <strong>Demo</strong> to step through{" "}
+                {focusedStudentName ? `${focusedStudentName}'s` : "your"} blocking
+                transitions.
               </span>
             </div>
           )}

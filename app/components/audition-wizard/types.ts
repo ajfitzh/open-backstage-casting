@@ -9,7 +9,8 @@ export type AuditionFormData = {
   fullName: string; dob: string; sex: string; grade: string;
   hairColor: string; heightFt: string; heightIn: string; headshotUrl: string | null;
   preferredRoles: string; acceptAnyRole: boolean;
-  songTitle: string; musicFileName: string; usePresetSong: boolean; 
+  songTitle: string; musicFileName: string; usePresetSong: boolean;
+  trackDeferred?: boolean;
   musicFileUrl?: string | null; // 🟢 Added for file uploads
   practiceAudio?: string | null; // 🟢 Added for backing tracks
   auditionSlotId: string | null;
@@ -67,25 +68,43 @@ export const REHEARSAL_DATES = [
 ];
 
 export const PRESET_SONGS = [
+  {
+    id: "happy_birthday",
+    title: "Happy Birthday (House Accompaniment)",
+    audioUrl: "",
+    lyricsUrl: "",
+    subtitle: "No MP3 needed — quick pitch & tone check with live accompaniment",
+  },
+  {
+    id: "house_accompaniment",
+    title: "House Accompaniment (Live Piano)",
+    audioUrl: "",
+    lyricsUrl: "",
+    subtitle: "Bring sheet music or sing with our audition room accompanist",
+  },
   { 
     id: "reflection", title: "Reflection (Mulan)", 
     audioUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/Reflection%20-%20Mulan%20_%20Karaoke%20Version%20_%20KaraFun.mp3",
-    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/reflection-lyrics.pdf"
+    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/reflection-lyrics.pdf",
+    subtitle: "Show-ready backing track provided",
   },
   { 
     id: "tomorrow", title: "Tomorrow (Annie)", 
     audioUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/Tomorrow%20from%20Annie%20-%20Karaoke%20Track%20with%20Lyrics%20on%20Screen%20(1).mp3",
-    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/tomorrow-lyrics.pdf"
+    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/tomorrow-lyrics.pdf",
+    subtitle: "Show-ready backing track provided",
   },
   { 
     id: "consider_yourself", title: "Consider Yourself (Oliver!)", 
     audioUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/Consider%20Yourself%20-%20Oliver%20(Karaoke%20Version).mp3",
-    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/oliver-lyrics.pdf"
+    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/oliver-lyrics.pdf",
+    subtitle: "Show-ready backing track provided",
   },
   { 
     id: "friend_in_me", title: "Friend In Me (Toy Story)", 
     audioUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/Youve%20Got%20a%20Friend%20in%20Me%20-%20Toy%20Story%20(Randy%20Newman)%20_%20Karaoke%20Version%20_%20KaraFun.mp3",
-    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/friend-in-me-lyrics.pdf"
+    lyricsUrl: "https://cyt-fredericksburg.nyc3.digitaloceanspaces.com/tracks/friend-in-me-lyrics.pdf",
+    subtitle: "Show-ready backing track provided",
   },
 ];
 
@@ -94,6 +113,7 @@ export const INITIAL_DATA: AuditionFormData = {
   hairColor: "", heightFt: "", heightIn: "", headshotUrl: null,
   preferredRoles: "", acceptAnyRole: false,
   songTitle: "", musicFileName: "", usePresetSong: false,
+  trackDeferred: false,
   musicFileUrl: null, // 🟢 Initialized here
   practiceAudio: null, // 🟢 Initialized here
   auditionSlotId: null,

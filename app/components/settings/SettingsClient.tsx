@@ -6,8 +6,19 @@ import {
   User, Shield, Monitor, Lock,
   LogOut, Mail, CheckCircle2, Users,
   CreditCard, ChevronRight, Phone, MapPin,
-  Save, Loader2, Upload, Search, UserCog, X, ChevronUp, Rocket, Plus, Trash2, Edit2, Camera
+  Save, Loader2, Upload, Search, UserCog, X, ChevronUp, Rocket, Plus, Trash2, Edit2, Camera, SunMoon, ZoomIn, Calendar, FileText
 } from 'lucide-react';
+import ParentThemeToggle from '@/app/components/ParentThemeToggle';
+import PhotoLightboxModal from '@/app/components/PhotoLightboxModal';
+import CameraPhotoCaptureModal from '@/app/components/CameraPhotoCaptureModal';
+import SignedAgreementsSection from '@/app/components/casting/SignedAgreementsSection';
+import type { SignedAgreementRecord } from '@/app/lib/parent-hub-helpers';
+import { getSemanticButtonClass } from '@/app/lib/parent-theme';
+import {
+  buildFamilyProfileStudentHref,
+  normalizeDateOfBirthInput,
+  validateDateOfBirth,
+} from '@/app/lib/parent-qa-helpers';
 import { switchProduction } from '@/app/actions';
 import { updateMyProfile, updateUserRoles, setProductionStatus } from '@/app/actions/admin';
 import {
@@ -49,6 +60,7 @@ export interface UserProfile {
   role: string;
   id: string;
   address: string;
+  dateOfBirth?: string;
   image?: string | null;
   familyMembers: FamilyMember[];
 }
@@ -75,6 +87,8 @@ interface SettingsProps {
   initialSlots?: AuditionSlotSummary[];
   initialTeam?: ShowTeamMemberSummary[];
   orgBilling?: OrganizationBillingSummary | null;
+  signedAgreements?: SignedAgreementRecord[];
+  organizationWaiverText?: string | null;
 }
 
 export default function SettingsClient({
@@ -90,6 +104,8 @@ export default function SettingsClient({
   initialSlots = [],
   initialTeam = [],
   orgBilling = null,
+  signedAgreements = [],
+  organizationWaiverText = null,
 }: SettingsProps) {
   const [activeTab, setActiveTab] = useState('profile');
   const [godModeOpen, setGodModeOpen] = useState(false);
@@ -97,10 +113,15 @@ export default function SettingsClient({
   // Profile form state
   const [fullName, setFullName] = useState(initialUser.name || '');
   const [phone, setPhone] = useState(initialUser.phone || '');
+  const [dateOfBirth, setDateOfBirth] = useState(() =>
+    normalizeDateOfBirthInput(initialUser.dateOfBirth)
+  );
   const addressParts = (initialUser.address || '').split(',').map((s) => s.trim());
   const [streetAddress, setStreetAddress] = useState(addressParts[0] || '');
   const [city, setCity] = useState(addressParts.slice(1).join(', ') || '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialUser.image || null);
+  const [isAvatarPreviewOpen, setIsAvatarPreviewOpen] = useState(false);
+  const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [profileNotice, setProfileNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -183,6 +204,12 @@ export default function SettingsClient({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const dobCheck = validateDateOfBirth(dateOfBirth);
+    if (!dobCheck.ok) {
+      setProfileNotice({ type: 'error', text: dobCheck.error });
+      return;
+    }
+
     setSavingProfile(true);
     setProfileNotice(null);
 
@@ -191,6 +218,7 @@ export default function SettingsClient({
       phone,
       address: streetAddress,
       city,
+      dateOfBirth: dobCheck.value,
       headshotUrl: avatarUrl || undefined,
     });
 
@@ -384,14 +412,15 @@ export default function SettingsClient({
       {/* INNER SIDEBAR NAVIGATION */}
       <nav className="w-full lg:w-64 flex flex-col gap-1 shrink-0">
         <div className="px-4 py-4 mb-2">
-          <h1 className="text-xl font-black italic tracking-tighter text-white">SETTINGS</h1>
-          <p className="text-xs text-zinc-500 font-medium">Manage your backstage identity</p>
+          <h1 className="text-xl font-black italic tracking-tighter text-slate-900 dark:text-white">SETTINGS</h1>
+          <p className="text-xs text-slate-600 dark:text-zinc-500 font-medium">Manage your backstage identity</p>
         </div>
 
         <div className="space-y-1">
-          <p className="px-4 text-[10px] font-bold uppercase text-zinc-600 tracking-widest mt-4 mb-2">Account</p>
+          <p className="px-4 text-[10px] font-bold uppercase text-slate-500 dark:text-zinc-600 tracking-widest mt-4 mb-2">Account</p>
           <TabButton id="profile" label="My Profile" icon={<User size={18} />} active={safeTab} onClick={setActiveTab} />
           <TabButton id="family" label="Family Members" icon={<Users size={18} />} active={safeTab} onClick={setActiveTab} />
+          <TabButton id="agreements" label="Signed Agreements" icon={<FileText size={18} />} active={safeTab} onClick={setActiveTab} />
 
           {canSeeBilling && (
             <TabButton id="billing" label="Billing & Donations" icon={<CreditCard size={18} />} active={safeTab} onClick={setActiveTab} />
@@ -400,7 +429,7 @@ export default function SettingsClient({
 
         {canSeeSystem && (
           <div className="space-y-1 animate-in slide-in-from-left-2 fade-in duration-300">
-            <p className="px-4 text-[10px] font-bold uppercase text-zinc-600 tracking-widest mt-6 mb-2">System</p>
+            <p className="px-4 text-[10px] font-bold uppercase text-slate-500 dark:text-zinc-600 tracking-widest mt-6 mb-2">System</p>
             <TabButton id="context" label="Workspace & Shows" icon={<Monitor size={18} />} active={safeTab} onClick={setActiveTab} />
             <TabButton id="permissions" label="My Clearance" icon={<Shield size={18} />} active={safeTab} onClick={setActiveTab} />
             {canManageTeam && (
@@ -414,11 +443,15 @@ export default function SettingsClient({
 
         <div className="mt-auto pt-6 px-4">
           <button
+            type="button"
             onClick={async () => {
               await clearNativeBiometricSession();
               await signOut({ callbackUrl: '/' });
             }}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold text-red-400 bg-red-500/5 hover:bg-red-500/10 border border-red-500/10 transition-all w-full text-left"
+            className={getSemanticButtonClass(
+              "secondary",
+              "flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all w-full text-left"
+            )}
           >
             <LogOut size={16} /> Sign Out
           </button>
@@ -426,15 +459,15 @@ export default function SettingsClient({
       </nav>
 
       {/* MAIN CONTENT AREA */}
-      <div className="flex-1 min-h-[600px] bg-zinc-900/50 border border-white/5 rounded-3xl p-8 overflow-y-auto custom-scrollbar relative">
+      <div className="flex-1 min-h-[600px] bg-white dark:bg-zinc-900/50 border border-slate-200 dark:border-white/5 rounded-3xl p-6 sm:p-8 shadow-sm dark:shadow-none overflow-y-auto custom-scrollbar relative">
         {safeTab === 'profile' && (
           <form onSubmit={handleSaveProfile} className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-black uppercase italic tracking-tighter text-white">Profile & Contact</h2>
-                <p className="text-zinc-500 text-sm">Manage your personal contact information.</p>
+                <h2 className="text-2xl font-black uppercase italic tracking-tighter text-slate-900 dark:text-white">Profile &amp; Contact</h2>
+                <p className="text-slate-600 dark:text-zinc-500 text-sm">Manage your personal contact information.</p>
               </div>
-              <div className="px-3 py-1 bg-blue-600/20 border border-blue-500/30 text-blue-400 text-xs font-bold rounded-full uppercase tracking-wide">
+              <div className="px-3 py-1 bg-blue-50 dark:bg-blue-600/20 border border-blue-200 dark:border-blue-500/30 text-blue-800 dark:text-blue-400 text-xs font-bold rounded-full uppercase tracking-wide">
                 {initialUser.role}
               </div>
             </div>
@@ -443,25 +476,25 @@ export default function SettingsClient({
               <div
                 className={`px-4 py-3 rounded-xl text-xs font-bold border ${
                   profileNotice.type === 'success'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-red-500/10 border-red-500/30 text-red-300'
+                    ? 'bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300'
+                    : 'bg-red-50 border-red-300 text-red-800 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300'
                 }`}
               >
                 {profileNotice.text}
               </div>
             )}
 
-            <div id="avatar" ref={avatarSectionRef} className="flex items-center gap-6 pb-8 border-b border-white/5 scroll-mt-24">
+            <div id="avatar" ref={avatarSectionRef} className="flex items-center gap-6 pb-8 border-b border-slate-200 dark:border-white/5 scroll-mt-24">
               <button
                 type="button"
                 disabled={uploadingPhoto}
                 onClick={() => photoInputRef.current?.click()}
                 aria-label="Change profile photo"
                 title="Tap to change profile photo"
-                className="group relative w-24 h-24 rounded-2xl bg-zinc-800 border border-white/10 hover:border-blue-500/60 focus:outline-none focus:ring-2 focus:ring-blue-500 flex items-center justify-center text-3xl font-black text-zinc-500 shadow-2xl overflow-hidden cursor-pointer transition-all disabled:opacity-60 shrink-0"
+                className="group relative w-24 h-24 rounded-2xl bg-slate-100 dark:bg-zinc-800 border border-slate-300 dark:border-white/10 hover:border-blue-600 dark:hover:border-blue-500/60 focus:outline-none focus:ring-2 focus:ring-blue-500 flex items-center justify-center text-3xl font-black text-slate-500 dark:text-zinc-500 shadow-sm dark:shadow-2xl overflow-hidden cursor-pointer transition-all disabled:opacity-60 shrink-0"
               >
                 {avatarUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
+                   
                   <img src={avatarUrl} alt={fullName || 'Profile'} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" />
                 ) : fullName ? (
                   fullName
@@ -480,7 +513,7 @@ export default function SettingsClient({
                     <Camera size={22} className="text-white drop-shadow" />
                   )}
                 </div>
-                <span className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-zinc-950/90 border border-white/20 text-white flex items-center justify-center shadow-lg group-hover:bg-blue-600 group-hover:border-blue-400 transition-colors">
+                <span className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-slate-900/90 dark:bg-zinc-950/90 border border-white/20 text-white flex items-center justify-center shadow-lg group-hover:bg-blue-600 group-hover:border-blue-400 transition-colors">
                   {uploadingPhoto ? (
                     <Loader2 size={13} className="animate-spin" />
                   ) : (
@@ -500,16 +533,44 @@ export default function SettingsClient({
                     e.target.value = '';
                   }}
                 />
-                <button
-                  type="button"
-                  disabled={uploadingPhoto}
-                  onClick={() => photoInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-white text-black text-xs font-bold rounded-lg hover:bg-zinc-200 transition-colors disabled:opacity-50"
-                >
-                  {uploadingPhoto ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-                  {uploadingPhoto ? 'Uploading...' : 'Upload New Photo'}
-                </button>
-                <p className="text-[11px] text-zinc-500">Tap your photo or button to upload (JPG, PNG, or WebP).</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => setIsCameraModalOpen(true)}
+                    className={getSemanticButtonClass(
+                      "secondary",
+                      "inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
+                    )}
+                  >
+                    <Camera size={14} /> Take Photo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => photoInputRef.current?.click()}
+                    className={getSemanticButtonClass(
+                      "secondary",
+                      "inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
+                    )}
+                  >
+                    {uploadingPhoto ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                    {uploadingPhoto ? 'Uploading...' : 'Upload New Photo'}
+                  </button>
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setIsAvatarPreviewOpen(true)}
+                      className={getSemanticButtonClass(
+                        "secondary",
+                        "inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors"
+                      )}
+                    >
+                      <ZoomIn size={14} /> Preview Photo
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-zinc-500">Take a photo or choose from your library (JPG, PNG, or WebP).</p>
               </div>
             </div>
 
@@ -517,35 +578,58 @@ export default function SettingsClient({
               <InputGroup label="Full Name" value={fullName} onChange={setFullName} icon={<User size={16} />} />
               <InputGroup label="Email Address" value={initialUser.email} icon={<Mail size={16} />} disabled />
               <InputGroup label="Phone Number" value={phone} onChange={setPhone} icon={<Phone size={16} />} />
+              <InputGroup label="Date of Birth" value={dateOfBirth} onChange={setDateOfBirth} type="date" icon={<Calendar size={16} />} />
               <InputGroup label="City" value={city} onChange={setCity} icon={<MapPin size={16} />} />
-              <div className="md:col-span-2">
-                <InputGroup label="Street Address" value={streetAddress} onChange={setStreetAddress} icon={<MapPin size={16} />} />
-              </div>
+              <InputGroup label="Street Address" value={streetAddress} onChange={setStreetAddress} icon={<MapPin size={16} />} />
             </div>
 
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-colors disabled:opacity-50"
+                className={getSemanticButtonClass(
+                  "primary",
+                  "inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold uppercase tracking-wider rounded-xl transition-colors disabled:opacity-50"
+                )}
               >
                 {savingProfile ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                 {savingProfile ? 'Saving...' : 'Save Changes'}
               </button>
+            </div>
+
+            {/* APPEARANCE & THEME PREFERENCE */}
+            <div className="pt-8 border-t border-slate-200 dark:border-white/5 space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center text-blue-700 dark:text-blue-400">
+                  <SunMoon size={16} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                    Appearance &amp; Theme
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                    Controls Light, Dark, or System mode across Family Hub, Auditions, and Parent Settings.
+                  </p>
+                </div>
+              </div>
+              <ParentThemeToggle variant="full" />
             </div>
           </form>
         )}
 
         {safeTab === 'family' && (
           <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
-            <div className="flex justify-between items-end gap-4">
+            <div className="flex flex-wrap justify-between items-end gap-4">
               <div>
-                <h2 className="text-2xl font-black uppercase italic tracking-tighter text-white">Family Members</h2>
-                <p className="text-zinc-500 text-sm">Manage dependants and medical forms.</p>
+                <h2 className="text-2xl font-black uppercase italic tracking-tighter text-slate-900 dark:text-white">Family Members</h2>
+                <p className="text-slate-600 dark:text-zinc-500 text-sm">Manage dependants and medical forms.</p>
               </div>
               <Link
                 href="/settings/family"
-                className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold rounded-xl border border-white/10 transition-colors"
+                className={getSemanticButtonClass(
+                  "secondary",
+                  "px-4 py-2 text-xs font-bold rounded-xl transition-colors"
+                )}
               >
                 Open Master Family Profile
               </Link>
@@ -553,18 +637,18 @@ export default function SettingsClient({
 
             <div className="grid grid-cols-1 gap-4">
               {initialUser.familyMembers.length === 0 ? (
-                <div className="p-8 border border-dashed border-zinc-800 rounded-xl text-center text-zinc-500 text-sm">
+                <div className="p-8 border border-dashed border-slate-300 dark:border-zinc-800 rounded-xl text-center text-slate-600 dark:text-zinc-500 text-sm">
                   No family members linked to your account.
                 </div>
               ) : (
                 initialUser.familyMembers.map((member) => (
                   <Link
                     key={member.id}
-                    href="/settings/family"
-                    className="group p-4 bg-black/20 hover:bg-black/40 border border-white/5 hover:border-white/10 rounded-xl transition-all flex items-center justify-between"
+                    href={buildFamilyProfileStudentHref(member.id)}
+                    className="group p-4 bg-slate-50 hover:bg-slate-100 dark:bg-black/20 dark:hover:bg-black/40 border border-slate-200 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/10 rounded-xl transition-all flex items-center justify-between"
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-400 overflow-hidden relative border border-white/5">
+                      <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-zinc-800 flex items-center justify-center text-sm font-bold text-slate-700 dark:text-zinc-400 overflow-hidden relative border border-slate-300 dark:border-white/5">
                         {member.image ? (
                           <img src={member.image} alt={member.name} className="w-full h-full object-cover" />
                         ) : (
@@ -572,19 +656,36 @@ export default function SettingsClient({
                         )}
                       </div>
                       <div>
-                        <h3 className="text-white font-bold text-sm">{member.name}</h3>
-                        <p className="text-xs text-zinc-500">
+                        <h3 className="text-slate-900 dark:text-white font-bold text-sm">{member.name}</h3>
+                        <p className="text-xs text-slate-600 dark:text-zinc-500">
                           {member.role} • {member.age} yrs old
                         </p>
                       </div>
                     </div>
-                    <span className="p-2 group-hover:bg-zinc-800 rounded-lg text-zinc-400 group-hover:text-white transition-colors">
+                    <span className="p-2 group-hover:bg-slate-200 dark:group-hover:bg-zinc-800 rounded-lg text-slate-500 group-hover:text-slate-900 dark:text-zinc-400 dark:group-hover:text-white transition-colors">
                       <ChevronRight size={16} />
                     </span>
                   </Link>
                 ))
               )}
             </div>
+          </div>
+        )}
+
+        {safeTab === 'agreements' && (
+          <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-300">
+            <div>
+              <h2 className="text-2xl font-black uppercase italic tracking-tighter text-slate-900 dark:text-white">
+                Signed Agreements
+              </h2>
+              <p className="text-slate-600 dark:text-zinc-400 text-sm">
+                Review the full text and signed timestamp of every release, policy, and commitment on file for your household.
+              </p>
+            </div>
+            <SignedAgreementsSection
+              agreements={signedAgreements}
+              organizationWaiverText={organizationWaiverText}
+            />
           </div>
         )}
 
@@ -1182,6 +1283,23 @@ export default function SettingsClient({
           )}
         </div>
       )}
+
+      <PhotoLightboxModal
+        isOpen={isAvatarPreviewOpen}
+        onClose={() => setIsAvatarPreviewOpen(false)}
+        imageUrl={avatarUrl}
+        title={fullName ? `${fullName} — Profile Photo` : "Profile Photo"}
+        subtitle="Account Profile"
+      />
+
+      <CameraPhotoCaptureModal
+        isOpen={isCameraModalOpen}
+        onClose={() => setIsCameraModalOpen(false)}
+        title="Take Profile Photo"
+        onPhotoSelected={(file) => {
+          handlePhotoUpload(file);
+        }}
+      />
     </div>
   );
 }
@@ -1194,11 +1312,15 @@ function TabButton({ id, label, icon, active, onClick }: any) {
       onClick={() => onClick(id)}
       className={`
         group flex items-center gap-3 px-4 py-2.5 rounded-lg text-xs font-bold transition-all w-full text-left relative overflow-hidden
-        ${isActive ? 'text-white bg-zinc-800' : 'text-zinc-500 hover:bg-zinc-800/50 hover:text-zinc-300'}
+        ${
+          isActive
+            ? 'text-blue-700 bg-blue-50 dark:text-white dark:bg-zinc-800'
+            : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-950 dark:text-zinc-500 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-300'
+        }
       `}
     >
-      {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-r-full" />}
-      <span className={`${isActive ? 'text-blue-400' : 'group-hover:text-zinc-400'}`}>{icon}</span>
+      {isActive && <div className="absolute left-0 top-0 bottom-0 w-1 bg-blue-600 dark:bg-blue-500 rounded-r-full" />}
+      <span className={`${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 group-hover:text-slate-700 dark:text-zinc-500 dark:group-hover:text-zinc-400'}`}>{icon}</span>
       {label}
     </button>
   );
@@ -1210,35 +1332,38 @@ function InputGroup({
   onChange,
   icon,
   disabled,
+  type = 'text',
 }: {
   label: string;
   value: string;
   onChange?: (val: string) => void;
   icon: React.ReactNode;
   disabled?: boolean;
+  type?: string;
 }) {
   return (
     <div className="group">
-      <label className="block text-[10px] font-bold uppercase text-zinc-500 tracking-widest mb-2">{label}</label>
+      <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-500 tracking-widest mb-2">{label}</label>
       <div
         className={`
           flex items-center gap-3 px-4 py-3 rounded-xl border transition-all
           ${
             disabled
-              ? 'bg-zinc-900/30 border-white/5 text-zinc-600 cursor-not-allowed'
-              : 'bg-black/20 border-white/10 text-white group-hover:border-white/20 focus-within:border-blue-500/50 focus-within:bg-black/40'
+              ? 'bg-slate-100 border-slate-200 text-slate-500 dark:bg-zinc-900/30 dark:border-white/5 dark:text-zinc-600 cursor-not-allowed'
+              : 'bg-white border-slate-300 text-slate-900 group-hover:border-slate-400 focus-within:border-blue-600 dark:bg-black/20 dark:border-white/10 dark:text-white dark:group-hover:border-white/20 dark:focus-within:border-blue-500/50 dark:focus-within:bg-black/40'
           }
         `}
       >
-        <div className={`${disabled ? 'text-zinc-700' : 'text-zinc-500'}`}>{icon}</div>
+        <div className={`${disabled ? 'text-slate-400 dark:text-zinc-700' : 'text-slate-500 dark:text-zinc-500'}`}>{icon}</div>
         <input
+          type={type}
           value={value}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
           disabled={disabled}
           readOnly={disabled}
-          className="bg-transparent outline-none w-full text-sm font-medium placeholder-zinc-700"
+          className="bg-transparent outline-none w-full text-sm font-medium placeholder-slate-400 dark:placeholder-zinc-700"
         />
-        {disabled && <Lock size={12} className="text-zinc-700" />}
+        {disabled && <Lock size={12} className="text-slate-400 dark:text-zinc-700" />}
       </div>
     </div>
   );
