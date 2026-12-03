@@ -6,16 +6,24 @@
 // - Cast Track ("All" | "Cast A" | "Cast B" | "Understudy") Updates
 // - Family Self-Service Conflict Submission
 
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { buildTicketQrPayload, generateTicketCode } from "../ticketing-helpers";
+import { formatSeatLabel } from "../seat-picker-helpers";
 import {
   applyPromoCodeDiscount,
   normalizeCastTrack,
   normalizePromoCode,
   type PromoDiscountType,
 } from "../phase2-helpers";
+import {
+  activeTicketStatusSql,
+  redeemPromoUses,
+  SEAT_CONFLICT_MESSAGE,
+  SeatConflictError,
+  ticketingConflictFromError,
+} from "../ticketing-integrity";
 
 async function resolveProduction(orgId: number, externalId: number) {
   const db = getDb();
@@ -55,6 +63,9 @@ export async function sellDoorTicketsPg(
     buyerEmail?: string;
     quantity: number;
     paymentMethod: "cash" | "comp" | "card_terminal";
+    seatIds?: number[];
+    promoCodeId?: number | null;
+    promoUses?: number;
   }
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -81,52 +92,116 @@ export async function sellDoorTicketsPg(
   const totalCents = unitCents * qty;
 
   const db = getDb();
-  const [order] = await db
-    .insert(schema.ticketOrders)
-    .values({
-      organizationId: org.id,
-      productionId: perf.productionId,
-      performanceId: perf.id,
-      buyerName,
-      buyerEmail,
-      quantity: qty,
-      unitPriceCents: unitCents,
-      totalCents,
-      status: input.paymentMethod === "comp" ? "comp" : "paid",
-      stripeSessionId: `door_${input.paymentMethod}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    })
-    .returning();
-
-  const createdTickets = [];
-  for (let i = 0; i < qty; i++) {
-    const code = generateTicketCode();
-    const [t] = await db
-      .insert(schema.tickets)
-      .values({
-        organizationId: org.id,
-        productionId: perf.productionId,
-        orderId: order.id,
-        performanceId: perf.id,
-        code,
-        qrCodeValue: buildTicketQrPayload(org.slug, code),
-        holderName: buyerName,
-        status: "valid",
-      })
-      .returning();
-    createdTickets.push(t);
+  const seatIds = (input.seatIds || []).filter((id) => Number.isInteger(id) && id > 0);
+  if (new Set(seatIds).size !== seatIds.length) {
+    return {
+      success: false as const,
+      conflict: "seat" as const,
+      error: SEAT_CONFLICT_MESSAGE,
+    };
   }
 
-  await db
-    .update(schema.performances)
-    .set({
-      ticketsSold: sql`coalesce(${schema.performances.ticketsSold}, 0) + ${qty}`,
-      updatedAt: new Date(),
-    })
-    .where(eq(schema.performances.id, perf.id));
+  let createdTickets: { id: number; code: string }[] = [];
+  let orderId = 0;
+  try {
+    const sold = await db.transaction(async (tx) => {
+      const seatById = new Map<number, { id: number; label: string }>();
+      if (seatIds.length > 0) {
+        const conflicts = await tx
+          .select({ seatId: schema.tickets.seatId })
+          .from(schema.tickets)
+          .where(
+            and(
+              eq(schema.tickets.organizationId, org.id),
+              eq(schema.tickets.performanceId, perf.id),
+              inArray(schema.tickets.seatId, seatIds),
+              activeTicketStatusSql(sql`${schema.tickets.status}`)
+            )
+          );
+        if (conflicts.length > 0) throw new SeatConflictError();
+
+        const seatRows = await tx
+          .select()
+          .from(schema.seats)
+          .where(
+            and(eq(schema.seats.organizationId, org.id), inArray(schema.seats.id, seatIds))
+          );
+        for (const seat of seatRows) {
+          seatById.set(seat.id, { id: seat.id, label: formatSeatLabel(seat) });
+        }
+      }
+
+      const promoUses = Math.max(0, Math.floor(input.promoUses || 0));
+      if (promoUses > 0 && input.promoCodeId) {
+        await redeemPromoUses(tx, {
+          organizationId: org.id,
+          promoCodeId: input.promoCodeId,
+          uses: promoUses,
+        });
+      }
+
+      const [order] = await tx
+        .insert(schema.ticketOrders)
+        .values({
+          organizationId: org.id,
+          productionId: perf.productionId!,
+          performanceId: perf.id,
+          buyerName,
+          buyerEmail,
+          quantity: qty,
+          unitPriceCents: unitCents,
+          totalCents,
+          promoCodeId: input.promoCodeId && input.promoCodeId > 0 ? input.promoCodeId : null,
+          seatIds,
+          status: input.paymentMethod === "comp" ? "comp" : "paid",
+          stripeSessionId: `door_${input.paymentMethod}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        })
+        .returning();
+
+      const ticketRows = Array.from({ length: qty }, (_, idx) => {
+        const code = generateTicketCode();
+        const seatInfo = seatIds[idx] ? seatById.get(seatIds[idx]) : undefined;
+        return {
+          organizationId: org.id,
+          productionId: perf.productionId!,
+          orderId: order.id,
+          performanceId: perf.id,
+          code,
+          qrCodeValue: buildTicketQrPayload(org.slug, code),
+          seatId: seatInfo?.id ?? null,
+          seatLabel: seatInfo?.label ?? null,
+          holderName: seatInfo ? `${buyerName} • ${seatInfo.label}` : buyerName,
+          status: "valid" as const,
+        };
+      });
+      const inserted = await tx.insert(schema.tickets).values(ticketRows).returning({
+        id: schema.tickets.id,
+        code: schema.tickets.code,
+      });
+
+      await tx
+        .update(schema.performances)
+        .set({
+          ticketsSold: sql`coalesce(${schema.performances.ticketsSold}, 0) + ${qty}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.performances.id, perf.id));
+
+      return { orderId: order.id, tickets: inserted };
+    });
+    orderId = sold.orderId;
+    createdTickets = sold.tickets;
+  } catch (error) {
+    const conflict = ticketingConflictFromError(error);
+    if (conflict) {
+      return { success: false as const, conflict: conflict.conflict, error: conflict.error };
+    }
+    throw error;
+  }
 
   return {
     success: true as const,
-    orderId: order.id,
+    orderId,
     totalCents,
     performanceLabel: perf.label || "Performance",
     performanceDate: perf.performanceDate || "",

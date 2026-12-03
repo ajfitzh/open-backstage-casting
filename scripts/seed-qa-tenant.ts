@@ -1304,7 +1304,9 @@ async function main() {
   const seatSpecs = [
     { rowLabel: "A", seatNumber: 1, status: "available" },
     { rowLabel: "A", seatNumber: 2, status: "ada" },
-    { rowLabel: "A", seatNumber: 3, status: "held" },
+    // Seat 3 is a normal venue seat. The Friday hold is a pending order below,
+    // because seats.status is venue-wide and must not mean "sold for one show".
+    { rowLabel: "A", seatNumber: 3, status: "available" },
     { rowLabel: "A", seatNumber: 4, status: "available" },
   ];
   const seatIds = new Map<number, number>();
@@ -1378,7 +1380,10 @@ async function main() {
     .where(
       and(
         eq(schema.ticketOrders.organizationId, orgId),
-        eq(schema.ticketOrders.stripeSessionId, "qa_e2e_confirmed_session")
+        inArray(schema.ticketOrders.stripeSessionId, [
+          "qa_e2e_confirmed_session",
+          "qa_e2e_pending_hold",
+        ])
       )
     );
   await db
@@ -1415,6 +1420,21 @@ async function main() {
     seatLabel: "A-4",
     holderName: "Casey Buyer",
     status: "valid",
+  });
+
+  const heldSeatId = seatIds.get(3)!;
+  await db.insert(schema.ticketOrders).values({
+    organizationId: orgId,
+    productionId: reservedShow.id,
+    performanceId: fridayReserved.id,
+    buyerName: "Hold Probe",
+    buyerEmail: "hold-e2e@qa.test",
+    quantity: 1,
+    unitPriceCents: 1800,
+    totalCents: 1800,
+    seatIds: [heldSeatId],
+    status: "pending",
+    stripeSessionId: "qa_e2e_pending_hold",
   });
 
   const classHold = await upsertPerson({

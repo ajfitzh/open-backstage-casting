@@ -99,6 +99,10 @@ export default function PublicSeatPicker({
           <span className="w-3.5 h-3.5 rounded bg-zinc-900 border border-zinc-800 opacity-40" />
           Taken / Held
         </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-3.5 h-3.5 rounded bg-zinc-950 border border-dashed border-zinc-700 opacity-50" />
+          Not for sale
+        </span>
       </div>
 
       {/* SECTIONS & ROWS */}
@@ -120,7 +124,10 @@ export default function PublicSeatPicker({
                   <div className="flex items-center gap-1.5">
                     {row.seats.map((seat) => {
                       const isSelected = selectedSet.has(seat.id);
-                      const isDisabled = seat.availability === "taken" || seat.availability === "held";
+                      const isDisabled =
+                        seat.availability === "taken" ||
+                        seat.availability === "held" ||
+                        seat.availability === "blocked";
                       const isAda = seat.availability === "ada";
                       const atLimit = !isSelected && selectedSeatIds.length >= maxSelectable;
 

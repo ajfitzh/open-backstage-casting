@@ -99,6 +99,12 @@ export async function POST(req: NextRequest) {
       if (fulfilled.error.includes('does not match')) {
         return NextResponse.json({ received: true, skipped: 'ticket_payment_mismatch' });
       }
+      if ('conflict' in fulfilled && fulfilled.conflict) {
+        return NextResponse.json({
+          received: true,
+          skipped: fulfilled.conflict === 'seat' ? 'ticket_seat_conflict' : 'promo_usage_cap',
+        });
+      }
       return NextResponse.json({ error: fulfilled.error }, { status: 500 });
     }
 
@@ -193,6 +199,12 @@ export async function POST(req: NextRequest) {
         console.error('[Stripe Webhook] Ticket fulfillment failed:', fulfilled.error);
         if (fulfilled.error.includes('does not match')) {
           return NextResponse.json({ received: true, skipped: 'ticket_payment_mismatch' });
+        }
+        if ('conflict' in fulfilled && fulfilled.conflict) {
+          return NextResponse.json({
+            received: true,
+            skipped: fulfilled.conflict === 'seat' ? 'ticket_seat_conflict' : 'promo_usage_cap',
+          });
         }
         return NextResponse.json({ error: fulfilled.error }, { status: 500 });
       }

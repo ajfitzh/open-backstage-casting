@@ -24,14 +24,19 @@ describe("stripe ticket fulfillment atomicity", () => {
   it("mints tickets and promo uses in the same transaction as the pending-to-paid claim", () => {
     const transactionAt = body.indexOf("db.transaction(");
     const claimAt = body.indexOf('eq(schema.ticketOrders.status, "pending")');
-    const promoAt = body.indexOf("currentUses");
+    const promoAt = body.indexOf("redeemPromoUses");
     const insertAt = body.indexOf("tx.insert(schema.tickets)");
-    const endAt = body.lastIndexOf("return alreadyFulfilled");
+    const endAt = body.lastIndexOf("return !claimed");
     assert.ok(transactionAt >= 0);
     assert.ok(claimAt > transactionAt);
     assert.ok(promoAt > claimAt);
     assert.ok(insertAt > promoAt);
     assert.ok(endAt > insertAt);
+    const promo = read("../../app/lib/ticketing-integrity.ts");
+    const redeemAt = promo.indexOf("export async function redeemPromoUses");
+    assert.ok(redeemAt > 0);
+    assert.match(promo.slice(redeemAt), /coalesce\(\$\{schema\.promoCodes\.currentUses\}, 0\)/);
+    assert.match(promo.slice(redeemAt), /promoWithinCap/);
   });
 });
 

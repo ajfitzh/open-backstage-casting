@@ -1,6 +1,6 @@
 // Pure helpers for public reserved seat selection, grouping, and conflict validation.
 
-export type PublicSeatAvailability = "available" | "ada" | "taken" | "held";
+export type PublicSeatAvailability = "available" | "ada" | "taken" | "held" | "blocked";
 
 export interface PublicSeatItem {
   id: number;
@@ -81,6 +81,51 @@ export function groupSeatsForDisplay(seats: PublicSeatItem[]): SeatSectionGroup[
   return sections.sort(
     (a, b) => sectionRank(a.section) - sectionRank(b.section) || a.section.localeCompare(b.section)
   );
+}
+
+const ADA_VENUE_STATUSES = new Set(["ada", "accessible", "wheelchair"]);
+const BLOCKED_VENUE_STATUSES = new Set([
+  "disabled",
+  "obstructed",
+  "blocked",
+  "unavailable",
+  "house_hold",
+  "house_held",
+]);
+
+function normalizeVenueSeatStatus(status: string | null | undefined): string {
+  return (status ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+}
+
+/**
+ * Venue-level effect of seats.status. A seat row is shared by every performance
+ * at the venue, so sold/held/reserved values are ignored here. Those states come
+ * from tickets and pending orders for one performance.
+ */
+export function venueSeatEffect(
+  status: string | null | undefined
+): "available" | "ada" | "blocked" {
+  const normalized = normalizeVenueSeatStatus(status);
+  if (ADA_VENUE_STATUSES.has(normalized)) return "ada";
+  if (BLOCKED_VENUE_STATUSES.has(normalized)) return "blocked";
+  return "available";
+}
+
+export function resolvePerformanceSeatAvailability(input: {
+  venueStatus?: string | null;
+  soldForPerformance: boolean;
+  heldForPerformance: boolean;
+}): PublicSeatAvailability {
+  if (input.soldForPerformance) return "taken";
+  if (input.heldForPerformance) return "held";
+  return venueSeatEffect(input.venueStatus);
+}
+
+export function isSeatUnavailable(availability: PublicSeatAvailability): boolean {
+  return availability === "taken" || availability === "held" || availability === "blocked";
 }
 
 /**

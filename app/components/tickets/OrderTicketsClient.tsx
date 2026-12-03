@@ -26,6 +26,7 @@ export default function OrderTicketsClient({
   performanceLabel,
   performanceDate,
   tickets,
+  conflictMessage = null,
 }: {
   orgName: string;
   orderId: number;
@@ -38,6 +39,7 @@ export default function OrderTicketsClient({
   performanceLabel: string;
   performanceDate: string;
   tickets: TicketItem[];
+  conflictMessage?: string | null;
 }) {
   return (
     <div className="min-h-screen bg-zinc-950 text-white print:bg-white print:text-black">
@@ -76,7 +78,12 @@ export default function OrderTicketsClient({
           </div>
         </div>
 
-        {status !== "paid" ? (
+        {conflictMessage ? (
+          <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-6 text-red-200">
+            <p className="font-black text-sm">This order could not be completed</p>
+            <p className="text-xs text-red-200/80 mt-0.5">{conflictMessage}</p>
+          </div>
+        ) : status !== "paid" && status !== "comp" ? (
           <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6 flex items-center gap-3 text-amber-200">
             <Clock size={22} className="shrink-0" />
             <div>
