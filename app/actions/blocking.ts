@@ -7,13 +7,15 @@ import type {
   ScriptLineBlockingState,
   ScriptLineType,
 } from "@/db/schema/operations";
-import { requirePermission } from "@/app/lib/auth-guard";
+import type { VenueStageProfile } from "@/db/schema/productions";
+import { requirePermission, requireStaffAccess } from "@/app/lib/auth-guard";
 import {
   bulkImportSceneScriptPg,
   deleteScriptLinePg,
   reorderScriptLinesPg,
   saveLineBlockingPg,
   saveSceneBlockingDataPg,
+  saveVenueStageProfilePg,
   upsertScriptLinePg,
 } from "@/app/lib/db/blocking-repo";
 import {
@@ -263,5 +265,41 @@ export async function reorderScriptLines(
   } catch (err) {
     console.error("[Blocking] Failed to reorder script lines:", err);
     return { ok: false, error: "Failed to reorder script lines." };
+  }
+}
+
+export async function saveVenueStageProfileAction(
+  tenant: string,
+  venueId: number,
+  stageProfile: VenueStageProfile,
+  productionId?: number
+): Promise<{ ok: boolean; stageProfile?: VenueStageProfile; error?: string }> {
+  if (!Number.isFinite(venueId) || venueId <= 0) {
+    return { ok: false, error: "Invalid venue ID." };
+  }
+
+  const authResult = await requireStaffAccess(tenant);
+  if (!authResult.ok) {
+    return { ok: false, error: authResult.error };
+  }
+
+  if (!isPostgresEnabled()) {
+    return { ok: false, error: "Database is not enabled for venue storage." };
+  }
+
+  try {
+    const result = await saveVenueStageProfilePg(tenant, venueId, stageProfile);
+    if (!result.ok) {
+      return result;
+    }
+
+    if (productionId && Number.isFinite(productionId) && productionId > 0) {
+      revalidatePath(`/${tenant}/production/${productionId}/blocking`);
+    }
+    revalidatePath(`/${tenant}/production/active/blocking`);
+    return { ok: true, stageProfile: result.stageProfile };
+  } catch (err) {
+    console.error("[Blocking] Failed to save venue stage profile:", err);
+    return { ok: false, error: "Failed to save venue stage defaults." };
   }
 }

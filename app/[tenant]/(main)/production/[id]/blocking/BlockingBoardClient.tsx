@@ -36,18 +36,12 @@ import {
   Music,
   Copy,
   Code2,
+  Ruler,
+  BookOpen,
+  SlidersHorizontal,
+  MapPin,
 } from "lucide-react";
-import type {
-  BlockingBeat,
-  BlockingSetPiece,
-  SceneBlockingData,
-  StageZoneKey,
-} from "@/db/schema/operations";
 import { hapticLight } from "@/app/lib/haptics";
-import type {
-  BlockingCastMember,
-  BlockingSceneItem,
-} from "@/app/lib/db/blocking-repo";
 import {
   LIGHTING_WASH_PRESETS,
   STAGE_ZONE_KEYS,
@@ -65,153 +59,90 @@ import {
   deleteScriptLine,
   saveLineBlocking,
   saveSceneBlockingAction,
+  saveVenueStageProfileAction,
   upsertScriptLine,
 } from "@/app/actions/blocking";
 import {
   blockingStateToPositions,
   positionsToBlockingState,
   resolveBlockingAtLine,
-  type SceneScriptLineDto,
-  type ScriptLineBlockingState,
-  type ScriptLineType,
 } from "@/app/lib/blocking-script";
+import dynamic from "next/dynamic";
 import ShowCallerDrawer from "@/app/components/show-week/ShowCallerDrawer";
-import type { ShowCallerBootstrapDto } from "@/app/lib/show-week-types";
 import PasteScriptModal from "./PasteScriptModal";
 import ScriptPanel from "./ScriptPanel";
 import CueScrubberBar from "./CueScrubberBar";
+import BlockingStage2D from "./BlockingStage2D";
+import RigCustomizerModal from "./RigCustomizerModal";
+import {
+  createSheStoopsDemoFixture,
+  type BlockingDemoFixture,
+} from "./demo-she-stoops";
+import type {
+  AiModalTab,
+  BlockingBeat,
+  BlockingBoardClientProps,
+  BlockingCastMember,
+  BlockingSetPiece,
+  CopiedKey,
+  FixtureCueOverride,
+  MobileBlockingView,
+  NormalizedStageCoord,
+  PiecePreset,
+  PresignedUploadResponse,
+  SaveToastState,
+  SceneBlockingData,
+  SceneScriptLineDto,
+  ScriptLineBlockingState,
+  ScriptLineDraftInput,
+  SidePanelTab,
+  StagePercentPosition,
+  StageViewMode,
+  StageZoneKey,
+  VenueLightingRig,
+  VenueStageProfile,
+} from "./blocking-types";
+import {
+  DEFAULT_STAGE_CONFIG,
+  DEFAULT_STAGE_PRESET_ID,
+  LIGHTING_RIG_PRESETS,
+  MIC_CHANNELS,
+  PIECE_COLORS,
+  PIECE_PRESETS,
+  STAGE_DIMENSION_PRESETS,
+  areVenueStageProfilesEqual,
+  buildStageActorMarkers,
+  clamp,
+  computeDefaultActorPlacement,
+  computeDefaultSetPiecePlacement,
+  computeExportStats,
+  countScriptKeyframes,
+  ensureInitialBeat,
+  filterCastMembers,
+  getActorColor,
+  getInitials,
+  getLightingRigPresetById,
+  getStagePresetById,
+  interpolateBlockingFrame,
+  mergeInitialMicAssignments,
+  normalizeAngleDeg,
+  normalizedToPercent,
+  resolveVenueStageProfile,
+  roundToTenth,
+  setPieceToNormalized,
+  slugifyFilename,
+  stagePresetToVenueProfile,
+  venueStageProfileToArchitectureMeters,
+} from "./blocking-math";
 
-interface BlockingBoardClientProps {
-  tenant: string;
-  productionId: number;
-  productionTitle: string;
-  initialScenes: BlockingSceneItem[];
-  cast: BlockingCastMember[];
-  canEdit: boolean;
-  highlightedPersonIds: number[];
-  showCallerData?: ShowCallerBootstrapDto | null;
-}
-
-const VIEWBOX_W = 100;
-const VIEWBOX_H = 65;
-const STAGE_X = 8;
-const STAGE_Y = 3.5;
-const STAGE_W = 84;
-const STAGE_H = 50.5;
-
-const ZONE_GRID: StageZoneKey[][] = [
-  ["USL", "USC", "USR"],
-  ["CSL", "CS", "CSR"],
-  ["DSL", "DSC", "DSR"],
-];
-
-const ACTOR_COLORS = [
-  "#3b82f6",
-  "#10b981",
-  "#8b5cf6",
-  "#ec4899",
-  "#06b6d4",
-  "#f97316",
-  "#6366f1",
-  "#14b8a6",
-];
-
-const PIECE_PRESETS: Array<{
-  key: string;
-  label: string;
-  defaultName: string;
-  shape: BlockingSetPiece["shape"];
-  w: number;
-  h: number;
-  color: string;
-}> = [
-  {
-    key: "block",
-    label: "Acting Block",
-    defaultName: "Acting Block",
-    shape: "block",
-    w: 8,
-    h: 8,
-    color: "#52525b",
-  },
-  {
-    key: "table",
-    label: "Table / Booth",
-    defaultName: "Table",
-    shape: "rect",
-    w: 15,
-    h: 8,
-    color: "#78350f",
-  },
-  {
-    key: "prop",
-    label: "Doghouse / Prop",
-    defaultName: "Prop",
-    shape: "circle",
-    w: 9,
-    h: 9,
-    color: "#991b1b",
-  },
-  {
-    key: "flat",
-    label: "Flat / Drape",
-    defaultName: "Flat",
-    shape: "rect",
-    w: 22,
-    h: 3.5,
-    color: "#334155",
-  },
-];
-
-const PIECE_COLORS = [
-  "#52525b",
-  "#78350f",
-  "#991b1b",
-  "#334155",
-  "#1e3a5f",
-  "#14532d",
-  "#581c87",
-];
-
-const MIC_CHANNELS = Array.from({ length: 16 }, (_, idx) => idx + 1);
-
-function clamp(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function getShortName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return name.slice(0, 10);
-  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
-}
-
-function getActorColor(personId: number): string {
-  return ACTOR_COLORS[Math.abs(personId) % ACTOR_COLORS.length];
-}
-
-function stageToSvg(x: number, y: number): { sx: number; sy: number } {
-  return {
-    sx: STAGE_X + (x / 100) * STAGE_W,
-    sy: STAGE_Y + (y / 100) * STAGE_H,
-  };
-}
-
-function slugifyFilename(input: string): string {
-  return (
-    input
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 48) || "production"
-  );
-}
+const BlockingStage3D = dynamic(() => import("./BlockingStage3D"), {
+  ssr: false,
+  loading: () => (
+    <div className="relative w-full aspect-[100/65] min-h-[320px] bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-center text-xs text-zinc-400 shadow-xl">
+      Loading 3D Stage...
+    </div>
+  ),
+});
 
 function triggerTextDownload(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -225,83 +156,62 @@ function triggerTextDownload(filename: string, content: string, mimeType: string
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ensureInitialBeat(data: SceneBlockingData): SceneBlockingData {
-  if (data.beats && data.beats.length > 0) {
-    return {
-      ...data,
-      micAssignments: data.micAssignments || {},
-    };
-  }
-  return {
-    ...data,
-    stageConfig: data.stageConfig || {
-      widthFt: 36,
-      depthFt: 24,
-      showGrid: true,
-      showApron: true,
-    },
-    setPieces: data.setPieces || [],
-    micAssignments: data.micAssignments || {},
-    beats: [
-      {
-        id: "beat-1",
-        order: 1,
-        label: "Beat 1: Opening Picture",
-        pageRef: "",
-        cueLine: "",
-        notes: "",
-        lightingCue: "",
-        soundCueNumber: "",
-        soundCueTitle: "",
-        audioUrl: "",
-        lightingZones: {},
-        positions: {},
-      },
-    ],
-  };
-}
-
-type DragState =
-  | { kind: "actor"; personId: string; offsetX: number; offsetY: number }
-  | { kind: "piece"; pieceId: string; offsetX: number; offsetY: number }
-  | null;
-
 export default function BlockingBoardClient({
   tenant,
   productionId,
   productionTitle,
+  venue = null,
   initialScenes,
   cast,
   canEdit,
+  canSaveVenueDefaults = false,
   highlightedPersonIds,
   showCallerData = null,
 }: BlockingBoardClientProps) {
+  const initialVenueProfile = useMemo(
+    () => resolveVenueStageProfile(venue),
+    [venue]
+  );
+
+  const [demoFixture, setDemoFixture] = useState<BlockingDemoFixture | null>(null);
+  const isDemoMode = demoFixture !== null;
+  const activeScenes = demoFixture ? demoFixture.scenes : initialScenes;
+  const activeCast = demoFixture ? demoFixture.cast : cast;
+  const activeProductionTitle = demoFixture
+    ? demoFixture.productionTitle
+    : productionTitle;
+
+  const savedRealStateRef = useRef<{
+    sceneDataMap: Record<number, SceneBlockingData>;
+    scriptLinesMap: Record<number, SceneScriptLineDto[]>;
+    sharedMicAssignments: Record<string, number>;
+    selectedSceneId: number | null;
+    beatIndex: number;
+    activeLineIndex: number;
+    stageProfileDraft: Omit<VenueStageProfile, "defaultLightingRig">;
+    venueDefaultRig: VenueLightingRig;
+  } | null>(null);
+
   const highlightedSet = useMemo(
-    () => new Set(highlightedPersonIds.map((id) => String(id))),
-    [highlightedPersonIds]
+    () =>
+      isDemoMode
+        ? new Set<string>()
+        : new Set(highlightedPersonIds.map((id) => String(id))),
+    [isDemoMode, highlightedPersonIds]
   );
 
   const castById = useMemo(() => {
     const map = new Map<string, BlockingCastMember>();
-    for (const member of cast) {
+    for (const member of activeCast) {
       map.set(String(member.personId), member);
     }
     return map;
-  }, [cast]);
+  }, [activeCast]);
 
   // Merge any existing mic assignments across scenes so the mic plot is shared seamlessly
   const [sharedMicAssignments, setSharedMicAssignments] = useState<
     Record<string, number>
-  >(() => {
-    const merged: Record<string, number> = {};
-    for (const scene of initialScenes) {
-      const mics = scene.blockingData?.micAssignments;
-      if (mics) {
-        Object.assign(merged, mics);
-      }
-    }
-    return merged;
-  });
+  >(() => mergeInitialMicAssignments(initialScenes));
 
   const [sceneDataMap, setSceneDataMap] = useState<Record<number, SceneBlockingData>>(
     () => {
@@ -327,8 +237,29 @@ export default function BlockingBoardClient({
     initialScenes[0]?.id ?? null
   );
   const [beatIndex, setBeatIndex] = useState(0);
+  const [beatScrubProgress, setBeatScrubProgress] = useState<number | null>(null);
+  const [stageViewMode, setStageViewMode] = useState<StageViewMode>("2d");
+  const [savedVenueProfile, setSavedVenueProfile] =
+    useState<VenueStageProfile | null>(() => venue?.stageProfile ?? null);
+  const [stageProfileDraft, setStageProfileDraft] = useState<
+    Omit<VenueStageProfile, "defaultLightingRig">
+  >(() => ({
+    stagePresetId: initialVenueProfile.stagePresetId,
+    widthFeet: initialVenueProfile.widthFeet,
+    depthFeet: initialVenueProfile.depthFeet,
+    apronFeet: initialVenueProfile.apronFeet,
+    wingWidthFeet: initialVenueProfile.wingWidthFeet,
+    prosceniumHeightFeet: initialVenueProfile.prosceniumHeightFeet,
+    deckElevationFeet: initialVenueProfile.deckElevationFeet,
+  }));
+  const [venueDefaultRig, setVenueDefaultRig] = useState<VenueLightingRig>(
+    () => initialVenueProfile.defaultLightingRig
+  );
+  const [savingVenueProfile, setSavingVenueProfile] = useState(false);
+  const [rigModalOpen, setRigModalOpen] = useState(false);
+  const [showFiveFootGrid, setShowFiveFootGrid] = useState(false);
   const [activeLineIndex, setActiveLineIndex] = useState(0);
-  const [mobileView, setMobileView] = useState<"stage" | "script">("stage");
+  const [mobileView, setMobileView] = useState<MobileBlockingView>("stage");
   const [pasteScriptModalOpen, setPasteScriptModalOpen] = useState(false);
   const [importingScript, setImportingScript] = useState(false);
   const [savingLineKeyframe, setSavingLineKeyframe] = useState(false);
@@ -341,35 +272,30 @@ export default function BlockingBoardClient({
   );
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
-  const [aiModalTab, setAiModalTab] = useState<"prompt" | "json">("prompt");
+  const [aiModalTab, setAiModalTab] = useState<AiModalTab>("prompt");
   const [jsonImportText, setJsonImportText] = useState("");
-  const [copiedKey, setCopiedKey] = useState<"prompt" | "json" | null>(null);
+  const [copiedKey, setCopiedKey] = useState<CopiedKey>(null);
   const [applyingImport, setApplyingImport] = useState(false);
 
   const [dirtySceneIds, setDirtySceneIds] = useState<Record<number, boolean>>({});
   const [saving, setSaving] = useState(false);
-  const [saveToast, setSaveToast] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [saveToast, setSaveToast] = useState<SaveToastState | null>(null);
 
   const [selectedActorId, setSelectedActorId] = useState<string | null>(null);
   const [selectedPieceId, setSelectedPieceId] = useState<string | null>(null);
-  const [dragState, setDragState] = useState<DragState>(null);
 
   const [panelOpen, setPanelOpen] = useState(true);
-  const [panelTab, setPanelTab] = useState<"cast" | "notes">(canEdit ? "cast" : "notes");
+  const [panelTab, setPanelTab] = useState<SidePanelTab>(canEdit ? "cast" : "notes");
   const [castSearch, setCastSearch] = useState("");
 
-  const svgRef = useRef<SVGSVGElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef(1);
   const scriptDragDirtyRef = useRef<ScriptLineBlockingState | null>(null);
 
   const currentScene = useMemo(
-    () => initialScenes.find((s) => s.id === selectedSceneId) ?? null,
-    [initialScenes, selectedSceneId]
+    () => activeScenes.find((s) => s.id === selectedSceneId) ?? null,
+    [activeScenes, selectedSceneId]
   );
 
   const currentData: SceneBlockingData | null = useMemo(() => {
@@ -382,6 +308,24 @@ export default function BlockingBoardClient({
   const currentBeat: BlockingBeat | null = beats[safeBeatIndex] ?? null;
   const prevBeat: BlockingBeat | null =
     safeBeatIndex > 0 ? beats[safeBeatIndex - 1] ?? null : null;
+
+  const clampedBeatScrub =
+    beatScrubProgress !== null && beats.length > 1
+      ? clamp(beatScrubProgress, 0, beats.length - 1)
+      : null;
+  const isScrubbingBeats = clampedBeatScrub !== null;
+
+  const interpolatedBeatFrame = useMemo(() => {
+    if (clampedBeatScrub === null || beats.length <= 1) return null;
+    const lowerIdx = Math.floor(clampedBeatScrub);
+    const upperIdx = Math.min(beats.length - 1, lowerIdx + 1);
+    const localProgress = clampedBeatScrub - lowerIdx;
+    return interpolateBlockingFrame(
+      beats[lowerIdx] ?? null,
+      beats[upperIdx] ?? null,
+      localProgress
+    );
+  }, [clampedBeatScrub, beats]);
 
   const currentScriptLines = useMemo(() => {
     if (selectedSceneId === null) return [];
@@ -423,6 +367,11 @@ export default function BlockingBoardClient({
     return currentBeat?.positions ?? {};
   }, [hasScriptLines, resolvedScriptBlocking, currentBeat]);
 
+  const displayPositions = useMemo(
+    () => (interpolatedBeatFrame ? interpolatedBeatFrame.positions : activePositions),
+    [interpolatedBeatFrame, activePositions]
+  );
+
   const previousPositions = useMemo(() => {
     if (hasScriptLines && resolvedScriptBlocking) {
       if (!resolvedScriptBlocking.isKeyframeOnThisLine) return null;
@@ -433,12 +382,58 @@ export default function BlockingBoardClient({
     return prevBeat?.positions ?? null;
   }, [hasScriptLines, resolvedScriptBlocking, prevBeat]);
 
-  const stageConfig = currentData?.stageConfig ?? {
-    widthFt: 36,
-    depthFt: 24,
-    showGrid: true,
-    showApron: true,
-  };
+  const rawStageConfig = currentData?.stageConfig ?? DEFAULT_STAGE_CONFIG;
+  const stageConfig = useMemo(
+    () => ({
+      ...rawStageConfig,
+      widthFt: stageProfileDraft.widthFeet,
+      depthFt: stageProfileDraft.depthFeet,
+    }),
+    [rawStageConfig, stageProfileDraft.widthFeet, stageProfileDraft.depthFeet]
+  );
+
+  const activeStagePreset = useMemo(
+    () => getStagePresetById(stageProfileDraft.stagePresetId),
+    [stageProfileDraft.stagePresetId]
+  );
+
+  const stageArchitectureMeters = useMemo(
+    () => venueStageProfileToArchitectureMeters(stageProfileDraft),
+    [stageProfileDraft]
+  );
+
+  const activeStageLabel = useMemo(() => {
+    const presetBaseName = activeStagePreset.label.split(" (")[0] ?? activeStagePreset.label;
+    const isExactPreset =
+      Math.abs(stageProfileDraft.widthFeet - activeStagePreset.widthFt) < 0.05 &&
+      Math.abs(stageProfileDraft.depthFeet - activeStagePreset.depthFt) < 0.05;
+    return isExactPreset
+      ? activeStagePreset.label
+      : `${presetBaseName} (${stageProfileDraft.widthFeet}' × ${stageProfileDraft.depthFeet}')`;
+  }, [activeStagePreset, stageProfileDraft.widthFeet, stageProfileDraft.depthFeet]);
+
+  const activeVenueRig = useMemo<VenueLightingRig>(
+    () => currentData?.rigConfig ?? venueDefaultRig,
+    [currentData?.rigConfig, venueDefaultRig]
+  );
+
+  const baselineVenueProfile = useMemo<VenueStageProfile>(
+    () => savedVenueProfile ?? initialVenueProfile,
+    [savedVenueProfile, initialVenueProfile]
+  );
+
+  const currentVenueStageProfile = useMemo<VenueStageProfile>(
+    () => ({
+      ...stageProfileDraft,
+      defaultLightingRig: activeVenueRig,
+    }),
+    [stageProfileDraft, activeVenueRig]
+  );
+
+  const hasVenueProfileChanges = useMemo(
+    () => !areVenueStageProfilesEqual(currentVenueStageProfile, baselineVenueProfile),
+    [currentVenueStageProfile, baselineVenueProfile]
+  );
 
   const effectiveMicAssignments = useMemo(
     () => ({
@@ -451,12 +446,12 @@ export default function BlockingBoardClient({
   const activeMics = useMemo(
     () =>
       getActiveMicsForPositions(
-        activePositions,
+        displayPositions,
         effectiveMicAssignments,
         castById
       ),
     [
-      activePositions,
+      displayPositions,
       effectiveMicAssignments,
       castById,
     ]
@@ -474,14 +469,41 @@ export default function BlockingBoardClient({
     setAudioPlayingUrl(null);
   }, []);
 
+  const keyframeLineIndices = useMemo(() => {
+    const indices: number[] = [];
+    for (let i = 0; i < currentScriptLines.length; i += 1) {
+      if (currentScriptLines[i]?.blockingState !== null) {
+        indices.push(i);
+      }
+    }
+    return indices;
+  }, [currentScriptLines]);
+
+  const selectBeatAndSyncScript = useCallback(
+    (nextBeatIdx: number) => {
+      const clampedBeat = beats.length > 0 ? clamp(nextBeatIdx, 0, beats.length - 1) : 0;
+      setBeatIndex(clampedBeat);
+      if (keyframeLineIndices.length > 0 && keyframeLineIndices[clampedBeat] !== undefined) {
+        setActiveLineIndex(keyframeLineIndices[clampedBeat]);
+      }
+    },
+    [beats.length, keyframeLineIndices]
+  );
+
   // Playback timer for Virtual Tech Demo
   useEffect(() => {
     if (!isPlaying || beats.length <= 1) return;
     const timer = window.setInterval(() => {
-      setBeatIndex((prev) => (prev + 1) % beats.length);
+      setBeatIndex((prev) => {
+        const next = (prev + 1) % beats.length;
+        if (keyframeLineIndices.length > 0 && keyframeLineIndices[next] !== undefined) {
+          setActiveLineIndex(keyframeLineIndices[next]);
+        }
+        return next;
+      });
     }, 2200);
     return () => window.clearInterval(timer);
-  }, [isPlaying, beats.length]);
+  }, [isPlaying, beats.length, keyframeLineIndices]);
 
   // Trigger audio cue automatically when stepping beats in Virtual Demo / Play mode
   useEffect(() => {
@@ -517,6 +539,118 @@ export default function BlockingBoardClient({
     return () => window.clearTimeout(timer);
   }, [saveToast]);
 
+  const handleLoadSheStoopsDemo = useCallback(() => {
+    setIsPlaying(false);
+    stopAudio();
+    if (!isDemoMode) {
+      savedRealStateRef.current = {
+        sceneDataMap,
+        scriptLinesMap,
+        sharedMicAssignments,
+        selectedSceneId,
+        beatIndex,
+        activeLineIndex,
+        stageProfileDraft,
+        venueDefaultRig,
+      };
+    }
+
+    const fixture = createSheStoopsDemoFixture();
+    const nextSceneMap: Record<number, SceneBlockingData> = {};
+    const nextScriptMap: Record<number, SceneScriptLineDto[]> = {};
+    for (const scene of fixture.scenes) {
+      nextSceneMap[scene.id] = ensureInitialBeat(scene.blockingData);
+      nextScriptMap[scene.id] = scene.scriptLines ?? [];
+    }
+
+    const demoStageProfile = stagePresetToVenueProfile(
+      getStagePresetById(DEFAULT_STAGE_PRESET_ID)
+    );
+
+    setDemoFixture(fixture);
+    setSceneDataMap(nextSceneMap);
+    setScriptLinesMap(nextScriptMap);
+    setSharedMicAssignments(fixture.micAssignments);
+    setSelectedSceneId(fixture.scenes[0]?.id ?? null);
+    setBeatIndex(0);
+    setBeatScrubProgress(null);
+    setActiveLineIndex(0);
+    setSelectedActorId(null);
+    setSelectedPieceId(null);
+    setStageProfileDraft({
+      stagePresetId: demoStageProfile.stagePresetId,
+      widthFeet: demoStageProfile.widthFeet,
+      depthFeet: demoStageProfile.depthFeet,
+      apronFeet: demoStageProfile.apronFeet,
+      wingWidthFeet: demoStageProfile.wingWidthFeet,
+      prosceniumHeightFeet: demoStageProfile.prosceniumHeightFeet,
+      deckElevationFeet: demoStageProfile.deckElevationFeet,
+    });
+    setVenueDefaultRig(demoStageProfile.defaultLightingRig);
+    scriptDragDirtyRef.current = null;
+    setSaveToast({
+      type: "success",
+      text: "Loaded She Stoops to Conquer demo (in-memory only)",
+    });
+  }, [
+    isDemoMode,
+    stopAudio,
+    sceneDataMap,
+    scriptLinesMap,
+    sharedMicAssignments,
+    selectedSceneId,
+    beatIndex,
+    activeLineIndex,
+    stageProfileDraft,
+    venueDefaultRig,
+  ]);
+
+  const handleExitDemo = useCallback(() => {
+    setIsPlaying(false);
+    stopAudio();
+    const saved = savedRealStateRef.current;
+    savedRealStateRef.current = null;
+    setDemoFixture(null);
+    if (saved) {
+      setSceneDataMap(saved.sceneDataMap);
+      setScriptLinesMap(saved.scriptLinesMap);
+      setSharedMicAssignments(saved.sharedMicAssignments);
+      setSelectedSceneId(saved.selectedSceneId);
+      setBeatIndex(saved.beatIndex);
+      setActiveLineIndex(saved.activeLineIndex);
+      setStageProfileDraft(saved.stageProfileDraft);
+      setVenueDefaultRig(saved.venueDefaultRig);
+    } else {
+      const resetSceneMap: Record<number, SceneBlockingData> = {};
+      const resetScriptMap: Record<number, SceneScriptLineDto[]> = {};
+      for (const scene of initialScenes) {
+        resetSceneMap[scene.id] = ensureInitialBeat(scene.blockingData);
+        resetScriptMap[scene.id] = scene.scriptLines ?? [];
+      }
+      setSceneDataMap(resetSceneMap);
+      setScriptLinesMap(resetScriptMap);
+      setSharedMicAssignments(mergeInitialMicAssignments(initialScenes));
+      setSelectedSceneId(initialScenes[0]?.id ?? null);
+      setBeatIndex(0);
+      setActiveLineIndex(0);
+      setStageProfileDraft({
+        stagePresetId: baselineVenueProfile.stagePresetId,
+        widthFeet: baselineVenueProfile.widthFeet,
+        depthFeet: baselineVenueProfile.depthFeet,
+        apronFeet: baselineVenueProfile.apronFeet,
+        wingWidthFeet: baselineVenueProfile.wingWidthFeet,
+        prosceniumHeightFeet: baselineVenueProfile.prosceniumHeightFeet,
+        deckElevationFeet: baselineVenueProfile.deckElevationFeet,
+      });
+      setVenueDefaultRig(baselineVenueProfile.defaultLightingRig);
+    }
+    setBeatScrubProgress(null);
+    setSelectedActorId(null);
+    setSelectedPieceId(null);
+    scriptDragDirtyRef.current = null;
+    setSaveToast({ type: "success", text: "Returned to production blocking board" });
+  }, [stopAudio, initialScenes, baselineVenueProfile]);
+
   const updateCurrentData = useCallback(
     (updater: (prev: SceneBlockingData) => SceneBlockingData) => {
       if (!canEdit || selectedSceneId === null) return;
@@ -528,13 +662,22 @@ export default function BlockingBoardClient({
           [selectedSceneId]: updater(existing),
         };
       });
-      setDirtySceneIds((prev) => ({ ...prev, [selectedSceneId]: true }));
+      if (!isDemoMode) {
+        setDirtySceneIds((prev) => ({ ...prev, [selectedSceneId]: true }));
+      }
     },
-    [canEdit, selectedSceneId]
+    [canEdit, isDemoMode, selectedSceneId]
   );
 
   const handleSave = useCallback(async () => {
     if (!canEdit || selectedSceneId === null || !currentData || saving) return;
+    if (isDemoMode) {
+      setSaveToast({
+        type: "success",
+        text: "Demo mode is in-memory only — database was not modified",
+      });
+      return;
+    }
     setSaving(true);
     setSaveToast(null);
     const payload: SceneBlockingData = {
@@ -563,6 +706,7 @@ export default function BlockingBoardClient({
     }
   }, [
     canEdit,
+    isDemoMode,
     selectedSceneId,
     currentData,
     effectiveMicAssignments,
@@ -584,43 +728,15 @@ export default function BlockingBoardClient({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canEdit, handleSave]);
 
-  const clientToStage = useCallback((clientX: number, clientY: number) => {
-    const svg = svgRef.current;
-    if (!svg) return { x: 50, y: 50 };
-
-    let svgX = 50;
-    let svgY = 32.5;
-    const ctm = svg.getScreenCTM();
-    if (ctm) {
-      const pt = svg.createSVGPoint();
-      pt.x = clientX;
-      pt.y = clientY;
-      const transformed = pt.matrixTransform(ctm.inverse());
-      svgX = transformed.x;
-      svgY = transformed.y;
-    } else {
-      const rect = svg.getBoundingClientRect();
-      svgX = ((clientX - rect.left) / Math.max(rect.width, 1)) * VIEWBOX_W;
-      svgY = ((clientY - rect.top) / Math.max(rect.height, 1)) * VIEWBOX_H;
-    }
-
-    const x = clamp(((svgX - STAGE_X) / STAGE_W) * 100, 0, 100);
-    const y = clamp(((svgY - STAGE_Y) / STAGE_H) * 100, 0, 100);
-    return {
-      x: Math.round(x * 10) / 10,
-      y: Math.round(y * 10) / 10,
-    };
-  }, []);
-
   const handleSceneChange = (nextSceneId: number) => {
     setIsPlaying(false);
     stopAudio();
     setSelectedSceneId(nextSceneId);
     setBeatIndex(0);
+    setBeatScrubProgress(null);
     setActiveLineIndex(0);
     setSelectedActorId(null);
     setSelectedPieceId(null);
-    setDragState(null);
     scriptDragDirtyRef.current = null;
   };
 
@@ -637,6 +753,10 @@ export default function BlockingBoardClient({
           l.id === targetLineId ? { ...l, blockingState: nextState } : l
         ),
       }));
+
+      if (isDemoMode) {
+        return;
+      }
 
       setSavingLineKeyframe(true);
       try {
@@ -663,7 +783,7 @@ export default function BlockingBoardClient({
         setSavingLineKeyframe(false);
       }
     },
-    [canEdit, selectedSceneId, activeScriptLine, tenant, productionId]
+    [canEdit, isDemoMode, selectedSceneId, activeScriptLine, tenant, productionId]
   );
 
   const handleImportScript = async (
@@ -671,6 +791,14 @@ export default function BlockingBoardClient({
     mode: "replace" | "append"
   ) => {
     if (!canEdit || selectedSceneId === null) return;
+    if (isDemoMode) {
+      setPasteScriptModalOpen(false);
+      setSaveToast({
+        type: "error",
+        text: "Exit demo mode to import scripts into your production.",
+      });
+      return;
+    }
     setImportingScript(true);
     try {
       const res = await bulkImportSceneScript(
@@ -700,12 +828,26 @@ export default function BlockingBoardClient({
     }
   };
 
-  const handleAddScriptLine = async (input: {
-    lineType: ScriptLineType;
-    characterName: string | null;
-    lineText: string;
-  }) => {
+  const handleAddScriptLine = async (input: ScriptLineDraftInput) => {
     if (!canEdit || selectedSceneId === null) return;
+    if (isDemoMode) {
+      const seq = nextIdRef.current++;
+      const newLine: SceneScriptLineDto = {
+        id: 990000 + seq,
+        sceneId: selectedSceneId,
+        sortOrder: (scriptLinesMap[selectedSceneId]?.length ?? 0) + 1,
+        lineType: input.lineType,
+        characterName: input.characterName,
+        lineText: input.lineText,
+        blockingState: null,
+      };
+      setScriptLinesMap((prev) => {
+        const next = [...(prev[selectedSceneId] ?? []), newLine];
+        setActiveLineIndex(next.length - 1);
+        return { ...prev, [selectedSceneId]: next };
+      });
+      return;
+    }
     const res = await upsertScriptLine(tenant, productionId, {
       sceneId: selectedSceneId,
       lineType: input.lineType,
@@ -729,13 +871,25 @@ export default function BlockingBoardClient({
 
   const handleUpdateScriptLine = async (
     lineId: number,
-    input: {
-      lineType: ScriptLineType;
-      characterName: string | null;
-      lineText: string;
-    }
+    input: ScriptLineDraftInput
   ) => {
     if (!canEdit || selectedSceneId === null) return;
+    if (isDemoMode) {
+      setScriptLinesMap((prev) => ({
+        ...prev,
+        [selectedSceneId]: (prev[selectedSceneId] ?? []).map((l) =>
+          l.id === lineId
+            ? {
+                ...l,
+                lineType: input.lineType,
+                characterName: input.characterName,
+                lineText: input.lineText,
+              }
+            : l
+        ),
+      }));
+      return;
+    }
     const res = await upsertScriptLine(tenant, productionId, {
       id: lineId,
       sceneId: selectedSceneId,
@@ -760,6 +914,14 @@ export default function BlockingBoardClient({
 
   const handleDeleteScriptLine = async (lineId: number) => {
     if (!canEdit || selectedSceneId === null) return;
+    if (isDemoMode) {
+      setScriptLinesMap((prev) => {
+        const next = (prev[selectedSceneId] ?? []).filter((l) => l.id !== lineId);
+        setActiveLineIndex((curr) => Math.max(0, Math.min(curr, next.length - 1)));
+        return { ...prev, [selectedSceneId]: next };
+      });
+      return;
+    }
     const res = await deleteScriptLine(tenant, productionId, lineId);
     if (!res.ok) {
       setSaveToast({
@@ -780,6 +942,7 @@ export default function BlockingBoardClient({
     if (!canEdit || !currentData) return;
     setIsPlaying(false);
     stopAudio();
+    setBeatScrubProgress(null);
     const basePositions = currentBeat ? { ...currentBeat.positions } : {};
     const baseZones = currentBeat?.lightingZones ? { ...currentBeat.lightingZones } : {};
     const nextOrder = currentData.beats.length + 1;
@@ -809,6 +972,7 @@ export default function BlockingBoardClient({
     if (!canEdit || !currentData || currentData.beats.length <= 1) return;
     setIsPlaying(false);
     stopAudio();
+    setBeatScrubProgress(null);
     updateCurrentData((prev) => {
       const filtered = prev.beats
         .filter((_, idx) => idx !== safeBeatIndex)
@@ -895,7 +1059,7 @@ export default function BlockingBoardClient({
           sizeBytes: file.size,
         }),
       });
-      const presignData = await presignRes.json();
+      const presignData = (await presignRes.json()) as PresignedUploadResponse;
       if (!presignRes.ok || !presignData?.uploadUrl || !presignData?.publicUrl) {
         throw new Error(presignData?.error || "Could not prepare audio upload.");
       }
@@ -953,24 +1117,12 @@ export default function BlockingBoardClient({
   // Actor placement
   const placeActorOnStage = (
     personId: string,
-    customCoords?: { x: number; y: number }
+    customCoords?: StagePercentPosition
   ) => {
     if (!canEdit || !currentBeat) return;
     const basePositions = hasScriptLines ? activePositions : currentBeat.positions;
     const existingCount = Object.keys(basePositions).length;
-    const angle = (existingCount * 137.5 * Math.PI) / 180;
-    const radius = existingCount === 0 ? 0 : Math.min(26, 8 + existingCount * 2.4);
-    const defaultX = clamp(
-      Math.round((50 + Math.cos(angle) * radius) * 10) / 10,
-      8,
-      92
-    );
-    const defaultY = clamp(
-      Math.round((55 + Math.sin(angle) * (radius * 0.75)) * 10) / 10,
-      12,
-      90
-    );
-    const coords = customCoords ?? { x: defaultX, y: defaultY };
+    const coords = customCoords ?? computeDefaultActorPlacement(existingCount);
 
     if (hasScriptLines && activeScriptLine) {
       const nextPositions = {
@@ -1031,16 +1183,17 @@ export default function BlockingBoardClient({
   };
 
   // Set pieces
-  const addSetPiece = (preset: (typeof PIECE_PRESETS)[number]) => {
+  const addSetPiece = (preset: PiecePreset) => {
     if (!canEdit || !currentData) return;
     const count = currentData.setPieces.length;
     const seq = nextIdRef.current++;
+    const placement = computeDefaultSetPiecePlacement(count);
     const newPiece: BlockingSetPiece = {
       id: `piece-${preset.key}-${count + 1}-${seq}`,
       label: preset.defaultName,
       shape: preset.shape,
-      x: clamp(50 + ((count % 5) - 2) * 8, 12, 88),
-      y: clamp(32 + Math.floor(count / 5) * 12, 12, 85),
+      x: placement.x,
+      y: placement.y,
       w: preset.w,
       h: preset.h,
       rotation: 0,
@@ -1073,111 +1226,192 @@ export default function BlockingBoardClient({
     setSelectedPieceId(null);
   };
 
-  // Pointer event handlers on SVG
-  const handleActorPointerDown = (
-    e: React.PointerEvent,
-    personId: string,
-    pos: { x: number; y: number }
-  ) => {
-    e.stopPropagation();
+  // Stage interaction handlers (normalized 0.0..1.0 (x, z) coordinates)
+  const handleSelectActor = (personId: string) => {
     setSelectedActorId(personId);
     setSelectedPieceId(null);
-    if (!canEdit || isPlaying) return;
-
-    e.preventDefault();
-    const pt = clientToStage(e.clientX, e.clientY);
-    svgRef.current?.setPointerCapture?.(e.pointerId);
-    setDragState({
-      kind: "actor",
-      personId,
-      offsetX: pos.x - pt.x,
-      offsetY: pos.y - pt.y,
-    });
   };
 
-  const handlePiecePointerDown = (
-    e: React.PointerEvent,
-    piece: BlockingSetPiece
-  ) => {
-    e.stopPropagation();
-    setSelectedPieceId(piece.id);
+  const handleSelectPiece = (pieceId: string) => {
+    setSelectedPieceId(pieceId);
     setSelectedActorId(null);
-    if (!canEdit || isPlaying) return;
-
-    e.preventDefault();
-    const pt = clientToStage(e.clientX, e.clientY);
-    svgRef.current?.setPointerCapture?.(e.pointerId);
-    setDragState({
-      kind: "piece",
-      pieceId: piece.id,
-      offsetX: piece.x - pt.x,
-      offsetY: piece.y - pt.y,
-    });
   };
 
-  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragState || !canEdit) return;
-    e.preventDefault();
-    const pt = clientToStage(e.clientX, e.clientY);
-    const nextX = Math.round(clamp(pt.x + dragState.offsetX, 0, 100) * 10) / 10;
-    const nextY = Math.round(clamp(pt.y + dragState.offsetY, 0, 100) * 10) / 10;
+  const handleClearStageSelection = () => {
+    setSelectedActorId(null);
+    setSelectedPieceId(null);
+  };
 
-    if (dragState.kind === "actor") {
-      if (hasScriptLines && activeScriptLine && selectedSceneId !== null) {
-        const nextPositions = {
-          ...activePositions,
-          [dragState.personId]: { x: nextX, y: nextY },
+  const handleMoveActor = (personId: string, coord: NormalizedStageCoord) => {
+    if (!canEdit) return;
+    const targetBeatIdx =
+      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
+    if (clampedBeatScrub !== null) {
+      setBeatIndex(targetBeatIdx);
+      setBeatScrubProgress(null);
+    }
+    const existingFacing =
+      activePositions[personId]?.facingDeg ??
+      currentBeat?.positions[personId]?.facingDeg;
+    const basePos = normalizedToPercent(coord);
+    const nextPos: StagePercentPosition =
+      existingFacing !== undefined && Number.isFinite(existingFacing)
+        ? { ...basePos, facingDeg: existingFacing }
+        : basePos;
+
+    if (hasScriptLines && activeScriptLine && selectedSceneId !== null) {
+      const nextPositions = {
+        ...activePositions,
+        [personId]: nextPos,
+      };
+      const nextBlockingState = positionsToBlockingState(
+        nextPositions,
+        castById,
+        getActorColor,
+        activeScriptLine.blockingState?.notes
+      );
+      scriptDragDirtyRef.current = nextBlockingState;
+      const targetLineId = activeScriptLine.id;
+      setScriptLinesMap((prev) => ({
+        ...prev,
+        [selectedSceneId]: (prev[selectedSceneId] ?? []).map((l) =>
+          l.id === targetLineId ? { ...l, blockingState: nextBlockingState } : l
+        ),
+      }));
+      // Keep the synced beat in sceneDataMap aligned so Beat Scrubber & 2D/3D stay consistent
+      setSceneDataMap((prevMap) => {
+        const existing = prevMap[selectedSceneId];
+        if (!existing || !existing.beats[targetBeatIdx]) return prevMap;
+        return {
+          ...prevMap,
+          [selectedSceneId]: {
+            ...existing,
+            beats: existing.beats.map((b, idx) =>
+              idx === targetBeatIdx && b.positions[personId]
+                ? {
+                    ...b,
+                    positions: {
+                      ...b.positions,
+                      [personId]: nextPos,
+                    },
+                  }
+                : b
+            ),
+          },
         };
-        const nextBlockingState = positionsToBlockingState(
-          nextPositions,
-          castById,
-          getActorColor,
-          activeScriptLine.blockingState?.notes
-        );
-        scriptDragDirtyRef.current = nextBlockingState;
-        const targetLineId = activeScriptLine.id;
-        setScriptLinesMap((prev) => ({
-          ...prev,
-          [selectedSceneId]: (prev[selectedSceneId] ?? []).map((l) =>
-            l.id === targetLineId ? { ...l, blockingState: nextBlockingState } : l
-          ),
-        }));
-      } else {
-        updateCurrentData((prev) => ({
-          ...prev,
-          beats: prev.beats.map((b, idx) =>
-            idx === safeBeatIndex
-              ? {
-                  ...b,
-                  positions: {
-                    ...b.positions,
-                    [dragState.personId]: { x: nextX, y: nextY },
-                  },
-                }
-              : b
-          ),
-        }));
-      }
-    } else if (dragState.kind === "piece") {
+      });
+    } else {
       updateCurrentData((prev) => ({
         ...prev,
-        setPieces: prev.setPieces.map((p) =>
-          p.id === dragState.pieceId ? { ...p, x: nextX, y: nextY } : p
+        beats: prev.beats.map((b, idx) =>
+          idx === targetBeatIdx
+            ? {
+                ...b,
+                positions: {
+                  ...b.positions,
+                  [personId]: nextPos,
+                },
+              }
+            : b
         ),
       }));
     }
   };
 
-  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragState) return;
-    const droppedKind = dragState.kind;
-    if (svgRef.current?.hasPointerCapture?.(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+  const handleRotateActor = (personId: string, facingDeg: number) => {
+    if (!canEdit) return;
+    const targetBeatIdx =
+      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
+    if (clampedBeatScrub !== null) {
+      setBeatIndex(targetBeatIdx);
+      setBeatScrubProgress(null);
     }
-    setDragState(null);
-    if (droppedKind === "actor") {
-      hapticLight();
+
+    const existingPos =
+      activePositions[personId] ?? currentBeat?.positions[personId];
+    if (!existingPos) return;
+
+    const normalizedFacing = roundToTenth(normalizeAngleDeg(facingDeg));
+    const nextPos: StagePercentPosition = {
+      x: existingPos.x,
+      y: existingPos.y,
+      facingDeg: normalizedFacing,
+    };
+
+    if (hasScriptLines && activeScriptLine && selectedSceneId !== null) {
+      const nextPositions = {
+        ...activePositions,
+        [personId]: nextPos,
+      };
+      const nextBlockingState = positionsToBlockingState(
+        nextPositions,
+        castById,
+        getActorColor,
+        activeScriptLine.blockingState?.notes
+      );
+      scriptDragDirtyRef.current = nextBlockingState;
+      const targetLineId = activeScriptLine.id;
+      setScriptLinesMap((prev) => ({
+        ...prev,
+        [selectedSceneId]: (prev[selectedSceneId] ?? []).map((l) =>
+          l.id === targetLineId ? { ...l, blockingState: nextBlockingState } : l
+        ),
+      }));
+      setSceneDataMap((prevMap) => {
+        const existing = prevMap[selectedSceneId];
+        if (!existing || !existing.beats[targetBeatIdx]) return prevMap;
+        return {
+          ...prevMap,
+          [selectedSceneId]: {
+            ...existing,
+            beats: existing.beats.map((b, idx) =>
+              idx === targetBeatIdx && b.positions[personId]
+                ? {
+                    ...b,
+                    positions: {
+                      ...b.positions,
+                      [personId]: {
+                        ...b.positions[personId],
+                        facingDeg: normalizedFacing,
+                      },
+                    },
+                  }
+                : b
+            ),
+          },
+        };
+      });
+    } else {
+      updateCurrentData((prev) => ({
+        ...prev,
+        beats: prev.beats.map((b, idx) =>
+          idx === targetBeatIdx
+            ? {
+                ...b,
+                positions: {
+                  ...b.positions,
+                  [personId]: nextPos,
+                },
+              }
+            : b
+        ),
+      }));
     }
+  };
+
+  const handleMovePiece = (pieceId: string, coord: NormalizedStageCoord) => {
+    if (!canEdit) return;
+    const nextPos = normalizedToPercent(coord);
+    updateCurrentData((prev) => ({
+      ...prev,
+      setPieces: prev.setPieces.map((p) =>
+        p.id === pieceId ? { ...p, x: nextPos.x, y: nextPos.y } : p
+      ),
+    }));
+  };
+
+  const handleActorDragEnd = () => {
+    hapticLight();
     if (scriptDragDirtyRef.current) {
       const pendingState = scriptDragDirtyRef.current;
       scriptDragDirtyRef.current = null;
@@ -1185,70 +1419,223 @@ export default function BlockingBoardClient({
     }
   };
 
-  const handleCanvasDragOver = (e: React.DragEvent<SVGSVGElement>) => {
-    if (!canEdit) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "copy";
+  const handleActorRotateEnd = () => {
+    hapticLight();
+    if (scriptDragDirtyRef.current) {
+      const pendingState = scriptDragDirtyRef.current;
+      scriptDragDirtyRef.current = null;
+      void persistActiveLineKeyframe(pendingState);
+    }
   };
 
-  const handleCanvasDrop = (e: React.DragEvent<SVGSVGElement>) => {
-    if (!canEdit) return;
-    e.preventDefault();
-    const personId = e.dataTransfer.getData("text/x-blocking-person-id");
-    if (!personId) return;
-    const pt = clientToStage(e.clientX, e.clientY);
+  const handlePieceDragEnd = () => {
     hapticLight();
-    placeActorOnStage(personId, pt);
+  };
+
+  const handleSelectStagePreset = (nextPresetId: string) => {
+    const preset = getStagePresetById(nextPresetId);
+    const nextProfile = stagePresetToVenueProfile(preset);
+    setStageProfileDraft({
+      stagePresetId: nextProfile.stagePresetId,
+      widthFeet: nextProfile.widthFeet,
+      depthFeet: nextProfile.depthFeet,
+      apronFeet: nextProfile.apronFeet,
+      wingWidthFeet: nextProfile.wingWidthFeet,
+      prosceniumHeightFeet: nextProfile.prosceniumHeightFeet,
+      deckElevationFeet: nextProfile.deckElevationFeet,
+    });
+    setVenueDefaultRig(nextProfile.defaultLightingRig);
+    if (canEdit) {
+      updateCurrentData((prev) => ({
+        ...prev,
+        stageConfig: {
+          ...(prev.stageConfig || DEFAULT_STAGE_CONFIG),
+          widthFt: nextProfile.widthFeet,
+          depthFt: nextProfile.depthFeet,
+        },
+        rigConfig: nextProfile.defaultLightingRig,
+      }));
+    }
+  };
+
+  const handleStageDimensionChange = (
+    field: "widthFeet" | "depthFeet",
+    rawValue: string
+  ) => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) return;
+    const clampedVal =
+      field === "widthFeet"
+        ? roundToTenth(clamp(parsed, 10, 120))
+        : roundToTenth(clamp(parsed, 8, 80));
+    setStageProfileDraft((prev) => ({
+      ...prev,
+      [field]: clampedVal,
+    }));
+    if (canEdit) {
+      updateCurrentData((prev) => {
+        const baseStageConfig = prev.stageConfig || DEFAULT_STAGE_CONFIG;
+        return {
+          ...prev,
+          stageConfig: {
+            ...baseStageConfig,
+            widthFt: field === "widthFeet" ? clampedVal : baseStageConfig.widthFt,
+            depthFt: field === "depthFeet" ? clampedVal : baseStageConfig.depthFt,
+          },
+        };
+      });
+    }
+  };
+
+  const handleSelectLightingRigPreset = (nextPresetId: string) => {
+    const presetRig = getLightingRigPresetById(nextPresetId);
+    setVenueDefaultRig(presetRig);
+    if (canEdit) {
+      updateCurrentData((prev) => ({
+        ...prev,
+        rigConfig: presetRig,
+      }));
+    }
+  };
+
+  const handleUpdateVenueRig = (nextRig: VenueLightingRig) => {
+    setVenueDefaultRig(nextRig);
+    if (canEdit) {
+      updateCurrentData((prev) => ({
+        ...prev,
+        rigConfig: nextRig,
+      }));
+    }
+  };
+
+  const handleSaveVenueDefaults = async () => {
+    if (!canSaveVenueDefaults || !venue || isDemoMode || savingVenueProfile) {
+      return;
+    }
+    setSavingVenueProfile(true);
+    setSaveToast(null);
+    const result = await saveVenueStageProfileAction(
+      tenant,
+      venue.id,
+      currentVenueStageProfile,
+      productionId
+    );
+    setSavingVenueProfile(false);
+
+    if (result.ok) {
+      const persisted = result.stageProfile ?? currentVenueStageProfile;
+      setSavedVenueProfile(persisted);
+      setStageProfileDraft({
+        stagePresetId: persisted.stagePresetId,
+        widthFeet: persisted.widthFeet,
+        depthFeet: persisted.depthFeet,
+        apronFeet: persisted.apronFeet,
+        wingWidthFeet: persisted.wingWidthFeet,
+        prosceniumHeightFeet: persisted.prosceniumHeightFeet,
+        deckElevationFeet: persisted.deckElevationFeet,
+      });
+      setVenueDefaultRig(persisted.defaultLightingRig);
+      setSaveToast({
+        type: "success",
+        text: `Saved stage & lighting defaults for ${venue.name}`,
+      });
+    } else {
+      setSaveToast({
+        type: "error",
+        text: result.error || `Failed to save defaults for ${venue.name}`,
+      });
+    }
+  };
+
+  const handleUpsertFixtureOverride = (override: FixtureCueOverride) => {
+    if (!canEdit) return;
+    const targetBeatIdx =
+      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
+    if (clampedBeatScrub !== null) {
+      setBeatIndex(targetBeatIdx);
+      setBeatScrubProgress(null);
+    }
+    updateCurrentData((prev) => ({
+      ...prev,
+      beats: prev.beats.map((b, idx) => {
+        if (idx !== targetBeatIdx) return b;
+        const existing = b.fixtureOverrides ?? [];
+        const hasMatch = existing.some((o) => o.fixtureId === override.fixtureId);
+        return {
+          ...b,
+          fixtureOverrides: hasMatch
+            ? existing.map((o) =>
+                o.fixtureId === override.fixtureId ? override : o
+              )
+            : [...existing, override],
+        };
+      }),
+    }));
+  };
+
+  const handleClearFixtureOverride = (fixtureId: string) => {
+    if (!canEdit) return;
+    const targetBeatIdx =
+      clampedBeatScrub !== null ? Math.round(clampedBeatScrub) : safeBeatIndex;
+    updateCurrentData((prev) => ({
+      ...prev,
+      beats: prev.beats.map((b, idx) => {
+        if (idx !== targetBeatIdx) return b;
+        const nextOverrides = (b.fixtureOverrides ?? []).filter(
+          (o) => o.fixtureId !== fixtureId
+        );
+        return {
+          ...b,
+          fixtureOverrides: nextOverrides.length > 0 ? nextOverrides : undefined,
+        };
+      }),
+    }));
+  };
+
+  const handleMoveFixtureFocus = (
+    fixtureId: string,
+    coord: NormalizedStageCoord
+  ) => {
+    if (!canEdit) return;
+    const existing = currentBeat?.fixtureOverrides?.find(
+      (o) => o.fixtureId === fixtureId
+    );
+    handleUpsertFixtureOverride({
+      ...(existing ?? { fixtureId, enabled: true, intensity: 1 }),
+      targetNormalized: coord,
+    });
+  };
+
+  const handleFixtureFocusDragEnd = () => {
+    hapticLight();
+  };
+
+  const handleDropActor = (personId: string, coord: NormalizedStageCoord) => {
+    if (!canEdit) return;
+    if (clampedBeatScrub !== null) {
+      setBeatIndex(Math.round(clampedBeatScrub));
+      setBeatScrubProgress(null);
+    }
+    hapticLight();
+    placeActorOnStage(personId, normalizedToPercent(coord));
   };
 
   // Offline Booth Export data across all scenes (using latest local edits)
   const exportableScenes = useMemo(
     () =>
-      initialScenes.map((scene) => ({
+      activeScenes.map((scene) => ({
         id: scene.id,
         name: scene.name,
         act: scene.act,
         blockingData: sceneDataMap[scene.id] || scene.blockingData,
       })),
-    [initialScenes, sceneDataMap]
+    [activeScenes, sceneDataMap]
   );
 
-  const exportStats = useMemo(() => {
-    let totalBeats = 0;
-    let totalSoundCues = 0;
-    const audioFiles: Array<{
-      sceneName: string;
-      cueNum: string;
-      filename: string;
-      url: string;
-    }> = [];
-
-    for (const s of exportableScenes) {
-      for (const b of s.blockingData.beats || []) {
-        totalBeats += 1;
-        const fname = extractAudioFilename(b.audioUrl);
-        if (fname || b.soundCueNumber?.trim() || b.soundCueTitle?.trim()) {
-          totalSoundCues += 1;
-        }
-        if (b.audioUrl?.trim()) {
-          audioFiles.push({
-            sceneName: s.name,
-            cueNum: b.soundCueNumber?.trim() || `Beat ${b.order}`,
-            filename: fname || "audio-cue",
-            url: b.audioUrl.trim(),
-          });
-        }
-      }
-    }
-
-    return {
-      totalScenes: exportableScenes.length,
-      totalBeats,
-      totalSoundCues,
-      assignedMics: Object.keys(effectiveMicAssignments).length,
-      audioFiles,
-    };
-  }, [exportableScenes, effectiveMicAssignments]);
+  const exportStats = useMemo(
+    () => computeExportStats(exportableScenes, effectiveMicAssignments),
+    [exportableScenes, effectiveMicAssignments]
+  );
 
   const handleDownloadCsv = () => {
     const csv = buildTechCueSheetCsv(
@@ -1256,13 +1643,13 @@ export default function BlockingBoardClient({
       castById,
       effectiveMicAssignments
     );
-    const base = slugifyFilename(productionTitle);
+    const base = slugifyFilename(activeProductionTitle);
     triggerTextDownload(`${base}-tech-cue-sheet.csv`, csv, "text/csv;charset=utf-8");
   };
 
   const handleDownloadQLabScript = () => {
-    const script = buildQLabAppleScript(productionTitle, exportableScenes);
-    const base = slugifyFilename(productionTitle);
+    const script = buildQLabAppleScript(activeProductionTitle, exportableScenes);
+    const base = slugifyFilename(activeProductionTitle);
     triggerTextDownload(
       `${base}-qlab-builder.applescript`,
       script,
@@ -1274,13 +1661,13 @@ export default function BlockingBoardClient({
   const aiPromptText = useMemo(() => {
     if (!currentScene || !currentData) return "";
     return buildAiBlockingPrompt({
-      productionTitle,
+      productionTitle: activeProductionTitle,
       sceneName: currentScene.name,
       act: currentScene.act,
-      cast,
+      cast: activeCast,
       existingSetPieces: currentData.setPieces,
     });
-  }, [productionTitle, currentScene, currentData, cast]);
+  }, [activeProductionTitle, currentScene, currentData, activeCast]);
 
   const jsonValidation = useMemo(() => {
     if (!jsonImportText.trim()) return null;
@@ -1330,6 +1717,7 @@ export default function BlockingBoardClient({
     if (!currentData) return;
     const payload: SceneBlockingData = {
       ...currentData,
+      rigConfig: activeVenueRig,
       micAssignments: effectiveMicAssignments,
     };
     const json = serializeSceneBlockingJson(payload);
@@ -1363,8 +1751,22 @@ export default function BlockingBoardClient({
       setSharedMicAssignments(nextData.micAssignments);
     }
     setBeatIndex(0);
+    setBeatScrubProgress(null);
     setSelectedActorId(null);
     setSelectedPieceId(null);
+
+    if (isDemoMode) {
+      setSaveToast({
+        type: "success",
+        text: `Applied ${jsonValidation.summary.beatCount} beat${
+          jsonValidation.summary.beatCount === 1 ? "" : "s"
+        } in-memory (demo mode)`,
+      });
+      setJsonImportText("");
+      setAiModalOpen(false);
+      return;
+    }
+
     setDirtySceneIds((prev) => ({ ...prev, [selectedSceneId]: true }));
 
     setApplyingImport(true);
@@ -1403,15 +1805,10 @@ export default function BlockingBoardClient({
     }
   };
 
-  const filteredCast = useMemo(() => {
-    const q = castSearch.trim().toLowerCase();
-    if (!q) return cast;
-    return cast.filter(
-      (m) =>
-        m.name.toLowerCase().includes(q) ||
-        m.roleName.toLowerCase().includes(q)
-    );
-  }, [cast, castSearch]);
+  const filteredCast = useMemo(
+    () => filterCastMembers(activeCast, castSearch),
+    [activeCast, castSearch]
+  );
 
   const selectedPiece = useMemo(
     () => currentData?.setPieces.find((p) => p.id === selectedPieceId) ?? null,
@@ -1423,7 +1820,48 @@ export default function BlockingBoardClient({
     [selectedActorId, castById]
   );
 
-  if (initialScenes.length === 0 || !currentData || !currentScene || !currentBeat) {
+  const normalizedSetPieces = useMemo(
+    () => (currentData?.setPieces ?? []).map(setPieceToNormalized),
+    [currentData]
+  );
+
+  const actorOpacities = useMemo(() => {
+    if (!interpolatedBeatFrame) return null;
+    const map: Record<string, number> = {};
+    for (const [personId, pose] of Object.entries(interpolatedBeatFrame.actors)) {
+      map[personId] = pose.opacity;
+    }
+    return map;
+  }, [interpolatedBeatFrame]);
+
+  const stageActors = useMemo(
+    () =>
+      buildStageActorMarkers({
+        activePositions: displayPositions,
+        previousPositions: isScrubbingBeats ? null : previousPositions,
+        castById,
+        effectiveMicAssignments,
+        highlightedSet,
+        selectedActorId,
+        canEdit,
+        facingAngles: interpolatedBeatFrame?.facingAngles ?? null,
+        actorOpacities,
+      }),
+    [
+      displayPositions,
+      isScrubbingBeats,
+      previousPositions,
+      castById,
+      effectiveMicAssignments,
+      highlightedSet,
+      selectedActorId,
+      canEdit,
+      interpolatedBeatFrame,
+      actorOpacities,
+    ]
+  );
+
+  if (activeScenes.length === 0 || !currentData || !currentScene || !currentBeat) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400">
@@ -1434,21 +1872,29 @@ export default function BlockingBoardClient({
         </h1>
         <p className="text-sm text-zinc-400 max-w-md mx-auto">
           {canEdit
-            ? `Add scenes to ${productionTitle} in the Show Hub before plotting blocking beats.`
-            : `The creative team for ${productionTitle} hasn't shared any blocking diagrams with the cast yet. Check back after rehearsal!`}
+            ? `Add scenes to ${activeProductionTitle} in the Show Hub before plotting blocking beats.`
+            : `The creative team for ${activeProductionTitle} hasn't shared any blocking diagrams with the cast yet. Check back after rehearsal!`}
         </p>
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={handleLoadSheStoopsDemo}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 transition"
+          >
+            <BookOpen className="w-4 h-4 text-indigo-300" />
+            Load Demo: She Stoops to Conquer
+          </button>
+        </div>
       </div>
     );
   }
 
-  const onStageEntries = Object.entries(activePositions);
+  const onStageEntries = Object.entries(displayPositions);
   const myHighlightedInScene = onStageEntries.some(([pid]) =>
     highlightedSet.has(pid)
   );
   const litZonesSummary = formatLitZonesSummary(currentBeat.lightingZones);
-  const scriptKeyframeCount = currentScriptLines.filter(
-    (l) => l.blockingState !== null
-  ).length;
+  const scriptKeyframeCount = countScriptKeyframes(currentScriptLines);
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-4">
@@ -1470,10 +1916,36 @@ export default function BlockingBoardClient({
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400">
                 Blocking Board
               </span>
-              <span className="text-xs font-semibold text-zinc-200 truncate max-w-[160px]">
-                {productionTitle}
+              <span className="text-xs font-semibold text-zinc-200 truncate max-w-[180px]">
+                {activeProductionTitle}
               </span>
             </div>
+
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap max-w-[200px] ${
+                isDemoMode
+                  ? "bg-indigo-500/15 text-indigo-200 border-indigo-400/35"
+                  : venue
+                  ? "bg-emerald-500/10 text-emerald-200 border-emerald-500/30"
+                  : "bg-zinc-950 text-zinc-400 border-zinc-800"
+              }`}
+              title={
+                isDemoMode
+                  ? "In-memory demo stage (Spotsylvania HS default)"
+                  : venue
+                  ? `Assigned production venue: ${venue.name}`
+                  : "No venue assigned to this production yet — using stage preset fallback"
+              }
+            >
+              <MapPin className="w-3 h-3 shrink-0" />
+              <span className="truncate">
+                {isDemoMode
+                  ? "Demo Stage"
+                  : venue
+                  ? `Venue: ${venue.name}`
+                  : "Venue: Unassigned"}
+              </span>
+            </span>
 
             <select
               aria-label="Select Scene"
@@ -1481,7 +1953,7 @@ export default function BlockingBoardClient({
               onChange={(e) => handleSceneChange(Number(e.target.value))}
               className="bg-zinc-950 border border-zinc-700 text-zinc-100 text-sm font-medium rounded-lg px-2.5 py-1.5 min-w-0 max-w-[240px] sm:max-w-[280px] focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {initialScenes.map((scene) => {
+              {activeScenes.map((scene) => {
                 const sData = sceneDataMap[scene.id];
                 const shared = sData?.shareWithCast;
                 const beatCount = sData?.beats.length ?? 0;
@@ -1495,6 +1967,29 @@ export default function BlockingBoardClient({
                 );
               })}
             </select>
+
+            {isDemoMode ? (
+              <button
+                type="button"
+                onClick={handleExitDemo}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/45 transition whitespace-nowrap"
+                title="Exit in-memory demo and restore your production"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Exit Demo</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLoadSheStoopsDemo}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/35 transition whitespace-nowrap"
+                title="Load Oliver Goldsmith's She Stoops to Conquer (Acts I–V) in memory without writing to the database"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-indigo-300" />
+                <span className="hidden xl:inline">Load Demo: She Stoops to Conquer</span>
+                <span className="xl:hidden">Demo Show</span>
+              </button>
+            )}
 
             {!canEdit && (
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
@@ -1510,7 +2005,8 @@ export default function BlockingBoardClient({
               onClick={() => {
                 setIsPlaying(false);
                 stopAudio();
-                setBeatIndex((i) => Math.max(0, i - 1));
+                setBeatScrubProgress(null);
+                selectBeatAndSyncScript(Math.max(0, safeBeatIndex - 1));
               }}
               disabled={safeBeatIndex === 0}
               className="p-1.5 rounded-lg text-zinc-300 hover:bg-zinc-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
@@ -1528,7 +2024,8 @@ export default function BlockingBoardClient({
               onClick={() => {
                 setIsPlaying(false);
                 stopAudio();
-                setBeatIndex((i) => Math.min(beats.length - 1, i + 1));
+                setBeatScrubProgress(null);
+                selectBeatAndSyncScript(Math.min(beats.length - 1, safeBeatIndex + 1));
               }}
               disabled={safeBeatIndex >= beats.length - 1}
               className="p-1.5 rounded-lg text-zinc-300 hover:bg-zinc-800 disabled:opacity-35 disabled:hover:bg-transparent transition"
@@ -1542,6 +2039,7 @@ export default function BlockingBoardClient({
             <button
               type="button"
               onClick={() => {
+                setBeatScrubProgress(null);
                 if (isPlaying) {
                   setIsPlaying(false);
                   stopAudio();
@@ -1800,6 +2298,7 @@ export default function BlockingBoardClient({
             activeLineIndex={safeLineIndex}
             canEdit={canEdit}
             onSelectLine={(idx, switchToStage) => {
+              setBeatScrubProgress(null);
               setActiveLineIndex(idx);
               if (switchToStage) {
                 setMobileView("stage");
@@ -1860,6 +2359,148 @@ export default function BlockingBoardClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {/* 2D Top-Down | 3D Stage View Toggle */}
+              <div
+                role="group"
+                aria-label="Stage View Mode"
+                className="inline-flex items-center p-0.5 rounded-lg bg-zinc-950 border border-zinc-800"
+              >
+                <button
+                  type="button"
+                  onClick={() => setStageViewMode("2d")}
+                  aria-pressed={stageViewMode === "2d"}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition ${
+                    stageViewMode === "2d"
+                      ? "bg-amber-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  2D Top-Down
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStageViewMode("3d")}
+                  aria-pressed={stageViewMode === "3d"}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition ${
+                    stageViewMode === "3d"
+                      ? "bg-amber-500 text-zinc-950 shadow-sm"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  3D Stage
+                </button>
+              </div>
+
+              {/* Stage Dimension Preset Selector (defaults to production venue or Spotsylvania HS) */}
+              <select
+                aria-label="Stage Dimension Preset"
+                value={stageProfileDraft.stagePresetId ?? DEFAULT_STAGE_PRESET_ID}
+                onChange={(e) => handleSelectStagePreset(e.target.value)}
+                className="bg-zinc-950 border border-zinc-800 text-zinc-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                title="Select stage dimensions, proscenium architecture & paired lighting rig preset"
+              >
+                {STAGE_DIMENSION_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+
+              {canEdit && (
+                <div
+                  className="inline-flex items-center gap-1 bg-zinc-950 border border-zinc-800 rounded-lg px-1.5 py-0.5 text-[11px] text-zinc-400"
+                  title="Tweak playing area width × depth (feet)"
+                >
+                  <input
+                    type="number"
+                    aria-label="Stage Width (ft)"
+                    min={10}
+                    max={120}
+                    step={1}
+                    value={stageProfileDraft.widthFeet}
+                    onChange={(e) =>
+                      handleStageDimensionChange("widthFeet", e.target.value)
+                    }
+                    className="w-10 bg-transparent text-zinc-100 font-mono text-right focus:outline-none"
+                  />
+                  <span className="text-zinc-500">&apos;×</span>
+                  <input
+                    type="number"
+                    aria-label="Stage Depth (ft)"
+                    min={8}
+                    max={80}
+                    step={1}
+                    value={stageProfileDraft.depthFeet}
+                    onChange={(e) =>
+                      handleStageDimensionChange("depthFeet", e.target.value)
+                    }
+                    className="w-10 bg-transparent text-zinc-100 font-mono text-right focus:outline-none"
+                  />
+                  <span className="text-zinc-500">&apos;</span>
+                </div>
+              )}
+
+              {/* Venue Lighting Rig Preset Selector */}
+              <select
+                aria-label="Lighting Rig Preset"
+                value={
+                  LIGHTING_RIG_PRESETS.some((p) => p.id === activeVenueRig.id)
+                    ? activeVenueRig.id
+                    : "__custom__"
+                }
+                onChange={(e) => {
+                  if (e.target.value !== "__custom__") {
+                    handleSelectLightingRigPreset(e.target.value);
+                  }
+                }}
+                className="bg-zinc-950 border border-zinc-800 text-zinc-200 text-[11px] font-semibold rounded-lg px-2 py-1 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                title="Select venue lighting rig preset (Proscenium, KBC Sanctuary, CYT Lite, Studio)"
+              >
+                {LIGHTING_RIG_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    Rig: {preset.name}
+                  </option>
+                ))}
+                {!LIGHTING_RIG_PRESETS.some((p) => p.id === activeVenueRig.id) && (
+                  <option value="__custom__">
+                    Rig: {activeVenueRig.name} (Custom)
+                  </option>
+                )}
+              </select>
+
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setRigModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/35 transition"
+                  title="Add/edit fixtures, test per-beat effects, or paste custom VenueLightingRig JSON"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Customize Rig
+                </button>
+              )}
+
+              {canSaveVenueDefaults && venue && hasVenueProfileChanges && (
+                <button
+                  type="button"
+                  onClick={() => void handleSaveVenueDefaults()}
+                  disabled={isDemoMode || savingVenueProfile}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={
+                    isDemoMode
+                      ? "Exit demo mode to save stage & lighting defaults to your venue"
+                      : `Persist current stage dimensions & lighting rig as default for ${venue.name}`
+                  }
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>
+                    {savingVenueProfile
+                      ? `Saving ${venue.name}...`
+                      : `Save as Default for ${venue.name}`}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -1882,6 +2523,21 @@ export default function BlockingBoardClient({
               >
                 <Grid3X3 className="w-3.5 h-3.5" />
                 Grid
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowFiveFootGrid((v) => !v)}
+                aria-pressed={showFiveFootGrid}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                  showFiveFootGrid
+                    ? "bg-sky-500/20 text-sky-200 border-sky-500/45"
+                    : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                }`}
+                title="Toggle 5-Foot Architectural Grid (Center Line & Plaster Line)"
+              >
+                <Ruler className="w-3.5 h-3.5" />
+                5&apos; Grid
               </button>
 
               {canEdit && (
@@ -1915,520 +2571,132 @@ export default function BlockingBoardClient({
             </div>
           )}
 
-          {/* 2D PROSCENIUM SVG STAGE CANVAS */}
-          <div className="relative w-full bg-zinc-900/70 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
-            <svg
-              ref={svgRef}
-              viewBox={`0 0 ${VIEWBOX_W} ${VIEWBOX_H}`}
-              className="w-full h-auto block select-none no-touch-callout"
-              style={{ touchAction: "none" }}
-              onContextMenu={(e) => e.preventDefault()}
-              onPointerMove={handleSvgPointerMove}
-              onPointerUp={handleSvgPointerUp}
-              onPointerCancel={handleSvgPointerUp}
-              onPointerDown={() => {
-                setSelectedActorId(null);
-                setSelectedPieceId(null);
-              }}
-              onDragOver={handleCanvasDragOver}
-              onDrop={handleCanvasDrop}
-            >
-              <defs>
-                <marker
-                  id="motion-arrow"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="4.5"
-                  markerHeight="4.5"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="rgba(148, 163, 184, 0.75)" />
-                </marker>
-                <marker
-                  id="motion-arrow-gold"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="4.5"
-                  markerHeight="4.5"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="rgba(251, 191, 36, 0.9)" />
-                </marker>
+          {/* 2D TOP-DOWN OR 3D PROSCENIUM STAGE CANVAS */}
+          {stageViewMode === "3d" ? (
+            <BlockingStage3D
+              stageConfig={stageConfig}
+              stageArchitecture={stageArchitectureMeters}
+              stagePresetLabel={activeStageLabel}
+              showFiveFootGrid={showFiveFootGrid}
+              lightingZones={
+                interpolatedBeatFrame
+                  ? interpolatedBeatFrame.lightingZones
+                  : currentBeat.lightingZones
+              }
+              venueRig={activeVenueRig}
+              fixtureOverrides={currentBeat.fixtureOverrides}
+              setPieces={normalizedSetPieces}
+              actors={stageActors}
+              selectedActorId={selectedActorId}
+              selectedPieceId={selectedPieceId}
+              canEdit={canEdit}
+              isPlaying={isPlaying}
+              isScrubbing={isScrubbingBeats}
+              onSelectActor={handleSelectActor}
+              onSelectPiece={handleSelectPiece}
+              onClearSelection={handleClearStageSelection}
+              onMoveActor={handleMoveActor}
+              onRotateActor={handleRotateActor}
+              onMovePiece={handleMovePiece}
+              onMoveFixtureFocus={handleMoveFixtureFocus}
+              onActorDragEnd={handleActorDragEnd}
+              onActorRotateEnd={handleActorRotateEnd}
+              onPieceDragEnd={handlePieceDragEnd}
+              onFixtureFocusDragEnd={handleFixtureFocusDragEnd}
+            />
+          ) : (
+            <BlockingStage2D
+              stageConfig={stageConfig}
+              stageDimensionsMeters={stageArchitectureMeters}
+              showFiveFootGrid={showFiveFootGrid}
+              isScrubbing={isScrubbingBeats}
+              lightingZones={
+                interpolatedBeatFrame
+                  ? interpolatedBeatFrame.lightingZones
+                  : currentBeat.lightingZones
+              }
+              setPieces={normalizedSetPieces}
+              actors={stageActors}
+              selectedPieceId={selectedPieceId}
+              canEdit={canEdit}
+              isPlaying={isPlaying}
+              onSelectActor={handleSelectActor}
+              onSelectPiece={handleSelectPiece}
+              onClearSelection={handleClearStageSelection}
+              onMoveActor={handleMoveActor}
+              onMovePiece={handleMovePiece}
+              onActorDragEnd={handleActorDragEnd}
+              onPieceDragEnd={handlePieceDragEnd}
+              onDropActor={handleDropActor}
+            />
+          )}
 
-                {/* Clip lighting washes neatly to the stage deck */}
-                <clipPath id="stage-deck-clip">
-                  <rect
-                    x={STAGE_X}
-                    y={STAGE_Y}
-                    width={STAGE_W}
-                    height={STAGE_H}
-                    rx="0.6"
-                  />
-                </clipPath>
-
-                {/* Radial wash gradients for any active lighting zones */}
-                {STAGE_ZONE_KEYS.map((zoneKey) => {
-                  const color = currentBeat.lightingZones?.[zoneKey];
-                  if (!color || color === "off") return null;
+          {/* SMOOTH BEAT TIMELINE SCRUBBER */}
+          {beats.length > 1 && (
+            <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 px-3 py-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-zinc-300">
+                  {clampedBeatScrub !== null &&
+                  Math.abs(clampedBeatScrub - Math.round(clampedBeatScrub)) > 0.005
+                    ? `Transition: Beat ${Math.floor(clampedBeatScrub) + 1} → Beat ${
+                        Math.min(beats.length, Math.floor(clampedBeatScrub) + 2)
+                      } (${Math.round(
+                        (clampedBeatScrub - Math.floor(clampedBeatScrub)) * 100
+                      )}%)`
+                    : `Beat ${safeBeatIndex + 1}: ${
+                        currentBeat.label || `Beat ${safeBeatIndex + 1}`
+                      }`}
+                </span>
+                <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                  {beats.length} beats
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Beat Timeline Scrubber"
+                min={0}
+                max={beats.length - 1}
+                step={0.01}
+                value={clampedBeatScrub ?? safeBeatIndex}
+                onChange={(e) => {
+                  const nextVal = Number(e.target.value);
+                  setIsPlaying(false);
+                  stopAudio();
+                  setBeatScrubProgress(nextVal);
+                  selectBeatAndSyncScript(Math.round(nextVal));
+                }}
+                className="w-full h-1.5 accent-amber-400 bg-zinc-800 rounded-lg cursor-pointer"
+              />
+              <div className="flex items-center justify-between gap-1 overflow-x-auto">
+                {beats.map((b, idx) => {
+                  const isActive =
+                    clampedBeatScrub !== null
+                      ? Math.round(clampedBeatScrub) === idx
+                      : safeBeatIndex === idx;
                   return (
-                    <radialGradient
-                      key={`grad-${zoneKey}`}
-                      id={`wash-grad-${zoneKey}`}
-                      cx="50%"
-                      cy="50%"
-                      r="50%"
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => {
+                        setIsPlaying(false);
+                        stopAudio();
+                        setBeatScrubProgress(null);
+                        selectBeatAndSyncScript(idx);
+                      }}
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded transition shrink-0 ${
+                        isActive
+                          ? "bg-amber-500/20 text-amber-300 font-bold"
+                          : "text-zinc-500 hover:text-zinc-300"
+                      }`}
+                      title={b.label || `Beat ${idx + 1}`}
                     >
-                      <stop offset="0%" stopColor={color} stopOpacity="0.42" />
-                      <stop offset="60%" stopColor={color} stopOpacity="0.18" />
-                      <stop offset="100%" stopColor={color} stopOpacity="0" />
-                    </radialGradient>
+                      B{idx + 1}
+                    </button>
                   );
                 })}
-              </defs>
-
-              {/* Wings background */}
-              <rect x={0} y={0} width={VIEWBOX_W} height={VIEWBOX_H} fill="#09090b" />
-
-              {/* Left Wing */}
-              <rect
-                x={0.5}
-                y={STAGE_Y}
-                width={STAGE_X - 1}
-                height={STAGE_H}
-                fill="#18181b"
-                stroke="#27272a"
-                strokeWidth="0.25"
-              />
-              <text
-                x={STAGE_X / 2}
-                y={STAGE_Y + STAGE_H / 2}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fill="#52525b"
-                fontSize="2.1"
-                fontWeight="700"
-                letterSpacing="0.2"
-                transform={`rotate(-90 ${STAGE_X / 2} ${STAGE_Y + STAGE_H / 2})`}
-              >
-                WING
-              </text>
-
-              {/* Right Wing */}
-              <rect
-                x={STAGE_X + STAGE_W + 0.5}
-                y={STAGE_Y}
-                width={VIEWBOX_W - (STAGE_X + STAGE_W) - 1}
-                height={STAGE_H}
-                fill="#18181b"
-                stroke="#27272a"
-                strokeWidth="0.25"
-              />
-              <text
-                x={STAGE_X + STAGE_W + (VIEWBOX_W - (STAGE_X + STAGE_W)) / 2}
-                y={STAGE_Y + STAGE_H / 2}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fill="#52525b"
-                fontSize="2.1"
-                fontWeight="700"
-                letterSpacing="0.2"
-                transform={`rotate(90 ${
-                  STAGE_X + STAGE_W + (VIEWBOX_W - (STAGE_X + STAGE_W)) / 2
-                } ${STAGE_Y + STAGE_H / 2})`}
-              >
-                WING
-              </text>
-
-              {/* Main Stage Deck */}
-              <rect
-                x={STAGE_X}
-                y={STAGE_Y}
-                width={STAGE_W}
-                height={STAGE_H}
-                fill="#141418"
-                stroke="#3f3f46"
-                strokeWidth="0.45"
-                rx="0.6"
-              />
-
-              {/* LIGHTING ZONES RADIAL WASH OVERLAY */}
-              <g clipPath="url(#stage-deck-clip)" pointerEvents="none">
-                {ZONE_GRID.map((row, rIdx) =>
-                  row.map((zoneKey, cIdx) => {
-                    const color = currentBeat.lightingZones?.[zoneKey];
-                    if (!color || color === "off") return null;
-                    const cx = STAGE_X + ((cIdx + 0.5) * STAGE_W) / 3;
-                    const cy = STAGE_Y + ((rIdx + 0.5) * STAGE_H) / 3;
-                    return (
-                      <ellipse
-                        key={`wash-${zoneKey}`}
-                        cx={cx}
-                        cy={cy}
-                        rx={STAGE_W / 2.6}
-                        ry={STAGE_H / 2.2}
-                        fill={`url(#wash-grad-${zoneKey})`}
-                        style={{ transition: "opacity 450ms ease" }}
-                      />
-                    );
-                  })
-                )}
-              </g>
-
-              {/* Upstage label */}
-              <text
-                x={VIEWBOX_W / 2}
-                y={2.2}
-                textAnchor="middle"
-                fill="#71717a"
-                fontSize="1.8"
-                fontWeight="700"
-                letterSpacing="0.3"
-              >
-                UPSTAGE / BACK WALL
-              </text>
-
-              {/* Apron curve */}
-              {stageConfig.showApron && (
-                <path
-                  d={`M ${STAGE_X} ${STAGE_Y + STAGE_H} Q ${VIEWBOX_W / 2} ${
-                    STAGE_Y + STAGE_H + 8
-                  } ${STAGE_X + STAGE_W} ${STAGE_Y + STAGE_H} Z`}
-                  fill="#18181f"
-                  stroke="#3f3f46"
-                  strokeWidth="0.35"
-                />
-              )}
-
-              {/* Proscenium Arch Pillars */}
-              <rect
-                x={STAGE_X - 1.2}
-                y={STAGE_Y + STAGE_H - 1.6}
-                width={2.4}
-                height={2.4}
-                rx="0.3"
-                fill="#52525b"
-              />
-              <rect
-                x={STAGE_X + STAGE_W - 1.2}
-                y={STAGE_Y + STAGE_H - 1.6}
-                width={2.4}
-                height={2.4}
-                rx="0.3"
-                fill="#52525b"
-              />
-
-              {/* Audience Label */}
-              <text
-                x={VIEWBOX_W / 2}
-                y={VIEWBOX_H - 1.5}
-                textAnchor="middle"
-                fill="#a1a1aa"
-                fontSize="2.1"
-                fontWeight="700"
-                letterSpacing="0.45"
-              >
-                AUDIENCE / HOUSE
-              </text>
-
-              {/* 9-Zone Stage Grid */}
-              {stageConfig.showGrid && (
-                <g pointerEvents="none">
-                  <line
-                    x1={STAGE_X + STAGE_W / 3}
-                    y1={STAGE_Y}
-                    x2={STAGE_X + STAGE_W / 3}
-                    y2={STAGE_Y + STAGE_H}
-                    stroke="#27272a"
-                    strokeWidth="0.3"
-                    strokeDasharray="1.2 1.2"
-                  />
-                  <line
-                    x1={STAGE_X + (STAGE_W * 2) / 3}
-                    y1={STAGE_Y}
-                    x2={STAGE_X + (STAGE_W * 2) / 3}
-                    y2={STAGE_Y + STAGE_H}
-                    stroke="#27272a"
-                    strokeWidth="0.3"
-                    strokeDasharray="1.2 1.2"
-                  />
-                  <line
-                    x1={STAGE_X}
-                    y1={STAGE_Y + STAGE_H / 3}
-                    x2={STAGE_X + STAGE_W}
-                    y2={STAGE_Y + STAGE_H / 3}
-                    stroke="#27272a"
-                    strokeWidth="0.3"
-                    strokeDasharray="1.2 1.2"
-                  />
-                  <line
-                    x1={STAGE_X}
-                    y1={STAGE_Y + (STAGE_H * 2) / 3}
-                    x2={STAGE_X + STAGE_W}
-                    y2={STAGE_Y + (STAGE_H * 2) / 3}
-                    stroke="#27272a"
-                    strokeWidth="0.3"
-                    strokeDasharray="1.2 1.2"
-                  />
-                  {ZONE_GRID.map((row, rIdx) =>
-                    row.map((label, cIdx) => {
-                      const isLit =
-                        currentBeat.lightingZones?.[label] &&
-                        currentBeat.lightingZones?.[label] !== "off";
-                      return (
-                        <text
-                          key={label}
-                          x={STAGE_X + ((cIdx + 0.5) * STAGE_W) / 3}
-                          y={STAGE_Y + ((rIdx + 0.5) * STAGE_H) / 3}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                          fill={isLit ? "rgba(255,255,255,0.4)" : "#3f3f46"}
-                          fontSize="2.7"
-                          fontWeight="800"
-                          letterSpacing="0.2"
-                        >
-                          {label}
-                        </text>
-                      );
-                    })
-                  )}
-                </g>
-              )}
-
-              {/* SET PIECES LAYER */}
-              {currentData.setPieces.map((piece) => {
-                const { sx, sy } = stageToSvg(piece.x, piece.y);
-                const pw = (piece.w / 100) * STAGE_W;
-                const ph = (piece.h / 100) * STAGE_H;
-                const isSelected = selectedPieceId === piece.id;
-                const fill = piece.color || "#52525b";
-                const rotation = piece.rotation || 0;
-
-                return (
-                  <g
-                    key={piece.id}
-                    transform={`translate(${sx}, ${sy}) rotate(${rotation})`}
-                    onPointerDown={(e) => handlePiecePointerDown(e, piece)}
-                    className={
-                      canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default"
-                    }
-                  >
-                    {piece.shape === "circle" ? (
-                      <ellipse
-                        cx={0}
-                        cy={0}
-                        rx={pw / 2}
-                        ry={ph / 2}
-                        fill={fill}
-                        fillOpacity="0.84"
-                        stroke={isSelected ? "#60a5fa" : "#a1a1aa"}
-                        strokeWidth={isSelected ? "0.6" : "0.3"}
-                      />
-                    ) : (
-                      <rect
-                        x={-pw / 2}
-                        y={-ph / 2}
-                        width={pw}
-                        height={ph}
-                        rx={piece.shape === "block" ? "0.6" : "0.35"}
-                        fill={fill}
-                        fillOpacity="0.84"
-                        stroke={isSelected ? "#60a5fa" : "#a1a1aa"}
-                        strokeWidth={isSelected ? "0.6" : "0.3"}
-                      />
-                    )}
-                    <text
-                      x={0}
-                      y={0.2}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fill="#f4f4f5"
-                      fontSize="1.85"
-                      fontWeight="700"
-                      pointerEvents="none"
-                    >
-                      {piece.label.slice(0, 18)}
-                    </text>
-                  </g>
-                );
-              })}
-
-              {/* MOTION ARROWS (Previous Keyframe / Beat N-1 -> Current) */}
-              {previousPositions &&
-                onStageEntries.map(([personId, pos]) => {
-                  const prevPos = previousPositions[personId];
-                  if (!prevPos) return null;
-                  const dist = Math.hypot(pos.x - prevPos.x, pos.y - prevPos.y);
-                  if (dist < 1.8) return null;
-
-                  const from = stageToSvg(prevPos.x, prevPos.y);
-                  const to = stageToSvg(pos.x, pos.y);
-                  const dx = to.sx - from.sx;
-                  const dy = to.sy - from.sy;
-                  const len = Math.hypot(dx, dy);
-                  if (len < 3) return null;
-
-                  const shrink = 2.9;
-                  const endX = to.sx - (dx / len) * shrink;
-                  const endY = to.sy - (dy / len) * shrink;
-                  const isHighlighted = !canEdit && highlightedSet.has(personId);
-
-                  return (
-                    <g key={`arrow-${personId}`} pointerEvents="none">
-                      <circle
-                        cx={from.sx}
-                        cy={from.sy}
-                        r={0.9}
-                        fill={
-                          isHighlighted
-                            ? "rgba(251, 191, 36, 0.55)"
-                            : "rgba(148, 163, 184, 0.4)"
-                        }
-                      />
-                      <line
-                        x1={from.sx}
-                        y1={from.sy}
-                        x2={endX}
-                        y2={endY}
-                        stroke={
-                          isHighlighted
-                            ? "rgba(251, 191, 36, 0.85)"
-                            : "rgba(148, 163, 184, 0.55)"
-                        }
-                        strokeWidth={isHighlighted ? "0.5" : "0.38"}
-                        strokeDasharray="1.1 1.1"
-                        markerEnd={
-                          isHighlighted
-                            ? "url(#motion-arrow-gold)"
-                            : "url(#motion-arrow)"
-                        }
-                      />
-                    </g>
-                  );
-                })}
-
-              {/* ACTOR TOKENS LAYER */}
-              {onStageEntries.map(([personId, pos]) => {
-                const actor = castById.get(personId);
-                const actorName = actor?.name || `Actor #${personId}`;
-                const roleLabel = actor?.roleName || "";
-                const { sx, sy } = stageToSvg(pos.x, pos.y);
-                const isSelected = selectedActorId === personId;
-                const isHighlighted = !canEdit && highlightedSet.has(personId);
-                const isDraggingThis =
-                  dragState?.kind === "actor" && dragState.personId === personId;
-                const baseColor = isHighlighted
-                  ? "#f59e0b"
-                  : getActorColor(Number(personId) || 0);
-                const micCh = effectiveMicAssignments[personId];
-
-                return (
-                  <g
-                    key={`actor-${personId}`}
-                    onPointerDown={(e) => handleActorPointerDown(e, personId, pos)}
-                    className={
-                      canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
-                    }
-                    style={{
-                      transform: `translate(${sx}px, ${sy}px)`,
-                      transition: isDraggingThis
-                        ? "none"
-                        : "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
-                    }}
-                  >
-                    {(isHighlighted || isSelected) && (
-                      <circle
-                        cx={0}
-                        cy={0}
-                        r={isHighlighted ? 3.8 : 3.4}
-                        fill={
-                          isHighlighted
-                            ? "rgba(245, 158, 11, 0.28)"
-                            : "rgba(96, 165, 250, 0.25)"
-                        }
-                        stroke={isHighlighted ? "#fbbf24" : "#60a5fa"}
-                        strokeWidth="0.45"
-                      />
-                    )}
-
-                    <circle
-                      cx={0}
-                      cy={0}
-                      r={2.55}
-                      fill={baseColor}
-                      stroke={isHighlighted ? "#fef08a" : "#ffffff"}
-                      strokeWidth={isHighlighted ? "0.55" : "0.35"}
-                    />
-
-                    <text
-                      x={0}
-                      y={0.15}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fill={isHighlighted ? "#18181b" : "#ffffff"}
-                      fontSize="1.85"
-                      fontWeight="800"
-                      pointerEvents="none"
-                    >
-                      {getInitials(actorName)}
-                    </text>
-
-                    {/* Tiny Mic Channel pip on top-right of actor token */}
-                    {micCh && (
-                      <g pointerEvents="none">
-                        <circle
-                          cx={2.1}
-                          cy={-2.1}
-                          r={1.15}
-                          fill="#10b981"
-                          stroke="#09090b"
-                          strokeWidth="0.25"
-                        />
-                        <text
-                          x={2.1}
-                          y={-2.0}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                          fill="#052e16"
-                          fontSize="1.2"
-                          fontWeight="900"
-                        >
-                          {micCh}
-                        </text>
-                      </g>
-                    )}
-
-                    <rect
-                      x={-5.8}
-                      y={3.0}
-                      width={11.6}
-                      height={2.5}
-                      rx="1.1"
-                      fill={isHighlighted ? "#b45309" : "rgba(9, 9, 11, 0.86)"}
-                      stroke={isHighlighted ? "#fbbf24" : "rgba(63, 63, 70, 0.8)"}
-                      strokeWidth="0.22"
-                      pointerEvents="none"
-                    />
-                    <text
-                      x={0}
-                      y={4.35}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fill={isHighlighted ? "#fef3c7" : "#f4f4f5"}
-                      fontSize="1.5"
-                      fontWeight="700"
-                      pointerEvents="none"
-                    >
-                      {getShortName(
-                        roleLabel ? roleLabel.split("/")[0].trim() : actorName
-                      ).slice(0, 11)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+              </div>
+            </div>
+          )}
 
           {/* ACTIVE LINE BANNER + HORIZONTAL CUE SCRUBBER */}
           {hasScriptLines && resolvedScriptBlocking && (
@@ -2438,7 +2706,10 @@ export default function BlockingBoardClient({
               isKeyframeOnThisLine={resolvedScriptBlocking.isKeyframeOnThisLine}
               canEdit={canEdit}
               savingKeyframe={savingLineKeyframe}
-              onSelectLine={(idx) => setActiveLineIndex(idx)}
+              onSelectLine={(idx) => {
+                setBeatScrubProgress(null);
+                setActiveLineIndex(idx);
+              }}
               onClearKeyframe={() => {
                 void persistActiveLineKeyframe(null);
               }}
@@ -2618,7 +2889,7 @@ export default function BlockingBoardClient({
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                Cast & Mics ({onStageEntries.length}/{cast.length})
+                Cast & Mics ({onStageEntries.length}/{activeCast.length})
               </button>
               <button
                 type="button"
@@ -3122,7 +3393,7 @@ export default function BlockingBoardClient({
                   Export for Tech Booth (Offline)
                 </h2>
                 <p className="text-xs text-zinc-400">
-                  QLab &amp; ETCnomad ready exports for {productionTitle}
+                  QLab &amp; ETCnomad ready exports for {activeProductionTitle}
                 </p>
               </div>
               <button
@@ -3333,7 +3604,7 @@ export default function BlockingBoardClient({
                       Stage: <strong className="text-white">0..100 × 0..65</strong>
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300">
-                      Cast IDs included: <strong className="text-white">{cast.length}</strong>
+                      Cast IDs included: <strong className="text-white">{activeCast.length}</strong>
                     </span>
                     <span className="px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-300">
                       Existing set pieces:{" "}
@@ -3499,6 +3770,21 @@ export default function BlockingBoardClient({
         onClose={() => setPasteScriptModalOpen(false)}
         onImport={handleImportScript}
       />
+
+      {/* CUSTOMIZE VENUE LIGHTING RIG MODAL */}
+      {canEdit && (
+        <RigCustomizerModal
+          open={rigModalOpen}
+          onClose={() => setRigModalOpen(false)}
+          rig={activeVenueRig}
+          activeBeatLabel={currentBeat.label || `Beat ${safeBeatIndex + 1}`}
+          fixtureOverrides={currentBeat.fixtureOverrides ?? []}
+          onChangeRig={handleUpdateVenueRig}
+          onSelectPreset={handleSelectLightingRigPreset}
+          onUpsertFixtureOverride={handleUpsertFixtureOverride}
+          onClearFixtureOverride={handleClearFixtureOverride}
+        />
+      )}
     </div>
   );
 }

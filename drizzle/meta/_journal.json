@@ -36,6 +36,13 @@
       "when": 1796316441133,
       "tag": "0004_rentals_phase1",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796332049301,
+      "tag": "0005_venue_stage_profile",
+      "breakpoints": true
     }
   ]
 }

@@ -102,12 +102,27 @@ export function normalizeScriptLineBlockingState(
         ? t.color.trim().slice(0, 32)
         : undefined;
 
+    const rawFacing =
+      typeof t.facingDeg === "number"
+        ? t.facingDeg
+        : typeof t.facingDeg === "string" && t.facingDeg.trim() !== ""
+        ? Number(t.facingDeg)
+        : undefined;
+    let facingDeg: number | undefined;
+    if (rawFacing !== undefined && Number.isFinite(rawFacing)) {
+      const mod = rawFacing % 360;
+      const norm = mod < 0 ? mod + 360 : mod;
+      const rounded = Math.round(norm * 10) / 10;
+      facingDeg = rounded === 0 || rounded === 360 ? 0 : rounded;
+    }
+
     tokens.push({
       id: rawId,
       ...(personId !== undefined ? { personId } : {}),
       label,
       x: Math.round(clamp(x, 0, 100) * 10) / 10,
       y: Math.round(clamp(y, 0, 100) * 10) / 10,
+      ...(facingDeg !== undefined ? { facingDeg } : {}),
       ...(color ? { color } : {}),
     });
   }
@@ -453,7 +468,7 @@ export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
 }
 
 export function positionsToBlockingState(
-  positions: Record<string, { x: number; y: number }>,
+  positions: Record<string, { x: number; y: number; facingDeg?: number }>,
   castLookup: Map<string, { personId: number; name: string; roleName: string }>,
   getColor?: (personId: number) => string,
   notes?: string
@@ -470,6 +485,9 @@ export function positionsToBlockingState(
         label,
         x: Math.round(clamp(pos.x, 0, 100) * 10) / 10,
         y: Math.round(clamp(pos.y, 0, 100) * 10) / 10,
+        ...(pos.facingDeg !== undefined && Number.isFinite(pos.facingDeg)
+          ? { facingDeg: pos.facingDeg }
+          : {}),
         ...(getColor && numericId !== undefined ? { color: getColor(numericId) } : {}),
       };
     }
@@ -482,15 +500,21 @@ export function positionsToBlockingState(
 
 export function blockingStateToPositions(
   state: ScriptLineBlockingState | null
-): Record<string, { x: number; y: number }> {
-  const result: Record<string, { x: number; y: number }> = {};
+): Record<string, { x: number; y: number; facingDeg?: number }> {
+  const result: Record<string, { x: number; y: number; facingDeg?: number }> = {};
   if (!state || !Array.isArray(state.tokens)) return result;
   for (const token of state.tokens) {
     const key =
       token.personId !== undefined && Number.isFinite(token.personId)
         ? String(token.personId)
         : token.id;
-    result[key] = { x: token.x, y: token.y };
+    result[key] = {
+      x: token.x,
+      y: token.y,
+      ...(token.facingDeg !== undefined && Number.isFinite(token.facingDeg)
+        ? { facingDeg: token.facingDeg }
+        : {}),
+    };
   }
   return result;
 }

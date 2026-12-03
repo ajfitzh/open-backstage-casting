@@ -13,6 +13,18 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 import { organizations, people } from "./core.ts";
+import type { VenueLightingRig } from "./operations.ts";
+
+export interface VenueStageProfile {
+  stagePresetId?: string;
+  widthFeet: number;
+  depthFeet: number;
+  apronFeet: number;
+  wingWidthFeet: number;
+  prosceniumHeightFeet: number;
+  deckElevationFeet: number;
+  defaultLightingRig: VenueLightingRig;
+}
 
 /**
  * Ticket statuses that do not occupy a seat. Canceled and refunded orders
@@ -107,6 +119,7 @@ export const venues = pgTable(
     seatingChartUrl: text("seating_chart_url"),
     type: text("type"),
     contactName: text("contact_name"),
+    stageProfile: jsonb("stage_profile").$type<VenueStageProfile>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
