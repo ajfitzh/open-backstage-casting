@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   serial,
@@ -9,8 +10,16 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 import { organizations, people } from "./core.ts";
+
+/**
+ * Ticket statuses that do not occupy a seat. Canceled and refunded orders
+ * void their tickets (`void`). Both cancel spellings are included so a
+ * future writer cannot keep a seat by using the order's word on the ticket.
+ */
+const INACTIVE_TICKET_STATUS_SQL = sql`'void', 'canceled', 'cancelled', 'refunded'`;
 
 export const masterShows = pgTable(
   "master_shows",
@@ -164,6 +173,8 @@ export const seats = pgTable(
     section: text("section"),
     rowLabel: text("row_label"),
     seatNumber: integer("seat_number"),
+    // Venue-level state shared by every performance (available, ADA, disabled,
+    // obstructed, blocked). Sold and held seats are computed per performance.
     status: text("status"),
     gridX: integer("grid_x"),
     gridY: integer("grid_y"),
@@ -171,6 +182,23 @@ export const seats = pgTable(
   (table) => [
     uniqueIndex("seats_org_baserow_uidx").on(table.organizationId, table.baserowId),
     index("seats_org_venue_idx").on(table.organizationId, table.venueId),
+    // Same identity as duplicate-hygiene seatIdentityKey: one section/row/number
+    // per venue after case and edge-whitespace folding. Blank seats are excluded.
+    uniqueIndex("seats_venue_identity_uidx")
+      .on(
+        table.organizationId,
+        table.venueId,
+        sql`lower(trim(coalesce(${table.section}, '')))`,
+        sql`lower(trim(coalesce(${table.rowLabel}, '')))`,
+        sql`lower(trim(coalesce(${table.seatNumber}::text, '')))`
+      )
+      .where(
+        sql`${table.venueId} is not null and (
+          length(trim(coalesce(${table.section}, ''))) > 0
+          or length(trim(coalesce(${table.rowLabel}, ''))) > 0
+          or ${table.seatNumber} is not null
+        )`
+      ),
   ]
 );
 
@@ -217,6 +245,14 @@ export const productions = pgTable(
   (table) => [
     uniqueIndex("productions_org_baserow_uidx").on(table.organizationId, table.baserowId),
     index("productions_org_status_idx").on(table.organizationId, table.status),
+    check(
+      "productions_ticket_price_standard_nonnegative",
+      sql`${table.ticketPriceStandard} is null or ${table.ticketPriceStandard} >= 0`
+    ),
+    check(
+      "productions_ticket_price_at_door_nonnegative",
+      sql`${table.ticketPriceAtDoor} is null or ${table.ticketPriceAtDoor} >= 0`
+    ),
   ]
 );
 
@@ -244,6 +280,18 @@ export const performances = pgTable(
   (table) => [
     uniqueIndex("performances_org_baserow_uidx").on(table.organizationId, table.baserowId),
     index("performances_org_prod_idx").on(table.organizationId, table.productionId),
+    check(
+      "performances_ticket_price_nonnegative",
+      sql`${table.ticketPrice} is null or ${table.ticketPrice} >= 0`
+    ),
+    check(
+      "performances_total_inventory_nonnegative",
+      sql`${table.totalInventory} is null or ${table.totalInventory} >= 0`
+    ),
+    check(
+      "performances_tickets_sold_nonnegative",
+      sql`${table.ticketsSold} is null or ${table.ticketsSold} >= 0`
+    ),
   ]
 );
 
@@ -268,7 +316,9 @@ export const ticketOrders = pgTable(
     quantity: integer("quantity").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
-    promoCodeId: integer("promo_code_id"),
+    promoCodeId: integer("promo_code_id").references(() => promoCodes.id, {
+      onDelete: "set null",
+    }),
     seatIds: integer("seat_ids").array().notNull().default([]),
     status: text("status").notNull().default("pending"),
     stripeSessionId: text("stripe_session_id"),
@@ -281,6 +331,10 @@ export const ticketOrders = pgTable(
     uniqueIndex("ticket_orders_stripe_session_uidx").on(table.stripeSessionId),
     index("ticket_orders_org_perf_idx").on(table.organizationId, table.performanceId),
     index("ticket_orders_org_prod_idx").on(table.organizationId, table.productionId),
+    index("ticket_orders_promo_code_idx").on(table.promoCodeId),
+    check("ticket_orders_quantity_nonnegative", sql`${table.quantity} >= 0`),
+    check("ticket_orders_unit_price_cents_nonnegative", sql`${table.unitPriceCents} >= 0`),
+    check("ticket_orders_total_cents_nonnegative", sql`${table.totalCents} >= 0`),
   ]
 );
 
@@ -314,6 +368,15 @@ export const tickets = pgTable(
     uniqueIndex("tickets_org_code_uidx").on(table.organizationId, table.code),
     index("tickets_org_order_idx").on(table.organizationId, table.orderId),
     index("tickets_org_perf_idx").on(table.organizationId, table.performanceId),
+    index("tickets_performance_status_idx").on(table.performanceId, table.status),
+    // One active ticket may occupy a seat for a performance. Voided, canceled,
+    // and refunded tickets release the seat. General-admission tickets (no seat)
+    // are not part of this index.
+    uniqueIndex("tickets_active_performance_seat_uidx")
+      .on(table.performanceId, table.seatId)
+      .where(
+        sql`${table.seatId} is not null and ${table.status} not in (${INACTIVE_TICKET_STATUS_SQL})`
+      ),
   ]
 );
 
@@ -404,5 +467,11 @@ export const promoCodes = pgTable(
   (table) => [
     uniqueIndex("promo_codes_org_code_uidx").on(table.organizationId, table.code),
     index("promo_codes_org_prod_idx").on(table.organizationId, table.productionId),
+    check("promo_codes_discount_value_nonnegative", sql`${table.discountValue} >= 0`),
+    check("promo_codes_current_uses_nonnegative", sql`${table.currentUses} >= 0`),
+    check(
+      "promo_codes_max_uses_nonnegative",
+      sql`${table.maxUses} is null or ${table.maxUses} >= 0`
+    ),
   ]
 );

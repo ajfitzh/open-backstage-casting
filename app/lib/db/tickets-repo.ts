@@ -2,7 +2,7 @@
 // Neon PostgreSQL repository for General Admission Performances, Ticket Orders,
 // Emailed QR Tickets, and Door Scanner check-in.
 
-import { and, asc, desc, eq, gte, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import {
@@ -13,10 +13,16 @@ import {
 } from "@/app/lib/ticketing-helpers";
 import {
   formatSeatLabel,
-  type PublicSeatAvailability,
+  resolvePerformanceSeatAvailability,
   type PublicSeatItem,
 } from "@/app/lib/seat-picker-helpers";
 import { promoUsesToRecord } from "@/app/lib/phase2-helpers";
+import {
+  activeTicketStatusSql,
+  redeemPromoUses,
+  SeatConflictError,
+  ticketingConflictFromError,
+} from "@/app/lib/ticketing-integrity";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -551,7 +557,8 @@ export async function getPerformanceSeatingMapPg(tenantSlug: string, performance
     };
   }
 
-  // Sold / active tickets for this performance
+  // Sold seats come from active tickets for this performance only. seats.status
+  // is venue-wide (ADA, disabled, obstructed) and is not a sold/held flag.
   const takenTicketRows = await db
     .select({ seatId: schema.tickets.seatId })
     .from(schema.tickets)
@@ -560,11 +567,11 @@ export async function getPerformanceSeatingMapPg(tenantSlug: string, performance
         eq(schema.tickets.organizationId, ctx.org.id),
         eq(schema.tickets.performanceId, ctx.performance.id),
         isNotNull(schema.tickets.seatId),
-        ne(schema.tickets.status, "void")
+        activeTicketStatusSql(sql`${schema.tickets.status}`)
       )
     );
 
-  // Recent pending checkout holds (15 minutes) so two buyers don't race for the same seat
+  // Recent pending checkout holds (15 minutes) are also scoped to this performance.
   const holdCutoff = new Date(Date.now() - 15 * 60 * 1000);
   const pendingHoldRows = await db
     .select({ seatIds: schema.ticketOrders.seatIds })
@@ -582,29 +589,24 @@ export async function getPerformanceSeatingMapPg(tenantSlug: string, performance
   for (const r of takenTicketRows) {
     if (r.seatId) takenSeatIds.add(r.seatId);
   }
+  const heldSeatIds = new Set<number>();
   for (const o of pendingHoldRows) {
     for (const sid of o.seatIds || []) {
-      takenSeatIds.add(sid);
+      if (!takenSeatIds.has(sid)) heldSeatIds.add(sid);
     }
   }
 
   const seats: PublicSeatItem[] = seatRows.map((s) => {
-    let availability: PublicSeatAvailability = "available";
-    const rawStatus = (s.status || "available").toLowerCase();
-    if (takenSeatIds.has(s.id)) {
-      availability = "taken";
-    } else if (rawStatus === "house_hold" || rawStatus === "unavailable" || rawStatus === "held") {
-      availability = "held";
-    } else if (rawStatus === "ada") {
-      availability = "ada";
-    }
-
     return {
       id: s.id,
       section: s.section || "Main",
       rowLabel: s.rowLabel || "A",
       seatNumber: s.seatNumber ?? 1,
-      availability,
+      availability: resolvePerformanceSeatAvailability({
+        venueStatus: s.status,
+        soldForPerformance: takenSeatIds.has(s.id),
+        heldForPerformance: heldSeatIds.has(s.id),
+      }),
       gridX: s.gridX ?? null,
       gridY: s.gridY ?? null,
     };
@@ -744,95 +746,119 @@ export async function fulfillTicketOrderPg(
   const perf = perfRows[0];
 
   // Idempotent guard: atomically transition pending -> paid so concurrent webhook + return page never double-mint tickets.
-  const alreadyFulfilled = await db.transaction(async (tx) => {
-    const updatedOrders = await tx
-      .update(schema.ticketOrders)
-      .set({
-        status: "paid",
-        stripePaymentIntentId: paymentIntentId ?? order.stripePaymentIntentId,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(schema.ticketOrders.id, order.id),
-          eq(schema.ticketOrders.status, "pending")
-        )
-      )
-      .returning();
-
-    const alreadyFulfilled = updatedOrders.length === 0;
-    if (!alreadyFulfilled) {
-    const promoUses =
-      order.promoCodeId &&
-      promoUsesToRecord({
-        stage: "paid_fulfillment",
-        hasPromo: true,
-        alreadyFulfilled: false,
-      });
-    if (promoUses) {
-      await tx
-        .update(schema.promoCodes)
+  let alreadyFulfilled = false;
+  try {
+    alreadyFulfilled = await db.transaction(async (tx) => {
+      const updatedOrders = await tx
+        .update(schema.ticketOrders)
         .set({
-          currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + ${promoUses}`,
+          status: "paid",
+          stripePaymentIntentId: paymentIntentId ?? order.stripePaymentIntentId,
+          updatedAt: new Date(),
         })
         .where(
           and(
-            eq(schema.promoCodes.organizationId, org.id),
-            eq(schema.promoCodes.id, order.promoCodeId as number)
+            eq(schema.ticketOrders.id, order.id),
+            eq(schema.ticketOrders.status, "pending")
           )
-        );
-    }
+        )
+        .returning();
 
-    await tx
-      .update(schema.performances)
-      .set({
-        ticketsSold: sql`COALESCE(${schema.performances.ticketsSold}, 0) + ${order.quantity}`,
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.performances.id, order.performanceId));
+      const claimed = updatedOrders.length > 0;
+      if (claimed) {
+        const promoUses =
+          order.promoCodeId &&
+          promoUsesToRecord({
+            stage: "paid_fulfillment",
+            hasPromo: true,
+            alreadyFulfilled: false,
+          });
+        if (promoUses) {
+          await redeemPromoUses(tx, {
+            organizationId: org.id,
+            promoCodeId: order.promoCodeId as number,
+            uses: promoUses,
+          });
+        }
 
-    const orderSeatIds = Array.isArray(order.seatIds) ? order.seatIds : [];
-    const seatById = new Map<number, { id: number; label: string }>();
-    if (orderSeatIds.length > 0) {
-      const seatRows = await tx
-        .select()
-        .from(schema.seats)
-        .where(
-          and(
-            eq(schema.seats.organizationId, org.id),
-            inArray(schema.seats.id, orderSeatIds)
-          )
-        );
-      for (const s of seatRows) {
-        seatById.set(s.id, { id: s.id, label: formatSeatLabel(s) });
+        await tx
+          .update(schema.performances)
+          .set({
+            ticketsSold: sql`COALESCE(${schema.performances.ticketsSold}, 0) + ${order.quantity}`,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.performances.id, order.performanceId));
+
+        const orderSeatIds = Array.isArray(order.seatIds) ? order.seatIds : [];
+        const seatById = new Map<number, { id: number; label: string }>();
+        if (orderSeatIds.length > 0) {
+          const seatRows = await tx
+            .select()
+            .from(schema.seats)
+            .where(
+              and(
+                eq(schema.seats.organizationId, org.id),
+                inArray(schema.seats.id, orderSeatIds)
+              )
+            );
+          for (const s of seatRows) {
+            seatById.set(s.id, { id: s.id, label: formatSeatLabel(s) });
+          }
+        }
+
+        const ticketRowsToInsert = Array.from({ length: order.quantity }, (_, idx) => {
+          const code = generateTicketCode();
+          const seatInfo = orderSeatIds[idx] ? seatById.get(orderSeatIds[idx]) : undefined;
+          const baseHolder =
+            order.quantity > 1
+              ? `${order.buyerName} (Ticket ${idx + 1} of ${order.quantity})`
+              : order.buyerName;
+          return {
+            organizationId: org.id,
+            orderId: order.id,
+            productionId: order.productionId,
+            performanceId: order.performanceId,
+            code,
+            qrCodeValue: buildTicketQrPayload(org.slug, code),
+            seatId: seatInfo?.id ?? null,
+            seatLabel: seatInfo?.label ?? null,
+            holderName: seatInfo ? `${baseHolder} • ${seatInfo.label}` : baseHolder,
+            status: "valid" as const,
+          };
+        });
+
+        const seatedIds = ticketRowsToInsert
+          .map((row) => row.seatId)
+          .filter((id): id is number => id != null);
+        if (new Set(seatedIds).size !== seatedIds.length) {
+          throw new SeatConflictError();
+        }
+        if (seatedIds.length > 0) {
+          const conflicts = await tx
+            .select({ seatId: schema.tickets.seatId })
+            .from(schema.tickets)
+            .where(
+              and(
+                eq(schema.tickets.organizationId, org.id),
+                eq(schema.tickets.performanceId, order.performanceId),
+                inArray(schema.tickets.seatId, seatedIds),
+                activeTicketStatusSql(sql`${schema.tickets.status}`)
+              )
+            );
+          if (conflicts.length > 0) throw new SeatConflictError();
+        }
+
+        await tx.insert(schema.tickets).values(ticketRowsToInsert);
       }
-    }
-
-    const ticketRowsToInsert = Array.from({ length: order.quantity }, (_, idx) => {
-      const code = generateTicketCode();
-      const seatInfo = orderSeatIds[idx] ? seatById.get(orderSeatIds[idx]) : undefined;
-      const baseHolder =
-        order.quantity > 1
-          ? `${order.buyerName} (Ticket ${idx + 1} of ${order.quantity})`
-          : order.buyerName;
-      return {
-        organizationId: org.id,
-        orderId: order.id,
-        productionId: order.productionId,
-        performanceId: order.performanceId,
-        code,
-        qrCodeValue: buildTicketQrPayload(org.slug, code),
-        seatId: seatInfo?.id ?? null,
-        seatLabel: seatInfo?.label ?? null,
-        holderName: seatInfo ? `${baseHolder} • ${seatInfo.label}` : baseHolder,
-        status: "valid",
-      };
+      return !claimed;
     });
-
-    await tx.insert(schema.tickets).values(ticketRowsToInsert);
+  } catch (error) {
+    const conflict = ticketingConflictFromError(error);
+    if (conflict) {
+      return { success: false as const, error: conflict.error, conflict: conflict.conflict };
     }
-    return alreadyFulfilled;
-  });
+    throw error;
+  }
 
   const mintedTickets = await db
     .select()

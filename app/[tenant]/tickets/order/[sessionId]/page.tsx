@@ -28,6 +28,7 @@ export default async function TicketOrderConfirmationPage({
   }
 
   let data = await getTicketOrderBySessionIdPg(tenant, sessionId);
+  let conflictMessage: string | null = null;
   if (!data) {
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center p-8 text-center space-y-4">
@@ -92,6 +93,8 @@ export default async function TicketOrderConfirmationPage({
             });
           }
           data = (await getTicketOrderBySessionIdPg(tenant, sessionId)) || data;
+        } else if ("conflict" in fulfilled && fulfilled.conflict) {
+          conflictMessage = fulfilled.error;
         }
       }
     } catch (err) {
@@ -127,6 +130,7 @@ export default async function TicketOrderConfirmationPage({
       performanceLabel={data.performanceLabel}
       performanceDate={data.performanceDate}
       tickets={ticketsWithQr}
+      conflictMessage={conflictMessage}
     />
   );
 }

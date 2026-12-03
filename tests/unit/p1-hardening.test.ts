@@ -174,12 +174,14 @@ describe("promo currentUses accounting", () => {
     const fulfill = readRepo("app/lib/db/tickets-repo.ts");
     const fn = fulfill.slice(fulfill.indexOf("export async function fulfillTicketOrderPg"));
     const body = fn.slice(0, fn.indexOf("export async function markTicketOrderEmailSentPg"));
-    const guard = body.indexOf("if (!alreadyFulfilled)");
-    const increment = body.indexOf("currentUses");
+    const guard = body.indexOf("if (claimed)");
+    const increment = body.indexOf("redeemPromoUses");
     assert.ok(guard > -1);
     assert.ok(increment > guard);
     assert.match(body, /stage: "paid_fulfillment"/);
     assert.match(body, /alreadyFulfilled: false/);
+    assert.match(readRepo("app/lib/ticketing-integrity.ts"), /maxUses\} <= 0/);
+    assert.match(readRepo("app/lib/ticketing-integrity.ts"), /currentUses\}, 0\) \+ \$\{additionalUses\}/);
   });
 });
 

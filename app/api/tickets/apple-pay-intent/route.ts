@@ -17,8 +17,10 @@ import {
 } from "@/app/lib/ticketing-helpers";
 import {
   formatShortSeatTag,
+  isSeatUnavailable,
   validateRequestedSeats,
 } from "@/app/lib/seat-picker-helpers";
+import { ticketingConflictFromError } from "@/app/lib/ticketing-integrity";
 
 export async function POST(req: NextRequest) {
   if (!isPostgresEnabled()) {
@@ -72,9 +74,7 @@ export async function POST(req: NextRequest) {
       }
       const venueSeatIds = new Set(seatMap.seats.map((s) => s.id));
       const unavailableSeatIds = new Set(
-        seatMap.seats
-          .filter((s) => s.availability === "taken" || s.availability === "held")
-          .map((s) => s.id)
+        seatMap.seats.filter((s) => isSeatUnavailable(s.availability)).map((s) => s.id)
       );
       const seatCheck = validateRequestedSeats({
         requestedSeatIds: rawSeatIds,
@@ -182,11 +182,13 @@ export async function POST(req: NextRequest) {
       orderId: order.id,
       totalCents: finalTotalCents,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const conflict = ticketingConflictFromError(err);
+    if (conflict) {
+      return NextResponse.json({ error: conflict.error }, { status: 409 });
+    }
     console.error("[Tickets Apple Pay Intent] Error:", err);
-    return NextResponse.json(
-      { error: err?.message || "Unable to initialize Apple Pay checkout." },
-      { status: 500 }
-    );
+    const message = err instanceof Error ? err.message : "Unable to initialize Apple Pay checkout.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

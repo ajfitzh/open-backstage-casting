@@ -114,6 +114,19 @@ async function postJson(request: APIRequestContext, path: string, data: unknown)
 }
 
 test.describe("Ticket and class purchase flow", () => {
+  test.beforeAll(async () => {
+    await withQaClient(async (client) => {
+      const updated = await client.query(
+        `UPDATE ticket_orders
+         SET created_at = now(), updated_at = now(), status = 'pending'
+         WHERE stripe_session_id = 'qa_e2e_pending_hold'`
+      );
+      if (updated.rowCount !== 1) {
+        throw new Error("Missing QA pending seat hold. Run npm run db:seed-qa.");
+      }
+    });
+  });
+
   test("validates the public seat map and general-admission quantity picker", async ({
     page,
   }) => {

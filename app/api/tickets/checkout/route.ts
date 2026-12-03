@@ -2,8 +2,7 @@
 // Public general-admission ticket Stripe Checkout endpoint.
 
 import { NextRequest, NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
-import { getDb, isPostgresEnabled, schema } from "@/db";
+import { isPostgresEnabled } from "@/db";
 import { getStripeClient } from "@/app/lib/stripe-helpers";
 import {
   attachStripeSessionToOrderPg,
@@ -19,8 +18,10 @@ import {
 import { promoUsesToRecord } from "@/app/lib/phase2-helpers";
 import {
   formatShortSeatTag,
+  isSeatUnavailable,
   validateRequestedSeats,
 } from "@/app/lib/seat-picker-helpers";
+import { ticketingConflictFromError } from "@/app/lib/ticketing-integrity";
 
 export async function POST(req: NextRequest) {
   if (!isPostgresEnabled()) {
@@ -69,9 +70,7 @@ export async function POST(req: NextRequest) {
     if (seatMap?.hasSeatingMap && rawSeatIds.length > 0) {
       const venueSeatIds = new Set(seatMap.seats.map((s) => s.id));
       const unavailableSeatIds = new Set(
-        seatMap.seats
-          .filter((s) => s.availability === "taken" || s.availability === "held")
-          .map((s) => s.id)
+        seatMap.seats.filter((s) => isSeatUnavailable(s.availability)).map((s) => s.id)
       );
       const seatCheck = validateRequestedSeats({
         requestedSeatIds: rawSeatIds,
@@ -125,24 +124,21 @@ export async function POST(req: NextRequest) {
 
     // 100% Comp / Free Promo Code -> issue QR tickets immediately without Stripe
     if (finalTotalCents === 0 && appliedPromo) {
+      const compUses = promoUsesToRecord({ stage: "free_comp", hasPromo: true });
       const compOrder = await sellDoorTicketsPg(tenant, perfContext.performance.id, {
         quantity: validation.quantity,
         buyerName: validation.buyerName,
         buyerEmail: validation.buyerEmail,
         paymentMethod: "comp",
+        seatIds: validatedSeatIds,
+        promoCodeId: appliedPromo.promoId,
+        promoUses: compUses,
       });
       if (!compOrder.success) {
-        return NextResponse.json({ error: compOrder.error }, { status: 400 });
-      }
-      const compUses = promoUsesToRecord({ stage: "free_comp", hasPromo: true });
-      if (compUses > 0) {
-        const db = getDb();
-        await db
-          .update(schema.promoCodes)
-          .set({
-            currentUses: sql`coalesce(${schema.promoCodes.currentUses}, 0) + ${compUses}`,
-          })
-          .where(eq(schema.promoCodes.id, appliedPromo.promoId));
+        return NextResponse.json(
+          { error: compOrder.error },
+          { status: compOrder.conflict ? 409 : 400 }
+        );
       }
 
       return NextResponse.json({
@@ -215,11 +211,13 @@ export async function POST(req: NextRequest) {
     await attachStripeSessionToOrderPg(order.id, session.id);
 
     return NextResponse.json({ url: session.url, sessionId: session.id, orderId: order.id });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const conflict = ticketingConflictFromError(err);
+    if (conflict) {
+      return NextResponse.json({ error: conflict.error }, { status: 409 });
+    }
     console.error("[Tickets Checkout] Error:", err);
-    return NextResponse.json(
-      { error: err?.message || "Unable to start ticket checkout." },
-      { status: 500 }
-    );
+    const message = err instanceof Error ? err.message : "Unable to start ticket checkout.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

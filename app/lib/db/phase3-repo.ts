@@ -9,6 +9,10 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
 import { dedupeIncomingSeats } from "../duplicate-hygiene";
+import {
+  isSeatIdentityConflict,
+  SEAT_IDENTITY_CONFLICT_MESSAGE,
+} from "../ticketing-integrity";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
 import { splitPersonName } from "@/app/lib/text-hygiene";
 import { resolveProductionCastSize } from "@/app/lib/cast-size";
@@ -648,18 +652,25 @@ export async function saveVenueSeatsPg(
     .where(and(eq(schema.seats.organizationId, org.id), eq(schema.seats.venueId, venue.id)));
 
   if (uniqueSeats.length > 0) {
-    await db.insert(schema.seats).values(
-      uniqueSeats.map((s) => ({
-        organizationId: org.id,
-        venueId: venue.id,
-        section: s.section || "Orchestra",
-        rowLabel: s.rowLabel || "A",
-        seatNumber: s.seatNumber,
-        status: s.status || "available",
-        gridX: s.gridX,
-        gridY: s.gridY,
-      }))
-    );
+    try {
+      await db.insert(schema.seats).values(
+        uniqueSeats.map((s) => ({
+          organizationId: org.id,
+          venueId: venue.id,
+          section: s.section || "Orchestra",
+          rowLabel: s.rowLabel || "A",
+          seatNumber: s.seatNumber,
+          status: s.status || "available",
+          gridX: s.gridX,
+          gridY: s.gridY,
+        }))
+      );
+    } catch (error) {
+      if (isSeatIdentityConflict(error)) {
+        return { success: false as const, error: SEAT_IDENTITY_CONFLICT_MESSAGE };
+      }
+      throw error;
+    }
   }
 
   const activeCount = uniqueSeats.filter((s) => s.status !== "blocked").length;
