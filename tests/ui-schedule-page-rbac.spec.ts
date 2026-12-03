@@ -44,7 +44,7 @@ test.describe("Production schedule page authorization", () => {
     });
 
     await expect(page.getByText("Production Schedule")).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole("heading", { name: /QA Test Show: Active/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /She Stoops to Conquer/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Schedule Access Restricted/i })).toHaveCount(0);
   });
 });

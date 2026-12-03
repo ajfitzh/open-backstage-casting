@@ -70,7 +70,7 @@ test.describe("Auditions and casting", () => {
     });
 
     await expect(page.getByRole("heading", { name: /Audition Deck/i })).toBeVisible();
-    await expect(page.getByText("QA Test Show: Active").first()).toBeVisible();
+    await expect(page.getByText("She Stoops to Conquer").first()).toBeVisible();
     await expect(page.getByLabel("Judge Discipline")).toBeVisible();
 
     const search = page.getByPlaceholder(/Search name, #number, song, or preferred role/i);
@@ -112,7 +112,7 @@ test.describe("Auditions and casting", () => {
 
     await expect(page.getByText("Callback Room")).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 1, name: /QA Test Show: Active/i })
+      page.getByRole("heading", { level: 1, name: /She Stoops to Conquer/i })
     ).toBeVisible();
     await expect(page.getByText("Maya Tester", { exact: true })).toBeVisible();
 
@@ -153,14 +153,14 @@ test.describe("Auditions and casting", () => {
     });
 
     await expect(page.getByRole("heading", { name: /Casting Dashboard/i })).toBeVisible();
-    await expect(page.getByText(/4 SCENES/i)).toBeVisible();
-    await expect(page.getByText("Lead Role", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/8 SCENES/i)).toBeVisible();
+    await expect(page.getByText("Tony Lumpkin", { exact: true }).first()).toBeVisible();
 
     const chemistry = page.getByRole("button", { name: /^Chemistry$/i });
     await chemistry.click();
     await expect(page.getByText("Head-to-Head")).toBeVisible();
     await page.getByRole("button", { name: /^Lead$/i }).click();
-    await expect(page.getByRole("heading", { name: /^Lead Role$/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Tony Lumpkin$/i })).toBeVisible();
 
     await page.getByRole("button", { name: /Matrix/i }).click();
     await expect(page.getByRole("heading", { name: /Casting Dashboard/i })).toBeVisible();
@@ -169,7 +169,7 @@ test.describe("Auditions and casting", () => {
     const pool = page.locator("aside").filter({ has: page.getByPlaceholder("Search...") });
     await pool.getByPlaceholder("Search...").fill("Sam Tester");
     await expect(pool.getByText("Sam Tester", { exact: true })).toBeVisible();
-    await expect(pool.getByText("Alex Rivera")).toHaveCount(0);
+    await expect(pool.getByText("Arthur Pendelton")).toHaveCount(0);
   });
 
   test("blocks unauthenticated visitors and parents from staff scoring routes", async ({

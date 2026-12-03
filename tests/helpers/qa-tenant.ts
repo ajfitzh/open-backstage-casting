@@ -73,7 +73,7 @@ export async function copyAuthCookies(
 export async function resolveActiveProductionId(page: Page): Promise<string> {
   await page.goto(`${QA_ORIGIN}/`, { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByText("QA Test Show: Active").first()).toBeVisible();
+  await expect(page.getByText("She Stoops to Conquer").first()).toBeVisible();
 
   const href = await page.locator('a[href*="/production/"]').evaluateAll((links) => {
     for (const link of links) {

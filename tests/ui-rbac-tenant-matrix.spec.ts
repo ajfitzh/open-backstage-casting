@@ -9,7 +9,7 @@ import {
 } from "./helpers/qa-tenant.ts";
 
 import { CYTFRED_ORIGIN } from "./helpers/playwright-origin.ts";
-const QA_MARKERS = [/QA Test Show: Active/i, /Sam Tester/, /Maya Tester/, /Lights up on the company/i];
+const QA_MARKERS = [/She Stoops to Conquer/i, /Sam Tester/, /Maya Tester/, /I vow, Mr\. Hardcastle/i];
 
 interface RouteCase {
   name: string;
@@ -84,7 +84,7 @@ async function qaProductionId(): Promise<string> {
       `SELECT p.id
        FROM productions p
        INNER JOIN organizations o ON o.id = p.organization_id
-       WHERE o.slug = 'qa' AND p.title = 'QA Test Show: Active'
+       WHERE o.slug = 'qa' AND p.title = 'She Stoops to Conquer'
        LIMIT 1`
     );
     const id = result.rows[0]?.id;
@@ -187,7 +187,7 @@ test.describe("Live RBAC and tenant isolation", () => {
     await page.goto(`${QA_ORIGIN}/production/${productionId}/schedule`, {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.getByRole("heading", { name: "QA Test Show: Active" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "She Stoops to Conquer" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Events \(/ })).toBeVisible();
 
     await page.goto(`${QA_ORIGIN}/production/${productionId}/blocking`, {
@@ -279,7 +279,7 @@ test.describe("Live RBAC and tenant isolation", () => {
     await page.goto(`${QA_ORIGIN}/production/${productionId}/schedule`, {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.getByRole("heading", { name: "QA Test Show: Active" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "She Stoops to Conquer" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Events \(/ })).toBeVisible();
 
     await page.goto(`${QA_ORIGIN}/production/${productionId}/blocking`, {
@@ -302,7 +302,7 @@ test.describe("Live RBAC and tenant isolation", () => {
       waitUntil: "domcontentloaded",
     });
     await expect(page.getByRole("heading", { name: /Casting Dashboard/i })).toBeVisible();
-    await expect(page.getByText("Lead Role", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Tony Lumpkin", { exact: true }).first()).toBeVisible();
 
     const liveState = await responseBody(
       await request.get(`${QA_ORIGIN}/api/productions/${productionId}/live-state?tenant=qa`)
@@ -441,21 +441,21 @@ test.describe("Live RBAC and tenant isolation", () => {
       });
       await expect(foreignPage.getByRole("heading", { name: "Casting Access Restricted" })).toBeVisible();
       await expect(foreignPage.getByRole("heading", { name: /Casting Dashboard/i })).toHaveCount(0);
-      await expect(foreignPage.getByText("Lead Role", { exact: true })).toHaveCount(0);
+      await expect(foreignPage.getByText("Tony Lumpkin", { exact: true })).toHaveCount(0);
 
       await foreignPage.goto(`${CYTFRED_ORIGIN}/production/${productionId}/schedule`, {
         waitUntil: "domcontentloaded",
       });
       await expect(foreignPage).not.toHaveURL(/\/login/);
-      await expect(foreignPage.getByRole("heading", { name: "QA Test Show: Active" })).toHaveCount(0);
+      await expect(foreignPage.getByRole("heading", { name: "She Stoops to Conquer" })).toHaveCount(0);
       await expect(foreignPage.getByText("Sam Tester")).toHaveCount(0);
 
       await foreignPage.goto(`${CYTFRED_ORIGIN}/production/${productionId}/blocking`, {
         waitUntil: "domcontentloaded",
       });
       await expect(foreignPage).not.toHaveURL(/\/login/);
-      await expect(foreignPage.getByText("Lights up on the company.")).toHaveCount(0);
-      await expect(foreignPage.getByText("QA Test Show: Active")).toHaveCount(0);
+      await expect(foreignPage.getByText("I vow, Mr. Hardcastle")).toHaveCount(0);
+      await expect(foreignPage.getByText("She Stoops to Conquer")).toHaveCount(0);
     } finally {
       await foreign.close();
     }

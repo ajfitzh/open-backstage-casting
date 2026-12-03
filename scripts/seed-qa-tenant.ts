@@ -12,13 +12,19 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import bcrypt from "bcryptjs";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import { sanitizePersonEmail } from "../app/lib/person-email.ts";
-import type {
-  SceneBlockingData,
-  ScriptLineBlockingState,
-} from "../db/schema/operations.ts";
+import {
+  QA_ACTIVE_SHOW_TITLE,
+  QA_OLD_DUMMY_CAST_NAMES,
+  QA_OLD_DUMMY_ROLE_NAMES,
+  QA_OLD_PRETEND_SHOW_TITLE,
+  SHE_STOOPS_CAST_SPECS,
+  buildSheStoopsSeedData,
+  getSpotsylvaniaStageProfile,
+  type SheStoopsCharacterKey,
+} from "./she-stoops-qa-seed.ts";
 
 const QA_SLUG = "qa";
 const QA_ORG_NAME = "QA & Demo Theater";
@@ -92,6 +98,12 @@ async function main() {
     console.log(`♻️  Reusing existing organization "${org.name}" (id=${org.id}, slug=${org.slug}, isHidden=${org.isHidden})`);
   }
 
+  if (org.slug !== QA_SLUG) {
+    throw new Error(
+      `Refusing to seed non-QA organization "${org.slug}" (expected "${QA_SLUG}").`
+    );
+  }
+
   const orgId = org.id;
   const passwordHash = await bcrypt.hash(QA_PASSWORD_PLAIN, 10);
 
@@ -103,6 +115,8 @@ async function main() {
     familyEmail?: string | null;
     phone?: string | null;
     dateOfBirth?: string | null;
+    heightInches?: number | null;
+    tShirtSize?: string | null;
     roles: string[];
     familyId?: number | null;
     parent1Id?: number | null;
@@ -148,6 +162,10 @@ async function main() {
           familyEmail: familyEmail ?? existing.familyEmail,
           phone: input.phone ?? existing.phone,
           dateOfBirth: input.dateOfBirth ?? existing.dateOfBirth,
+          heightInches:
+            input.heightInches !== undefined ? input.heightInches : existing.heightInches,
+          tShirtSize:
+            input.tShirtSize !== undefined ? input.tShirtSize : existing.tShirtSize,
           roles: input.roles,
           familyId: input.familyId ?? existing.familyId,
           parent1Id: input.parent1Id ?? existing.parent1Id,
@@ -170,6 +188,8 @@ async function main() {
         familyEmail: familyEmail ?? null,
         phone: input.phone ?? null,
         dateOfBirth: input.dateOfBirth ?? null,
+        heightInches: input.heightInches ?? null,
+        tShirtSize: input.tShirtSize ?? null,
         roles: input.roles,
         familyId: input.familyId ?? null,
         parent1Id: input.parent1Id ?? null,
@@ -246,10 +266,13 @@ async function main() {
     passwordHash,
   });
 
+  const samTesterSpec = SHE_STOOPS_CAST_SPECS.find((s) => s.isSamTester)!;
   const samTester = await upsertPerson({
     firstName: "Sam",
     lastName: "Tester",
-    dateOfBirth: "2012-05-10",
+    dateOfBirth: samTesterSpec.dob,
+    heightInches: samTesterSpec.heightInches,
+    tShirtSize: samTesterSpec.tShirtSize,
     familyEmail: "parent@qa.test",
     familyId: testerFamily.id,
     parent1Id: patParent.id,
@@ -261,6 +284,8 @@ async function main() {
     firstName: "Maya",
     lastName: "Tester",
     dateOfBirth: "2016-08-22",
+    heightInches: 54,
+    tShirtSize: "Youth S",
     familyEmail: "parent@qa.test",
     familyId: testerFamily.id,
     parent1Id: patParent.id,
@@ -272,7 +297,7 @@ async function main() {
     `✅ Provisioned 7 core accounts (Admin=${qaAdmin.id}, Director=${danaDirector.id}, Music=${milesMusic.id}, CheckIn=${caseyCheckin.id}, Parent=${patParent.id}, Sam=${samTester.id}, Maya=${mayaTester.id})`
   );
 
-  // 3. Seed Core Structure: Season, Venue, Staff Positions
+  // 3. Seed Core Structure: Season, Venue (with Spotsylvania HS stage_profile), Staff Positions
   let [season] = await db
     .select()
     .from(schema.seasons)
@@ -297,6 +322,8 @@ async function main() {
       .returning();
   }
 
+  const spotsylvaniaStageProfile = getSpotsylvaniaStageProfile();
+
   let [venue] = await db
     .select()
     .from(schema.venues)
@@ -318,7 +345,19 @@ async function main() {
         seatingCapacity: 300,
         type: "Theater",
         address: "100 Stage Way, QA City, VA 22401",
+        stageProfile: spotsylvaniaStageProfile,
       })
+      .returning();
+  } else {
+    [venue] = await db
+      .update(schema.venues)
+      .set({
+        stageProfile: spotsylvaniaStageProfile,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(schema.venues.organizationId, orgId), eq(schema.venues.id, venue.id))
+      )
       .returning();
   }
 
@@ -416,8 +455,103 @@ async function main() {
     }
   }
 
-  // 4A. Production 1 (Active): "QA Test Show: Active"
-  const activeMasterShow = await upsertMasterShow("QA Test Show: Active");
+  // 4A. Purge old pretend QA show data (strictly scoped to `qa` orgId)
+  const legacyProds = await db
+    .select({ id: schema.productions.id, title: schema.productions.title })
+    .from(schema.productions)
+    .where(
+      and(
+        eq(schema.productions.organizationId, orgId),
+        eq(schema.productions.title, QA_OLD_PRETEND_SHOW_TITLE)
+      )
+    );
+  if (legacyProds.length > 0) {
+    await db
+      .delete(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, orgId),
+          inArray(
+            schema.productions.id,
+            legacyProds.map((p) => p.id)
+          )
+        )
+      );
+    console.log(
+      `🧹 Purged ${legacyProds.length} legacy pretend QA production(s) ("${QA_OLD_PRETEND_SHOW_TITLE}") and cascaded child rows.`
+    );
+  }
+
+  const legacyShows = await db
+    .select({ id: schema.masterShows.id })
+    .from(schema.masterShows)
+    .where(
+      and(
+        eq(schema.masterShows.organizationId, orgId),
+        eq(schema.masterShows.title, QA_OLD_PRETEND_SHOW_TITLE)
+      )
+    );
+  if (legacyShows.length > 0) {
+    await db
+      .delete(schema.masterShows)
+      .where(
+        and(
+          eq(schema.masterShows.organizationId, orgId),
+          inArray(
+            schema.masterShows.id,
+            legacyShows.map((s) => s.id)
+          )
+        )
+      );
+  }
+
+  await db
+    .delete(schema.blueprintRoles)
+    .where(
+      and(
+        eq(schema.blueprintRoles.organizationId, orgId),
+        inArray(schema.blueprintRoles.roleName, [...QA_OLD_DUMMY_ROLE_NAMES])
+      )
+    );
+
+  await db
+    .delete(schema.people)
+    .where(
+      and(
+        eq(schema.people.organizationId, orgId),
+        inArray(schema.people.fullName, [...QA_OLD_DUMMY_CAST_NAMES])
+      )
+    );
+
+  // 4A. Production 1 (Active): "She Stoops to Conquer" (Oliver Goldsmith, Acts I-V & Epilogue)
+  let [activeMasterShow] = await db
+    .select()
+    .from(schema.masterShows)
+    .where(
+      and(
+        eq(schema.masterShows.organizationId, orgId),
+        eq(schema.masterShows.title, QA_ACTIVE_SHOW_TITLE)
+      )
+    )
+    .limit(1);
+
+  if (!activeMasterShow) {
+    [activeMasterShow] = await db
+      .insert(schema.masterShows)
+      .values({
+        organizationId: orgId,
+        title: QA_ACTIVE_SHOW_TITLE,
+        licensor: "Public Domain (Oliver Goldsmith, 1773)",
+        minimumCast: 12,
+        maximumCast: 25,
+        vocalDifficulty: 2,
+        royaltyEstimate: 0,
+        brandStrength: 5,
+        staffingTier: "Main Stage",
+        contentTags: ["Comedy of Manners", "Classic", "Family Friendly", "QA Demo"],
+      })
+      .returning();
+  }
 
   let [activeProd] = await db
     .select()
@@ -425,7 +559,7 @@ async function main() {
     .where(
       and(
         eq(schema.productions.organizationId, orgId),
-        eq(schema.productions.title, "QA Test Show: Active")
+        eq(schema.productions.title, QA_ACTIVE_SHOW_TITLE)
       )
     )
     .limit(1);
@@ -438,7 +572,7 @@ async function main() {
         masterShowId: activeMasterShow.id,
         seasonId: season.id,
         venueId: venue.id,
-        title: "QA Test Show: Active",
+        title: QA_ACTIVE_SHOW_TITLE,
         sessionLabel: "Fall 2026",
         type: "Main Stage",
         status: "Active",
@@ -453,6 +587,25 @@ async function main() {
         closingNight: getUpcomingDateString(30),
       })
       .returning();
+  } else {
+    [activeProd] = await db
+      .update(schema.productions)
+      .set({
+        masterShowId: activeMasterShow.id,
+        seasonId: season.id,
+        venueId: venue.id,
+        status: "Active",
+        location: "QA Main Theater",
+        castPublishedAt: activeProd.castPublishedAt ?? new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(schema.productions.organizationId, orgId),
+          eq(schema.productions.id, activeProd.id)
+        )
+      )
+      .returning();
   }
 
   const directorPosId = positionByName.get("Director")!;
@@ -461,62 +614,30 @@ async function main() {
   await upsertShowTeam(activeProd.id, danaDirector.id, directorPosId);
   await upsertShowTeam(activeProd.id, milesMusic.id, musicDirPosId);
 
-  // Seed 9 cast members (Sam Tester + 8 fake cast students)
-  const additionalCastSpecs = [
-    { firstName: "Alex", lastName: "Rivera", dob: "2011-03-14", roleName: "Co-Lead", roleType: "Lead", paidFees: true },
-    { firstName: "Jordan", lastName: "Kim", dob: "2012-11-02", roleName: "Supporting Lead", roleType: "Supporting", paidFees: true },
-    { firstName: "Taylor", lastName: "Brooks", dob: "2013-01-19", roleName: "Comic Relief", roleType: "Supporting", paidFees: true },
-    { firstName: "Morgan", lastName: "Patel", dob: "2011-09-25", roleName: "Mentor", roleType: "Supporting", paidFees: false },
-    { firstName: "Riley", lastName: "Chen", dob: "2012-07-08", roleName: "Antagonist", roleType: "Supporting", paidFees: true },
-    { firstName: "Avery", lastName: "Morales", dob: "2013-06-30", roleName: "Featured Dancer", roleType: "Featured", paidFees: true },
-    { firstName: "Quinn", lastName: "Foster", dob: "2014-02-12", roleName: "Featured Vocalist", roleType: "Featured", paidFees: true },
-    { firstName: "Parker", lastName: "Hayes", dob: "2013-10-04", roleName: "Ensemble", roleType: "Ensemble", paidFees: false },
-  ];
+  // Seed complete She Stoops to Conquer cast (19 speaking roles + realistic height/build)
+  const personIdByKey = new Map<SheStoopsCharacterKey, number>();
+  const roleIdByKey = new Map<SheStoopsCharacterKey, number>();
+  const seededRoleIds: number[] = [];
 
-  interface CastEntry {
-    personId: number;
-    fullName: string;
-    roleName: string;
-    roleType: string;
-    paidFees: boolean;
-    auditionNumber: string;
-  }
+  for (let i = 0; i < SHE_STOOPS_CAST_SPECS.length; i += 1) {
+    const spec = SHE_STOOPS_CAST_SPECS[i];
 
-  const castEntries: CastEntry[] = [
-    {
-      personId: samTester.id,
-      fullName: samTester.fullName,
-      roleName: "Lead Role",
-      roleType: "Lead",
-      paidFees: false,
-      auditionNumber: "101",
-    },
-  ];
+    const person = spec.isSamTester
+      ? samTester
+      : await upsertPerson({
+          firstName: spec.firstName,
+          lastName: spec.lastName,
+          dateOfBirth: spec.dob,
+          heightInches: spec.heightInches,
+          tShirtSize: spec.tShirtSize,
+          familyEmail: spec.isKioskProbe
+            ? "kiosk.probe@qa.test"
+            : `${spec.firstName.toLowerCase()}.${spec.lastName.toLowerCase()}@qa.test`,
+          roles: ["Student"],
+        });
 
-  for (let i = 0; i < additionalCastSpecs.length; i++) {
-    const spec = additionalCastSpecs[i];
-    const student = await upsertPerson({
-      firstName: spec.firstName,
-      lastName: spec.lastName,
-      dateOfBirth: spec.dob,
-      familyEmail: `${spec.firstName.toLowerCase()}.family@qa.test`,
-      roles: ["Student"],
-    });
-    castEntries.push({
-      personId: student.id,
-      fullName: student.fullName,
-      roleName: spec.roleName,
-      roleType: spec.roleType,
-      paidFees: spec.paidFees,
-      auditionNumber: String(102 + i),
-    });
-  }
+    personIdByKey.set(spec.key, person.id);
 
-  // Seed blueprint_roles, auditions, and assignments for Production 1
-  for (let i = 0; i < castEntries.length; i++) {
-    const entry = castEntries[i];
-
-    // Blueprint role
     let [bpRole] = await db
       .select()
       .from(schema.blueprintRoles)
@@ -524,7 +645,7 @@ async function main() {
         and(
           eq(schema.blueprintRoles.organizationId, orgId),
           eq(schema.blueprintRoles.masterShowId, activeMasterShow.id),
-          eq(schema.blueprintRoles.roleName, entry.roleName)
+          eq(schema.blueprintRoles.roleName, spec.roleName)
         )
       )
       .limit(1);
@@ -535,51 +656,65 @@ async function main() {
         .values({
           organizationId: orgId,
           masterShowId: activeMasterShow.id,
-          roleName: entry.roleName,
-          roleType: entry.roleType,
-          vocalRange: i % 2 === 0 ? "Mezzo / Tenor" : "Soprano / Baritone",
+          roleName: spec.roleName,
+          roleType: spec.roleType,
+          vocalRange: spec.vocalRange,
         })
+        .returning();
+    } else {
+      [bpRole] = await db
+        .update(schema.blueprintRoles)
+        .set({
+          roleType: spec.roleType,
+          vocalRange: spec.vocalRange,
+        })
+        .where(eq(schema.blueprintRoles.id, bpRole.id))
         .returning();
     }
 
-    // Audition
-    let [audition] = await db
-      .select()
-      .from(schema.auditions)
-      .where(
-        and(
-          eq(schema.auditions.organizationId, orgId),
-          eq(schema.auditions.productionId, activeProd.id),
-          eq(schema.auditions.performerId, entry.personId)
+    roleIdByKey.set(spec.key, bpRole.id);
+    seededRoleIds.push(bpRole.id);
+
+    let auditionId: number | null = null;
+    if (spec.auditionNumber !== null) {
+      let [audition] = await db
+        .select()
+        .from(schema.auditions)
+        .where(
+          and(
+            eq(schema.auditions.organizationId, orgId),
+            eq(schema.auditions.productionId, activeProd.id),
+            eq(schema.auditions.performerId, person.id)
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
 
-    if (!audition) {
-      [audition] = await db
-        .insert(schema.auditions)
-        .values({
-          organizationId: orgId,
-          productionId: activeProd.id,
-          performerId: entry.personId,
-          status: "Cast",
-          paidFees: entry.paidFees,
-          productionFeeStatus: entry.paidFees ? "Paid" : "Unpaid",
-          checkedIn: true,
-          auditionNumber: entry.auditionNumber,
-          vocalScore: Number((4.9 - i * 0.1).toFixed(1)),
-          actingScore: Number((4.8 - i * 0.08).toFixed(1)),
-          danceScore: Number((4.5 - i * 0.07).toFixed(1)),
-          stagePresenceScore: Number((4.7 - i * 0.06).toFixed(1)),
-          acceptAnyRole: true,
-          offBookAgreement: true,
-          parentHelpAgreement: true,
-          signaturesText: "S,P,Refund,Illness,Character",
-        })
-        .returning();
+      if (!audition) {
+        [audition] = await db
+          .insert(schema.auditions)
+          .values({
+            organizationId: orgId,
+            productionId: activeProd.id,
+            performerId: person.id,
+            status: "Cast",
+            paidFees: spec.paidFees,
+            productionFeeStatus: spec.paidFees ? "Paid" : "Unpaid",
+            checkedIn: true,
+            auditionNumber: spec.auditionNumber,
+            vocalScore: Number(Math.max(3.2, 4.9 - i * 0.08).toFixed(1)),
+            actingScore: Number(Math.max(3.4, 4.8 - i * 0.06).toFixed(1)),
+            danceScore: Number(Math.max(3.1, 4.5 - i * 0.06).toFixed(1)),
+            stagePresenceScore: Number(Math.max(3.3, 4.7 - i * 0.05).toFixed(1)),
+            acceptAnyRole: true,
+            offBookAgreement: true,
+            parentHelpAgreement: true,
+            signaturesText: "S,P,Refund,Illness,Character",
+          })
+          .returning();
+      }
+      auditionId = audition.id;
     }
 
-    // Assignment
     const existingAssignment = await db
       .select()
       .from(schema.assignments)
@@ -587,7 +722,7 @@ async function main() {
         and(
           eq(schema.assignments.organizationId, orgId),
           eq(schema.assignments.productionId, activeProd.id),
-          eq(schema.assignments.personId, entry.personId),
+          eq(schema.assignments.personId, person.id),
           eq(schema.assignments.roleId, bpRole.id)
         )
       )
@@ -597,16 +732,28 @@ async function main() {
       await db.insert(schema.assignments).values({
         organizationId: orgId,
         productionId: activeProd.id,
-        personId: entry.personId,
+        personId: person.id,
         roleId: bpRole.id,
-        auditionId: audition.id,
+        auditionId,
         castTrack: "All",
       });
     }
   }
 
-  // Additive fixtures for Playwright smoke coverage. Existing rows are updated in
-  // place so repeated seeds stay deterministic without touching other cast data.
+  // Remove any stale assignments on the active show outside the seeded She Stoops roles
+  if (seededRoleIds.length > 0) {
+    await db
+      .delete(schema.assignments)
+      .where(
+        and(
+          eq(schema.assignments.organizationId, orgId),
+          eq(schema.assignments.productionId, activeProd.id),
+          notInArray(schema.assignments.roleId, seededRoleIds)
+        )
+      );
+  }
+
+  // Additive callback fixture for Playwright smoke coverage (Maya Tester #150)
   const mayaCallbackNumber = "150";
   let [mayaAudition] = await db
     .select()
@@ -650,208 +797,27 @@ async function main() {
       .returning();
   }
 
-  const kioskProbe = await upsertPerson({
-    firstName: "Kiosk",
-    lastName: "Probe",
-    dateOfBirth: "2013-04-04",
-    familyEmail: "kiosk.probe@qa.test",
-    roles: ["Student"],
-  });
+  // Parse all 5 Markdown acts and seed scenes, 2D/3D blocking beats, and script lines
+  const sheStoops = buildSheStoopsSeedData(personIdByKey);
+  const targetSceneNames = sheStoops.scenes.map((s) => s.sceneName);
 
-  let [kioskRole] = await db
-    .select()
-    .from(schema.blueprintRoles)
+  // Remove any stale scenes from older seeds on this production
+  await db
+    .delete(schema.scenes)
     .where(
       and(
-        eq(schema.blueprintRoles.organizationId, orgId),
-        eq(schema.blueprintRoles.masterShowId, activeMasterShow.id),
-        eq(schema.blueprintRoles.roleName, "Kiosk Swing")
+        eq(schema.scenes.organizationId, orgId),
+        eq(schema.scenes.productionId, activeProd.id),
+        notInArray(schema.scenes.sceneName, targetSceneNames)
       )
-    )
-    .limit(1);
+    );
 
-  if (!kioskRole) {
-    [kioskRole] = await db
-      .insert(schema.blueprintRoles)
-      .values({
-        organizationId: orgId,
-        masterShowId: activeMasterShow.id,
-        roleName: "Kiosk Swing",
-        roleType: "Ensemble",
-        vocalRange: "Mezzo / Tenor",
-      })
-      .returning();
-  }
+  for (const sc of sheStoops.scenes) {
+    const blueprintRoleIds = sc.featuredRoles
+      .map((key) => roleIdByKey.get(key))
+      .filter((id): id is number => typeof id === "number");
 
-  const existingKioskAssignment = await db
-    .select()
-    .from(schema.assignments)
-    .where(
-      and(
-        eq(schema.assignments.organizationId, orgId),
-        eq(schema.assignments.productionId, activeProd.id),
-        eq(schema.assignments.personId, kioskProbe.id),
-        eq(schema.assignments.roleId, kioskRole.id)
-      )
-    )
-    .limit(1);
-
-  if (existingKioskAssignment.length === 0) {
-    await db.insert(schema.assignments).values({
-      organizationId: orgId,
-      productionId: activeProd.id,
-      personId: kioskProbe.id,
-      roleId: kioskRole.id,
-      castTrack: "All",
-    });
-  }
-
-  // Seed 4 Scenes for Production 1 (Scene 1 has 2 blocking beats + shareWithCast: true)
-  const scene1BlockingData: SceneBlockingData = {
-    shareWithCast: true,
-    stageConfig: {
-      widthFt: 36,
-      depthFt: 24,
-      showGrid: true,
-      showApron: true,
-    },
-    setPieces: [
-      {
-        id: "set-platform-usc",
-        label: "Center Platform",
-        shape: "rect",
-        x: 38,
-        y: 8,
-        w: 24,
-        h: 10,
-        color: "#64748b",
-      },
-      {
-        id: "set-bench-dsl",
-        label: "Park Bench",
-        shape: "block",
-        x: 72,
-        y: 46,
-        w: 12,
-        h: 5,
-        color: "#b45309",
-      },
-    ],
-    micAssignments: {
-      [String(castEntries[0].personId)]: 1,
-      [String(castEntries[1].personId)]: 2,
-      [String(castEntries[2].personId)]: 3,
-      [String(castEntries[3].personId)]: 4,
-    },
-    beats: [
-      {
-        id: "beat-1",
-        order: 1,
-        label: "Opening Tableau",
-        pageRef: "p. 1",
-        cueLine: "Lights up on full company as overture resolves",
-        notes: "Sam enters DSC on the downbeat; ensemble forms semi-circle behind platform.",
-        lightingCue: "LQ-10",
-        soundCueNumber: "SQ-01",
-        soundCueTitle: "Opening Overture",
-        lightingZones: {
-          USC: "#f59e0b",
-          CS: "#fef3c7",
-          DSC: "#fde68a",
-        },
-        positions: {
-          [String(castEntries[0].personId)]: { x: 50, y: 48 },
-          [String(castEntries[1].personId)]: { x: 35, y: 34 },
-          [String(castEntries[2].personId)]: { x: 65, y: 34 },
-          [String(castEntries[3].personId)]: { x: 22, y: 24 },
-          [String(castEntries[4].personId)]: { x: 78, y: 24 },
-        },
-      },
-      {
-        id: "beat-2",
-        order: 2,
-        label: "Chorus Cross & Button",
-        pageRef: "p. 4",
-        cueLine: "\"Welcome to the stage!\" — full cast hits final pose",
-        notes: "Sam crosses up onto Center Platform; Co-Lead & Supporting frame DSC.",
-        lightingCue: "LQ-12",
-        soundCueNumber: "SQ-02",
-        soundCueTitle: "Opening Number Button",
-        lightingZones: {
-          USL: "#60a5fa",
-          USC: "#f59e0b",
-          USR: "#60a5fa",
-          DSC: "#fde68a",
-        },
-        positions: {
-          [String(castEntries[0].personId)]: { x: 50, y: 14 },
-          [String(castEntries[1].personId)]: { x: 38, y: 50 },
-          [String(castEntries[2].personId)]: { x: 62, y: 50 },
-          [String(castEntries[3].personId)]: { x: 24, y: 38 },
-          [String(castEntries[4].personId)]: { x: 76, y: 38 },
-          [String(castEntries[5].personId)]: { x: 16, y: 22 },
-          [String(castEntries[6].personId)]: { x: 84, y: 22 },
-        },
-      },
-    ],
-  };
-
-  const sceneSpecs: Array<{
-    sceneName: string;
-    act: string;
-    sceneType: string;
-    sortOrder: number;
-    pages: string;
-    musicLoad: number;
-    danceLoad: number;
-    blockingLoad: number;
-    blockingData?: SceneBlockingData;
-  }> = [
-    {
-      sceneName: "Scene 1: Opening Number",
-      act: "Act 1",
-      sceneType: "Musical Number",
-      sortOrder: 1,
-      pages: "pp. 1-8",
-      musicLoad: 4,
-      danceLoad: 4,
-      blockingLoad: 4,
-      blockingData: scene1BlockingData,
-    },
-    {
-      sceneName: "Scene 2: The Discovery",
-      act: "Act 1",
-      sceneType: "Dialogue",
-      sortOrder: 2,
-      pages: "pp. 9-16",
-      musicLoad: 1,
-      danceLoad: 0,
-      blockingLoad: 4,
-    },
-    {
-      sceneName: "Scene 3: Act 1 Finale",
-      act: "Act 1",
-      sceneType: "Finale",
-      sortOrder: 3,
-      pages: "pp. 17-24",
-      musicLoad: 5,
-      danceLoad: 5,
-      blockingLoad: 5,
-    },
-    {
-      sceneName: "Scene 4: Curtain Call",
-      act: "Act 2",
-      sceneType: "Reprise",
-      sortOrder: 4,
-      pages: "pp. 45-48",
-      musicLoad: 4,
-      danceLoad: 3,
-      blockingLoad: 2,
-    },
-  ];
-
-  for (const sc of sceneSpecs) {
-    const [existingScene] = await db
+    let [sceneRow] = await db
       .select()
       .from(schema.scenes)
       .where(
@@ -863,164 +829,76 @@ async function main() {
       )
       .limit(1);
 
-    if (!existingScene) {
-      await db.insert(schema.scenes).values({
-        organizationId: orgId,
-        productionId: activeProd.id,
-        sceneName: sc.sceneName,
-        act: sc.act,
-        sceneType: sc.sceneType,
-        sortOrder: sc.sortOrder,
-        pages: sc.pages,
-        musicLoad: sc.musicLoad,
-        danceLoad: sc.danceLoad,
-        blockingLoad: sc.blockingLoad,
-        blockingData: sc.blockingData ?? ({} as SceneBlockingData),
-      });
-    } else if (sc.blockingData) {
-      await db
+    if (!sceneRow) {
+      [sceneRow] = await db
+        .insert(schema.scenes)
+        .values({
+          organizationId: orgId,
+          productionId: activeProd.id,
+          sceneName: sc.sceneName,
+          act: sc.act,
+          location: sc.location,
+          sceneType: sc.sceneType,
+          sortOrder: sc.sortOrder,
+          pages: sc.pages,
+          musicLoad: sc.musicLoad,
+          danceLoad: sc.danceLoad,
+          blockingLoad: sc.blockingLoad,
+          blueprintRoleIds,
+          blockingData: sc.blockingData,
+        })
+        .returning();
+    } else {
+      [sceneRow] = await db
         .update(schema.scenes)
-        .set({ blockingData: sc.blockingData })
-        .where(eq(schema.scenes.id, existingScene.id));
+        .set({
+          act: sc.act,
+          location: sc.location,
+          sceneType: sc.sceneType,
+          sortOrder: sc.sortOrder,
+          pages: sc.pages,
+          musicLoad: sc.musicLoad,
+          danceLoad: sc.danceLoad,
+          blockingLoad: sc.blockingLoad,
+          blueprintRoleIds,
+          blockingData: sc.blockingData,
+        })
+        .where(
+          and(
+            eq(schema.scenes.organizationId, orgId),
+            eq(schema.scenes.id, sceneRow.id)
+          )
+        )
+        .returning();
     }
-  }
 
-  // Sparse script keyframes for the blocking cue scrubber. An explicit empty
-  // token list is a real keyframe: it clears the stage and must not let the
-  // earlier company positions leak into the following line.
-  const [samForCues] = await db
-    .select({ id: schema.people.id })
-    .from(schema.people)
-    .where(
-      and(eq(schema.people.organizationId, orgId), eq(schema.people.fullName, "Sam Tester"))
-    )
-    .limit(1);
-  const [alexForCues] = await db
-    .select({ id: schema.people.id })
-    .from(schema.people)
-    .where(
-      and(eq(schema.people.organizationId, orgId), eq(schema.people.fullName, "Alex Rivera"))
-    )
-    .limit(1);
-  const [openingScene] = await db
-    .select()
-    .from(schema.scenes)
-    .where(
-      and(
-        eq(schema.scenes.organizationId, orgId),
-        eq(schema.scenes.productionId, activeProd.id),
-        eq(schema.scenes.sceneName, "Scene 1: Opening Number")
-      )
-    )
-    .limit(1);
-
-  if (!samForCues || !alexForCues || !openingScene) {
-    throw new Error("QA seed could not resolve cue-script cast or Scene 1.");
-  }
-
-  const cueScriptLines: Array<{
-    sortOrder: number;
-    lineType: "dialogue" | "stage_direction";
-    characterName: string | null;
-    lineText: string;
-    blockingState: ScriptLineBlockingState | null;
-  }> = [
-    {
-      sortOrder: 1,
-      lineType: "dialogue",
-      characterName: "SAM",
-      lineText: "Lights up on the company.",
-      blockingState: {
-        tokens: [
-          {
-            id: String(samForCues.id),
-            personId: samForCues.id,
-            label: "Sam Tester",
-            x: 50,
-            y: 48,
-          },
-        ],
-      },
-    },
-    {
-      sortOrder: 2,
-      lineType: "dialogue",
-      characterName: "SAM",
-      lineText: "The company holds.",
-      blockingState: null,
-    },
-    {
-      sortOrder: 3,
-      lineType: "stage_direction",
-      characterName: null,
-      lineText: "BLACKOUT — the stage is empty.",
-      blockingState: { tokens: [] },
-    },
-    {
-      sortOrder: 4,
-      lineType: "dialogue",
-      characterName: "SAM",
-      lineText: "Still dark. Nobody has entered.",
-      blockingState: null,
-    },
-    {
-      sortOrder: 5,
-      lineType: "dialogue",
-      characterName: "ALEX",
-      lineText: "Alex crosses alone to center.",
-      blockingState: {
-        tokens: [
-          {
-            id: String(alexForCues.id),
-            personId: alexForCues.id,
-            label: "Alex Rivera",
-            x: 32,
-            y: 40,
-          },
-        ],
-      },
-    },
-  ];
-
-  for (const line of cueScriptLines) {
-    const [existingLine] = await db
-      .select()
-      .from(schema.sceneScriptLines)
+    // Replace scene_script_lines cleanly so re-seeding stays idempotent
+    await db
+      .delete(schema.sceneScriptLines)
       .where(
         and(
           eq(schema.sceneScriptLines.organizationId, orgId),
-          eq(schema.sceneScriptLines.sceneId, openingScene.id),
-          eq(schema.sceneScriptLines.sortOrder, line.sortOrder)
+          eq(schema.sceneScriptLines.sceneId, sceneRow.id)
         )
-      )
-      .limit(1);
+      );
 
-    if (!existingLine) {
-      await db.insert(schema.sceneScriptLines).values({
-        organizationId: orgId,
-        sceneId: openingScene.id,
-        sortOrder: line.sortOrder,
-        lineType: line.lineType,
-        characterName: line.characterName,
-        lineText: line.lineText,
-        blockingState: line.blockingState,
-      });
-    } else {
-      await db
-        .update(schema.sceneScriptLines)
-        .set({
+    if (sc.scriptLines.length > 0) {
+      await db.insert(schema.sceneScriptLines).values(
+        sc.scriptLines.map((line) => ({
+          organizationId: orgId,
+          sceneId: sceneRow.id,
+          sortOrder: line.sortOrder,
           lineType: line.lineType,
           characterName: line.characterName,
           lineText: line.lineText,
           blockingState: line.blockingState,
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.sceneScriptLines.id, existingLine.id));
+        }))
+      );
     }
   }
 
   // Seed 1 upcoming Rehearsal event for Check-In testing
-  const rehearsalNotes = "Full Cast Act 1 Blocking & Music Run — QA Check-In Test";
+  const rehearsalNotes = "Full Cast Act I Blocking & Music Run — She Stoops to Conquer QA Check-In Test";
   const existingEvents = await db
     .select()
     .from(schema.events)
@@ -1048,7 +926,10 @@ async function main() {
   }
 
   console.log(
-    `✅ Production 1 ready: "${activeProd.title}" (id=${activeProd.id}, ${castEntries.length + 1} cast, 4 scenes, 5 cue lines, 1 upcoming rehearsal)`
+    `✅ Production 1 ready: "${activeProd.title}" (id=${activeProd.id}, venue stage=${spotsylvaniaStageProfile.stagePresetId})`
+  );
+  console.log(
+    `   📊 Seeded counts: ${sheStoops.summary.roles} roles, ${sheStoops.summary.cast} cast, ${sheStoops.summary.scenes} scenes, ${sheStoops.summary.scriptLines} script lines (${sheStoops.summary.dialogueLines} dialogue, ${sheStoops.summary.stageDirectionLines} directions, ${sheStoops.summary.lyricLines} lyrics), ${sheStoops.summary.blockingBeats} blocking beats, ${sheStoops.summary.scriptKeyframes} script keyframes`
   );
 
   // 4B. Production 2 (Upcoming): "QA Test Show: Spring Auditions"
@@ -1123,7 +1004,7 @@ async function main() {
   );
 
   // Dedicated box-office rows. Status is intentionally not "Active" so this
-  // does not replace "QA Test Show: Active" as the tenant's current show.
+  // does not replace "She Stoops to Conquer" as the tenant's current show.
   async function upsertNamedProduction(input: {
     title: string;
     location: string;

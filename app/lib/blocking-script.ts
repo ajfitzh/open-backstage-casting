@@ -250,6 +250,45 @@ function isParentheticalStageDirection(line: string): boolean {
   );
 }
 
+function unwrapOuterMarkdownEmphasis(line: string): { text: string; wasItalic: boolean; wasBold: boolean } {
+  const t = line.trim();
+  if (t.startsWith("**") && t.endsWith("**") && t.length > 4 && !t.slice(2, -2).includes("**")) {
+    return { text: t.slice(2, -2).trim(), wasItalic: false, wasBold: true };
+  }
+  if (
+    t.startsWith("*") &&
+    t.endsWith("*") &&
+    !t.startsWith("**") &&
+    !t.endsWith("**") &&
+    t.length > 2 &&
+    !t.slice(1, -1).includes("*")
+  ) {
+    return { text: t.slice(1, -1).trim(), wasItalic: true, wasBold: false };
+  }
+  return { text: t, wasItalic: false, wasBold: false };
+}
+
+function cleanInlineMarkdown(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isSingingCue(text: string): boolean {
+  const inner = text.trim().replace(/^[\[(]\s*/, "").replace(/\s*[\])]$/, "").trim();
+  return /^(?:sings?|singing)$/i.test(inner);
+}
+
+function isMarkdownDivider(line: string): boolean {
+  return /^(?:---+|\*\*\*+|___+)$/.test(line.trim());
+}
+
+function isMarkdownHeading(line: string): boolean {
+  return /^#{1,6}\s+/.test(line.trim());
+}
+
 function isLyricText(text: string): boolean {
   const t = text.trim();
   return t.startsWith("♪") || t.startsWith("♫") || /^\[?singing\]?[:\s]/i.test(t);
@@ -354,10 +393,10 @@ function tryParseJsonScript(rawText: string): ParsedScriptLineInput[] | null {
  * Parses pasted script text into ordered `scene_script_lines` rows.
  * Supports:
  * 1. JSON arrays / `{ lines: [...] }` (including markdown code fences from LLM exports)
- * 2. `"CHARACTER: Line"` dialogue format
+ * 2. `"CHARACTER: Line"` and Markdown `"**CHARACTER:** Line"` dialogue formats
  * 3. `"CHARACTER\nLine"` screenplay / stage-play cue blocks
- * 4. Parenthetical `(stage directions)` and bracketed `[stage directions]`
- * 5. Lyrics prefixed with `♪` / `♫`
+ * 4. Parenthetical `(stage directions)`, bracketed `[stage directions]`, and Markdown `**[... ]**` / `*Stage: ...*`
+ * 5. Lyrics prefixed with `♪` / `♫` or following a `*(Sings)*` cue
  */
 export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
   if (typeof rawText !== "string" || !rawText.trim()) return [];
@@ -371,6 +410,9 @@ export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
   const parsed: ParsedScriptLineInput[] = [];
 
   let pendingCharacter: string | null = null;
+  let lastSpeaker: string | null = null;
+  let singingCharacter: string | null = null;
+  let spokenByCharacter: string | null = null;
 
   for (let i = 0; i < rawLines.length; i += 1) {
     const trimmed = rawLines[i].trim();
@@ -379,27 +421,83 @@ export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
       continue;
     }
 
-    // 1. Standalone parenthetical or bracketed stage direction
-    if (isParentheticalStageDirection(trimmed)) {
-      // If we are inside a character block and the next line is dialogue, treat short parenthetical as direction
+    if (isMarkdownDivider(trimmed) || isMarkdownHeading(trimmed)) {
+      pendingCharacter = null;
+      singingCharacter = null;
+      spokenByCharacter = null;
+      continue;
+    }
+
+    const unwrapped = unwrapOuterMarkdownEmphasis(trimmed);
+
+    // 0. Markdown "Spoken by CHARACTER" epilogue/monologue attribution
+    const spokenByMatch = unwrapped.text.match(
+      /^Spoken by\s+([A-Za-z][A-Za-z0-9 .'\-&#/()]{0,39})$/i
+    );
+    if (unwrapped.wasBold && spokenByMatch) {
+      const speaker = cleanCharacterName(spokenByMatch[1]).toUpperCase();
       parsed.push({
         sortOrder: parsed.length + 1,
         lineType: "stage_direction",
         characterName: null,
-        lineText: trimmed.slice(0, 1200),
+        lineText: `(${unwrapped.text})`.slice(0, 1200),
         blockingState: null,
       });
+      pendingCharacter = null;
+      singingCharacter = null;
+      spokenByCharacter = speaker;
+      lastSpeaker = speaker;
       continue;
     }
 
-    // 2. "CHARACTER: Line" format (character prefix up to 40 chars before colon)
-    const colonMatch = trimmed.match(/^([A-Za-z][A-Za-z0-9 .'\-&#/()]{0,39}):\s+(.+)$/);
+    // 1. Standalone parenthetical or bracketed stage direction (including **...** / *...* Markdown wrappers)
+    if (isParentheticalStageDirection(unwrapped.text)) {
+      const cleanedDir = cleanInlineMarkdown(unwrapped.text);
+      parsed.push({
+        sortOrder: parsed.length + 1,
+        lineType: "stage_direction",
+        characterName: null,
+        lineText: cleanedDir.slice(0, 1200),
+        blockingState: null,
+      });
+      if (isSingingCue(cleanedDir) && lastSpeaker) {
+        singingCharacter = lastSpeaker;
+        spokenByCharacter = null;
+      } else if (cleanedDir.startsWith("[")) {
+        singingCharacter = null;
+        spokenByCharacter = null;
+      }
+      continue;
+    }
+
+    // 1b. Italic stage-setting note like `*Stage: A chamber in Mr. Hardcastle's house.*`
+    if (unwrapped.wasItalic && /^stage\s*:/i.test(unwrapped.text)) {
+      parsed.push({
+        sortOrder: parsed.length + 1,
+        lineType: "stage_direction",
+        characterName: null,
+        lineText: cleanInlineMarkdown(unwrapped.text).slice(0, 1200),
+        blockingState: null,
+      });
+      pendingCharacter = null;
+      singingCharacter = null;
+      spokenByCharacter = null;
+      continue;
+    }
+
+    // 2. Markdown "**CHARACTER:** Line" / "**CHARACTER**: Line" or plain "CHARACTER: Line" format
+    const mdColonMatch =
+      trimmed.match(/^\*\*([A-Za-z][A-Za-z0-9 .'\-&#/()]{0,39}):\*\*\s+(.+)$/) ??
+      trimmed.match(/^\*\*([A-Za-z][A-Za-z0-9 .'\-&#/()]{0,39})\*\*:\s+(.+)$/);
+    const colonMatch =
+      mdColonMatch ?? trimmed.match(/^([A-Za-z][A-Za-z0-9 .'\-&#/()]{0,39}):\s+(.+)$/);
     if (colonMatch) {
       const candidateName = cleanCharacterName(colonMatch[1]);
-      const lineBody = colonMatch[2].trim();
-      // Guard against timestamps or stage notes like "Note: ..." or "Scene 1: ..."
+      const lineBody = mdColonMatch ? cleanInlineMarkdown(colonMatch[2]) : colonMatch[2].trim();
+      // Guard against timestamps or stage notes like "Stage: ..." or "Lights: ..."
       const lowerName = candidateName.toLowerCase();
       if (
+        lowerName === "stage" ||
         lowerName === "stage direction" ||
         lowerName === "direction" ||
         lowerName === "action" ||
@@ -412,22 +510,28 @@ export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
           sortOrder: parsed.length + 1,
           lineType: "stage_direction",
           characterName: null,
-          lineText: trimmed.slice(0, 1200),
+          lineText: (mdColonMatch ? cleanInlineMarkdown(trimmed) : trimmed).slice(0, 1200),
           blockingState: null,
         });
         pendingCharacter = null;
+        singingCharacter = null;
+        spokenByCharacter = null;
         continue;
       }
 
       if (lineBody) {
+        const speakerUpper = candidateName.toUpperCase();
         parsed.push({
           sortOrder: parsed.length + 1,
           lineType: isLyricText(lineBody) ? "lyric" : "dialogue",
-          characterName: candidateName.toUpperCase(),
+          characterName: speakerUpper,
           lineText: lineBody.slice(0, 1200),
           blockingState: null,
         });
         pendingCharacter = null;
+        singingCharacter = null;
+        spokenByCharacter = null;
+        lastSpeaker = speakerUpper;
         continue;
       }
     }
@@ -438,6 +542,9 @@ export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
       const nextLine = rawLines[i + 1]?.trim() || "";
       if (nextLine && !isStandaloneCharacterCue(nextLine)) {
         pendingCharacter = cleanCharacterName(trimmed);
+        lastSpeaker = pendingCharacter;
+        singingCharacter = null;
+        spokenByCharacter = null;
         continue;
       }
     }
@@ -449,6 +556,30 @@ export function parseScriptText(rawText: string): ParsedScriptLineInput[] {
         lineType: isLyricText(trimmed) ? "lyric" : "dialogue",
         characterName: pendingCharacter,
         lineText: trimmed.slice(0, 1200),
+        blockingState: null,
+      });
+      continue;
+    }
+
+    // 4b. Lyric lines following a *(Sings)* stage direction
+    if (singingCharacter) {
+      parsed.push({
+        sortOrder: parsed.length + 1,
+        lineType: "lyric",
+        characterName: singingCharacter,
+        lineText: cleanInlineMarkdown(trimmed).slice(0, 1200),
+        blockingState: null,
+      });
+      continue;
+    }
+
+    // 4c. Verse / monologue lines following a **Spoken by CHARACTER** header
+    if (spokenByCharacter) {
+      parsed.push({
+        sortOrder: parsed.length + 1,
+        lineType: "dialogue",
+        characterName: spokenByCharacter,
+        lineText: cleanInlineMarkdown(trimmed).slice(0, 1200),
         blockingState: null,
       });
       continue;

@@ -115,7 +115,7 @@ test.describe("Offline check-in kiosk", () => {
 
     await expect(page).toHaveURL(/kiosk=1/);
     await expect(page.getByRole("heading", { name: /^Check-In$/i })).toBeVisible();
-    await expect(page.getByText("QA Test Show: Active").first()).toBeVisible();
+    await expect(page.getByText("She Stoops to Conquer").first()).toBeVisible();
 
     const search = page.getByPlaceholder("Search by name or song...");
     await search.fill("Sam Tester");
