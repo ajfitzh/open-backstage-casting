@@ -32,6 +32,14 @@ import {
   normalizeProductionTitle,
   normalizeSessionLabel,
 } from "../app/lib/text-hygiene.ts";
+import {
+  buildCanonicalIndex,
+  classifyAssignmentInsert,
+  duplicateNameKey,
+  planBatchCanonical,
+  rememberCanonicalId,
+  seatIdentityKey,
+} from "../app/lib/duplicate-hygiene.ts";
 import { reconcileHistoricalCastSizes } from "../app/lib/db/cast-size-repo.ts";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_BASEROW_URL || "https://api.baserow.io").replace(
@@ -41,6 +49,40 @@ const BASE_URL = (process.env.NEXT_PUBLIC_BASEROW_URL || "https://api.baserow.io
 const API_TOKEN = process.env.BASEROW_API_TOKEN || process.env.NEXT_PUBLIC_BASEROW_TOKEN;
 const MASTER_REGISTRY_TABLE_ID = process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID;
 const BATCH_SIZE = 200;
+
+/**
+ * Insert rows that do not already have a case/whitespace twin.
+ * The row that already owns the key is still upserted by baserow id.
+ * A colliding baserow id is mapped at the canonical row and is not inserted.
+ */
+async function insertAvoidingDuplicateKey<T extends { key: string; baserowId: number }>(
+  index: Map<string, number>,
+  items: T[],
+  insertRows: (
+    rows: T[]
+  ) => Promise<{ id: number; baserowId: number | null; labelKey: string }[]>,
+  onId: (baserowId: number, id: number) => void
+) {
+  const batch = planBatchCanonical(index, items);
+  for (const reused of batch.reuse) onId(reused.item.baserowId, reused.id);
+  if (batch.insert.length > 0) {
+    const inserted = await insertRows(batch.insert);
+    const byBaserow = new Map<number, { id: number; labelKey: string }>();
+    for (const row of inserted) {
+      if (row.baserowId != null) byBaserow.set(row.baserowId, row);
+    }
+    for (const row of batch.insert) {
+      const saved = byBaserow.get(row.baserowId);
+      if (!saved) continue;
+      onId(row.baserowId, saved.id);
+      if (row.key && saved.labelKey === row.key) rememberCanonicalId(index, row.key, saved.id);
+    }
+  }
+  for (const alias of batch.aliasOfInsert) {
+    const id = index.get(alias.key);
+    if (id != null) onId(alias.baserowId, id);
+  }
+}
 
 interface CliArgs {
   tenant: string;
@@ -393,44 +435,104 @@ async function main() {
   console.log(`   ✓ people: ${personMap.size} (${parentUpdates.length} parent links)`);
 
   // 4. Master Shows
+  const existingMasterShows = await db
+    .select({
+      id: schema.masterShows.id,
+      baserowId: schema.masterShows.baserowId,
+      title: schema.masterShows.title,
+    })
+    .from(schema.masterShows)
+    .where(eq(schema.masterShows.organizationId, orgId));
+  const masterShowIdByBaserow = new Map<number, number>();
+  for (const row of existingMasterShows) {
+    if (row.baserowId != null) masterShowIdByBaserow.set(row.baserowId, row.id);
+  }
+  const masterShowByKey = buildCanonicalIndex(
+    existingMasterShows.map((row) => ({ id: row.id, key: duplicateNameKey(row.title) }))
+  );
   for (const chunk of chunkArray(raw.MASTER_SHOW_DB)) {
     const F = DB.MASTER_SHOW_DB.FIELDS;
-    const rows = await db
-      .insert(schema.masterShows)
-      .values(
-        chunk.map((r) => ({
-          organizationId: orgId,
-          baserowId: Number(r.id),
-          title: normalizeProductionTitle(
-            extractText(r[F.SHOW_TITLE] ?? r[F.COMPLETE_TITLE]) ?? "Untitled Show"
-          ),
-          licensor: extractText(r[F.LICENSOR]),
-          minimumCast: extractInt(r[F.MINIMUM_CAST]),
-          maximumCast: extractInt(r[F.MAXIMUM_CAST]),
-          vocalDifficulty: extractInt(r[F.VOCAL_DIFFICULTY]),
-          royaltyEstimate: extractNumber(r[F.ROYALTY_ESTIMATE]),
-          brandStrength: extractNumber(r[F.BRAND_STRENGTH]),
-          staffingTier: extractSelect(r[F.STAFFING_TIER]),
-          contentTags: extractMultiSelect(r[F.CONTENT_TAGS]),
-        }))
-      )
-      .onConflictDoUpdate({
-        target: [schema.masterShows.organizationId, schema.masterShows.baserowId],
-        set: {
-          title: sql`excluded.title`,
-          licensor: sql`excluded.licensor`,
-          minimumCast: sql`excluded.minimum_cast`,
-          maximumCast: sql`excluded.maximum_cast`,
-          vocalDifficulty: sql`excluded.vocal_difficulty`,
-          royaltyEstimate: sql`excluded.royalty_estimate`,
-          brandStrength: sql`excluded.brand_strength`,
-          staffingTier: sql`excluded.staffing_tier`,
-          contentTags: sql`excluded.content_tags`,
-          updatedAt: new Date(),
-        },
-      })
-      .returning({ id: schema.masterShows.id, baserowId: schema.masterShows.baserowId });
-    for (const row of rows) if (row.baserowId !== null) masterShowMap.set(row.baserowId, row.id);
+    const prepared = chunk.map((r) => {
+      const extracted = extractText(r[F.SHOW_TITLE] ?? r[F.COMPLETE_TITLE]);
+      const baserowId = Number(r.id);
+      return {
+        raw: r,
+        title: normalizeProductionTitle(extracted ?? "Untitled Show"),
+        key: extracted ? duplicateNameKey(extracted) : "",
+        baserowId,
+        selfId: masterShowIdByBaserow.get(baserowId) ?? null,
+        licensor: extractText(r[F.LICENSOR]),
+        minimumCast: extractInt(r[F.MINIMUM_CAST]),
+        maximumCast: extractInt(r[F.MAXIMUM_CAST]),
+        vocalDifficulty: extractInt(r[F.VOCAL_DIFFICULTY]),
+        royaltyEstimate: extractNumber(r[F.ROYALTY_ESTIMATE]),
+        brandStrength: extractNumber(r[F.BRAND_STRENGTH]),
+        staffingTier: extractSelect(r[F.STAFFING_TIER]),
+        contentTags: extractMultiSelect(r[F.CONTENT_TAGS]),
+      };
+    });
+    await insertAvoidingDuplicateKey(
+      masterShowByKey,
+      prepared,
+      async (rows) => {
+        const inserted = await db
+          .insert(schema.masterShows)
+          .values(
+            rows.map((row) => ({
+              organizationId: orgId,
+              baserowId: row.baserowId,
+              title: row.title,
+              licensor: row.licensor,
+              minimumCast: row.minimumCast,
+              maximumCast: row.maximumCast,
+              vocalDifficulty: row.vocalDifficulty,
+              royaltyEstimate: row.royaltyEstimate,
+              brandStrength: row.brandStrength,
+              staffingTier: row.staffingTier,
+              contentTags: row.contentTags,
+            }))
+          )
+          .onConflictDoUpdate({
+            target: [schema.masterShows.organizationId, schema.masterShows.baserowId],
+            set: {
+              title: sql`CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM master_shows AS other
+                  WHERE other.organization_id = excluded.organization_id
+                    AND other.id <> master_shows.id
+                    AND lower(btrim(regexp_replace(other.title, '[[:space:]]+', ' ', 'g')))
+                      = lower(btrim(regexp_replace(excluded.title, '[[:space:]]+', ' ', 'g')))
+                )
+                THEN master_shows.title
+                ELSE excluded.title
+              END`,
+              licensor: sql`excluded.licensor`,
+              minimumCast: sql`excluded.minimum_cast`,
+              maximumCast: sql`excluded.maximum_cast`,
+              vocalDifficulty: sql`excluded.vocal_difficulty`,
+              royaltyEstimate: sql`excluded.royalty_estimate`,
+              brandStrength: sql`excluded.brand_strength`,
+              staffingTier: sql`excluded.staffing_tier`,
+              contentTags: sql`excluded.content_tags`,
+              updatedAt: new Date(),
+            },
+          })
+          .returning({
+            id: schema.masterShows.id,
+            baserowId: schema.masterShows.baserowId,
+            title: schema.masterShows.title,
+          });
+        return inserted.map((row) => ({
+          id: row.id,
+          baserowId: row.baserowId,
+          labelKey: duplicateNameKey(row.title),
+        }));
+      },
+      (baserowId, id) => {
+        masterShowMap.set(baserowId, id);
+        masterShowIdByBaserow.set(baserowId, id);
+      }
+    );
   }
   console.log(`   ✓ master_shows: ${masterShowMap.size}`);
 
@@ -495,37 +597,99 @@ async function main() {
   console.log(`   ✓ seasons: ${seasonMap.size}, sessions: ${sessionMap.size}`);
 
   // 6. Venues, Spaces, Rental Rates, Seats, Staff Positions
+  const existingVenues = await db
+    .select({
+      id: schema.venues.id,
+      baserowId: schema.venues.baserowId,
+      name: schema.venues.name,
+    })
+    .from(schema.venues)
+    .where(eq(schema.venues.organizationId, orgId));
+  const venueIdByBaserow = new Map<number, number>();
+  for (const row of existingVenues) {
+    if (row.baserowId != null) venueIdByBaserow.set(row.baserowId, row.id);
+  }
+  const venueByKey = buildCanonicalIndex(
+    existingVenues.map((row) => ({ id: row.id, key: duplicateNameKey(row.name) }))
+  );
   for (const chunk of chunkArray(raw.VENUES)) {
     const F = DB.VENUES.FIELDS;
-    const rows = await db
-      .insert(schema.venues)
-      .values(
-        chunk.map((r) => ({
-          organizationId: orgId,
-          baserowId: Number(r.id),
-          name: extractText(r[F.VENUE_NAME]) ?? `Venue ${r.id}`,
-          marketingName: extractText(r[F.PUBLIC_NAME_MARKETING]),
-          chapters: extractText(r[F.CHAPTERS]),
-          seatingCapacity: extractInt(r[F.SEATING_CAPACITY]),
-          locationNotes: extractText(r[F.LOCATION_NOTES]),
-          address: extractText(r[F.ADDRESS]),
-          seatingChartUrl: extractFileUrl(r[F.SEATING_CHART]),
-          type: extractSelect(r[F.TYPE]),
-          contactName: extractText(r[F.CONTACT_NAME]),
-        }))
-      )
-      .onConflictDoUpdate({
-        target: [schema.venues.organizationId, schema.venues.baserowId],
-        set: {
-          name: sql`excluded.name`,
-          marketingName: sql`excluded.marketing_name`,
-          seatingCapacity: sql`excluded.seating_capacity`,
-          address: sql`excluded.address`,
-          updatedAt: new Date(),
-        },
-      })
-      .returning({ id: schema.venues.id, baserowId: schema.venues.baserowId });
-    for (const row of rows) if (row.baserowId !== null) venueMap.set(row.baserowId, row.id);
+    const prepared = chunk.map((r) => {
+      const extracted = extractText(r[F.VENUE_NAME]);
+      const baserowId = Number(r.id);
+      return {
+        raw: r,
+        name: extracted ?? `Venue ${r.id}`,
+        key: extracted ? duplicateNameKey(extracted) : "",
+        baserowId,
+        selfId: venueIdByBaserow.get(baserowId) ?? null,
+        marketingName: extractText(r[F.PUBLIC_NAME_MARKETING]),
+        chapters: extractText(r[F.CHAPTERS]),
+        seatingCapacity: extractInt(r[F.SEATING_CAPACITY]),
+        locationNotes: extractText(r[F.LOCATION_NOTES]),
+        address: extractText(r[F.ADDRESS]),
+        seatingChartUrl: extractFileUrl(r[F.SEATING_CHART]),
+        type: extractSelect(r[F.TYPE]),
+        contactName: extractText(r[F.CONTACT_NAME]),
+      };
+    });
+    await insertAvoidingDuplicateKey(
+      venueByKey,
+      prepared,
+      async (rows) => {
+        const inserted = await db
+          .insert(schema.venues)
+          .values(
+            rows.map((row) => ({
+              organizationId: orgId,
+              baserowId: row.baserowId,
+              name: row.name,
+              marketingName: row.marketingName,
+              chapters: row.chapters,
+              seatingCapacity: row.seatingCapacity,
+              locationNotes: row.locationNotes,
+              address: row.address,
+              seatingChartUrl: row.seatingChartUrl,
+              type: row.type,
+              contactName: row.contactName,
+            }))
+          )
+          .onConflictDoUpdate({
+            target: [schema.venues.organizationId, schema.venues.baserowId],
+            set: {
+              name: sql`CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM venues AS other
+                  WHERE other.organization_id = excluded.organization_id
+                    AND other.id <> venues.id
+                    AND lower(btrim(regexp_replace(other.name, '[[:space:]]+', ' ', 'g')))
+                      = lower(btrim(regexp_replace(excluded.name, '[[:space:]]+', ' ', 'g')))
+                )
+                THEN venues.name
+                ELSE excluded.name
+              END`,
+              marketingName: sql`excluded.marketing_name`,
+              seatingCapacity: sql`excluded.seating_capacity`,
+              address: sql`excluded.address`,
+              updatedAt: new Date(),
+            },
+          })
+          .returning({
+            id: schema.venues.id,
+            baserowId: schema.venues.baserowId,
+            name: schema.venues.name,
+          });
+        return inserted.map((row) => ({
+          id: row.id,
+          baserowId: row.baserowId,
+          labelKey: duplicateNameKey(row.name),
+        }));
+      },
+      (baserowId, id) => {
+        venueMap.set(baserowId, id);
+        venueIdByBaserow.set(baserowId, id);
+      }
+    );
   }
 
   for (const chunk of chunkArray(raw.SPACES)) {
@@ -578,27 +742,89 @@ async function main() {
       });
   }
 
+  const existingSeats = await db
+    .select({
+      id: schema.seats.id,
+      baserowId: schema.seats.baserowId,
+      venueId: schema.seats.venueId,
+      section: schema.seats.section,
+      rowLabel: schema.seats.rowLabel,
+      seatNumber: schema.seats.seatNumber,
+    })
+    .from(schema.seats)
+    .where(eq(schema.seats.organizationId, orgId));
+  const seatIdByBaserow = new Map<number, number>();
+  for (const row of existingSeats) {
+    if (row.baserowId != null) seatIdByBaserow.set(row.baserowId, row.id);
+  }
+  const seatByKey = buildCanonicalIndex(
+    existingSeats.flatMap((row) => {
+      const key = seatIdentityKey(row);
+      return key ? [{ id: row.id, key }] : [];
+    })
+  );
   for (const chunk of chunkArray(raw.SEATS)) {
     const F = DB.SEATS.FIELDS;
-    await db
-      .insert(schema.seats)
-      .values(
-        chunk.map((r) => ({
-          organizationId: orgId,
-          baserowId: Number(r.id),
-          venueId: mapLinkedId(r[F.VENUE], venueMap),
-          section: extractSelect(r[F.SECTION]),
-          rowLabel: extractText(r[F.ROW_LABEL]),
-          seatNumber: extractInt(r[F.SEAT_NUMBER]),
-          status: extractSelect(r[F.STATUS]),
-          gridX: extractInt(r[F.GRID_X]),
-          gridY: extractInt(r[F.GRID_Y]),
-        }))
-      )
-      .onConflictDoUpdate({
-        target: [schema.seats.organizationId, schema.seats.baserowId],
-        set: { status: sql`excluded.status`, section: sql`excluded.section` },
-      });
+    const prepared = chunk.map((r) => {
+      const baserowId = Number(r.id);
+      const venueId = mapLinkedId(r[F.VENUE], venueMap);
+      const section = extractSelect(r[F.SECTION]);
+      const rowLabel = extractText(r[F.ROW_LABEL]);
+      const seatNumber = extractInt(r[F.SEAT_NUMBER]);
+      return {
+        baserowId,
+        selfId: seatIdByBaserow.get(baserowId) ?? null,
+        venueId,
+        section,
+        rowLabel,
+        seatNumber,
+        key: seatIdentityKey({ venueId: venueId ?? null, section, rowLabel, seatNumber }) ?? "",
+        status: extractSelect(r[F.STATUS]),
+        gridX: extractInt(r[F.GRID_X]),
+        gridY: extractInt(r[F.GRID_Y]),
+      };
+    });
+    await insertAvoidingDuplicateKey(
+      seatByKey,
+      prepared,
+      async (rows) => {
+        const inserted = await db
+          .insert(schema.seats)
+          .values(
+            rows.map((row) => ({
+              organizationId: orgId,
+              baserowId: row.baserowId,
+              venueId: row.venueId,
+              section: row.section,
+              rowLabel: row.rowLabel,
+              seatNumber: row.seatNumber,
+              status: row.status,
+              gridX: row.gridX,
+              gridY: row.gridY,
+            }))
+          )
+          .onConflictDoUpdate({
+            target: [schema.seats.organizationId, schema.seats.baserowId],
+            set: { status: sql`excluded.status` },
+          })
+          .returning({
+            id: schema.seats.id,
+            baserowId: schema.seats.baserowId,
+            venueId: schema.seats.venueId,
+            section: schema.seats.section,
+            rowLabel: schema.seats.rowLabel,
+            seatNumber: schema.seats.seatNumber,
+          });
+        return inserted.map((row) => ({
+          id: row.id,
+          baserowId: row.baserowId,
+          labelKey: seatIdentityKey(row) ?? "",
+        }));
+      },
+      (baserowId, id) => {
+        seatIdByBaserow.set(baserowId, id);
+      }
+    );
   }
 
   for (const chunk of chunkArray(raw.STAFF_POSITIONS)) {
@@ -743,27 +969,99 @@ async function main() {
   );
 
   // 8. Blueprint Roles, Audition Slots, Auditions, Assignments, Signatures, Student Bios
+  const existingRoles = await db
+    .select({
+      id: schema.blueprintRoles.id,
+      baserowId: schema.blueprintRoles.baserowId,
+      masterShowId: schema.blueprintRoles.masterShowId,
+      roleName: schema.blueprintRoles.roleName,
+    })
+    .from(schema.blueprintRoles)
+    .where(eq(schema.blueprintRoles.organizationId, orgId));
+  const roleIdByBaserow = new Map<number, number>();
+  for (const row of existingRoles) {
+    if (row.baserowId != null) roleIdByBaserow.set(row.baserowId, row.id);
+  }
+  const roleByKey = buildCanonicalIndex(
+    existingRoles.flatMap((row) => {
+      const nameKey = duplicateNameKey(row.roleName);
+      if (!nameKey || row.masterShowId == null) return [];
+      return [{ id: row.id, key: `${row.masterShowId}|${nameKey}` }];
+    })
+  );
   for (const chunk of chunkArray(raw.BLUEPRINT_ROLES)) {
     const F = DB.BLUEPRINT_ROLES.FIELDS;
-    const rows = await db
-      .insert(schema.blueprintRoles)
-      .values(
-        chunk.map((r) => ({
-          organizationId: orgId,
-          baserowId: Number(r.id),
-          masterShowId: mapLinkedId(r[F.MASTER_SHOW_DATABASE], masterShowMap),
-          roleName: extractText(r[F.ROLE_NAME]) ?? `Role ${r.id}`,
-          roleType: extractText(r[F.ROLE_TYPE]),
-          castingConstraints: extractSelect(r[F.CASTING_CONSTRAINTS]),
-          vocalRange: extractText(r[F.VOCAL_RANGE]),
-        }))
-      )
-      .onConflictDoUpdate({
-        target: [schema.blueprintRoles.organizationId, schema.blueprintRoles.baserowId],
-        set: { roleName: sql`excluded.role_name`, vocalRange: sql`excluded.vocal_range` },
-      })
-      .returning({ id: schema.blueprintRoles.id, baserowId: schema.blueprintRoles.baserowId });
-    for (const row of rows) if (row.baserowId !== null) roleMap.set(row.baserowId, row.id);
+    const prepared = chunk.map((r) => {
+      const baserowId = Number(r.id);
+      const extracted = extractText(r[F.ROLE_NAME]);
+      const masterShowId = mapLinkedId(r[F.MASTER_SHOW_DATABASE], masterShowMap);
+      const nameKey = extracted ? duplicateNameKey(extracted) : "";
+      return {
+        baserowId,
+        selfId: roleIdByBaserow.get(baserowId) ?? null,
+        masterShowId,
+        roleName: extracted ?? `Role ${r.id}`,
+        key: masterShowId && nameKey ? `${masterShowId}|${nameKey}` : "",
+        roleType: extractText(r[F.ROLE_TYPE]),
+        castingConstraints: extractSelect(r[F.CASTING_CONSTRAINTS]),
+        vocalRange: extractText(r[F.VOCAL_RANGE]),
+      };
+    });
+    await insertAvoidingDuplicateKey(
+      roleByKey,
+      prepared,
+      async (rows) => {
+        const inserted = await db
+          .insert(schema.blueprintRoles)
+          .values(
+            rows.map((row) => ({
+              organizationId: orgId,
+              baserowId: row.baserowId,
+              masterShowId: row.masterShowId,
+              roleName: row.roleName,
+              roleType: row.roleType,
+              castingConstraints: row.castingConstraints,
+              vocalRange: row.vocalRange,
+            }))
+          )
+          .onConflictDoUpdate({
+            target: [schema.blueprintRoles.organizationId, schema.blueprintRoles.baserowId],
+            set: {
+              roleName: sql`CASE
+                WHEN blueprint_roles.master_show_id IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM blueprint_roles AS other
+                  WHERE other.organization_id = excluded.organization_id
+                    AND other.id <> blueprint_roles.id
+                    AND other.master_show_id IS NOT DISTINCT FROM blueprint_roles.master_show_id
+                    AND lower(btrim(regexp_replace(other.role_name, '[[:space:]]+', ' ', 'g')))
+                      = lower(btrim(regexp_replace(excluded.role_name, '[[:space:]]+', ' ', 'g')))
+                )
+                THEN blueprint_roles.role_name
+                ELSE excluded.role_name
+              END`,
+              vocalRange: sql`excluded.vocal_range`,
+            },
+          })
+          .returning({
+            id: schema.blueprintRoles.id,
+            baserowId: schema.blueprintRoles.baserowId,
+            masterShowId: schema.blueprintRoles.masterShowId,
+            roleName: schema.blueprintRoles.roleName,
+          });
+        return inserted.map((row) => ({
+          id: row.id,
+          baserowId: row.baserowId,
+          labelKey:
+            row.masterShowId && duplicateNameKey(row.roleName)
+              ? `${row.masterShowId}|${duplicateNameKey(row.roleName)}`
+              : "",
+        }));
+      },
+      (baserowId, id) => {
+        roleMap.set(baserowId, id);
+        roleIdByBaserow.set(baserowId, id);
+      }
+    );
   }
 
   for (const chunk of chunkArray(raw.AUDITION_SLOTS)) {
@@ -863,23 +1161,32 @@ async function main() {
 
   for (const chunk of chunkArray(raw.ASSIGNMENTS)) {
     const F = DB.ASSIGNMENTS.FIELDS;
+    const values = chunk
+      .map((r) => ({
+        organizationId: orgId,
+        baserowId: Number(r.id),
+        productionId: mapLinkedId(r[F.PRODUCTION], prodMap),
+        personId: mapLinkedId(r[F.PERSON], personMap),
+        roleId: mapLinkedId(r[F.PERFORMANCE_IDENTITY], roleMap),
+        auditionId: mapLinkedId(r[F.AUDITIONS], auditionMap),
+      }))
+      .filter((row) =>
+        classifyAssignmentInsert({
+          productionId: row.productionId ?? null,
+          personId: row.personId ?? null,
+          purpose: "import",
+        }) === "insert"
+      );
+    if (values.length === 0) continue;
     await db
       .insert(schema.assignments)
-      .values(
-        chunk.map((r) => ({
-          organizationId: orgId,
-          baserowId: Number(r.id),
-          productionId: mapLinkedId(r[F.PRODUCTION], prodMap),
-          personId: mapLinkedId(r[F.PERSON], personMap),
-          roleId: mapLinkedId(r[F.PERFORMANCE_IDENTITY], roleMap),
-          auditionId: mapLinkedId(r[F.AUDITIONS], auditionMap),
-        }))
-      )
+      .values(values)
       .onConflictDoUpdate({
         target: [schema.assignments.organizationId, schema.assignments.baserowId],
         set: {
           personId: sql`excluded.person_id`,
           roleId: sql`excluded.role_id`,
+          productionId: sql`COALESCE(assignments.production_id, excluded.production_id)`,
           updatedAt: new Date(),
         },
       });

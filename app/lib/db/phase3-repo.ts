@@ -8,6 +8,7 @@ import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
+import { dedupeIncomingSeats } from "../duplicate-hygiene";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
 import { splitPersonName } from "@/app/lib/text-hygiene";
 import { resolveProductionCastSize } from "@/app/lib/cast-size";
@@ -640,13 +641,15 @@ export async function saveVenueSeatsPg(
 
   if (!venue) return { success: false as const, error: "Venue not found." };
 
+  const uniqueSeats = dedupeIncomingSeats(seats);
+
   await db
     .delete(schema.seats)
     .where(and(eq(schema.seats.organizationId, org.id), eq(schema.seats.venueId, venue.id)));
 
-  if (seats.length > 0) {
+  if (uniqueSeats.length > 0) {
     await db.insert(schema.seats).values(
-      seats.map((s) => ({
+      uniqueSeats.map((s) => ({
         organizationId: org.id,
         venueId: venue.id,
         section: s.section || "Orchestra",
@@ -659,13 +662,13 @@ export async function saveVenueSeatsPg(
     );
   }
 
-  const activeCount = seats.filter((s) => s.status !== "blocked").length;
+  const activeCount = uniqueSeats.filter((s) => s.status !== "blocked").length;
   await db
     .update(schema.venues)
     .set({ seatingCapacity: activeCount, updatedAt: new Date() })
     .where(eq(schema.venues.id, venue.id));
 
-  return { success: true as const, savedCount: seats.length, activeCapacity: activeCount };
+  return { success: true as const, savedCount: uniqueSeats.length, activeCapacity: activeCount };
 }
 
 export async function listInventoryForQrLabelsPg(

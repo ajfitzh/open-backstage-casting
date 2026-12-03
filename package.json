@@ -24,6 +24,7 @@
     "db:repair-person-emails": "tsx scripts/repair-person-emails.ts",
     "db:repair-cast-sizes": "tsx scripts/repair-historical-cast-sizes.ts",
     "db:repair-text-hygiene": "tsx scripts/repair-text-hygiene.ts",
+    "db:repair-duplicates-and-orphans": "tsx scripts/repair-duplicates-and-orphans.ts",
     "db:seed-qa": "tsx scripts/seed-qa-tenant.ts",
     "sync:cytfred": "tsx scripts/sync-cytfred-legacy.ts",
     "dump:cytfred-admin": "tsx scripts/cytfred-admin-dump.ts",
