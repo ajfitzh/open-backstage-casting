@@ -207,6 +207,28 @@ export default function BlockingStage2D({
           >
             <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="rgba(251, 191, 36, 0.9)" />
           </marker>
+          <marker
+            id="motion-arrow-brisk"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="4.8"
+            markerHeight="4.8"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#f59e0b" />
+          </marker>
+          <marker
+            id="motion-arrow-sprint"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="5.2"
+            markerHeight="5.2"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#ef4444" />
+          </marker>
 
           {/* Clip lighting washes neatly to the stage deck */}
           <clipPath id="stage-deck-clip">
@@ -610,35 +632,56 @@ export default function BlockingStage2D({
           );
           if (!arrow) return null;
 
+          const paceTier = actor.movement?.paceTier;
+          const isSprint = paceTier === "sprint";
+          const isBrisk = paceTier === "brisk";
+          const dotFill = isSprint
+            ? "rgba(239, 68, 68, 0.72)"
+            : isBrisk
+            ? "rgba(245, 158, 11, 0.7)"
+            : actor.isHighlighted
+            ? "rgba(251, 191, 36, 0.55)"
+            : "rgba(148, 163, 184, 0.4)";
+          const lineStroke = isSprint
+            ? "rgba(239, 68, 68, 0.92)"
+            : isBrisk
+            ? "rgba(245, 158, 11, 0.88)"
+            : actor.isHighlighted
+            ? "rgba(251, 191, 36, 0.85)"
+            : "rgba(148, 163, 184, 0.55)";
+          const markerEnd = isSprint
+            ? "url(#motion-arrow-sprint)"
+            : isBrisk
+            ? "url(#motion-arrow-brisk)"
+            : actor.isHighlighted
+            ? "url(#motion-arrow-gold)"
+            : "url(#motion-arrow)";
+
           return (
             <g key={`arrow-${actor.personId}`} pointerEvents="none">
               <circle
                 cx={arrow.fromSvg.sx}
                 cy={arrow.fromSvg.sy}
-                r={0.9}
-                fill={
-                  actor.isHighlighted
-                    ? "rgba(251, 191, 36, 0.55)"
-                    : "rgba(148, 163, 184, 0.4)"
-                }
+                r={isSprint ? 1.05 : 0.9}
+                fill={dotFill}
               />
               <line
                 x1={arrow.fromSvg.sx}
                 y1={arrow.fromSvg.sy}
                 x2={arrow.endSvg.sx}
                 y2={arrow.endSvg.sy}
-                stroke={
-                  actor.isHighlighted
-                    ? "rgba(251, 191, 36, 0.85)"
-                    : "rgba(148, 163, 184, 0.55)"
+                stroke={lineStroke}
+                strokeWidth={
+                  isSprint
+                    ? "0.58"
+                    : isBrisk
+                    ? "0.48"
+                    : actor.isHighlighted
+                    ? "0.5"
+                    : "0.38"
                 }
-                strokeWidth={actor.isHighlighted ? "0.5" : "0.38"}
-                strokeDasharray="1.1 1.1"
-                markerEnd={
-                  actor.isHighlighted
-                    ? "url(#motion-arrow-gold)"
-                    : "url(#motion-arrow)"
-                }
+                strokeDasharray={isSprint ? "1.4 0.7" : "1.1 1.1"}
+                markerEnd={markerEnd}
               />
             </g>
           );
@@ -659,6 +702,12 @@ export default function BlockingStage2D({
           const hitRadius = roundToThousandth(
             Math.max(2.6, footprint.shoulderRx + 0.55)
           );
+          const paceTier = actor.movement?.paceTier;
+          const isSprint = paceTier === "sprint";
+          const isBrisk = paceTier === "brisk";
+          const showSpeedBadge =
+            actor.movement && (isSprint || isBrisk);
+          const speedBadgeY = roundToThousandth(-(footprint.depthRy + 3.05));
 
           return (
             <g
@@ -671,7 +720,7 @@ export default function BlockingStage2D({
                 transform: `translate(${sx}px, ${sy}px)`,
                 opacity: actor.opacity,
                 transition:
-                  isDraggingThis || isScrubbing
+                  isDraggingThis || isScrubbing || isPlaying
                     ? "none"
                     : "transform 550ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease",
               }}
@@ -681,19 +730,31 @@ export default function BlockingStage2D({
 
               {/* Rotated true-scale shoulder/chest capsule + head/nose facing indicator */}
               <g transform={`rotate(${actor.facingDeg})`}>
-                {(actor.isHighlighted || actor.isSelected) && (
+                {(actor.isHighlighted || actor.isSelected || isSprint || isBrisk) && (
                   <ellipse
                     cx={0}
                     cy={0}
                     rx={footprint.selectionRx}
                     ry={footprint.selectionRy}
                     fill={
-                      actor.isHighlighted
+                      isSprint
+                        ? "rgba(239, 68, 68, 0.28)"
+                        : isBrisk
+                        ? "rgba(245, 158, 11, 0.24)"
+                        : actor.isHighlighted
                         ? "rgba(245, 158, 11, 0.28)"
                         : "rgba(96, 165, 250, 0.25)"
                     }
-                    stroke={actor.isHighlighted ? "#fbbf24" : "#60a5fa"}
-                    strokeWidth="0.4"
+                    stroke={
+                      isSprint
+                        ? "#ef4444"
+                        : isBrisk
+                        ? "#f59e0b"
+                        : actor.isHighlighted
+                        ? "#fbbf24"
+                        : "#60a5fa"
+                    }
+                    strokeWidth={isSprint ? "0.48" : "0.4"}
                   />
                 )}
 
@@ -717,8 +778,16 @@ export default function BlockingStage2D({
                   rx={footprint.depthRy}
                   ry={footprint.depthRy}
                   fill={actor.color}
-                  stroke={actor.isHighlighted ? "#fef08a" : "#ffffff"}
-                  strokeWidth={actor.isHighlighted ? "0.42" : "0.28"}
+                  stroke={
+                    isSprint
+                      ? "#fca5a5"
+                      : isBrisk
+                      ? "#fde68a"
+                      : actor.isHighlighted
+                      ? "#fef08a"
+                      : "#ffffff"
+                  }
+                  strokeWidth={actor.isHighlighted || isSprint ? "0.42" : "0.28"}
                 />
 
                 {/* Top-down head silhouette */}
@@ -750,6 +819,33 @@ export default function BlockingStage2D({
               >
                 {actor.initials}
               </text>
+
+              {/* Brisk / Sprint movement speed pill above silhouette */}
+              {showSpeedBadge && actor.movement && (
+                <g pointerEvents="none">
+                  <rect
+                    x={-4.6}
+                    y={speedBadgeY}
+                    width={9.2}
+                    height={2.1}
+                    rx="0.95"
+                    fill={isSprint ? "rgba(127, 29, 29, 0.95)" : "rgba(120, 53, 15, 0.94)"}
+                    stroke={isSprint ? "#f87171" : "#fbbf24"}
+                    strokeWidth="0.22"
+                  />
+                  <text
+                    x={0}
+                    y={speedBadgeY + 1.12}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fill={isSprint ? "#fecaca" : "#fef3c7"}
+                    fontSize="1.22"
+                    fontWeight="800"
+                  >
+                    {`${actor.movement.speedFtPerSec.toFixed(1)} ft/s`}
+                  </text>
+                </g>
+              )}
 
               {/* Tiny Mic Channel pip on top-right of actor silhouette */}
               {actor.micChannel && (
@@ -783,9 +879,23 @@ export default function BlockingStage2D({
                 width={11.6}
                 height={2.5}
                 rx="1.1"
-                fill={actor.isHighlighted ? "#b45309" : "rgba(9, 9, 11, 0.88)"}
+                fill={
+                  isSprint
+                    ? "rgba(127, 29, 29, 0.92)"
+                    : isBrisk
+                    ? "rgba(120, 53, 15, 0.9)"
+                    : actor.isHighlighted
+                    ? "#b45309"
+                    : "rgba(9, 9, 11, 0.88)"
+                }
                 stroke={
-                  actor.isHighlighted ? "#fbbf24" : "rgba(63, 63, 70, 0.85)"
+                  isSprint
+                    ? "#ef4444"
+                    : isBrisk
+                    ? "#f59e0b"
+                    : actor.isHighlighted
+                    ? "#fbbf24"
+                    : "rgba(63, 63, 70, 0.85)"
                 }
                 strokeWidth="0.22"
                 pointerEvents="none"
@@ -795,7 +905,13 @@ export default function BlockingStage2D({
                 y={labelTopY + 1.35}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fill={actor.isHighlighted ? "#fef3c7" : "#f4f4f5"}
+                fill={
+                  isSprint
+                    ? "#fee2e2"
+                    : isBrisk || actor.isHighlighted
+                    ? "#fef3c7"
+                    : "#f4f4f5"
+                }
                 fontSize="1.5"
                 fontWeight="700"
                 pointerEvents="none"

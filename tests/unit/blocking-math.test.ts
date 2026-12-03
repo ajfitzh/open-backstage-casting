@@ -8,6 +8,7 @@ import {
   MAX_SHADOW_SPOTLIGHTS,
   STAGE_DIMENSION_PRESETS,
   areVenueStageProfilesEqual,
+  buildSceneTimeline,
   buildStageActorMarkers,
   computeArchitecturalGrid,
   computeCycloramaPalette,
@@ -15,14 +16,19 @@ import {
   computeFacingAngleFromWorldDelta,
   computeTheatricalLightFixtures,
   deriveBuildType,
+  evaluateActorCrossSpeed,
   evaluateFixtureEffect,
+  evaluateSceneMovementMetrics,
   formatFacingReadout,
   formatRigHudSummary,
   formatStageFeetLabel,
+  formatTimecodeMMSS,
   getActorDimensions,
   getActorFootprintSvg,
   getHexLuminance,
   getLightingRigPresetById,
+  getNextBeatStartTime,
+  getPrevBeatStartTime,
   getStageArchitectureMeters,
   getStageDimensionsMeters,
   getStagePresetById,
@@ -33,14 +39,17 @@ import {
   normalizedToWorldMeters,
   parseAndValidateVenueLightingRigJson,
   parseHeightInches,
+  resolveBeatDurationSec,
   resolveVenueRigFixtures,
   resolveVenueStageProfile,
+  sampleTimelineAtTime,
   sanitizeVenueStageProfile,
   shortestAngleDeltaDeg,
   stagePresetToVenueProfile,
   venueStageProfileToArchitectureMeters,
   worldMetersToNormalized,
 } from "../../app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts";
+import { createSheStoopsDemoFixture } from "../../app/[tenant]/(main)/production/[id]/blocking/demo-she-stoops.ts";
 import {
   parseAndValidateBlockingJson,
   serializeSceneBlockingJson,
@@ -867,5 +876,254 @@ describe("venue stage profiles, presets, and name-matcher", () => {
       areVenueStageProfilesEqual(kbcProfile, { ...kbcClone, widthFeet: 35 }),
       false
     );
+  });
+});
+
+describe("real-time blocking timeline and physical actor cross speeds", () => {
+  it("estimates beat duration at 145 WPM + 1.5s buffer (min 2.0s, default 4.0s if empty) and honors explicit durationSec", () => {
+    // Explicit override takes precedence
+    assert.deepEqual(
+      resolveBeatDurationSec({
+        durationSec: 6.256,
+        cueLine: "Short line",
+        notes: "",
+      }),
+      { durationSec: 6.26, isEstimated: false }
+    );
+
+    // Invalid / non-positive durationSec falls back to auto-estimation
+    assert.deepEqual(
+      resolveBeatDurationSec({ durationSec: 0, cueLine: "", notes: "" }),
+      { durationSec: 4.0, isEstimated: true }
+    );
+    assert.deepEqual(
+      resolveBeatDurationSec({ durationSec: -3, cueLine: "", notes: "" }),
+      { durationSec: 4.0, isEstimated: true }
+    );
+    assert.deepEqual(resolveBeatDurationSec({ cueLine: "   ", notes: "" }), {
+      durationSec: 4.0,
+      isEstimated: true,
+    });
+
+    // Very short line clamps to minimum 2.0s (1 word => 60/145 + 1.5 = 1.91s -> 2.0s)
+    assert.deepEqual(resolveBeatDurationSec({ cueLine: "Halt!", notes: "" }), {
+      durationSec: 2.0,
+      isEstimated: true,
+    });
+
+    // 29 words at 145 WPM = 12.0s + 1.5s buffer = 13.5s
+    const twentyNineWords = Array.from({ length: 29 }, () => "word").join(" ");
+    assert.deepEqual(
+      resolveBeatDurationSec({ cueLine: twentyNineWords, notes: "" }),
+      { durationSec: 13.5, isEstimated: true }
+    );
+
+    // Combines dialogue cueLine + notes word counts
+    assert.deepEqual(
+      resolveBeatDurationSec({
+        cueLine: "One two three four five",
+        notes: "Six seven eight nine ten",
+      }),
+      {
+        durationSec: Math.round(((10 / 145) * 60 + 1.5) * 100) / 100,
+        isEstimated: true,
+      }
+    );
+  });
+
+  it("builds cumulative timelines and samples continuous playhead timestamps with boundary clamping", () => {
+    const timeline = buildSceneTimeline([
+      { id: "b1", label: "Opening", durationSec: 5 },
+      { id: "b2", label: "Cross", durationSec: 3 },
+      { id: "b3", label: "Button", durationSec: 4 },
+    ]);
+
+    assert.equal(timeline.totalDurationSec, 12);
+    assert.deepEqual(
+      timeline.beats.map((b) => [b.startTimeSec, b.endTimeSec, b.durationSec]),
+      [
+        [0, 5, 5],
+        [5, 8, 3],
+        [8, 12, 4],
+      ]
+    );
+
+    // Below 0 clamps cleanly to 0
+    assert.deepEqual(sampleTimelineAtTime(timeline, -4), {
+      beatIndex: 0,
+      nextBeatIndex: 1,
+      progress: 0,
+      clampedTimeSec: 0,
+    });
+
+    // Exact beat start lands at progress 0
+    assert.deepEqual(sampleTimelineAtTime(timeline, 5), {
+      beatIndex: 1,
+      nextBeatIndex: 2,
+      progress: 0,
+      clampedTimeSec: 5,
+    });
+
+    // Midpoint of beat 2 (5s..8s -> 6.5s = 50%)
+    assert.deepEqual(sampleTimelineAtTime(timeline, 6.5), {
+      beatIndex: 1,
+      nextBeatIndex: 2,
+      progress: 0.5,
+      clampedTimeSec: 6.5,
+    });
+
+    // Final beat holds at last index
+    assert.deepEqual(sampleTimelineAtTime(timeline, 10), {
+      beatIndex: 2,
+      nextBeatIndex: 2,
+      progress: 0.5,
+      clampedTimeSec: 10,
+    });
+
+    // Beyond totalDurationSec clamps cleanly to end
+    assert.deepEqual(sampleTimelineAtTime(timeline, 99), {
+      beatIndex: 2,
+      nextBeatIndex: 2,
+      progress: 1,
+      clampedTimeSec: 12,
+    });
+
+    // Empty timeline returns safe zeroed sample
+    assert.deepEqual(
+      sampleTimelineAtTime({ beats: [], totalDurationSec: 0 }, 3),
+      { beatIndex: 0, nextBeatIndex: 0, progress: 0, clampedTimeSec: 0 }
+    );
+
+    assert.equal(formatTimecodeMMSS(0), "00:00");
+    assert.equal(formatTimecodeMMSS(14.7), "00:14");
+    assert.equal(formatTimecodeMMSS(75), "01:15");
+  });
+
+  it("classifies stationary, normal, brisk, and sprint crosses including a 60 ft / 2s Tony Lumpkin sprint", () => {
+    const stage60x30 = { widthFt: 60, depthFt: 30 };
+
+    // Stationary (< 0.5 ft)
+    const stationary = evaluateActorCrossSpeed({
+      personId: "1",
+      actorName: "Kate Hardcastle",
+      fromPosition: { x: 50, y: 50 },
+      toPosition: { x: 50.5, y: 50 }, // 0.3 ft
+      durationSec: 2,
+      stageConfig: stage60x30,
+    });
+    assert.equal(stationary.paceTier, "stationary");
+    assert.equal(stationary.speedFtPerSec, 0);
+    assert.equal(stationary.warning, null);
+
+    // Normal (<= 4.8 ft/s): 12 ft in 3s = 4.0 ft/s
+    const normal = evaluateActorCrossSpeed({
+      personId: "2",
+      actorName: "Mr. Hardcastle",
+      fromPosition: { x: 30, y: 50 },
+      toPosition: { x: 50, y: 50 },
+      durationSec: 3,
+      stageConfig: stage60x30,
+    });
+    assert.equal(normal.distanceFt, 12);
+    assert.equal(normal.speedFtPerSec, 4);
+    assert.equal(normal.paceTier, "normal");
+    assert.equal(normal.warning, null);
+
+    // Brisk (4.8 - 7.5 ft/s): 18 ft in 3s = 6.0 ft/s
+    const brisk = evaluateActorCrossSpeed({
+      personId: "3",
+      actorName: "Mrs. Hardcastle",
+      fromPosition: { x: 20, y: 50 },
+      toPosition: { x: 50, y: 50 },
+      durationSec: 3,
+      stageConfig: stage60x30,
+    });
+    assert.equal(brisk.distanceFt, 18);
+    assert.equal(brisk.speedFtPerSec, 6);
+    assert.equal(brisk.paceTier, "brisk");
+    assert.equal(brisk.warning, null);
+
+    // Sprint / impossible cross (> 7.5 ft/s): Tony Lumpkin 60.0 ft in 2.0s (30.0 ft/s)
+    const sprint = evaluateActorCrossSpeed({
+      personId: "9005",
+      actorName: "Tony Lumpkin",
+      fromPosition: { x: 0, y: 50 },
+      toPosition: { x: 100, y: 50 },
+      durationSec: 2.0,
+      stageConfig: stage60x30,
+    });
+    assert.equal(sprint.distanceFt, 60);
+    assert.equal(sprint.durationSec, 2);
+    assert.equal(sprint.speedFtPerSec, 30);
+    assert.equal(sprint.paceTier, "sprint");
+    assert.equal(
+      sprint.warning,
+      "Tony Lumpkin: 60.0 ft in 2.0s (30.0 ft/s) — sprint/impossible cross"
+    );
+  });
+
+  it("flags Tony Lumpkin's deliberate fast cross in the She Stoops demo fixture and round-trips durationSec in JSON", () => {
+    const fixture = createSheStoopsDemoFixture();
+    const act1Sc1 = fixture.scenes[0];
+    assert.ok(act1Sc1);
+    const castById = new Map(
+      fixture.cast.map((member) => [String(member.personId), member])
+    );
+    const analysis = evaluateSceneMovementMetrics(
+      act1Sc1.blockingData.beats,
+      act1Sc1.blockingData.stageConfig ?? { widthFt: 44, depthFt: 30 },
+      castById
+    );
+    assert.ok(
+      analysis.warnings.some((w) => w.actorName === "Tony Lumpkin" && w.paceTier === "sprint"),
+      "Expected Act I Sc. 1 demo fixture to surface a Tony Lumpkin sprint warning"
+    );
+
+    // Verify durationSec round-trips cleanly through scene blocking JSON export/import
+    const serialized = serializeSceneBlockingJson(act1Sc1.blockingData);
+    const imported = parseAndValidateBlockingJson(serialized);
+    assert.equal(imported.ok, true);
+    if (imported.ok) {
+      assert.equal(imported.data.beats[0].durationSec, 6.5);
+      assert.equal(imported.data.beats[1].durationSec, 2);
+      assert.equal(imported.data.beats[3].durationSec, undefined);
+    }
+  });
+
+  it("resolves getNextBeatStartTime and getPrevBeatStartTime across first-beat, mid-scene, last-beat, and empty timelines", () => {
+    const timeline = buildSceneTimeline([
+      { id: "b1", label: "Beat 1", durationSec: 5 },
+      { id: "b2", label: "Beat 2", durationSec: 3.5 },
+      { id: "b3", label: "Beat 3", durationSec: 4 },
+    ]);
+    // Start times: [0, 5, 8.5]
+
+    // First beat
+    assert.equal(getPrevBeatStartTime(timeline, 0), 0);
+    assert.equal(getNextBeatStartTime(timeline, 0), 5);
+
+    // Mid-scene
+    assert.equal(getPrevBeatStartTime(timeline, 1), 0);
+    assert.equal(getNextBeatStartTime(timeline, 1), 8.5);
+
+    // Last beat clamps cleanly
+    assert.equal(getPrevBeatStartTime(timeline, 2), 5);
+    assert.equal(getNextBeatStartTime(timeline, 2), 8.5);
+
+    // Out-of-bounds indices clamp cleanly
+    assert.equal(getPrevBeatStartTime(timeline, -3), 0);
+    assert.equal(getNextBeatStartTime(timeline, -3), 5);
+    assert.equal(getPrevBeatStartTime(timeline, 99), 5);
+    assert.equal(getNextBeatStartTime(timeline, 99), 8.5);
+
+    // Single-beat timeline
+    const single = buildSceneTimeline([{ id: "only", label: "Only", durationSec: 4 }]);
+    assert.equal(getPrevBeatStartTime(single, 0), 0);
+    assert.equal(getNextBeatStartTime(single, 0), 0);
+
+    // Empty timeline
+    const empty = buildSceneTimeline([]);
+    assert.equal(getPrevBeatStartTime(empty, 0), 0);
+    assert.equal(getNextBeatStartTime(empty, 0), 0);
   });
 });

@@ -205,6 +205,63 @@ export interface NormalizedSetPiece {
   color: string;
 }
 
+export type MovementPaceTier = "stationary" | "normal" | "brisk" | "sprint";
+
+export type PlaybackSpeed = 0.5 | 1 | 2;
+
+export type PlaybackPacingMode = "auto" | "manual";
+
+export interface ResolvedBeatDuration {
+  durationSec: number;
+  isEstimated: boolean;
+}
+
+export interface BeatTimingInfo {
+  beatId: string;
+  beatIndex: number;
+  label: string;
+  durationSec: number;
+  isEstimated: boolean;
+  startTimeSec: number;
+  endTimeSec: number;
+}
+
+export interface SceneTimeline {
+  beats: BeatTimingInfo[];
+  totalDurationSec: number;
+}
+
+export interface TimelineSample {
+  beatIndex: number;
+  nextBeatIndex: number;
+  progress: number;
+  clampedTimeSec: number;
+}
+
+export interface ActorMovementMetric {
+  personId: string;
+  actorName: string;
+  fromBeatIndex: number;
+  beatIndex: number;
+  distanceFt: number;
+  durationSec: number;
+  speedFtPerSec: number;
+  paceTier: MovementPaceTier;
+  warning: string | null;
+}
+
+export interface SceneMovementAnalysis {
+  timeline: SceneTimeline;
+  /** Keyed by fromBeatIndex -> personId -> metric (active during transition i -> i+1). */
+  outgoingByBeat: Record<number, Record<string, ActorMovementMetric>>;
+  /** Keyed by beatIndex (i+1) -> personId -> metric (incoming motion arrow into beat i+1). */
+  incomingByBeat: Record<number, Record<string, ActorMovementMetric>>;
+  /** All sprint (> 7.5 ft/s) warnings across the scene, sorted by beat order. */
+  warnings: ActorMovementMetric[];
+  /** All brisk (4.8..7.5 ft/s) crosses across the scene. */
+  briskMetrics: ActorMovementMetric[];
+}
+
 /**
  * Renderer-agnostic actor marker placed on the stage using normalized (x, z) coordinates
  * and real-world physical silhouette metadata derived from the people table.
@@ -226,6 +283,7 @@ export interface StageActorMarker {
   heightInches: number;
   buildType: ActorBuildType;
   dimensions: ActorPhysicalDimensions;
+  movement?: ActorMovementMetric | null;
 }
 
 export type StageDragState =
@@ -425,3 +483,19 @@ export interface BlockingStage3DProps {
   onPieceDragEnd?: (pieceId: string) => void;
   onFixtureFocusDragEnd?: (fixtureId: string) => void;
 }
+
+export interface BlockingTeleprompterPanelProps {
+  beats: readonly BlockingBeat[];
+  timeline: SceneTimeline;
+  activeBeatIndex: number;
+  beatProgress: number;
+  playheadSec: number;
+  movementMetrics: SceneMovementAnalysis;
+  pacingMode: PlaybackPacingMode;
+  isPlaying: boolean;
+  isHoldingCue: boolean;
+  onJumpToBeat: (beatIndex: number) => void;
+  onAdvanceManualCue?: () => void;
+  onClose?: () => void;
+}
+

@@ -191,6 +191,16 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
       }
 
       const fixtureOverrides = sanitizeFixtureCueOverrides(b.fixtureOverrides);
+      const rawDuration =
+        b.durationSec !== undefined &&
+        b.durationSec !== null &&
+        b.durationSec !== ""
+          ? Number(b.durationSec)
+          : NaN;
+      const durationSec =
+        Number.isFinite(rawDuration) && rawDuration > 0
+          ? Math.round(rawDuration * 100) / 100
+          : undefined;
 
       return {
         id: typeof b.id === "string" && b.id.trim() ? b.id.trim() : `beat-${idx + 1}`,
@@ -200,6 +210,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
           typeof b.label === "string" && b.label.trim()
             ? b.label.trim().slice(0, 120)
             : `Beat ${idx + 1}`,
+        ...(durationSec !== undefined ? { durationSec } : {}),
         pageRef:
           typeof b.pageRef === "string" ? b.pageRef.trim().slice(0, 40) : "",
         cueLine:
