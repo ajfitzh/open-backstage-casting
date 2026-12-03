@@ -1,8 +1,15 @@
 import type {
   BlockingBeat,
   BlockingSetPiece,
+  FixtureCapability,
+  FixtureCueOverride,
+  FixtureEffectConfig,
+  FixtureEffectType,
+  FixtureType,
   SceneBlockingData,
   StageZoneKey,
+  VenueLightFixture,
+  VenueLightingRig,
 } from "@/db/schema/operations";
 
 export const STAGE_ZONE_KEYS: readonly StageZoneKey[] = [
@@ -601,7 +608,7 @@ export function parseAndValidateBlockingJson(
     }
 
     const rawPositions = b.positions as Record<string, unknown>;
-    const positions: Record<string, { x: number; y: number }> = {};
+    const positions: Record<string, { x: number; y: number; facingDeg?: number }> = {};
 
     for (const [personId, coords] of Object.entries(rawPositions)) {
       if (!coords || typeof coords !== "object" || Array.isArray(coords)) {
@@ -624,9 +631,17 @@ export function parseAndValidateBlockingJson(
       }
       const key = String(personId).trim();
       if (!key) continue;
+      let facingDeg: number | undefined;
+      if (typeof c.facingDeg === "number" && Number.isFinite(c.facingDeg)) {
+        const mod = c.facingDeg % 360;
+        const norm = mod < 0 ? mod + 360 : mod;
+        const rounded = Math.round(norm * 10) / 10;
+        facingDeg = rounded === 0 || rounded === 360 ? 0 : rounded;
+      }
       positions[key] = {
         x: clampCoord(c.x, 0, 100),
         y: clampCoord(c.y, 0, 100),
+        ...(facingDeg !== undefined ? { facingDeg } : {}),
       };
       uniqueActorIds.add(key);
       totalPlacements += 1;
@@ -646,6 +661,8 @@ export function parseAndValidateBlockingJson(
         }
       }
     }
+
+    const fixtureOverrides = sanitizeFixtureCueOverrides(b.fixtureOverrides);
 
     normalizedBeats.push({
       id:
@@ -668,6 +685,7 @@ export function parseAndValidateBlockingJson(
         typeof b.soundCueTitle === "string" ? b.soundCueTitle.slice(0, 140) : "",
       audioUrl: typeof b.audioUrl === "string" ? b.audioUrl.slice(0, 1000) : "",
       lightingZones,
+      ...(fixtureOverrides && fixtureOverrides.length > 0 ? { fixtureOverrides } : {}),
       positions,
     });
   }
@@ -690,6 +708,11 @@ export function parseAndValidateBlockingJson(
     }
   }
 
+  const importedRigConfig =
+    obj.rigConfig !== undefined
+      ? sanitizeVenueLightingRig(obj.rigConfig)
+      : baseData?.rigConfig;
+
   const data: SceneBlockingData = {
     shareWithCast:
       typeof obj.shareWithCast === "boolean"
@@ -701,6 +724,7 @@ export function parseAndValidateBlockingJson(
       showGrid: true,
       showApron: true,
     },
+    ...(importedRigConfig ? { rigConfig: importedRigConfig } : {}),
     setPieces: normalizedSetPieces,
     beats: normalizedBeats,
     micAssignments,
@@ -715,6 +739,251 @@ export function parseAndValidateBlockingJson(
       uniqueActorsPlaced: uniqueActorIds.size,
       totalPlacements,
     },
+  };
+}
+
+const VALID_FIXTURE_TYPES = new Set<FixtureType>([
+  "ers-spot",
+  "led-wash",
+  "house-puck",
+  "cyc-bar",
+  "effect-bar",
+]);
+
+const VALID_FIXTURE_CAPABILITIES = new Set<FixtureCapability>([
+  "dimmer",
+  "rgb-wash",
+  "strobe",
+  "pulse",
+  "thunderstorm",
+  "candle-flicker",
+  "gobo",
+  "zoom",
+]);
+
+const VALID_FIXTURE_EFFECTS = new Set<FixtureEffectType>([
+  "steady",
+  "strobe",
+  "thunderstorm",
+  "pulse",
+  "candle-flicker",
+]);
+
+function clampNumber(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+export function sanitizeFixtureCueOverrides(
+  raw: unknown
+): FixtureCueOverride[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const result: FixtureCueOverride[] = [];
+  const seen = new Set<string>();
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const o = entry as Record<string, unknown>;
+    const fixtureId =
+      typeof o.fixtureId === "string" ? o.fixtureId.trim().slice(0, 64) : "";
+    if (!fixtureId || seen.has(fixtureId)) continue;
+    seen.add(fixtureId);
+
+    const rawIntensity = Number(o.intensity);
+    const intensity = Number.isFinite(rawIntensity)
+      ? Math.round(clampNumber(rawIntensity, 0, 1) * 1000) / 1000
+      : 1;
+
+    let targetNormalized: { x: number; z: number } | undefined;
+    if (
+      o.targetNormalized &&
+      typeof o.targetNormalized === "object" &&
+      !Array.isArray(o.targetNormalized)
+    ) {
+      const t = o.targetNormalized as Record<string, unknown>;
+      const tx = Number(t.x);
+      const tz = Number(t.z);
+      if (Number.isFinite(tx) && Number.isFinite(tz)) {
+        targetNormalized = {
+          x: Math.round(clampNumber(tx, 0, 1) * 1000) / 1000,
+          z: Math.round(clampNumber(tz, 0, 1) * 1000) / 1000,
+        };
+      }
+    }
+
+    let effect: FixtureEffectConfig | undefined;
+    if (
+      o.effect &&
+      typeof o.effect === "object" &&
+      !Array.isArray(o.effect)
+    ) {
+      const e = o.effect as Record<string, unknown>;
+      const effectType =
+        typeof e.type === "string" &&
+        VALID_FIXTURE_EFFECTS.has(e.type as FixtureEffectType)
+          ? (e.type as FixtureEffectType)
+          : undefined;
+      if (effectType) {
+        const rawSpeed = Number(e.speedHz);
+        effect = {
+          type: effectType,
+          ...(Number.isFinite(rawSpeed) && rawSpeed > 0
+            ? { speedHz: Math.round(clampNumber(rawSpeed, 0.1, 30) * 100) / 100 }
+            : {}),
+          ...(typeof e.secondaryColor === "string" && e.secondaryColor.trim()
+            ? { secondaryColor: e.secondaryColor.trim().slice(0, 32) }
+            : {}),
+        };
+      }
+    }
+
+    result.push({
+      fixtureId,
+      ...(typeof o.enabled === "boolean" ? { enabled: o.enabled } : {}),
+      intensity,
+      ...(typeof o.color === "string" && o.color.trim()
+        ? { color: o.color.trim().slice(0, 32) }
+        : {}),
+      ...(targetNormalized ? { targetNormalized } : {}),
+      ...(effect ? { effect } : {}),
+    });
+  }
+
+  return result;
+}
+
+export function sanitizeVenueLightingRig(
+  raw: unknown
+): VenueLightingRig | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.fixtures)) return undefined;
+
+  const id =
+    typeof obj.id === "string" && obj.id.trim()
+      ? obj.id.trim().slice(0, 64)
+      : "custom-rig";
+  const name =
+    typeof obj.name === "string" && obj.name.trim()
+      ? obj.name.trim().slice(0, 80)
+      : "Custom Venue Rig";
+
+  const rawAmbientFill = Number(obj.ambientFill);
+  const ambientFill = Number.isFinite(rawAmbientFill)
+    ? Math.round(clampNumber(rawAmbientFill, 0.05, 0.4) * 1000) / 1000
+    : 0.14;
+  const ambientColor =
+    typeof obj.ambientColor === "string" && obj.ambientColor.trim()
+      ? obj.ambientColor.trim().slice(0, 32)
+      : "#cbd5e1";
+
+  const fixtures: VenueLightFixture[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < obj.fixtures.length; i += 1) {
+    const item = obj.fixtures[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const f = item as Record<string, unknown>;
+
+    const baseId =
+      typeof f.id === "string" && f.id.trim()
+        ? f.id.trim().slice(0, 64)
+        : `fixture-${i + 1}`;
+    const fixtureId = seenIds.has(baseId) ? `${baseId}-${i + 1}` : baseId;
+    seenIds.add(fixtureId);
+
+    const label =
+      typeof f.label === "string" && f.label.trim()
+        ? f.label.trim().slice(0, 80)
+        : `Fixture ${i + 1}`;
+    const type: FixtureType =
+      typeof f.type === "string" && VALID_FIXTURE_TYPES.has(f.type as FixtureType)
+        ? (f.type as FixtureType)
+        : "ers-spot";
+
+    const rawDmx = Number(f.dmxChannel);
+    const dmxChannel =
+      Number.isInteger(rawDmx) && rawDmx >= 1 && rawDmx <= 512
+        ? rawDmx
+        : undefined;
+
+    const mountObj =
+      f.mountPositionMeters &&
+      typeof f.mountPositionMeters === "object" &&
+      !Array.isArray(f.mountPositionMeters)
+        ? (f.mountPositionMeters as Record<string, unknown>)
+        : {};
+    const mx = Number(mountObj.x);
+    const my = Number(mountObj.y);
+    const mz = Number(mountObj.z);
+    const mountPositionMeters = {
+      x: Number.isFinite(mx) ? Math.round(clampNumber(mx, -30, 30) * 100) / 100 : 0,
+      y: Number.isFinite(my) ? Math.round(clampNumber(my, 0.2, 20) * 100) / 100 : 5.5,
+      z: Number.isFinite(mz) ? Math.round(clampNumber(mz, -25, 35) * 100) / 100 : 3.5,
+    };
+
+    const targetObj =
+      f.defaultTargetNormalized &&
+      typeof f.defaultTargetNormalized === "object" &&
+      !Array.isArray(f.defaultTargetNormalized)
+        ? (f.defaultTargetNormalized as Record<string, unknown>)
+        : {};
+    const tx = Number(targetObj.x);
+    const tz = Number(targetObj.z);
+    const defaultTargetNormalized = {
+      x: Number.isFinite(tx) ? Math.round(clampNumber(tx, 0, 1) * 1000) / 1000 : 0.5,
+      z: Number.isFinite(tz) ? Math.round(clampNumber(tz, 0, 1) * 1000) / 1000 : 0.5,
+    };
+
+    const rawBeam = Number(f.beamAngleDeg);
+    const beamAngleDeg = Number.isFinite(rawBeam)
+      ? Math.round(clampNumber(rawBeam, 5, 110) * 10) / 10
+      : 32;
+    const rawPenumbra = Number(f.penumbra);
+    const penumbra = Number.isFinite(rawPenumbra)
+      ? Math.round(clampNumber(rawPenumbra, 0, 1) * 100) / 100
+      : 0.6;
+    const rawCandela = Number(f.maxCandela);
+    const maxCandela = Number.isFinite(rawCandela)
+      ? Math.round(clampNumber(rawCandela, 5, 5000) * 10) / 10
+      : 220;
+    const colorTempOrHex =
+      typeof f.colorTempOrHex === "string" && f.colorTempOrHex.trim()
+        ? f.colorTempOrHex.trim().slice(0, 32)
+        : "#fbbf24";
+
+    const capabilities: FixtureCapability[] = Array.isArray(f.capabilities)
+      ? Array.from(
+          new Set(
+            f.capabilities.filter(
+              (cap): cap is FixtureCapability =>
+                typeof cap === "string" &&
+                VALID_FIXTURE_CAPABILITIES.has(cap as FixtureCapability)
+            )
+          )
+        )
+      : ["dimmer"];
+
+    fixtures.push({
+      id: fixtureId,
+      label,
+      type,
+      ...(dmxChannel !== undefined ? { dmxChannel } : {}),
+      mountPositionMeters,
+      defaultTargetNormalized,
+      beamAngleDeg,
+      penumbra,
+      maxCandela,
+      colorTempOrHex,
+      capabilities: capabilities.length > 0 ? capabilities : ["dimmer"],
+    });
+  }
+
+  return {
+    id,
+    name,
+    ambientFill,
+    ambientColor,
+    fixtures,
   };
 }
 

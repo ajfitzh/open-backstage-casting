@@ -44,6 +44,67 @@ export type StageZoneKey =
   | "DSC"
   | "DSR";
 
+export type FixtureType =
+  | "ers-spot"
+  | "led-wash"
+  | "house-puck"
+  | "cyc-bar"
+  | "effect-bar";
+
+export type FixtureCapability =
+  | "dimmer"
+  | "rgb-wash"
+  | "strobe"
+  | "pulse"
+  | "thunderstorm"
+  | "candle-flicker"
+  | "gobo"
+  | "zoom";
+
+export type FixtureEffectType =
+  | "steady"
+  | "strobe"
+  | "thunderstorm"
+  | "pulse"
+  | "candle-flicker";
+
+export interface FixtureEffectConfig {
+  type: FixtureEffectType;
+  speedHz?: number;
+  secondaryColor?: string;
+}
+
+export interface VenueLightFixture {
+  id: string;
+  label: string;
+  type: FixtureType;
+  dmxChannel?: number;
+  mountPositionMeters: { x: number; y: number; z: number };
+  defaultTargetNormalized: { x: number; z: number };
+  beamAngleDeg: number;
+  penumbra: number;
+  maxCandela: number;
+  colorTempOrHex: string;
+  capabilities: FixtureCapability[];
+}
+
+export interface VenueLightingRig {
+  id: string;
+  name: string;
+  ambientFill: number;
+  ambientColor: string;
+  fixtures: VenueLightFixture[];
+}
+
+export interface FixtureCueOverride {
+  fixtureId: string;
+  enabled?: boolean;
+  intensity: number;
+  color?: string;
+  targetNormalized?: { x: number; z: number };
+  effect?: FixtureEffectConfig;
+}
+
 export interface BlockingBeat {
   id: string;
   order: number;
@@ -56,12 +117,14 @@ export interface BlockingBeat {
   soundCueTitle?: string;
   audioUrl?: string;
   lightingZones?: Partial<Record<StageZoneKey, string>>;
-  positions: Record<string, { x: number; y: number }>;
+  fixtureOverrides?: FixtureCueOverride[];
+  positions: Record<string, { x: number; y: number; facingDeg?: number }>;
 }
 
 export interface SceneBlockingData {
   shareWithCast?: boolean;
   stageConfig?: BlockingStageConfig;
+  rigConfig?: VenueLightingRig;
   setPieces: BlockingSetPiece[];
   beats: BlockingBeat[];
   micAssignments?: Record<string, number>;
@@ -83,6 +146,7 @@ export interface ScriptBlockingToken {
   label: string;
   x: number;
   y: number;
+  facingDeg?: number;
   color?: string;
 }
 

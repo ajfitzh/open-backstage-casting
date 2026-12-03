@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type {
   BlockingBeat,
@@ -15,6 +15,11 @@ import {
   type ParsedScriptLineInput,
   type SceneScriptLineDto,
 } from "@/app/lib/blocking-script";
+import {
+  deriveBuildType,
+  parseHeightInches,
+} from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-math";
+import type { ActorBuildType } from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-types";
 import { getOrganizationBySlugPg } from "./core-repo";
 
 const VALID_STAGE_ZONES = new Set<StageZoneKey>([
@@ -54,6 +59,11 @@ export interface BlockingCastMember {
   roleName: string;
   allRoles: string[];
   headshot: string | null;
+  heightInches: number;
+  buildType: ActorBuildType;
+  dateOfBirth?: string | null;
+  grade?: string | null;
+  tShirtSize?: string | null;
 }
 
 export interface BlockingBoardData {
@@ -273,6 +283,9 @@ export async function getBlockingBoardDataPg(
         firstName: schema.people.firstName,
         lastName: schema.people.lastName,
         headshotUrl: schema.people.headshotUrl,
+        heightInches: schema.people.heightInches,
+        tShirtSize: schema.people.tShirtSize,
+        dateOfBirth: schema.people.dateOfBirth,
         roleName: schema.blueprintRoles.roleName,
       })
       .from(schema.assignments)
@@ -294,9 +307,13 @@ export async function getBlockingBoardDataPg(
     : sceneRows;
 
   const internalSceneIds = visibleSceneRows.map((s) => s.id);
-  const scriptLineRows =
+  const internalPersonIds = Array.from(
+    new Set(assignmentRows.map((row) => row.personId))
+  );
+
+  const [scriptLineRows, auditionRows, measurementRows] = await Promise.all([
     internalSceneIds.length > 0
-      ? await db
+      ? db
           .select()
           .from(schema.sceneScriptLines)
           .where(
@@ -310,7 +327,63 @@ export async function getBlockingBoardDataPg(
             asc(schema.sceneScriptLines.id)
           )
           .catch(() => [])
-      : [];
+      : Promise.resolve([]),
+    internalPersonIds.length > 0
+      ? db
+          .select({
+            performerId: schema.auditions.performerId,
+            grade: schema.auditions.grade,
+          })
+          .from(schema.auditions)
+          .where(
+            and(
+              eq(schema.auditions.organizationId, org.id),
+              eq(schema.auditions.productionId, prod.id),
+              inArray(schema.auditions.performerId, internalPersonIds)
+            )
+          )
+          .catch(() => [])
+      : Promise.resolve([]),
+    internalPersonIds.length > 0
+      ? db
+          .select({
+            personId: schema.measurements.personId,
+            height: schema.measurements.height,
+            chest: schema.measurements.chest,
+            waist: schema.measurements.waist,
+          })
+          .from(schema.measurements)
+          .where(
+            and(
+              eq(schema.measurements.organizationId, org.id),
+              inArray(schema.measurements.personId, internalPersonIds)
+            )
+          )
+          .orderBy(desc(schema.measurements.createdAt), desc(schema.measurements.id))
+          .catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const gradeByInternalPersonId = new Map<number, string>();
+  for (const row of auditionRows) {
+    if (row.performerId && row.grade?.trim() && !gradeByInternalPersonId.has(row.performerId)) {
+      gradeByInternalPersonId.set(row.performerId, row.grade.trim());
+    }
+  }
+
+  const latestMeasurementByPersonId = new Map<
+    number,
+    { height: number | null; chest: number | null; waist: number | null }
+  >();
+  for (const row of measurementRows) {
+    if (row.personId && !latestMeasurementByPersonId.has(row.personId)) {
+      latestMeasurementByPersonId.set(row.personId, {
+        height: row.height ?? null,
+        chest: row.chest ?? null,
+        waist: row.waist ?? null,
+      });
+    }
+  }
 
   const linesByInternalSceneId = new Map<number, SceneScriptLineDto[]>();
   for (const row of scriptLineRows) {
@@ -366,12 +439,35 @@ export async function getBlockingBoardDataPg(
         existing.headshot = row.headshotUrl;
       }
     } else {
+      const grade = gradeByInternalPersonId.get(row.personId) ?? null;
+      const latestMeasurement = latestMeasurementByPersonId.get(row.personId);
+      const resolvedHeightInches = parseHeightInches(
+        row.heightInches ?? latestMeasurement?.height,
+        {
+          dateOfBirth: row.dateOfBirth,
+          grade,
+        }
+      );
+      const resolvedBuildType = deriveBuildType({
+        heightInches: resolvedHeightInches,
+        tShirtSize: row.tShirtSize,
+        chestInches: latestMeasurement?.chest,
+        waistInches: latestMeasurement?.waist,
+        dateOfBirth: row.dateOfBirth,
+        grade,
+      });
+
       castMap.set(pid, {
         personId: pid,
         name: displayName,
         roleName: roleLabel,
         allRoles: roleLabel ? [roleLabel] : [],
         headshot: row.headshotUrl || null,
+        heightInches: resolvedHeightInches,
+        buildType: resolvedBuildType,
+        dateOfBirth: row.dateOfBirth || null,
+        grade,
+        tShirtSize: row.tShirtSize || null,
       });
     }
   }

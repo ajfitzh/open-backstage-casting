@@ -46,6 +46,8 @@
     "@capacitor/status-bar": "^8.0.4",
     "@hello-pangea/dnd": "^17.0.0",
     "@neondatabase/serverless": "^1.2.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "@stripe/stripe-js": "^9.5.0",
     "@types/qrcode": "^1.5.6",
     "axios": "^1.7.9",
@@ -68,6 +70,7 @@
     "resend": "^6.12.2",
     "stripe": "^22.1.1",
     "tailwind-merge": "^2.2.1",
+    "three": "^0.187.0",
     "verovio": "^6.4.1"
   },
   "devDependencies": {
@@ -79,6 +82,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.187.0",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
