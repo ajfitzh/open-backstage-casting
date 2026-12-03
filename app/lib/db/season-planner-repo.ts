@@ -4,6 +4,8 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveProductionCastSize } from "@/app/lib/cast-size";
+import { getDistinctCastCountsByProductionPg } from "./cast-size-repo";
 import {
   extractProductionYear,
   normalizeSeasonTerm,
@@ -39,7 +41,7 @@ export async function getSeasonPlannerDataPg(
 
   const db = getDb();
 
-  const [seasonRows, masterShowRows, productionRows] = await Promise.all([
+  const [seasonRows, masterShowRows, productionRows, castCounts] = await Promise.all([
     db
       .select()
       .from(schema.seasons)
@@ -61,6 +63,7 @@ export async function getSeasonPlannerDataPg(
       .leftJoin(schema.seasons, eq(schema.productions.seasonId, schema.seasons.id))
       .where(eq(schema.productions.organizationId, org.id))
       .orderBy(desc(schema.productions.id)),
+    getDistinctCastCountsByProductionPg(org.id),
   ]);
 
   const masterById = new Map<number, typeof schema.masterShows.$inferSelect>();
@@ -181,7 +184,12 @@ export async function getSeasonPlannerDataPg(
       venueName: venueName ?? prod.location ?? null,
       openingNight: prod.openingNight ?? null,
       closingNight: prod.closingNight ?? null,
-      historicalCastSize: prod.historicalCastSize ?? null,
+      // Distinct assigned people when a roster exists; otherwise the stored
+      // historical figure for productions that were never imported with cast.
+      historicalCastSize: resolveProductionCastSize(
+        castCounts.get(prod.id) ?? 0,
+        prod.historicalCastSize
+      ),
       licensor: matchedMaster?.licensor ?? null,
       minimumCast: matchedMaster?.minimumCast ?? null,
       maximumCast: matchedMaster?.maximumCast ?? null,

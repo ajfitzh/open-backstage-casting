@@ -9,6 +9,8 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
+import { resolveProductionCastSize } from "@/app/lib/cast-size";
+import { getDistinctCastCountsByProductionPg } from "./cast-size-repo";
 import type { QrLabelItem } from "../label-pdf";
 import {
   computeMarketCentroid,
@@ -348,7 +350,7 @@ export async function getVenueExplorerBundlePg(
   }
 
   const db = getDb();
-  const [venueRows, seatRows, prodRows, seasonRows, perfRows, orderRows, peopleZipRows] =
+  const [venueRows, seatRows, prodRows, seasonRows, perfRows, orderRows, peopleZipRows, castCounts] =
     await Promise.all([
       db
         .select()
@@ -420,6 +422,7 @@ export async function getVenueExplorerBundlePg(
         })
         .from(schema.people)
         .where(eq(schema.people.organizationId, org.id)),
+      getDistinctCastCountsByProductionPg(org.id),
     ]);
 
   // Deduplicate households by familyId -> familyEmail -> person id
@@ -583,7 +586,7 @@ export async function getVenueExplorerBundlePg(
         avgTicketsPerShow,
         ticketPriceStandard: unitPrice,
         estimatedGross,
-        castSize: p.historicalCastSize ?? null,
+        castSize: resolveProductionCastSize(castCounts.get(p.id) ?? 0, p.historicalCastSize),
         healthStatus,
       };
     });

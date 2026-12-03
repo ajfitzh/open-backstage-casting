@@ -7,7 +7,11 @@
  *   2. People (backfills missing headshots, DOB, gender, t-shirt size, MyCYT IDs;
  *      adds missing people without touching existing passwords or Admin roles)
  *   3. Productions (matches existing `cytfred` shows by title + season/year, backfills
- *      missing banner artwork, venue links, exact opening/closing dates, cast sizes)
+ *      missing banner artwork, venue links, and exact opening/closing dates).
+ *      Cast size is not copied from role-slot totals. After assignments are written,
+ *      historical_cast_size is set to COUNT(DISTINCT person_id) for productions that
+ *      have a filled roster. Productions with no assigned people keep any existing
+ *      historical figure.
  *   4. Performances (exact dates, inventory, real ticketsSold counts)
  *   5. Artistic Team (`staff_positions` + `show_team`)
  *   6. Blueprint Roles & Cast Assignments (`master_shows`, `blueprint_roles`, `assignments`)
@@ -30,6 +34,14 @@ import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { sanitizePersonEmail } from "../app/lib/person-email.ts";
+import {
+  planHistoricalCastSizeBackfill,
+  summarizeHistoricalCastSizeBackfill,
+} from "../app/lib/cast-size.ts";
+import {
+  applyHistoricalCastSizeChanges,
+  loadHistoricalCastSizeSources,
+} from "../app/lib/db/cast-size-repo.ts";
 
 const EXPORT_PATH = path.join(process.cwd(), "scripts", ".cytfred-full-export.json");
 const TENANT_SLUG = "cytfred";
@@ -412,11 +424,6 @@ async function main() {
     const venueClean = cleanVenueName(sh.venue || "");
     const matchedVenue = venueClean && venueClean !== "TBD" ? venueByNorm.get(norm(venueClean)) : undefined;
 
-    const totalCastCount = (sh.characters || []).reduce(
-      (sum: number, c: any) => sum + (c.actors?.length || 0),
-      0
-    );
-
     if (!prod) {
       const isFuture = closingNight ? new Date(closingNight) >= now : false;
       stats.showsCreated++;
@@ -434,7 +441,6 @@ async function main() {
             showImageUrl: sh.bannerUrl || null,
             openingNight,
             closingNight,
-            historicalCastSize: totalCastCount > 0 ? totalCastCount : null,
           })
           .returning();
         prod = created;
@@ -459,9 +465,6 @@ async function main() {
       if (!prod.venueId && matchedVenue) updates.venueId = matchedVenue.id;
       if ((!prod.location || prod.location === "TBD") && venueClean && venueClean !== "TBD") {
         updates.location = venueClean;
-      }
-      if (!prod.historicalCastSize && totalCastCount > 0) {
-        updates.historicalCastSize = totalCastCount;
       }
 
       if (Object.keys(updates).length > 0 && !DRY_RUN) {
@@ -724,6 +727,20 @@ async function main() {
   console.log(
     `      Cast/Team:  +${stats.teamCreated} artistic team, +${stats.rolesCreated} roles, +${stats.assignmentsCreated} cast assignments, +${stats.auditionsCreated} auditions`
   );
+
+  const castSources = await loadHistoricalCastSizeSources(org.id);
+  const castChanges = planHistoricalCastSizeBackfill(castSources);
+  const castSummary = summarizeHistoricalCastSizeBackfill(castSources);
+  if (DRY_RUN) {
+    console.log(
+      `      Cast size: dry run — ${castSummary.wouldUpdate} stored productions differ from distinct people already assigned; ${castSummary.untouchedNoRoster} with no roster left untouched`
+    );
+  } else {
+    const castUpdated = await applyHistoricalCastSizeChanges(org.id, castChanges);
+    console.log(
+      `      Cast size: updated ${castUpdated} productions to distinct assigned people; ${castSummary.untouchedNoRoster} with no roster left untouched`
+    );
+  }
 
   // ===========================================================================
   // 4. ACADEMY SESSIONS & CLASSES
