@@ -5,6 +5,16 @@
 // including their internal capitals. All-caps and all-lowercase values are
 // title-cased, with Mc / Mac, O'/D', hyphens, initials, and Jr./Sr./II/III/IV.
 //
+// A 2-letter all-caps first name (AJ, JT, BO) stays as stored when the last
+// name is not all-caps. An all-caps row such as JOHN KIN is still title-cased.
+//
+// When full name is only first and last joined by a space, it is rebuilt from
+// the normalized parts so one all-caps or all-lowercase half cannot leave
+// full name stale. A custom full name (a middle name, a parenthetical
+// nickname, or "Last, First") is not replaced by that concatenation. An
+// all-caps or all-lowercase token in a custom full name is recased only when
+// it is exactly a first or last name that changed.
+//
 // Parenthetical nicknames stay intact. Their letters are recased only when
 // the whole field is all-caps or all-lowercase.
 //
@@ -286,15 +296,86 @@ export function normalizePersonDisplayName(value: string | null | undefined): st
   return collapseWhitespace(titleCasePersonPhrase(prepared));
 }
 
+function isTwoLetterUpperInitial(value: string): boolean {
+  return /^[A-Z]{2}$/.test(value);
+}
+
+function composedPersonName(firstName: string, lastName: string): string {
+  return collapseWhitespace(`${firstName} ${lastName}`);
+}
+
+function replaceTokenSequence(tokens: string[], before: string[], after: string[]): string[] {
+  if (before.length === 0 || before.some((token) => token.length === 0)) return tokens;
+  const next: string[] = [];
+  for (let index = 0; index < tokens.length; ) {
+    const matches = before.every((token, offset) => tokens[index + offset] === token);
+    if (!matches) {
+      next.push(tokens[index]);
+      index += 1;
+      continue;
+    }
+    next.push(...after);
+    index += before.length;
+  }
+  return next;
+}
+
+/**
+ * Recase a custom full name only where a whole token (or token sequence) is
+ * exactly the first or last name that changed. Longer parts are applied
+ * first so a multi-word last name is not broken by also replacing its first
+ * word. Parenthetical nicknames are a different token, so they stay put.
+ */
+function syncChangedNameTokens(
+  fullName: string,
+  parts: Array<{ before: string; after: string }>
+): string {
+  const replacements = parts
+    .filter((part) => {
+      if (!part.before || part.before === part.after) return false;
+      const casing = letterCase(part.before);
+      return casing === "upper" || casing === "lower";
+    })
+    .sort((a, b) => b.before.length - a.before.length);
+
+  let tokens = fullName.split(" ");
+  for (const part of replacements) {
+    tokens = replaceTokenSequence(tokens, part.before.split(" "), part.after.split(" "));
+  }
+  return tokens.join(" ");
+}
+
 export function normalizePersonNameFields(input: {
   firstName?: string | null;
   lastName?: string | null;
   fullName?: string | null;
 }): PersonNameFields {
-  const firstName = normalizePersonDisplayName(input.firstName);
-  const lastName = normalizePersonDisplayName(input.lastName);
-  let fullName = normalizePersonDisplayName(input.fullName);
-  if (!fullName) fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const preparedFirst = preparePersonName(input.firstName);
+  const preparedLast = preparePersonName(input.lastName);
+  const preparedFull = preparePersonName(input.fullName);
+  const firstName =
+    isTwoLetterUpperInitial(preparedFirst) && letterCase(preparedLast) !== "upper"
+      ? preparedFirst
+      : normalizePersonDisplayName(preparedFirst);
+  const lastName = normalizePersonDisplayName(preparedLast);
+  const nextComposed = composedPersonName(firstName, lastName);
+
+  if (!preparedFull) {
+    return { firstName, lastName, fullName: nextComposed };
+  }
+
+  const partsChanged = firstName !== preparedFirst || lastName !== preparedLast;
+  if (partsChanged && preparedFull === composedPersonName(preparedFirst, preparedLast)) {
+    return { firstName, lastName, fullName: nextComposed };
+  }
+
+  let fullName = normalizePersonDisplayName(preparedFull);
+  if (partsChanged && fullName === preparedFull) {
+    fullName = syncChangedNameTokens(fullName, [
+      { before: preparedFirst, after: firstName },
+      { before: preparedLast, after: lastName },
+    ]);
+  }
   return { firstName, lastName, fullName };
 }
 
