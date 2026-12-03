@@ -17,6 +17,7 @@ import {
   resolveAttendanceRecordedAt,
 } from "@/app/lib/show-week-types";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
+import { splitPersonName } from "@/app/lib/text-hygiene";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -894,14 +895,14 @@ export async function addCommitteeVolunteerPg(
     if (existingPerson) {
       parentPersonId = existingPerson.id;
     } else {
-      const parts = data.name.trim().split(/\s+/);
+      const names = splitPersonName(data.name);
       const [created] = await db
         .insert(schema.people)
         .values({
           organizationId: org.id,
-          firstName: parts[0] || "Volunteer",
-          lastName: parts.slice(1).join(" "),
-          fullName: data.name.trim(),
+          firstName: names.firstName || "Volunteer",
+          lastName: names.lastName,
+          fullName: names.fullName || "Volunteer",
           email: cleanEmail,
           phone: data.phone || null,
           roles: ["Committee Team"],
@@ -911,10 +912,11 @@ export async function addCommitteeVolunteerPg(
     }
   }
 
+  const volunteerName = splitPersonName(data.name).fullName || data.name.trim();
   await db.insert(schema.committeePrefs).values({
     organizationId: org.id,
     parentPersonId,
-    notes: `VOLUNTEER:${data.name.trim()}|EMAIL:${data.email || ""}|PHONE:${data.phone || ""}`,
+    notes: `VOLUNTEER:${volunteerName}|EMAIL:${data.email || ""}|PHONE:${data.phone || ""}`,
   });
 
   return { success: true as const };
@@ -946,7 +948,7 @@ export async function updateCommitteeVolunteerPg(
   if (!existing) return { success: false as const, error: "Volunteer row not found." };
 
   if (existing.parentPersonId) {
-    const parts = data.name.trim().split(/\s+/);
+    const names = splitPersonName(data.name);
     const cleanEmail = data.email?.trim() ? sanitizePersonEmail(data.email) : null;
     if (data.email?.trim() && !cleanEmail) {
       return { success: false as const, error: "A valid email address is required." };
@@ -954,9 +956,9 @@ export async function updateCommitteeVolunteerPg(
     await db
       .update(schema.people)
       .set({
-        firstName: parts[0] || "Volunteer",
-        lastName: parts.slice(1).join(" "),
-        fullName: data.name.trim(),
+        firstName: names.firstName || "Volunteer",
+        lastName: names.lastName,
+        fullName: names.fullName || "Volunteer",
         email: cleanEmail,
         phone: data.phone || null,
         updatedAt: new Date(),
@@ -964,10 +966,11 @@ export async function updateCommitteeVolunteerPg(
       .where(eq(schema.people.id, existing.parentPersonId));
   }
 
+  const volunteerName = splitPersonName(data.name).fullName || data.name.trim();
   await db
     .update(schema.committeePrefs)
     .set({
-      notes: `VOLUNTEER:${data.name.trim()}|EMAIL:${data.email || ""}|PHONE:${data.phone || ""}`,
+      notes: `VOLUNTEER:${volunteerName}|EMAIL:${data.email || ""}|PHONE:${data.phone || ""}`,
     })
     .where(eq(schema.committeePrefs.id, existing.id));
 

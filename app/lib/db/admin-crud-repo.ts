@@ -11,6 +11,7 @@ import {
   splitFullName,
   validateEmailOptional,
 } from "@/app/lib/admin-crud-helpers";
+import { normalizeProductionTitle } from "@/app/lib/text-hygiene";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -827,7 +828,9 @@ export async function updateProductionDetailsPg(
   const db = getDb();
   const updates: Record<string, unknown> = { updatedAt: new Date() };
 
-  if (typeof input.title === "string" && input.title.trim()) updates.title = input.title.trim();
+  if (typeof input.title === "string" && input.title.trim()) {
+    updates.title = normalizeProductionTitle(input.title) || input.title.trim();
+  }
   if (typeof input.status === "string" && input.status.trim()) updates.status = input.status.trim();
   if (typeof input.location === "string") updates.location = input.location.trim() || null;
   if (typeof input.productionFee === "number" && Number.isFinite(input.productionFee)) {
