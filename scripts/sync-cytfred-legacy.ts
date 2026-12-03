@@ -22,6 +22,7 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 import { and, desc, eq, ilike } from "drizzle-orm";
 import { getDb, schema } from "../db";
+import { duplicateNameKey } from "../app/lib/duplicate-hygiene.ts";
 
 const BASE_URL = "https://www.cytfredericksburg.org";
 const TENANT_SLUG = "cytfred";
@@ -487,6 +488,16 @@ async function main() {
       .where(and(eq(schema.seasons.organizationId, org.id), eq(schema.seasons.name, "2026-2027")))
       .limit(1);
 
+    const masterShowRows = await db
+      .select({ id: schema.masterShows.id, title: schema.masterShows.title })
+      .from(schema.masterShows)
+      .where(eq(schema.masterShows.organizationId, org.id));
+    const masterShowByKey = new Map<string, number>();
+    for (const show of [...masterShowRows].sort((a, b) => a.id - b.id)) {
+      const key = duplicateNameKey(show.title);
+      if (key && !masterShowByKey.has(key)) masterShowByKey.set(key, show.id);
+    }
+
     // 1. Upsert show artwork, dates, ticket prices, performances, and blueprint character roles
     for (const s of allShows as Array<
       ScrapedShowDetail & { venue?: string | null; isCytLite?: boolean; soldOut?: boolean }
@@ -598,24 +609,17 @@ async function main() {
       if (s.characters.length > 0) {
         let masterShowId = prod.masterShowId;
         if (!masterShowId) {
-          const [existingMaster] = await db
-            .select()
-            .from(schema.masterShows)
-            .where(
-              and(
-                eq(schema.masterShows.organizationId, org.id),
-                ilike(schema.masterShows.title, prod.title)
-              )
-            )
-            .limit(1);
-          if (existingMaster) {
-            masterShowId = existingMaster.id;
+          const key = duplicateNameKey(prod.title);
+          const existingMasterId = key ? masterShowByKey.get(key) : undefined;
+          if (existingMasterId) {
+            masterShowId = existingMasterId;
           } else {
             const [createdMaster] = await db
               .insert(schema.masterShows)
               .values({ organizationId: org.id, title: prod.title })
               .returning();
             masterShowId = createdMaster.id;
+            if (key) masterShowByKey.set(key, createdMaster.id);
           }
           await db
             .update(schema.productions)
@@ -632,18 +636,21 @@ async function main() {
               eq(schema.blueprintRoles.masterShowId, masterShowId)
             )
           );
-        const roleSet = new Set(existingRoles.map((r) => r.roleName.toLowerCase()));
+        const roleSet = new Set(
+          existingRoles.map((r) => duplicateNameKey(r.roleName)).filter((key) => key.length > 0)
+        );
 
         let addedRoles = 0;
         for (const charName of s.characters) {
-          if (roleSet.has(charName.toLowerCase())) continue;
+          const roleKey = duplicateNameKey(charName);
+          if (!roleKey || roleSet.has(roleKey)) continue;
           await db.insert(schema.blueprintRoles).values({
             organizationId: org.id,
             masterShowId,
-            roleName: charName,
+            roleName: charName.trim(),
             roleType: "Character",
           });
-          roleSet.add(charName.toLowerCase());
+          roleSet.add(roleKey);
           addedRoles++;
         }
         console.log(`  [characters] "${prod.title}": added ${addedRoles} blueprint roles`);

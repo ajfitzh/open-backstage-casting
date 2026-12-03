@@ -35,6 +35,10 @@ import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
 import { sanitizePersonEmail } from "../app/lib/person-email.ts";
 import {
+  classifyAssignmentInsert,
+  duplicateNameKey,
+} from "../app/lib/duplicate-hygiene.ts";
+import {
   normalizePersonNameFields,
   normalizeProductionTitle,
   normalizeSessionLabel,
@@ -159,7 +163,10 @@ async function main() {
     .from(schema.venues)
     .where(eq(schema.venues.organizationId, org.id));
   const venueByNorm = new Map<string, (typeof existingVenues)[number]>();
-  for (const v of existingVenues) venueByNorm.set(norm(v.name), v);
+  for (const v of [...existingVenues].sort((a, b) => a.id - b.id)) {
+    const key = duplicateNameKey(v.name);
+    if (key && !venueByNorm.has(key)) venueByNorm.set(key, v);
+  }
 
   for (const loc of raw.locations || []) {
     const cleanName = cleanVenueName(loc.name || "");
@@ -168,7 +175,7 @@ async function main() {
     const fullAddr = addrParts.length > 0 ? `${loc.address || ""}${loc.city ? `, ${loc.city}` : ""}${loc.state ? `, ${loc.state}` : ""}${loc.zip ? ` ${loc.zip}` : ""}`.replace(/^,\s*/, "").trim() : null;
     const venueType = loc.kind === "theater" ? "Theater" : "Class Location";
 
-    const existing = venueByNorm.get(norm(cleanName));
+    const existing = venueByNorm.get(duplicateNameKey(cleanName));
     if (existing) {
       const updates: Record<string, any> = {};
       if (!existing.address && fullAddr) updates.address = fullAddr;
@@ -190,7 +197,7 @@ async function main() {
             type: venueType,
           })
           .returning();
-        venueByNorm.set(norm(cleanName), created);
+        venueByNorm.set(duplicateNameKey(cleanName), created);
       }
       stats.venuesCreated++;
     }
@@ -362,7 +369,11 @@ async function main() {
     .select()
     .from(schema.masterShows)
     .where(eq(schema.masterShows.organizationId, org.id));
-  const masterByNorm = new Map(existingMasterShows.map((m) => [norm(m.title), m]));
+  const masterByNorm = new Map<string, (typeof existingMasterShows)[number]>();
+  for (const show of [...existingMasterShows].sort((a, b) => a.id - b.id)) {
+    const key = duplicateNameKey(show.title);
+    if (key && !masterByNorm.has(key)) masterByNorm.set(key, show);
+  }
 
   const existingStaffPositions = await db
     .select()
@@ -423,7 +434,8 @@ async function main() {
         : null;
 
     const venueClean = cleanVenueName(sh.venue || "");
-    const matchedVenue = venueClean && venueClean !== "TBD" ? venueByNorm.get(norm(venueClean)) : undefined;
+    const matchedVenue =
+      venueClean && venueClean !== "TBD" ? venueByNorm.get(duplicateNameKey(venueClean)) : undefined;
 
     if (!prod) {
       const isFuture = closingNight ? new Date(closingNight) >= now : false;
@@ -579,14 +591,14 @@ async function main() {
     if ((sh.characters || []).length > 0) {
       let masterShowId = prod.masterShowId;
       if (!masterShowId) {
-        let master = masterByNorm.get(norm(prod.title));
+        let master = masterByNorm.get(duplicateNameKey(prod.title));
         if (!master && !DRY_RUN) {
           const [createdMaster] = await db
             .insert(schema.masterShows)
             .values({ organizationId: org.id, title: prod.title })
             .returning();
           master = createdMaster;
-          masterByNorm.set(norm(prod.title), createdMaster);
+          masterByNorm.set(duplicateNameKey(prod.title), createdMaster);
         }
         if (master) {
           masterShowId = master.id;
@@ -610,7 +622,11 @@ async function main() {
               eq(schema.blueprintRoles.masterShowId, masterShowId)
             )
           );
-        const roleByNorm = new Map(existingRoles.map((r) => [norm(r.roleName), r]));
+        const roleByNorm = new Map<string, (typeof existingRoles)[number]>();
+        for (const role of [...existingRoles].sort((a, b) => a.id - b.id)) {
+          const key = duplicateNameKey(role.roleName);
+          if (key && !roleByNorm.has(key)) roleByNorm.set(key, role);
+        }
 
         const existingAssigns = await db
           .select({
@@ -632,7 +648,7 @@ async function main() {
           const roleName = (ch.role || "").trim();
           if (!roleName) continue;
 
-          let role = roleByNorm.get(norm(roleName));
+          let role = roleByNorm.get(duplicateNameKey(roleName));
           if (!role) {
             stats.rolesCreated++;
             if (!DRY_RUN) {
@@ -646,13 +662,22 @@ async function main() {
                 })
                 .returning();
               role = createdRole;
-              roleByNorm.set(norm(roleName), createdRole);
+              roleByNorm.set(duplicateNameKey(roleName), createdRole);
             }
           }
 
           for (const actorName of ch.actors || []) {
             const personId = await ensurePersonByName(actorName, "Student");
             if (!personId || personId < 0 || !role) continue;
+            if (
+              classifyAssignmentInsert({
+                productionId: prod.id,
+                personId,
+                purpose: "import",
+              }) !== "insert"
+            ) {
+              continue;
+            }
             const key = `${personId}|${role.id}`;
             if (assignKeySet.has(key)) continue;
             assignKeySet.add(key);
