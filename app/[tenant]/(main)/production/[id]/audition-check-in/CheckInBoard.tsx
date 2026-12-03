@@ -9,6 +9,7 @@ import { saveCheckIn } from "@/app/actions/checkin";
 import CameraQrScanner from "@/app/components/production/CameraQrScanner";
 import { parseStudentQrPayload } from "@/app/lib/features-helpers";
 import { triggerHaptic } from "@/app/lib/capacitor-native";
+import AuditionSlateButton from "./AuditionSlateButton";
 
 const FORM_TEMPLATES: Record<string, { title: string, text: string }> = {
   'Medical Release': { 
@@ -219,7 +220,16 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                       )}
                     </div>
                   </div>
-                  {getStatusBadge(student.status)}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <AuditionSlateButton
+                      auditionNumber={student.auditionNumber ?? student.audition_number ?? student.slateNumber}
+                      fullName={student.name}
+                      firstName={student.firstName ?? student.first_name}
+                      lastName={student.lastName ?? student.last_name}
+                      variant="card"
+                    />
+                    {getStatusBadge(student.status)}
+                  </div>
                 </div>
               ))}
             </div>
@@ -243,7 +253,16 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                     onChange={(e) => handleReassign(activeStudent.id, 'name', e.target.value)} 
                     className="bg-transparent border-none text-2xl md:text-3xl font-black text-white leading-none outline-none focus:ring-1 ring-indigo-500 rounded w-full" 
                   />
-                  <p className="text-indigo-400 font-bold text-sm">{activeStudent.timeSlot} Block {activeStudent.auditionDay ? `• ${activeStudent.auditionDay}` : ''}</p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <p className="text-indigo-400 font-bold text-sm">{activeStudent.timeSlot} Block {activeStudent.auditionDay ? `• ${activeStudent.auditionDay}` : ''}</p>
+                    <AuditionSlateButton
+                      auditionNumber={activeStudent.auditionNumber ?? activeStudent.audition_number ?? activeStudent.slateNumber}
+                      fullName={activeStudent.name}
+                      firstName={activeStudent.firstName ?? activeStudent.first_name}
+                      lastName={activeStudent.lastName ?? activeStudent.last_name}
+                      variant="modal"
+                    />
+                  </div>
                 </div>
               </div>
               <button onClick={() => setActiveStudent(null)} className="text-slate-500 hover:text-white text-4xl leading-none">&times;</button>
