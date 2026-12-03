@@ -1,6 +1,8 @@
 // app/lib/people-merge-helpers.ts
 // Pure helper logic for detecting duplicate people and merging profiles safely.
 
+import { sanitizePersonEmail } from "./person-email.ts";
+
 export interface MergeablePersonRecord {
   id: number;
   firstName: string;
@@ -143,7 +145,7 @@ export function canonicalNicknameKey(fullName: string | null | undefined): strin
 }
 
 function normEmail(email: string | null | undefined): string {
-  return (email || "").trim().toLowerCase();
+  return sanitizePersonEmail(email) || "";
 }
 
 function normDob(dob: string | null | undefined): string {
@@ -193,7 +195,7 @@ function scoreWinner(p: MergeablePersonRecord): number {
   if (p.externalUserId) score += 300;
   if (p.dateOfBirth) score += 200;
   if (p.headshotUrl) score += 150;
-  if (p.email) score += 100;
+  if (sanitizePersonEmail(p.email)) score += 100;
   return score;
 }
 
@@ -241,6 +243,12 @@ export function buildMergedPersonFields(
   ] as const;
 
   for (const key of scalarKeys) {
+    if (key === "email" || key === "secondaryEmail" || key === "familyEmail") {
+      const wVal = sanitizePersonEmail(winner[key]);
+      const lVal = sanitizePersonEmail(loser[key]);
+      if (!wVal && lVal) updates[key] = lVal;
+      continue;
+    }
     const wVal = winner[key];
     const lVal = loser[key];
     const wEmpty = wVal === null || wVal === undefined || wVal === "";
@@ -250,11 +258,11 @@ export function buildMergedPersonFields(
     }
   }
 
-  // If loser has a different email and winner has no secondaryEmail, keep it as secondaryEmail
+  // If loser has a different real email and winner has no secondaryEmail, keep it.
   const wEmail = normEmail(winner.email);
   const lEmail = normEmail(loser.email);
-  if (wEmail && lEmail && wEmail !== lEmail && !winner.secondaryEmail && !updates.secondaryEmail) {
-    updates.secondaryEmail = loser.email;
+  if (wEmail && lEmail && wEmail !== lEmail && !sanitizePersonEmail(winner.secondaryEmail) && !updates.secondaryEmail) {
+    updates.secondaryEmail = lEmail;
   }
 
   // Union roles cleanly

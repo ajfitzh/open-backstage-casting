@@ -9,6 +9,7 @@ import {
   derivePrimaryAppRole,
   deriveWorkspaceDisplayRole,
 } from "./role-helpers";
+import { sanitizePersonEmail } from "@/app/lib/person-email";
 
 export { derivePrimaryAppRole, deriveWorkspaceDisplayRole };
 
@@ -230,9 +231,8 @@ export async function createGoogleUserPg(
   googleUser: { name?: string | null; email?: string | null; image?: string | null }
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org || !googleUser.email) return null;
-
-  const cleanEmail = googleUser.email.trim().toLowerCase();
+  const cleanEmail = sanitizePersonEmail(googleUser.email);
+  if (!org || !cleanEmail) return null;
   const fullName = (googleUser.name || "Unknown User").trim();
   const parts = fullName.split(/\s+/);
   const firstName = parts[0] || "User";
@@ -318,7 +318,10 @@ export async function provisionOrganizationPg(input: {
 }) {
   const db = getDb();
   const cleanSlug = input.slug.trim().toLowerCase();
-  const cleanEmail = input.creatorEmail.trim().toLowerCase();
+  const cleanEmail = sanitizePersonEmail(input.creatorEmail);
+  if (!cleanEmail) {
+    return { success: false as const, error: "A valid email address is required." };
+  }
   const cleanName = input.creatorName.trim() || cleanEmail;
 
   const existing = await getOrganizationBySlugPg(cleanSlug);
@@ -666,8 +669,8 @@ export async function registerUserPg(
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };
 
-  const cleanEmail = (data.email || "").trim().toLowerCase();
-  if (!cleanEmail) return { success: false as const, error: "Email is required." };
+  const cleanEmail = sanitizePersonEmail(data.email);
+  if (!cleanEmail) return { success: false as const, error: "A valid email address is required." };
 
   const db = getDb();
   const [existing] = await db

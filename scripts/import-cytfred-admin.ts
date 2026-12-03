@@ -29,6 +29,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "../db";
+import { sanitizePersonEmail } from "../app/lib/person-email.ts";
 
 const EXPORT_PATH = path.join(process.cwd(), "scripts", ".cytfred-full-export.json");
 const TENANT_SLUG = "cytfred";
@@ -201,7 +202,7 @@ async function main() {
   const indexPerson = (p: (typeof existingPeople)[number]) => {
     if (p.externalUserId) personByExtId.set(p.externalUserId, p);
     const nName = norm(p.fullName || `${p.firstName} ${p.lastName}`);
-    const nEmail = (p.email || "").trim().toLowerCase();
+    const nEmail = sanitizePersonEmail(p.email) || "";
     if (nName && nEmail) personByNameEmail.set(`${nName}|${nEmail}`, p);
     if (nName && !personByNormName.has(nName)) personByNormName.set(nName, p);
     if (nEmail && !personByEmail.has(nEmail)) personByEmail.set(nEmail, p);
@@ -238,7 +239,7 @@ async function main() {
 
     const extId = u.mycytPersonId ? String(u.mycytPersonId) : null;
     const extFam = u.mycytFamilyId ? String(u.mycytFamilyId) : null;
-    const email = (u.email || "").trim().toLowerCase() || null;
+    const email = sanitizePersonEmail(u.email);
     const dedupeKey = extId ? `id:${extId}` : `ne:${norm(fullName)}|${email || ""}`;
     if (seenMyCytPeople.has(dedupeKey)) continue;
     seenMyCytPeople.add(dedupeKey);
@@ -265,7 +266,7 @@ async function main() {
       if (!existing.gender && gender) updates.gender = gender;
       if (!existing.externalUserId && extId) updates.externalUserId = extId;
       if (!existing.externalFamilyAccount && extFam) updates.externalFamilyAccount = extFam;
-      if (!existing.email && email) updates.email = email;
+      if (!sanitizePersonEmail(existing.email) && email) updates.email = email;
 
       if (Object.keys(updates).length > 0) {
         if (!DRY_RUN) {
@@ -910,7 +911,7 @@ async function main() {
     for (const stu of item.students) {
       const fullName = `${stu.firstName || ""} ${stu.lastName || ""}`.replace(/\s+/g, " ").trim();
       const extId = stu.mycytPersonId ? String(stu.mycytPersonId) : null;
-      const email = (stu.email || "").trim().toLowerCase();
+      const email = sanitizePersonEmail(stu.email) || "";
       const matched =
         (extId ? personByExtId.get(extId) : undefined) ||
         (email && fullName ? personByNameEmail.get(`${norm(fullName)}|${email}`) : undefined) ||

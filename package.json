@@ -21,6 +21,7 @@
     "db:sync-show-images": "tsx scripts/sync-show-images.ts",
     "db:backfill-catalog": "tsx scripts/backfill-catalog.ts",
     "db:backfill-scenes": "tsx scripts/backfill-scenes.ts",
+    "db:repair-person-emails": "tsx scripts/repair-person-emails.ts",
     "db:seed-qa": "tsx scripts/seed-qa-tenant.ts",
     "sync:cytfred": "tsx scripts/sync-cytfred-legacy.ts",
     "dump:cytfred-admin": "tsx scripts/cytfred-admin-dump.ts",

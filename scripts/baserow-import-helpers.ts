@@ -1,6 +1,8 @@
 // scripts/baserow-import-helpers.ts
 // Pure, testable data conversion helpers for importing Baserow rows into PostgreSQL.
 
+import { sanitizePersonEmail } from "../app/lib/person-email.ts";
+
 export function extractText(val: unknown): string | null {
   if (val === null || val === undefined) return null;
   if (typeof val === "string") {
@@ -168,8 +170,7 @@ export function mapLinkedIds(
 }
 
 export function normalizeEmail(val: unknown): string | null {
-  const text = extractText(val);
-  return text ? text.toLowerCase() : null;
+  return sanitizePersonEmail(val);
 }
 
 export function slugifyOrgName(input: string): string {

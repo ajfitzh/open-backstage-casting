@@ -14,6 +14,7 @@ config({ path: ".env.local" });
 import bcrypt from "bcryptjs";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
+import { sanitizePersonEmail } from "../app/lib/person-email.ts";
 import type {
   SceneBlockingData,
   ScriptLineBlockingState,
@@ -108,16 +109,18 @@ async function main() {
     passwordHash?: string | null;
   }) {
     const fullName = `${input.firstName} ${input.lastName}`.trim();
+    const email = sanitizePersonEmail(input.email);
+    const familyEmail = sanitizePersonEmail(input.familyEmail);
 
     let existing;
-    if (input.email) {
+    if (email) {
       [existing] = await db
         .select()
         .from(schema.people)
         .where(
           and(
             eq(schema.people.organizationId, orgId),
-            eq(schema.people.email, input.email)
+            eq(schema.people.email, email)
           )
         )
         .limit(1);
@@ -141,8 +144,8 @@ async function main() {
           firstName: input.firstName,
           lastName: input.lastName,
           fullName,
-          email: input.email ?? existing.email,
-          familyEmail: input.familyEmail ?? existing.familyEmail,
+          email: email ?? existing.email,
+          familyEmail: familyEmail ?? existing.familyEmail,
           phone: input.phone ?? existing.phone,
           dateOfBirth: input.dateOfBirth ?? existing.dateOfBirth,
           roles: input.roles,
@@ -163,8 +166,8 @@ async function main() {
         firstName: input.firstName,
         lastName: input.lastName,
         fullName,
-        email: input.email ?? null,
-        familyEmail: input.familyEmail ?? null,
+        email: email ?? null,
+        familyEmail: familyEmail ?? null,
         phone: input.phone ?? null,
         dateOfBirth: input.dateOfBirth ?? null,
         roles: input.roles,

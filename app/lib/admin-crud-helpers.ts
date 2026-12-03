@@ -1,5 +1,7 @@
 // Pure helpers for Admin Self-Service CRUD (Node ESM unit-test friendly: no @/ aliases)
 
+import { sanitizePersonEmail } from "./person-email.ts";
+
 export const VALID_AUDITION_STATUSES = [
   "Pending",
   "Called Back",
@@ -85,12 +87,13 @@ export function normalizeFeeStatus(
 }
 
 export function validateEmailOptional(email: string | null | undefined): string | null {
-  const trimmed = (email || "").trim().toLowerCase();
+  const trimmed = (email || "").trim();
   if (!trimmed) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+  const clean = sanitizePersonEmail(trimmed);
+  if (!clean) {
     throw new Error(`Invalid email address: "${email}"`);
   }
-  return trimmed;
+  return clean;
 }
 
 export function computeNextAuditionNumber(existingNumbers: (string | null | undefined)[]): string {

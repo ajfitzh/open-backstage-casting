@@ -45,6 +45,16 @@ describe('UserProfileSchema', () => {
     assert.equal(profile.appPassword, '$2a$10$hashedpassword');
   });
 
+  it('ignores a datetime in the personal-email column and uses the individual email', () => {
+    const profile = UserProfileSchema.parse({
+      id: 3,
+      'Full Name': 'Actor Example',
+      'CYT Account Personal Email': '2024-03-02 16:27:46',
+      'CYT National Individual Email': 'actor@example.com',
+    });
+    assert.equal(profile.email, 'actor@example.com');
+  });
+
   it('defaults safely to Guest when optional fields are missing', () => {
     const profile = UserProfileSchema.parse({ id: 7, 'Full Name': 'Guest User' });
     assert.equal(profile.role, 'Guest');

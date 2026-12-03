@@ -52,6 +52,7 @@ test("validateEmailOptional accepts blank or valid email and rejects malformed",
   assert.equal(validateEmailOptional(""), null);
   assert.equal(validateEmailOptional("  Director@Stage.ORG "), "director@stage.org");
   assert.throws(() => validateEmailOptional("not-an-email"), /Invalid email/);
+  assert.throws(() => validateEmailOptional("2024-03-02 16:27:46"), /Invalid email/);
 });
 
 test("computeNextAuditionNumber increments from highest numeric audition #", () => {

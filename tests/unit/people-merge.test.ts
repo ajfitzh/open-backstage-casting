@@ -107,4 +107,58 @@ describe("people-merge-helpers", () => {
     assert.equal(updates.headshotUrl, "https://example.com/pam.jpg");
     assert.deepEqual(updates.roles, ["Staff", "Contractor"]);
   });
+
+  it("treats a timestamp email as empty and does not copy it onto the winner", () => {
+    const replaced = buildMergedPersonFields(
+      {
+        id: 2,
+        firstName: "Sam",
+        lastName: "Lee",
+        fullName: "Sam Lee",
+        email: "2024-03-02 16:27:46",
+        secondaryEmail: null,
+        dateOfBirth: null,
+        headshotUrl: null,
+        roles: [],
+      },
+      {
+        id: 3,
+        firstName: "Sam",
+        lastName: "Lee",
+        fullName: "Sam Lee",
+        email: "sam@example.com",
+        dateOfBirth: null,
+        headshotUrl: null,
+        roles: [],
+      }
+    );
+    assert.equal(replaced.email, "sam@example.com");
+    assert.equal(replaced.secondaryEmail, undefined);
+
+    const kept = buildMergedPersonFields(
+      {
+        id: 4,
+        firstName: "Sam",
+        lastName: "Lee",
+        fullName: "Sam Lee",
+        email: "sam@example.com",
+        secondaryEmail: null,
+        dateOfBirth: null,
+        headshotUrl: null,
+        roles: [],
+      },
+      {
+        id: 5,
+        firstName: "Sam",
+        lastName: "Lee",
+        fullName: "Sam Lee",
+        email: "2020-03-13 15:19:55",
+        dateOfBirth: null,
+        headshotUrl: null,
+        roles: [],
+      }
+    );
+    assert.equal(kept.email, undefined);
+    assert.equal(kept.secondaryEmail, undefined);
+  });
 });
