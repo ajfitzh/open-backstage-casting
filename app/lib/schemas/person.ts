@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sanitizePersonEmail } from '../person-email.ts';
 
 // We accept any object structure from Baserow and extract exactly what we need.
 // Since we pass user_field_names=true, we use the actual column headers!
@@ -19,9 +20,10 @@ const RawPersonSchema = z.object({
 }).passthrough();
 
 export const UserProfileSchema = RawPersonSchema.transform(data => {
-    // 1. Safely extract emails
-    const personalEmail = typeof data['CYT Account Personal Email'] === 'string' ? data['CYT Account Personal Email'] : '';
-    const nationalEmail = typeof data['CYT National Individual Email'] === 'string' ? data['CYT National Individual Email'] : '';
+    // 1. Safely extract emails. A datetime in the personal-email column is not
+    // an address — fall through to the national individual email instead.
+    const personalEmail = sanitizePersonEmail(data['CYT Account Personal Email']) || '';
+    const nationalEmail = sanitizePersonEmail(data['CYT National Individual Email']) || '';
     const email = personalEmail || nationalEmail || '';
 
     // 2. Safely extract Roles from the Status Multiple Select

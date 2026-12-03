@@ -14,6 +14,7 @@ import {
   sanitizeHexColor,
   sanitizeProvisionSlug,
 } from "../phase4-helpers";
+import { sanitizePersonEmail } from "@/app/lib/person-email";
 
 export async function recordAuditLogPg(
   tenantSlug: string,
@@ -177,6 +178,11 @@ export async function approveOnboardingRequestPg(
     return { success: false as const, error: "Invalid requested subdomain slug." };
   }
 
+  const adminEmail = sanitizePersonEmail(reqRow.contactEmail);
+  if (!adminEmail) {
+    return { success: false as const, error: "Onboarding contact email is not a valid email address." };
+  }
+
   const [existingSlug] = await db
     .select({ id: schema.organizations.id })
     .from(schema.organizations)
@@ -196,7 +202,7 @@ export async function approveOnboardingRequestPg(
       plan: "starter",
       settings: {
         primaryColor: "#2563eb",
-        contactEmail: reqRow.contactEmail.trim().toLowerCase(),
+        contactEmail: adminEmail,
         timezone: "America/New_York",
       },
     })
@@ -217,7 +223,7 @@ export async function approveOnboardingRequestPg(
     firstName: nameParts[0] || reqRow.contactName,
     lastName: nameParts.slice(1).join(" "),
     fullName: reqRow.contactName.trim(),
-    email: reqRow.contactEmail.trim().toLowerCase(),
+    email: adminEmail,
     roles: ["Admin", "Director"],
   });
 

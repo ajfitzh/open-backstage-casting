@@ -8,6 +8,7 @@ import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
+import { sanitizePersonEmail } from "@/app/lib/person-email";
 import type { QrLabelItem } from "../label-pdf";
 import {
   computeMarketCentroid,
@@ -101,7 +102,8 @@ export async function findOrCreateClassStudentPg(
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
 
-  const cleanEmail = input.studentEmail.trim().toLowerCase();
+  const cleanEmail = sanitizePersonEmail(input.studentEmail);
+  if (!cleanEmail) return null;
   const cleanName = input.studentName.trim();
   const parts = cleanName.split(/\s+/);
   const firstName = parts[0] || cleanName;
@@ -124,7 +126,7 @@ export async function findOrCreateClassStudentPg(
       lastName,
       fullName: cleanName,
       email: cleanEmail,
-      familyEmail: input.parentEmail?.trim().toLowerCase() || cleanEmail,
+      familyEmail: sanitizePersonEmail(input.parentEmail) || cleanEmail,
       roles: ["Student"],
     })
     .returning();

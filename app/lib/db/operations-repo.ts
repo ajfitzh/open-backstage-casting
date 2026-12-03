@@ -16,6 +16,7 @@ import {
   latestAttendanceUpdateMs,
   resolveAttendanceRecordedAt,
 } from "@/app/lib/show-week-types";
+import { sanitizePersonEmail } from "@/app/lib/person-email";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -876,7 +877,10 @@ export async function addCommitteeVolunteerPg(
   const db = getDb();
   let parentPersonId: number | null = null;
   if (data.email?.trim()) {
-    const cleanEmail = data.email.trim().toLowerCase();
+    const cleanEmail = sanitizePersonEmail(data.email);
+    if (!cleanEmail) {
+      return { success: false as const, error: "A valid email address is required." };
+    }
     const [existingPerson] = await db
       .select()
       .from(schema.people)
@@ -943,13 +947,17 @@ export async function updateCommitteeVolunteerPg(
 
   if (existing.parentPersonId) {
     const parts = data.name.trim().split(/\s+/);
+    const cleanEmail = data.email?.trim() ? sanitizePersonEmail(data.email) : null;
+    if (data.email?.trim() && !cleanEmail) {
+      return { success: false as const, error: "A valid email address is required." };
+    }
     await db
       .update(schema.people)
       .set({
         firstName: parts[0] || "Volunteer",
         lastName: parts.slice(1).join(" "),
         fullName: data.name.trim(),
-        email: data.email?.trim().toLowerCase() || null,
+        email: cleanEmail,
         phone: data.phone || null,
         updatedAt: new Date(),
       })

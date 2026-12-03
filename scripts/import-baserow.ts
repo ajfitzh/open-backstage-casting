@@ -26,6 +26,7 @@ import {
   normalizeEmail,
   safeParseJson,
 } from "./baserow-import-helpers";
+import { mapImportedPersonEmails } from "../app/lib/person-email.ts";
 
 const BASE_URL = (process.env.NEXT_PUBLIC_BASEROW_URL || "https://api.baserow.io").replace(
   /\/$/,
@@ -272,6 +273,15 @@ async function main() {
           const lastName = extractText(r[F.LAST_NAME]) ?? "";
           const fullName =
             extractText(r[F.FULL_NAME]) ?? `${firstName} ${lastName}`.trim() ?? "Unknown";
+          // field_6132 ("CYT Account Personal Email") holds Baserow datetimes
+          // (`YYYY-MM-DD HH:MM:SS`) for most cytfred rows. mapImportedPersonEmails
+          // drops those and uses the national individual email instead. It does
+          // not copy the shared family email into the login column.
+          const emails = mapImportedPersonEmails({
+            personalEmail: r[F.CYT_ACCOUNT_PERSONAL_EMAIL],
+            individualEmail: r[F.CYT_NATIONAL_INDIVIDUAL_EMAIL],
+            familyEmail: r[F.CYT_NATIONAL_FAMILY_EMAIL],
+          });
           return {
             organizationId: orgId,
             baserowId: Number(r.id),
@@ -279,9 +289,9 @@ async function main() {
             firstName,
             lastName,
             fullName,
-            email: normalizeEmail(r[F.CYT_ACCOUNT_PERSONAL_EMAIL]),
-            secondaryEmail: normalizeEmail(r[F.CYT_NATIONAL_INDIVIDUAL_EMAIL]),
-            familyEmail: normalizeEmail(r[F.CYT_NATIONAL_FAMILY_EMAIL]),
+            email: emails.email,
+            secondaryEmail: emails.secondaryEmail,
+            familyEmail: emails.familyEmail,
             phone: extractText(r[F.PHONE_NUMBER]),
             dateOfBirth: extractText(r[F.DATE_OF_BIRTH]),
             gender: extractSelect(r[F.GENDER]),

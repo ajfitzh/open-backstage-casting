@@ -75,6 +75,8 @@ describe("Baserow-to-Postgres import helpers", () => {
     assert.deepEqual(safeParseJson('[{"name":"Mom"}]', []), [{ name: "Mom" }]);
     assert.deepEqual(safeParseJson("broken json", []), []);
     assert.equal(normalizeEmail("  User@Example.COM "), "user@example.com");
+    assert.equal(normalizeEmail("2024-03-02 16:27:46"), null);
+    assert.equal(normalizeEmail("not-an-email"), null);
     assert.equal(slugifyOrgName("CYT Fredericksburg!"), "cyt-fredericksburg");
   });
 });

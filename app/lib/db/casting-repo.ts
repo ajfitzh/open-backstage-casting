@@ -5,6 +5,7 @@ import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { pickUniqueAuditionNumber, formatHeightFromInches, computeAgeFromDob } from "./role-helpers";
+import { sanitizePersonEmail } from "@/app/lib/person-email";
 
 function extId(row: { id: number; baserowId: number | null }): number {
   return row.baserowId ?? row.id;
@@ -574,7 +575,8 @@ export async function submitRealAuditionPg(
   if (!prod) return { success: false as const, error: "Production not found." };
 
   const db = getDb();
-  const cleanEmail = (lookupEmail || "").trim().toLowerCase();
+  const cleanEmail = sanitizePersonEmail(lookupEmail);
+  if (!cleanEmail) return { success: false as const, error: "A valid email address is required." };
   const fullName = (formData.fullName || "").trim();
   const nameParts = fullName.split(/\s+/);
   const firstName = nameParts[0] || "Student";
@@ -882,6 +884,10 @@ export async function saveCheckInPg(
   if (!aud) return { success: false as const, error: "Audition not found." };
 
   const isCheckedIn = status === "Checked In" || status === "Late";
+  const cleanUpdatedEmail = updatedEmail?.trim() ? sanitizePersonEmail(updatedEmail) : null;
+  if (updatedEmail?.trim() && !cleanUpdatedEmail) {
+    return { success: false as const, error: "A valid email address is required." };
+  }
   const db = getDb();
 
   await db
@@ -905,7 +911,7 @@ export async function saveCheckInPg(
         updates.fullName = clean;
       }
       if (updatedPhone) updates.phone = updatedPhone.trim();
-      if (updatedEmail) updates.email = updatedEmail.trim().toLowerCase();
+      if (cleanUpdatedEmail) updates.email = cleanUpdatedEmail;
       await db.update(schema.people).set(updates).where(eq(schema.people.id, person.id));
     }
   }
