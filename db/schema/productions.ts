@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { organizations, people } from "./core.ts";
 import type { VenueLightingRig } from "./operations.ts";
+import type { ShowScriptDocument } from "../../src/types/script.ts";
 
 export interface VenueStageProfile {
   stagePresetId?: string;
@@ -266,6 +267,33 @@ export const productions = pgTable(
       "productions_ticket_price_at_door_nonnegative",
       sql`${table.ticketPriceAtDoor} is null or ${table.ticketPriceAtDoor} >= 0`
     ),
+  ]
+);
+
+/**
+ * The current interactive Script Reader payload for one production.
+ * `licenseStatus` lives inside the JSON document. This is a single published
+ * script, not a versioned script library.
+ */
+export const productionScriptDocuments = pgTable(
+  "production_script_documents",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    productionId: integer("production_id")
+      .notNull()
+      .references(() => productions.id, { onDelete: "cascade" }),
+    document: jsonb("document").$type<ShowScriptDocument>().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("production_script_documents_org_prod_uidx").on(
+      table.organizationId,
+      table.productionId
+    ),
+    index("production_script_documents_org_idx").on(table.organizationId),
   ]
 );
 

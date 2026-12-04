@@ -254,3 +254,81 @@ describe(
     });
   }
 );
+
+describe("resolveScriptForProduction database fallback", () => {
+  const licensed = createDocument("Database Licensed");
+
+  it("reads a licensed database document after local, Spaces, and template miss", async () => {
+    const calls: string[] = [];
+    const result = await resolveScriptForProduction(
+      { id: 42, title: "She Stoops to Conquer" },
+      null,
+      null,
+      {
+        readLocalFile: async (filePath) => {
+          calls.push(`local:${filePath.split("/").pop()}`);
+          return null;
+        },
+        readSpacesFile: async (key) => {
+          calls.push(`spaces:${key}`);
+          return null;
+        },
+        readDatabaseScript: async () => {
+          calls.push("database");
+          return licensed;
+        },
+      }
+    );
+
+    assert.equal(result.source, "database");
+    assert.equal(result.isTemplate, false);
+    assert.equal(result.script?.licenseStatus, "licensed");
+    assert.equal(result.script?.showTitle, "Database Licensed");
+    assert.deepEqual(calls, [
+      "local:she-stoops-to-conquer.json",
+      "spaces:scripts/she-stoops-to-conquer.json",
+      "local:she-stoops-to-conquer.template.json",
+      "database",
+    ]);
+  });
+
+  it("does not consult the database when a local licensed file exists", async () => {
+    let databaseReads = 0;
+    const result = await resolveScriptForProduction(
+      { id: 42, title: "She Stoops to Conquer" },
+      null,
+      null,
+      {
+        readLocalFile: async (filePath) =>
+          filePath.endsWith("she-stoops-to-conquer.json")
+            ? createDocument("Local Licensed")
+            : null,
+        readSpacesFile: async () => createDocument("Spaces Licensed"),
+        readDatabaseScript: async () => {
+          databaseReads += 1;
+          return licensed;
+        },
+      }
+    );
+
+    assert.equal(result.source, "local");
+    assert.equal(result.script?.showTitle, "Local Licensed");
+    assert.equal(databaseReads, 0);
+  });
+
+  it("ignores an invalid database payload and stays unpublished", async () => {
+    const result = await resolveScriptForProduction(
+      { id: 42, title: "She Stoops to Conquer" },
+      null,
+      null,
+      {
+        readLocalFile: async () => null,
+        readSpacesFile: async () => null,
+        readDatabaseScript: async () => "{not json",
+      }
+    );
+
+    assert.equal(result.script, null);
+    assert.equal(result.source, "none");
+  });
+});

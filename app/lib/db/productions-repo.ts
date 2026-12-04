@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { pickNextUpcomingShow } from "@/app/lib/show-switcher-helpers";
 import { normalizeProductionTitle } from "@/app/lib/text-hygiene";
+import type { ShowScriptDocument } from "@/src/types/script";
 
 function extId(row: { id: number; baserowId: number | null }): number {
   return row.baserowId ?? row.id;
@@ -184,6 +185,32 @@ export async function getShowByIdPg(tenantSlug: string, id: string | number) {
     .limit(1);
 
   return row ? mapPgShow(row) : null;
+}
+
+export async function getProductionScriptDocumentPg(
+  tenantSlug: string,
+  externalProdId: number
+): Promise<ShowScriptDocument | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+  if (!Number.isInteger(externalProdId) || externalProdId <= 0) return null;
+
+  const prod = await resolveProductionRow(org.id, externalProdId);
+  if (!prod) return null;
+
+  const db = getDb();
+  const [row] = await db
+    .select({ document: schema.productionScriptDocuments.document })
+    .from(schema.productionScriptDocuments)
+    .where(
+      and(
+        eq(schema.productionScriptDocuments.organizationId, org.id),
+        eq(schema.productionScriptDocuments.productionId, prod.id)
+      )
+    )
+    .limit(1);
+
+  return row?.document ?? null;
 }
 
 export async function getActiveProductionPg(tenantSlug: string) {

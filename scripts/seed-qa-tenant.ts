@@ -21,10 +21,12 @@ import {
   QA_OLD_DUMMY_ROLE_NAMES,
   QA_OLD_PRETEND_SHOW_TITLE,
   SHE_STOOPS_CAST_SPECS,
+  buildSheStoopsLicensedScriptDocument,
   buildSheStoopsSeedData,
   getSpotsylvaniaStageProfile,
   type SheStoopsCharacterKey,
 } from "./she-stoops-qa-seed.ts";
+import type { ShowScriptDocument } from "../src/types/script.ts";
 
 const QA_SLUG = "qa";
 const QA_ORG_NAME = "QA & Demo Theater";
@@ -35,6 +37,43 @@ function getUpcomingDateString(daysAhead = 1): string {
   const date = new Date();
   date.setDate(date.getDate() + daysAhead);
   return date.toISOString().slice(0, 10);
+}
+
+async function upsertQaLicensedScript(
+  db: ReturnType<typeof getDb>,
+  orgId: number,
+  productionId: number,
+  document: ShowScriptDocument
+) {
+  const [existing] = await db
+    .select({ id: schema.productionScriptDocuments.id })
+    .from(schema.productionScriptDocuments)
+    .where(
+      and(
+        eq(schema.productionScriptDocuments.organizationId, orgId),
+        eq(schema.productionScriptDocuments.productionId, productionId)
+      )
+    )
+    .limit(1);
+
+  if (!existing) {
+    await db.insert(schema.productionScriptDocuments).values({
+      organizationId: orgId,
+      productionId,
+      document,
+    });
+    return;
+  }
+
+  await db
+    .update(schema.productionScriptDocuments)
+    .set({ document, updatedAt: new Date() })
+    .where(
+      and(
+        eq(schema.productionScriptDocuments.organizationId, orgId),
+        eq(schema.productionScriptDocuments.id, existing.id)
+      )
+    );
 }
 
 async function main() {
@@ -897,6 +936,19 @@ async function main() {
     }
   }
 
+  // Publish the same parsed script to the Script Reader. Scoped to this QA
+  // production only — the seeder already refused every non-`qa` organization.
+  if (org.slug !== QA_SLUG || activeProd.title !== QA_ACTIVE_SHOW_TITLE) {
+    throw new Error(
+      `Refusing to attach the She Stoops licensed script to org "${org.slug}" production "${activeProd.title}".`
+    );
+  }
+  const licensedScript = buildSheStoopsLicensedScriptDocument(sheStoops, {
+    productionId: String(activeProd.id),
+    blueprintRoleIdByKey: roleIdByKey,
+  });
+  await upsertQaLicensedScript(db, orgId, activeProd.id, licensedScript);
+
   // Seed 1 upcoming Rehearsal event for Check-In testing
   const rehearsalNotes = "Full Cast Act I Blocking & Music Run — She Stoops to Conquer QA Check-In Test";
   const existingEvents = await db
@@ -929,7 +981,7 @@ async function main() {
     `✅ Production 1 ready: "${activeProd.title}" (id=${activeProd.id}, venue stage=${spotsylvaniaStageProfile.stagePresetId})`
   );
   console.log(
-    `   📊 Seeded counts: ${sheStoops.summary.roles} roles, ${sheStoops.summary.cast} cast, ${sheStoops.summary.scenes} scenes, ${sheStoops.summary.scriptLines} script lines (${sheStoops.summary.dialogueLines} dialogue, ${sheStoops.summary.stageDirectionLines} directions, ${sheStoops.summary.lyricLines} lyrics), ${sheStoops.summary.blockingBeats} blocking beats, ${sheStoops.summary.scriptKeyframes} script keyframes`
+    `   📊 Seeded counts: ${sheStoops.summary.roles} roles, ${sheStoops.summary.cast} cast, ${sheStoops.summary.scenes} scenes, ${sheStoops.summary.scriptLines} script lines (${sheStoops.summary.dialogueLines} dialogue, ${sheStoops.summary.stageDirectionLines} directions, ${sheStoops.summary.lyricLines} lyrics), ${sheStoops.summary.blockingBeats} blocking beats, ${sheStoops.summary.scriptKeyframes} script keyframes, licensed script ${licensedScript.scenes.length} scenes / ${licensedScript.licenseStatus}`
   );
 
   // 4B. Production 2 (Upcoming): "QA Test Show: Spring Auditions"

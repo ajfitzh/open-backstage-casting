@@ -25,7 +25,7 @@ export {
   type RawRosterEntry,
 } from "./script-helpers.ts";
 
-export type ScriptAssetSource = "local" | "spaces" | "template" | "none";
+export type ScriptAssetSource = "local" | "spaces" | "template" | "database" | "none";
 
 export interface ResolvedShowScript {
   script: ShowScriptDocument | null;
@@ -37,6 +37,12 @@ export interface ResolvedShowScript {
 export interface StorageLoaderDeps {
   readLocalFile?: (filePath: string) => Promise<string | null>;
   readSpacesFile?: (objectKey: string) => Promise<string | null>;
+  /**
+   * Optional tenant-scoped script JSON stored in Postgres. Consulted only
+   * after local disk, Spaces, and the template file all miss, so a seeded
+   * production can publish a licensed script without Spaces credentials.
+   */
+  readDatabaseScript?: () => Promise<string | null>;
   cwd?: string;
 }
 
@@ -108,6 +114,7 @@ function parseScriptJson(
  *  1. Local disk (dev): `src/data/scripts/${slug}.json`
  *  2. Private DigitalOcean Spaces (Vercel/prod): `scripts/${slug}.json`
  *  3. Template fallback: `src/data/scripts/${slug}.template.json`
+ *  4. Database document, when `readDatabaseScript` is provided
  */
 export async function resolveScriptForProduction(
   production: { id?: number | string | null; title?: string | null } | null,
@@ -174,6 +181,23 @@ export async function resolveScriptForProduction(
       isTemplate: true,
       source: "template",
     };
+  }
+
+  // 4. Database document (seeded licensed payload, no Spaces credentials required)
+  if (deps?.readDatabaseScript) {
+    const databaseRaw = await deps.readDatabaseScript();
+    const databaseDoc = parseScriptJson(databaseRaw);
+    if (databaseDoc) {
+      return {
+        script: {
+          ...databaseDoc,
+          fallbackDriveUrl: databaseDoc.fallbackDriveUrl || cleanFallback,
+        },
+        fallbackDriveUrl: databaseDoc.fallbackDriveUrl || cleanFallback,
+        isTemplate: false,
+        source: "database",
+      };
+    }
   }
 
   return {

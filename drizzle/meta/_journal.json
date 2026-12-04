@@ -43,6 +43,13 @@
       "when": 1796332049301,
       "tag": "0005_venue_stage_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796345489632,
+      "tag": "0006_production_script_documents",
+      "breakpoints": true
     }
   ]
 }
