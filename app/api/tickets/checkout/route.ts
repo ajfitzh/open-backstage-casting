@@ -217,7 +217,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: conflict.error }, { status: 409 });
     }
     console.error("[Tickets Checkout] Error:", err);
-    const message = err instanceof Error ? err.message : "Unable to start ticket checkout.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Unable to start ticket checkout. Please try again." },
+      { status: 500 }
+    );
   }
 }

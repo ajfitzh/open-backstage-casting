@@ -14,6 +14,61 @@ import { sendTicketConfirmationEmail } from '@/app/lib/ticket-email';
 import { parseClassEnrollmentMetadata } from '@/app/lib/phase3-helpers';
 import { enrollStudentInClassPg } from '@/app/lib/db/phase3-repo';
 
+async function issueConflictAutoRefund(params: {
+  paymentIntentId: string | null;
+  tenant: string;
+  orderId: number;
+  conflictReason: 'ticket_seat_conflict' | 'promo_usage_cap';
+  eventType: string;
+}): Promise<{ refunded: boolean; refundId: string | null }> {
+  if (!params.paymentIntentId) {
+    console.error('[Stripe Webhook] Auto-refund skipped: missing payment_intent', {
+      tenant: params.tenant,
+      orderId: params.orderId,
+      conflictReason: params.conflictReason,
+      eventType: params.eventType,
+    });
+    return { refunded: false, refundId: null };
+  }
+
+  try {
+    const stripe = getStripeClient();
+    const refund = await stripe.refunds.create(
+      {
+        payment_intent: params.paymentIntentId,
+        metadata: {
+          tenant: params.tenant,
+          orderId: String(params.orderId),
+          conflictReason: params.conflictReason,
+        },
+      },
+      {
+        idempotencyKey: `conflict-refund-${params.tenant}-${params.orderId}-${params.paymentIntentId}`,
+      }
+    );
+    console.warn('[Stripe Webhook] Issued automatic refund for ticket fulfillment conflict', {
+      tenant: params.tenant,
+      orderId: params.orderId,
+      paymentIntentId: params.paymentIntentId,
+      conflictReason: params.conflictReason,
+      eventType: params.eventType,
+      refundId: refund.id,
+      refundStatus: refund.status,
+    });
+    return { refunded: true, refundId: refund.id };
+  } catch (refundErr: unknown) {
+    console.error('[Stripe Webhook] Automatic refund failed for ticket fulfillment conflict', {
+      tenant: params.tenant,
+      orderId: params.orderId,
+      paymentIntentId: params.paymentIntentId,
+      conflictReason: params.conflictReason,
+      eventType: params.eventType,
+      error: refundErr instanceof Error ? refundErr.message : String(refundErr),
+    });
+    return { refunded: false, refundId: null };
+  }
+}
+
 export async function POST(req: NextRequest) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!webhookSecret) {
@@ -100,9 +155,20 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ received: true, skipped: 'ticket_payment_mismatch' });
       }
       if ('conflict' in fulfilled && fulfilled.conflict) {
+        const conflictReason =
+          fulfilled.conflict === 'seat' ? 'ticket_seat_conflict' : 'promo_usage_cap';
+        const refund = await issueConflictAutoRefund({
+          paymentIntentId: paymentIntent.id,
+          tenant: ticketMeta.tenant,
+          orderId: ticketMeta.orderId,
+          conflictReason,
+          eventType: event.type,
+        });
         return NextResponse.json({
           received: true,
-          skipped: fulfilled.conflict === 'seat' ? 'ticket_seat_conflict' : 'promo_usage_cap',
+          skipped: conflictReason,
+          refunded: refund.refunded,
+          ...(refund.refundId ? { refundId: refund.refundId } : {}),
         });
       }
       return NextResponse.json({ error: fulfilled.error }, { status: 500 });
@@ -201,9 +267,20 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ received: true, skipped: 'ticket_payment_mismatch' });
         }
         if ('conflict' in fulfilled && fulfilled.conflict) {
+          const conflictReason =
+            fulfilled.conflict === 'seat' ? 'ticket_seat_conflict' : 'promo_usage_cap';
+          const refund = await issueConflictAutoRefund({
+            paymentIntentId,
+            tenant: ticketMeta.tenant,
+            orderId: ticketMeta.orderId,
+            conflictReason,
+            eventType: event.type,
+          });
           return NextResponse.json({
             received: true,
-            skipped: fulfilled.conflict === 'seat' ? 'ticket_seat_conflict' : 'promo_usage_cap',
+            skipped: conflictReason,
+            refunded: refund.refunded,
+            ...(refund.refundId ? { refundId: refund.refundId } : {}),
           });
         }
         return NextResponse.json({ error: fulfilled.error }, { status: 500 });

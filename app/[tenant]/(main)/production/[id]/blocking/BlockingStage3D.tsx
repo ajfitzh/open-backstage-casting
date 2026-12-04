@@ -151,7 +151,7 @@ function CameraRig({
   orbitEnabled,
   controlsRef,
 }: CameraRigProps) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
   const desiredPosRef = useRef(new THREE.Vector3(...pose.position));
   const desiredTargetRef = useRef(new THREE.Vector3(...pose.target));
   const isTransitioningRef = useRef(true);
@@ -160,7 +160,8 @@ function CameraRig({
     desiredPosRef.current.set(...pose.position);
     desiredTargetRef.current.set(...pose.target);
     isTransitioningRef.current = true;
-  }, [pose, transitionNonce]);
+    invalidate();
+  }, [pose, transitionNonce, invalidate]);
 
   useEffect(() => {
     if (controlsRef.current) {
@@ -171,6 +172,10 @@ function CameraRig({
   const handleOrbitStart = useCallback(() => {
     isTransitioningRef.current = false;
   }, []);
+
+  const handleOrbitChange = useCallback(() => {
+    invalidate();
+  }, [invalidate]);
 
   useFrame((_, delta) => {
     if (!isTransitioningRef.current) return;
@@ -194,6 +199,8 @@ function CameraRig({
       }
       isTransitioningRef.current = false;
     }
+    // Keep requesting frames only while this camera transition is actively interpolating
+    invalidate();
   });
 
   return (
@@ -208,6 +215,7 @@ function CameraRig({
       minPolarAngle={0.04}
       maxPolarAngle={Math.PI / 2 - 0.03}
       onStart={handleOrbitStart}
+      onChange={handleOrbitChange}
     />
   );
 }
@@ -231,7 +239,7 @@ function StageDragController3D({
   onMoveFixtureFocus,
   onEndDrag,
 }: StageDragController3DProps) {
-  const { camera, gl } = useThree();
+  const { camera, gl, invalidate } = useThree();
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const ndc = useMemo(() => new THREE.Vector2(), []);
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
@@ -253,6 +261,10 @@ function StageDragController3D({
       onEndDrag,
     };
   }, [onMoveActor, onRotateActor, onMovePiece, onMoveFixtureFocus, onEndDrag]);
+
+  useEffect(() => {
+    invalidate();
+  }, [activeDrag, invalidate]);
 
   useEffect(() => {
     if (!activeDrag) return;
@@ -278,6 +290,7 @@ function StageDragController3D({
           arch
         );
         callbacksRef.current.onMovePiece?.(activeDrag.pieceId, coord);
+        invalidate();
       } else if (activeDrag.kind === "actor-move") {
         const coord = worldMetersToNormalized(
           {
@@ -287,6 +300,7 @@ function StageDragController3D({
           arch
         );
         callbacksRef.current.onMoveActor?.(activeDrag.personId, coord);
+        invalidate();
       } else if (activeDrag.kind === "actor-rotate") {
         const dx = hitPoint.x - activeDrag.centerXMeters;
         const dz = hitPoint.z - activeDrag.centerZMeters;
@@ -296,6 +310,7 @@ function StageDragController3D({
             activeDrag.personId,
             nextFacingDeg
           );
+          invalidate();
         }
       } else if (activeDrag.kind === "fixture-focus") {
         const coord = worldMetersToNormalized(
@@ -306,11 +321,13 @@ function StageDragController3D({
           arch
         );
         callbacksRef.current.onMoveFixtureFocus?.(activeDrag.fixtureId, coord);
+        invalidate();
       }
     };
 
     const handleFinish = () => {
       callbacksRef.current.onEndDrag(activeDrag);
+      invalidate();
     };
 
     window.addEventListener("pointermove", handlePointerMove);
@@ -324,7 +341,61 @@ function StageDragController3D({
       window.removeEventListener("pointercancel", handleFinish);
       window.removeEventListener("blur", handleFinish);
     };
-  }, [activeDrag, arch, camera, gl, hitPoint, ndc, raycaster]);
+  }, [activeDrag, arch, camera, gl, hitPoint, invalidate, ndc, raycaster]);
+
+  return null;
+}
+
+const ANIMATED_FIXTURE_EFFECTS = new Set([
+  "thunderstorm",
+  "strobe",
+  "pulse",
+  "candle-flicker",
+]);
+
+function StageDemandInvalidator({
+  isPlaying,
+  isScrubbing,
+  actors,
+  setPieces,
+  lightingZones,
+  fixtureOverrides,
+  showLightBeams,
+  showFiveFootGrid,
+  selectedActorId,
+  selectedPieceId,
+  stageArchitecture,
+}: {
+  isPlaying: boolean;
+  isScrubbing: boolean;
+  actors: unknown;
+  setPieces: unknown;
+  lightingZones: unknown;
+  fixtureOverrides: unknown;
+  showLightBeams: boolean;
+  showFiveFootGrid: boolean;
+  selectedActorId: string | null;
+  selectedPieceId: string | null;
+  stageArchitecture: unknown;
+}) {
+  const { invalidate } = useThree();
+
+  useEffect(() => {
+    invalidate();
+  }, [
+    invalidate,
+    isPlaying,
+    isScrubbing,
+    actors,
+    setPieces,
+    lightingZones,
+    fixtureOverrides,
+    showLightBeams,
+    showFiveFootGrid,
+    selectedActorId,
+    selectedPieceId,
+    stageArchitecture,
+  ]);
 
   return null;
 }
@@ -352,6 +423,7 @@ function TheatricalSpotFixture3D({
   isDraggingFocus,
   onStartFocusDrag,
 }: TheatricalSpotFixture3DProps) {
+  const { invalidate } = useThree();
   const lightRef = useRef<THREE.SpotLight | null>(null);
   const lensMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const outerBeamMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
@@ -413,6 +485,7 @@ function TheatricalSpotFixture3D({
       innerBeamMatRef.current.color.copy(baseColor);
       innerBeamMatRef.current.opacity = 0.048;
     }
+    invalidate();
   }, [
     targetObject,
     tx,
@@ -427,12 +500,13 @@ function TheatricalSpotFixture3D({
     fixture.throwDistance,
     fixture.effect,
     baseColor,
+    invalidate,
   ]);
 
-  // Animate dynamic per-fixture theatrical effects at 60fps inside useFrame
+  // Animate dynamic per-fixture theatrical effects only while an animated effect is active
   useFrame(({ clock }) => {
     const effect = fixture.effect;
-    if (!effect || effect.type === "steady") return;
+    if (!effect || !ANIMATED_FIXTURE_EFFECTS.has(effect.type)) return;
 
     const sample = evaluateFixtureEffect(effect, clock.elapsedTime, seedIndex);
     mixedColor.copy(baseColor).lerp(secondaryColor, sample.secondaryColorMix);
@@ -458,6 +532,7 @@ function TheatricalSpotFixture3D({
         0.048 * sample.intensityMultiplier
       );
     }
+    invalidate();
   });
 
   // Orient ConeGeometry (apex at +Y/2, base at -Y/2) from fixture down to target
@@ -2017,8 +2092,9 @@ export default function BlockingStage3D({
         )}
 
         <Canvas
+          frameloop="demand"
           shadows
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           camera={{
             position: activePose.position,
             fov: 45,
@@ -2026,6 +2102,19 @@ export default function BlockingStage3D({
             far: 160,
           }}
         >
+          <StageDemandInvalidator
+            isPlaying={isPlaying}
+            isScrubbing={isScrubbing}
+            actors={actors}
+            setPieces={setPieces}
+            lightingZones={lightingZones}
+            fixtureOverrides={fixtureOverrides}
+            showLightBeams={showLightBeams}
+            showFiveFootGrid={showFiveFootGrid}
+            selectedActorId={selectedActorId}
+            selectedPieceId={selectedPieceId}
+            stageArchitecture={stageArchitecture}
+          />
           <color attach="background" args={["#09090d"]} />
           <fog attach="fog" args={["#09090d", 28, 76]} />
 
