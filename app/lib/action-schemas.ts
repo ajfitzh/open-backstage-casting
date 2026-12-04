@@ -696,5 +696,23 @@ export const sendPanelCallbackInvitesSchema = z.object({
   }),
 });
 
+export const saveCommitteeBudgetsSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  budgets: z
+    .record(
+      z.string().trim().min(1, "Committee name is required.").max(120),
+      z
+        .number()
+        .int("Budget cap must be a whole number of cents.")
+        .min(0, "Budget cap cannot be negative.")
+        .max(50_000_000, "Budget cap exceeds maximum allowed amount.")
+    )
+    .refine((obj) => Object.keys(obj).length <= 100, {
+      message: "Too many committee budget entries.",
+    }),
+});
+
+
 
 

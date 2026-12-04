@@ -30,6 +30,7 @@ export interface OrganizationSettings {
   venueCostEstimates?: Record<string, number>;
   venueLeases?: Record<string, VenueLeaseMetadata>;
   committeeTargetsByShow?: Record<string, Record<string, number>>;
+  committeeBudgetsByShow?: Record<string, Record<string, number>>;
 }
 
 export const organizations = pgTable(
@@ -129,6 +130,7 @@ export const people = pgTable(
     friendRequest: text("friend_request"),
     tShirtSize: text("t_shirt_size"),
     photoRelease: boolean("photo_release").default(false),
+    backgroundCheckDate: text("background_check_date"),
     authorizedPickup: jsonb("authorized_pickup").$type<AuthorizedPickupEntry[]>().default([]),
 
     externalUserId: text("external_user_id"),

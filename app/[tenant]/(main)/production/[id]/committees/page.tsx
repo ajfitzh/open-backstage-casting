@@ -77,6 +77,7 @@ export default async function CommitteesPage({
     assignedPreShow: v.assignedPreShow || null,
     assignedShowWeek: v.assignedShowWeek || null,
     isChair: !!v.isChair,
+    backgroundCheckDate: v.backgroundCheckDate || null,
   }));
 
   const actualCast = (complianceData || []).filter((person: any) => {

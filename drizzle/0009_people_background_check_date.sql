@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "background_check_date" text;

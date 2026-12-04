@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import {
   assignMissingAuditionNumbersPg,
   changeAuditionTimeSlotPg,
+  getCommitteeDataPg,
 } from "@/app/lib/db/operations-repo";
 import { getStudentShowPlotsPg } from "@/app/lib/db/show-week-repo";
 
@@ -58,7 +59,16 @@ export default async function RosterPage({
     );
   }
 
-  const [production, castRoster, auditioners, auditionSlots, directoryPeople, assignments, showPlots] = await Promise.all([
+  const [
+    production,
+    castRoster,
+    auditioners,
+    auditionSlots,
+    directoryPeople,
+    assignments,
+    showPlots,
+    committeeVolunteers,
+  ] = await Promise.all([
     BaserowClient.getProduction(tenant, showId),
     BaserowClient.getRosterForShow(tenant, showId).catch(() => []),
     getAuditionees(tenant, showId).catch(() => []),
@@ -66,6 +76,7 @@ export default async function RosterPage({
     getPeople(tenant).catch(() => []),
     getAssignments(tenant, showId).catch(() => []),
     getStudentShowPlotsPg(tenant, showId).catch(() => []),
+    getCommitteeDataPg(tenant, showId).catch(() => []),
   ]);
 
   const plotByPersonId = new Map<number, { micNumber: string | null; personalProps: string | null; quickChanges: string | null }>();
@@ -191,6 +202,14 @@ export default async function RosterPage({
           id: Number(p.id),
           name: p.name || "Unnamed",
           email: p.email || "",
+        }))}
+        adultVolunteers={(committeeVolunteers || []).map((v) => ({
+          id: v.id,
+          name: v.name,
+          email: v.email || "",
+          committee: v.assignedPreShow || v.assignedShowWeek || "Unassigned",
+          isChair: Boolean(v.isChair),
+          backgroundCheckDate: v.backgroundCheckDate || null,
         }))}
         onDeleteAudition={handleDeleteAudition}
         onChangeTimeSlot={handleChangeTimeSlot}

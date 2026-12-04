@@ -5,8 +5,10 @@ import {
   CheckCircle2, Calendar, Target, Users 
 } from 'lucide-react';
 import { getActiveProduction, getShowById } from '@/app/lib/baserow';
+import { getOrganizationBySlugPg } from '@/app/lib/db/core-repo';
 import { getCommitteeReportsPg } from '@/app/lib/db/operations-repo';
 import { enforcePagePermission } from '@/app/lib/page-access';
+import CommitteeBudgetRollupPanel from '@/app/components/committees/CommitteeBudgetRollupPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,15 +21,21 @@ async function getCommitteeReports(tenant: string, productionId: number) {
   }
 }
 
-export default async function CommitteesDashboardPage({ params }: { params: { tenant: string } }) {
-  const { tenant } = params;
-  
+export default async function CommitteesDashboardPage({
+  params,
+}: {
+  params: Promise<{ tenant: string; id?: string }> | { tenant: string; id?: string };
+}) {
+  const { tenant, id } = await params;
+
   // 2. Get Active Show Context
   const cookieStore = await cookies();
+  const routeId = id && id !== "active" ? Number(id) : NaN;
   const cookieId = cookieStore.get('active_production_id')?.value;
   let show = null;
-  
-  if (cookieId) show = await getShowById(tenant, cookieId);
+
+  if (Number.isFinite(routeId) && routeId > 0) show = await getShowById(tenant, routeId);
+  if (!show && cookieId) show = await getShowById(tenant, cookieId);
   if (!show) show = await getActiveProduction(tenant);
 
   if (!show) {
@@ -42,7 +50,10 @@ export default async function CommitteesDashboardPage({ params }: { params: { te
 
   // 3. Fetch Data
   const reports = await getCommitteeReports(tenant, show.id);
-  
+  const org = await getOrganizationBySlugPg(tenant).catch(() => null);
+
+  const initialBudgets = org?.settings?.committeeBudgetsByShow?.[String(show.id)] || {};
+
   // 4. Calculate Metrics
   const totalSpend = reports.reduce((sum: number, report: any) => sum + report.moneySpent, 0);
   const reportsWithBlockers = reports.filter((r: any) => r.blockers.trim().length > 0);
@@ -79,6 +90,17 @@ export default async function CommitteesDashboardPage({ params }: { params: { te
             </div>
          </div>
       </div>
+
+      {/* COMMITTEE BUDGET VS. ACTUAL ROLLUP */}
+      <CommitteeBudgetRollupPanel
+        tenant={tenant}
+        productionId={show.id}
+        reports={reports.map((r: any) => ({
+          committee: r.committee || "General",
+          moneySpent: Number(r.moneySpent || 0),
+        }))}
+        initialBudgets={initialBudgets}
+      />
 
       {/* REPORTS GRID */}
       {reports.length === 0 ? (

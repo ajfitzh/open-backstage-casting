@@ -19,6 +19,7 @@ import {
   deleteCommitteeVolunteerSchema,
   formatZodError,
   saveCommitteeAssignmentsSchema,
+  saveCommitteeBudgetsSchema,
   saveCommitteeTargetsSchema,
   saveVenueCostEstimatesSchema,
   submitCommitteeReportSchema,
@@ -262,3 +263,63 @@ export async function saveVenueCostEstimatesAction(
     return { success: false as const, error: "Failed to save venue cost estimates." };
   }
 }
+
+export async function saveCommitteeBudgetsAction(
+  tenant: string,
+  productionId: number,
+  budgets: Record<string, number>
+) {
+  const parsed = saveCommitteeBudgetsSchema.safeParse({ tenant, productionId, budgets });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "manage_committees",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false as const, error: guard.error };
+
+  try {
+    const org = await getOrganizationBySlugPg(parsed.data.tenant);
+    if (!org) return { success: false as const, error: "Organization not found." };
+
+    const cleanBudgets: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed.data.budgets)) {
+      const cleanName = k.trim();
+      if (cleanName && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+        cleanBudgets[cleanName] = Math.round(v);
+      }
+    }
+
+    const currentSettings = (org.settings || {}) as Record<string, unknown>;
+    const existingByShow = (currentSettings.committeeBudgetsByShow || {}) as Record<
+      string,
+      Record<string, number>
+    >;
+
+    const db = getDb();
+    await db
+      .update(schema.organizations)
+      .set({
+        settings: {
+          ...currentSettings,
+          committeeBudgetsByShow: {
+            ...existingByShow,
+            [String(parsed.data.productionId)]: cleanBudgets,
+          },
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.organizations.id, org.id));
+
+    revalidateTag(tenantConfigCacheTag(org.slug));
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/committees/reports`);
+    return { success: true as const, budgets: cleanBudgets };
+  } catch (error) {
+    console.error("Save Committee Budgets Error:", error);
+    return { success: false as const, error: "Failed to save committee budgets." };
+  }
+}
+

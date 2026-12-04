@@ -22,6 +22,7 @@ export interface CommitteeVolunteer {
   assignedPreShow: string | null;
   assignedShowWeek: string | null;
   isChair: boolean;
+  backgroundCheckDate?: string | null;
 }
 
 export interface MatcherOptions {

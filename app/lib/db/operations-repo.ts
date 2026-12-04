@@ -680,6 +680,7 @@ export async function getCommitteeDataPg(tenantSlug: string, externalProdId?: nu
       assignedPreShow: row.assignedPreShow || null,
       assignedShowWeek: row.assignedShowWeek || null,
       isChair: Boolean(row.isChair),
+      backgroundCheckDate: parent?.backgroundCheckDate || null,
     };
   });
 }

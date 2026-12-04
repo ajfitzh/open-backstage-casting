@@ -25,6 +25,8 @@ import {
   Clock,
   Star,
   Link2,
+  ShieldCheck,
+  ShieldAlert,
 } from "lucide-react";
 import {
   saveCommitteeAssignments,
@@ -44,6 +46,48 @@ import {
   type CommitteePhase,
   type MatchReport,
 } from "@/app/lib/committee-matcher";
+import { classifyBackgroundCheckStatus } from "@/app/lib/compliance-helpers";
+
+function ClearanceBadge({
+  backgroundCheckDate,
+  compact = false,
+}: {
+  backgroundCheckDate?: string | null;
+  compact?: boolean;
+}) {
+  const evalResult = classifyBackgroundCheckStatus(backgroundCheckDate);
+  const styles =
+    evalResult.status === "Valid"
+      ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
+      : evalResult.status === "Expiring < 30d"
+        ? "bg-amber-500/15 border-amber-500/35 text-amber-300"
+        : evalResult.status === "Expired"
+          ? "bg-red-500/15 border-red-500/35 text-red-300"
+          : "bg-zinc-800/80 border-white/10 text-zinc-400";
+
+  const title =
+    evalResult.status === "Missing"
+      ? "Background check date missing"
+      : evalResult.status === "Expired"
+        ? `Background check expired ${evalResult.expiresAtIso} (${Math.abs(evalResult.daysRemaining ?? 0)}d ago)`
+        : `Background check ${evalResult.status} — expires ${evalResult.expiresAtIso} (${evalResult.daysRemaining}d left)`;
+
+  return (
+    <span
+      title={title}
+      className={`inline-flex items-center gap-1 rounded-full border font-black uppercase tracking-wider shrink-0 ${styles} ${
+        compact ? "px-1.5 py-0.5 text-[8px]" : "px-2 py-0.5 text-[9px]"
+      }`}
+    >
+      {evalResult.status === "Valid" ? <ShieldCheck size={9} /> : <ShieldAlert size={9} />}
+      {evalResult.status === "Valid"
+        ? "Cleared"
+        : evalResult.status === "Expiring < 30d"
+          ? "<30d"
+          : evalResult.status}
+    </span>
+  );
+}
 
 // --- CONFIG ---
 const COMMITTEES: Record<CommitteePhase, string[]> = {
@@ -885,6 +929,7 @@ export default function CommitteeDashboard({
                           )}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          <ClearanceBadge backgroundCheckDate={p.backgroundCheckDate} compact />
                           <ChoiceBadge assigned={committee} prefs={getPrefs(p)} />
                         </div>
                       </div>
@@ -951,6 +996,7 @@ export default function CommitteeDashboard({
                                 <Star size={11} className="text-amber-400 shrink-0" />
                               </span>
                             )}
+                            <ClearanceBadge backgroundCheckDate={p.backgroundCheckDate} compact />
                           </div>
                         </td>
                         <td className="px-3 py-2 text-zinc-400 text-[10px] leading-tight pr-4 truncate">
@@ -1516,6 +1562,7 @@ export default function CommitteeDashboard({
                               Chair Interest
                             </span>
                           )}
+                          <ClearanceBadge backgroundCheckDate={p.backgroundCheckDate} />
                         </div>
                         <div className="text-[10px] text-zinc-500 flex items-center gap-2 mt-0.5">
                           {p.studentName && <span>Parent of {p.studentName}</span>}

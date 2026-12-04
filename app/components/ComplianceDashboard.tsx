@@ -24,6 +24,8 @@ import {
   RefreshCw,
   X,
   Mic,
+  ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import ActorProfileModal from "./ActorProfileModal";
 import TechPlotModal, { type TechPlotTarget } from "./show-week/TechPlotModal";
@@ -36,6 +38,19 @@ import {
   VALID_AUDITION_STATUSES,
   VALID_FEE_STATUSES,
 } from "@/app/lib/admin-crud-helpers";
+import {
+  classifyBackgroundCheckStatus,
+  needsBackgroundCheckRenewal,
+} from "@/app/lib/compliance-helpers";
+
+export interface AdultVolunteerClearance {
+  id: number;
+  name: string;
+  email: string;
+  committee: string;
+  isChair: boolean;
+  backgroundCheckDate?: string | null;
+}
 
 export interface Student {
   id: string | number;
@@ -72,6 +87,7 @@ interface ComplianceDashboardProps {
   productionTitle: string;
   auditionSlots?: { id: number; label: string }[];
   directoryPeople?: { id: number; name: string; email: string }[];
+  adultVolunteers?: AdultVolunteerClearance[];
   onDeleteAudition?: (id: string | number) => void;
   onChangeTimeSlot?: (id: string | number, newSlotId: string) => void;
   onAssignMissingNumbers?: () => void;
@@ -84,6 +100,7 @@ export default function ComplianceDashboard({
   productionTitle = "Select a Production",
   auditionSlots = [],
   directoryPeople = [],
+  adultVolunteers = [],
   onDeleteAudition,
   onChangeTimeSlot,
   onAssignMissingNumbers,
@@ -313,6 +330,24 @@ export default function ComplianceDashboard({
     (s) => !s.auditionNumber || s.auditionNumber.trim() === "" || s.auditionNumber === "N/A"
   ).length;
 
+  const evaluatedVolunteers = adultVolunteers.map((v) => ({
+    ...v,
+    clearance: classifyBackgroundCheckStatus(v.backgroundCheckDate),
+  }));
+  const bgRenewalVolunteers = evaluatedVolunteers.filter((v) =>
+    needsBackgroundCheckRenewal(v.clearance.status)
+  );
+  const filteredBgRenewalVolunteers = bgRenewalVolunteers.filter((v) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      v.name.toLowerCase().includes(q) ||
+      v.email.toLowerCase().includes(q) ||
+      v.committee.toLowerCase().includes(q) ||
+      v.clearance.status.toLowerCase().includes(q)
+    );
+  });
+
   return (
     <div className="bg-zinc-950 text-zinc-50 p-6 md:p-10 pb-32 min-h-screen font-sans">
       <header className="mb-8 border-b border-zinc-900 pb-8">
@@ -359,6 +394,38 @@ export default function ComplianceDashboard({
               </div>
             )}
 
+            {adultVolunteers.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("BG Renewal")}
+                className={`px-5 py-2.5 rounded-2xl text-center border transition-colors ${
+                  bgRenewalVolunteers.length > 0
+                    ? "bg-amber-900/20 border-amber-500/35 hover:bg-amber-900/30"
+                    : "bg-emerald-900/20 border-emerald-500/25 hover:bg-emerald-900/30"
+                }`}
+              >
+                <div
+                  className={`text-[10px] uppercase font-black tracking-widest mb-1 flex items-center justify-center gap-1 ${
+                    bgRenewalVolunteers.length > 0 ? "text-amber-400" : "text-emerald-400"
+                  }`}
+                >
+                  {bgRenewalVolunteers.length > 0 ? (
+                    <ShieldAlert size={12} />
+                  ) : (
+                    <ShieldCheck size={12} />
+                  )}
+                  BG Renewals
+                </div>
+                <div
+                  className={`text-2xl font-black leading-none ${
+                    bgRenewalVolunteers.length > 0 ? "text-amber-300" : "text-emerald-400"
+                  }`}
+                >
+                  {bgRenewalVolunteers.length}
+                </div>
+              </button>
+            )}
+
             <div className="bg-zinc-900 border border-zinc-800 px-5 py-2.5 rounded-2xl text-center">
               <div className="text-[10px] text-zinc-500 uppercase font-black tracking-widest mb-1">
                 Total Roster
@@ -395,17 +462,25 @@ export default function ComplianceDashboard({
       {/* TOOLBAR */}
       <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
         <div className="flex gap-2 bg-zinc-900 p-1.5 rounded-2xl border border-zinc-800 w-full md:w-auto overflow-x-auto">
-          {["All", "Pending", "Callbacks", "Cast", "Dropped"].map((tab) => (
+          {["All", "Pending", "Callbacks", "Cast", "Dropped", "BG Renewal"].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all shrink-0 ${
+              className={`px-5 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all shrink-0 flex items-center gap-1.5 ${
                 activeTab === tab
-                  ? "bg-blue-600 text-white shadow-lg"
+                  ? tab === "BG Renewal"
+                    ? "bg-amber-600 text-white shadow-lg"
+                    : "bg-blue-600 text-white shadow-lg"
                   : "text-zinc-500 hover:text-white hover:bg-zinc-800"
               }`}
             >
+              {tab === "BG Renewal" && <ShieldAlert size={13} />}
               {tab}
+              {tab === "BG Renewal" && bgRenewalVolunteers.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[10px]">
+                  {bgRenewalVolunteers.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -414,7 +489,7 @@ export default function ComplianceDashboard({
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" size={16} />
           <input
             type="text"
-            placeholder="Search roster..."
+            placeholder={activeTab === "BG Renewal" ? "Search volunteers..." : "Search roster..."}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-zinc-900 border border-zinc-800 text-white py-3 pl-12 pr-4 rounded-2xl text-sm font-bold outline-none focus:border-blue-500 focus:ring-1 ring-blue-500 transition-colors"
@@ -422,7 +497,87 @@ export default function ComplianceDashboard({
         </div>
       </div>
 
-      {students.length === 0 ? (
+      {activeTab === "BG Renewal" ? (
+        <div className="overflow-x-auto rounded-3xl border border-zinc-800 shadow-2xl bg-zinc-900/30">
+          {filteredBgRenewalVolunteers.length === 0 ? (
+            <div className="p-12 text-center">
+              <ShieldCheck className="mx-auto h-10 w-10 text-emerald-500 mb-3" />
+              <h3 className="text-lg font-black text-white uppercase tracking-widest">
+                All Volunteers Cleared
+              </h3>
+              <p className="text-sm text-zinc-500 mt-1">
+                No adult volunteers have expired, expiring (&lt; 30d), or missing background checks.
+              </p>
+            </div>
+          ) : (
+            <table className="w-full text-left text-sm whitespace-nowrap">
+              <thead className="bg-zinc-900/80 text-zinc-500 uppercase text-[10px] font-black tracking-widest border-b border-zinc-800">
+                <tr>
+                  <th className="px-6 py-4">Volunteer</th>
+                  <th className="px-6 py-4">Committee</th>
+                  <th className="px-6 py-4">Clearance Status</th>
+                  <th className="px-6 py-4">Last Checked</th>
+                  <th className="px-6 py-4">Expires</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/70">
+                {filteredBgRenewalVolunteers.map((vol) => {
+                  const statusStyle =
+                    vol.clearance.status === "Expired"
+                      ? "bg-red-500/15 border-red-500/35 text-red-300"
+                      : vol.clearance.status === "Expiring < 30d"
+                        ? "bg-amber-500/15 border-amber-500/35 text-amber-300"
+                        : "bg-zinc-800 border-zinc-700 text-zinc-300";
+                  return (
+                    <tr key={vol.id} className="hover:bg-zinc-900/60 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="font-bold text-white flex items-center gap-2">
+                          <span>{vol.name}</span>
+                          {vol.isChair && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[9px] font-black uppercase">
+                              Chair
+                            </span>
+                          )}
+                        </div>
+                        {vol.email && (
+                          <div className="text-xs text-zinc-500">{vol.email}</div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-zinc-300 font-semibold">{vol.committee}</td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-black uppercase tracking-wider ${statusStyle}`}
+                        >
+                          <ShieldAlert size={11} /> {vol.clearance.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-xs text-zinc-400">
+                        {vol.clearance.completedDateIso || "Not recorded"}
+                      </td>
+                      <td className="px-6 py-4 text-xs text-zinc-400">
+                        {vol.clearance.expiresAtIso ? (
+                          <span>
+                            {vol.clearance.expiresAtIso}{" "}
+                            <span className="text-zinc-500">
+                              (
+                              {(vol.clearance.daysRemaining ?? 0) < 0
+                                ? `${Math.abs(vol.clearance.daysRemaining ?? 0)}d overdue`
+                                : `${vol.clearance.daysRemaining}d left`}
+                              )
+                            </span>
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ) : students.length === 0 ? (
         <div className="p-12 text-center border border-dashed border-zinc-800 rounded-3xl bg-zinc-900/30">
           <AlertCircle className="mx-auto h-10 w-10 text-zinc-600 mb-3" />
           <h3 className="text-lg font-black text-white uppercase tracking-widest">No Students Yet</h3>
