@@ -881,6 +881,128 @@ export async function acceptRoleAndSignPg(
   return { success: true as const };
 }
 
+export async function getRoleAcceptanceEmailContextPg(
+  tenantSlug: string,
+  auditionId: number
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const aud = await resolveAudition(org.id, auditionId);
+  if (!aud || !aud.performerId) return null;
+
+  const db = getDb();
+  const [[person], prodRows, roleRows] = await Promise.all([
+    db
+      .select()
+      .from(schema.people)
+      .where(and(eq(schema.people.organizationId, org.id), eq(schema.people.id, aud.performerId)))
+      .limit(1),
+    aud.productionId
+      ? db
+          .select({ title: schema.productions.title })
+          .from(schema.productions)
+          .where(
+            and(
+              eq(schema.productions.organizationId, org.id),
+              eq(schema.productions.id, aud.productionId)
+            )
+          )
+          .limit(1)
+      : Promise.resolve([]),
+    aud.productionId
+      ? db
+          .select({ roleName: schema.blueprintRoles.roleName })
+          .from(schema.assignments)
+          .innerJoin(
+            schema.blueprintRoles,
+            eq(schema.assignments.roleId, schema.blueprintRoles.id)
+          )
+          .where(
+            and(
+              eq(schema.assignments.organizationId, org.id),
+              eq(schema.assignments.productionId, aud.productionId),
+              eq(schema.assignments.personId, aud.performerId)
+            )
+          )
+      : Promise.resolve([]),
+  ]);
+
+  if (!person) return null;
+
+  const parentIds = [person.parent1Id, person.parent2Id, person.parent3Id].filter(
+    (id): id is number => typeof id === "number" && id > 0
+  );
+
+  const [parentRows, familyRows] = await Promise.all([
+    parentIds.length > 0
+      ? db
+          .select({
+            email: schema.people.email,
+            secondaryEmail: schema.people.secondaryEmail,
+          })
+          .from(schema.people)
+          .where(
+            and(
+              eq(schema.people.organizationId, org.id),
+              inArray(schema.people.id, parentIds)
+            )
+          )
+      : Promise.resolve([]),
+    person.familyId
+      ? db
+          .select({ email: schema.families.email })
+          .from(schema.families)
+          .where(
+            and(
+              eq(schema.families.organizationId, org.id),
+              eq(schema.families.id, person.familyId)
+            )
+          )
+          .limit(1)
+      : Promise.resolve([]),
+  ]);
+
+  const guardianEmailSet = new Set<string>();
+  const addVerifiedEmail = (raw: string | null | undefined) => {
+    const clean = sanitizePersonEmail(raw);
+    if (clean) guardianEmailSet.add(clean);
+  };
+
+  for (const parent of parentRows) {
+    addVerifiedEmail(parent.email);
+    addVerifiedEmail(parent.secondaryEmail);
+  }
+  for (const family of familyRows) {
+    addVerifiedEmail(family.email);
+  }
+  addVerifiedEmail(person.familyEmail);
+
+  // Legacy/self-serve student rows often store the guardian's email directly on the person record
+  if (guardianEmailSet.size === 0) {
+    addVerifiedEmail(person.email);
+    addVerifiedEmail(person.secondaryEmail);
+  }
+
+  const studentName =
+    person.fullName?.trim() ||
+    `${person.firstName || ""} ${person.lastName || ""}`.trim() ||
+    "Student";
+
+  const roleNames = Array.from(
+    new Set(roleRows.map((r) => (r.roleName || "").trim()).filter(Boolean))
+  );
+  const roleName = roleNames.length > 0 ? roleNames.join(", ") : "Cast Member";
+  const showTitle = prodRows[0]?.title?.trim() || "Our Upcoming Production";
+
+  return {
+    studentName,
+    roleName,
+    showTitle,
+    guardianEmails: Array.from(guardianEmailSet),
+  };
+}
+
 export async function getFamilySignedAgreementsPg(tenantSlug: string, email: string) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { agreements: [], organizationWaiverText: "" };

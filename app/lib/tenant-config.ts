@@ -20,20 +20,68 @@ const SYSTEM_DUMMY_CONFIG = {
 };
 
 export async function getTenantTableConfig(tenantSlug: string) {
-  if (!MASTER_REGISTRY_TABLE_ID) {
-    throw new Error("Missing NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID");
-  }
-
-// 🟢 1. CATCH MARKETING & SYSTEM ROUTES
+  // 🟢 1. CATCH MARKETING & SYSTEM ROUTES
   // If the middleware feeds us these system routes, return the dummy config
   if (!tenantSlug || ["(marketing)", "marketing", "www", "home", "login", "api"].includes(tenantSlug)) {
     return SYSTEM_DUMMY_CONFIG;
   }
 
-  const url = `${BASE_URL}/api/database/rows/table/${MASTER_REGISTRY_TABLE_ID}/?filter__Slug__equal=${tenantSlug}&user_field_names=true`;
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const usePostgresFirst =
+    Boolean(databaseUrl) &&
+    process.env.DATA_BACKEND?.trim().toLowerCase() !== "baserow";
+
+  // 🟢 2. POSTGRES-FIRST TENANT LOOKUP
+  // Whenever DATABASE_URL is set, query the Postgres organizations table first
+  // without requiring legacy Baserow Master Registry env vars or calling api.baserow.io.
+  if (usePostgresFirst) {
+    try {
+      const [{ getDb, schema }, { eq }] = await Promise.all([
+        import("../../db/index.ts"),
+        import("drizzle-orm"),
+      ]);
+      const db = getDb();
+      const [org] = await db
+        .select({ name: schema.organizations.name })
+        .from(schema.organizations)
+        .where(eq(schema.organizations.slug, tenantSlug.toLowerCase()))
+        .limit(1);
+      if (org) {
+        return {
+          ...SYSTEM_DUMMY_CONFIG,
+          TENANT_NAME: org.name,
+        };
+      }
+    } catch (err) {
+      console.error(`[Tenant Config] Postgres lookup failed for ${tenantSlug}:`, err);
+    }
+  }
+
+  // 🟢 3. BASEROW REST FALLBACK
+  // Only fall back to Baserow REST if DATABASE_URL is unset, or if Postgres returned no match
+  // and Baserow env vars are present.
+  const masterRegistryTableId =
+    process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID?.trim() || MASTER_REGISTRY_TABLE_ID;
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_BASEROW_URL || BASE_URL || "https://api.baserow.io"
+  ).replace(/\/$/, "");
+  const apiToken =
+    process.env.BASEROW_API_TOKEN?.trim() ||
+    process.env.NEXT_PUBLIC_BASEROW_TOKEN?.trim() ||
+    API_TOKEN;
+
+  if (usePostgresFirst) {
+    if (!masterRegistryTableId || !apiToken) {
+      throw new Error(`[Tenant Config Error] Tenant "${tenantSlug}" not found in Master Registry.`);
+    }
+  } else if (!masterRegistryTableId) {
+    throw new Error("Missing NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID");
+  }
+
+  const url = `${baseUrl}/api/database/rows/table/${masterRegistryTableId}/?filter__Slug__equal=${encodeURIComponent(tenantSlug)}&user_field_names=true`;
 
   const res = await fetch(url, {
-    headers: { "Authorization": `Token ${API_TOKEN}` },
+    headers: { "Authorization": `Token ${apiToken}` },
     next: { revalidate: 3600 } 
   });
 
@@ -42,30 +90,6 @@ export async function getTenantTableConfig(tenantSlug: string) {
   const data = await res.json();
 
   if (!data.results || data.results.length === 0) {
-    // Support PostgreSQL-native organizations created via self-serve onboarding
-    // without requiring a legacy Baserow Master Registry row.
-    if (process.env.DATABASE_URL?.trim() && process.env.DATA_BACKEND?.trim().toLowerCase() !== "baserow") {
-      try {
-        const [{ getDb, schema }, { eq }] = await Promise.all([
-          import("../../db/index.ts"),
-          import("drizzle-orm"),
-        ]);
-        const db = getDb();
-        const [org] = await db
-          .select({ name: schema.organizations.name })
-          .from(schema.organizations)
-          .where(eq(schema.organizations.slug, tenantSlug.toLowerCase()))
-          .limit(1);
-        if (org) {
-          return {
-            ...SYSTEM_DUMMY_CONFIG,
-            TENANT_NAME: org.name,
-          };
-        }
-      } catch (err) {
-        console.error(`[Tenant Config] Postgres fallback lookup failed for ${tenantSlug}:`, err);
-      }
-    }
     throw new Error(`[Tenant Config Error] Tenant "${tenantSlug}" not found in Master Registry.`);
   }
 

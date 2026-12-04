@@ -4,6 +4,7 @@ import {
   classifyShowBucket,
   filterShowsByQuery,
   resolveShowSwitchPath,
+  sanitizeRelativeRedirectPath,
   sortShowsBySession,
   type SwitcherShow,
 } from "../../app/lib/show-switcher-helpers.ts";
@@ -28,6 +29,27 @@ describe("show-switcher-helpers", () => {
     assert.equal(resolveShowSwitchPath("/cyt/production/5/casting", "cyt", 8), "/cyt/production/8/casting");
     assert.equal(resolveShowSwitchPath("/cyt", "cyt", 42), "/cyt");
     assert.equal(resolveShowSwitchPath("/cyt/reports", "cyt", 42), "/cyt/reports");
+  });
+
+  it("rejects open redirects, protocol-relative URLs, schemes, backslashes, and control characters", () => {
+    const unsafeInputs = [
+      "//evil.com",
+      "//evil.com/production/5/schedule",
+      "https://evil.com/phish",
+      "http://evil.com",
+      "/redirect?next=https://evil.com",
+      "/\\evil.com",
+      "\\evil.com",
+      "evil.com/path",
+      "/reports\r\nLocation: https://evil.com",
+      "/reports\nfoo",
+      "/reports\u0000bar",
+    ];
+
+    for (const input of unsafeInputs) {
+      assert.equal(sanitizeRelativeRedirectPath(input), "/", `sanitize(${JSON.stringify(input)})`);
+      assert.equal(resolveShowSwitchPath(input, "cytfred", 42), "/", `resolve(${JSON.stringify(input)})`);
+    }
   });
 
   it("classifyShowBucket classifies active, upcoming, and archived shows", () => {

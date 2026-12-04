@@ -36,24 +36,35 @@ export function classifyShowBucket(show: Pick<SwitcherShow, "isActive" | "status
  * - On `/` or global routes (`/box-office`, `/reports`, `/production`), stays on
  *   that exact path so the server re-renders using the updated `active_production_id` cookie.
  */
+/**
+ * Ensures a redirect path is a safe single-slash relative path (`^/(?!/)`).
+ * Rejects protocol-relative paths (`//...`), URL schemes (`://`), backslashes,
+ * and ASCII control characters (including CR/LF/NUL).
+ */
+export function sanitizeRelativeRedirectPath(rawPath: string | null | undefined): string {
+  const trimmed = (rawPath || "").trim();
+  if (!trimmed) return "/";
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) return "/";
+  if (trimmed.includes("://")) return "/";
+  if (!/^\/(?!\/)/.test(trimmed)) return "/";
+  return trimmed;
+}
+
 export function resolveShowSwitchPath(
   currentPath: string,
   tenant: string,
   targetProductionId: number
 ): string {
   const cleanTenant = tenant.trim().replace(/^\/+|\/+$/g, "");
-  const normalizedPath = (currentPath || "/").trim() || "/";
-  const withLeadingSlash = normalizedPath.startsWith("/")
-    ? normalizedPath
-    : `/${normalizedPath}`;
+  const safePath = sanitizeRelativeRedirectPath(currentPath);
 
   const hasTenantPrefix =
     Boolean(cleanTenant) &&
-    (withLeadingSlash === `/${cleanTenant}` ||
-      withLeadingSlash.startsWith(`/${cleanTenant}/`));
+    (safePath === `/${cleanTenant}` ||
+      safePath.startsWith(`/${cleanTenant}/`));
 
   // Match `/[tenant]/production/[id]/...` or `/production/[id]/...`
-  const prodMatch = withLeadingSlash.match(
+  const prodMatch = safePath.match(
     /^(?:\/([^/]+))?\/production\/(\d+)(\/.*)?$/
   );
 
@@ -61,17 +72,17 @@ export function resolveShowSwitchPath(
     const matchedPrefix = prodMatch[1];
     const suffix = prodMatch[3] || "";
     if (matchedPrefix) {
-      return `/${matchedPrefix}/production/${targetProductionId}${suffix}`;
+      return sanitizeRelativeRedirectPath(`/${matchedPrefix}/production/${targetProductionId}${suffix}`);
     }
-    return `/production/${targetProductionId}${suffix}`;
+    return sanitizeRelativeRedirectPath(`/production/${targetProductionId}${suffix}`);
   }
 
   // Non-production routes: keep the exact path format the browser is already on
   if (hasTenantPrefix) {
-    return withLeadingSlash;
+    return safePath;
   }
 
-  return withLeadingSlash;
+  return safePath;
 }
 
 /**

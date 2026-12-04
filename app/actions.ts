@@ -3,7 +3,10 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { resolveShowSwitchPath } from '@/app/lib/show-switcher-helpers'
+import {
+  resolveShowSwitchPath,
+  sanitizeRelativeRedirectPath,
+} from '@/app/lib/show-switcher-helpers'
 
 async function setActiveProductionCookie(productionId: number) {
   const cookieStore = await cookies()
@@ -18,7 +21,7 @@ export async function switchProduction(formData: FormData) {
   const rawId = formData.get('productionId')
   const productionId = Number(rawId)
   const tenant = String(formData.get('tenant') || '')
-  const currentPath = String(formData.get('redirectPath') || '/')
+  const currentPath = sanitizeRelativeRedirectPath(String(formData.get('redirectPath') || '/'))
 
   if (Number.isInteger(productionId) && productionId > 0) {
     await setActiveProductionCookie(productionId)
@@ -27,7 +30,7 @@ export async function switchProduction(formData: FormData) {
   const targetUrl =
     Number.isInteger(productionId) && productionId > 0
       ? resolveShowSwitchPath(currentPath, tenant, productionId)
-      : currentPath || '/'
+      : currentPath
 
   revalidatePath('/', 'layout')
   redirect(targetUrl)
@@ -38,12 +41,13 @@ export async function switchProductionDirect(
   tenant: string,
   currentPath: string
 ): Promise<{ ok: boolean; targetUrl: string }> {
+  const safePath = sanitizeRelativeRedirectPath(currentPath)
   if (!Number.isInteger(productionId) || productionId <= 0) {
-    return { ok: false, targetUrl: currentPath || '/' }
+    return { ok: false, targetUrl: safePath }
   }
 
   await setActiveProductionCookie(productionId)
-  const targetUrl = resolveShowSwitchPath(currentPath, tenant, productionId)
+  const targetUrl = resolveShowSwitchPath(safePath, tenant, productionId)
   revalidatePath('/', 'layout')
 
   return { ok: true, targetUrl }

@@ -10,6 +10,7 @@ import {
   acceptRoleAndSignPg,
   cancelAuditionPg,
   getAuditionGuardContextPg,
+  getRoleAcceptanceEmailContextPg,
   householdOwnsExternalPersonPg,
   saveAuditionScorePg,
   saveCongratsAdPg,
@@ -17,6 +18,10 @@ import {
   saveTicketsSoldPg,
   submitRealAuditionPg,
 } from "@/app/lib/db/casting-repo";
+import {
+  buildAuditionConfirmationEmail,
+  buildRoleAcceptanceEmail,
+} from "@/app/lib/audition-email";
 import { issueAccountSetupTokenPg } from "@/app/lib/db/core-repo";
 import { getAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
 import {
@@ -146,22 +151,19 @@ export async function submitRealAudition(
 
     if (process.env.RESEND_API_KEY) {
       try {
+        const emailPayload = buildAuditionConfirmationEmail({
+          firstName: pgRes.firstName,
+          lastName: pgRes.lastName,
+          showTitle,
+          auditionNumber: pgRes.auditionNumber,
+          slotLabel: pgRes.slotLabel,
+          songTitle: formData.songTitle,
+        });
         await getResend().emails.send({
           from: process.env.EMAIL_FROM_ADDRESS || 'Casting Team <casting@open-backstage.org>',
           to: lookupEmail,
-          subject: `🎭 Audition Confirmed: ${pgRes.firstName} for ${showTitle}!`,
-          html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 12px;">
-              <h2 style="color: #2563eb; font-style: italic; text-transform: uppercase;">You're on the list! 🌟</h2>
-              <p style="font-size: 16px; color: #374151;">This email confirms that <strong>${pgRes.firstName} ${pgRes.lastName}</strong> is officially registered to audition for <em>${showTitle}</em>.</p>
-              <div style="background-color: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                <ul style="margin: 0; color: #4b5563; font-size: 14px; list-style-type: none; padding-left: 0; line-height: 1.6;">
-                  <li>🔢 <strong>Audition Number:</strong> ${pgRes.auditionNumber}</li>
-                  <li>🕒 <strong>Time:</strong> ${pgRes.slotLabel}</li>
-                  <li>🎵 <strong>Song:</strong> ${formData.songTitle || "None"}</li>
-                </ul>
-              </div>
-              <p style="font-size: 16px; color: #374151;">Break a leg!</p>
-            </div>`,
+          subject: emailPayload.subject,
+          html: emailPayload.html,
         });
       } catch (emailError) {
         console.error("Audition Confirmation Email failed:", emailError);
@@ -235,10 +237,10 @@ export async function saveAuditionScore(
 export async function acceptRoleAndSign(
   tenant: string,
   auditionId: number,
-  studentName: string,
-  roleName: string,
-  showTitle: string,
-  parentEmail: string,
+  _studentName: string,
+  _roleName: string,
+  _showTitle: string,
+  _parentEmail: string,
   signatures: string
 ) {
   try {
@@ -248,34 +250,25 @@ export async function acceptRoleAndSign(
     const pgRes = await acceptRoleAndSignPg(tenant, auditionId, signatures);
     if (!pgRes.success) return pgRes;
 
-    try {
-      await getResend().emails.send({
-        from: process.env.EMAIL_FROM_ADDRESS || 'Casting Team <casting@open-backstage.org>',
-        to: parentEmail,
-        subject: `🎭 Role Accepted: ${studentName} in ${showTitle}!`,
-        html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 12px;">
-              <h2 style="color: #059669; font-style: italic; text-transform: uppercase;">Welcome to the Cast! 🎉</h2>
-              <p style="font-size: 16px; color: #374151;">Hi there,</p>
-              <p style="font-size: 16px; color: #374151;">This email confirms that you have officially accepted the role of <strong>${roleName}</strong> for <strong>${studentName}</strong> in our upcoming production of <em>${showTitle}</em>.</p>
-              
-              <div style="background-color: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
-                  <h3 style="margin-top: 0; color: #374151;">Digital Agreements Confirmed:</h3>
-                  <ul style="margin: 0; color: #4b5563; font-size: 14px;">
-                     <li>✅ Student Conduct Agreement</li>
-                     <li>✅ Parent Committee & Medical Release</li>
-                     <li>✅ Non-Refundable Production Fee Policy</li>
-                     <li>✅ Attendance & Illness Policy</li>
-                  </ul>
-              </div>
-
-              <p style="font-size: 16px; color: #374151;"><strong>Next Steps:</strong> Check your Family Hub for the official rehearsal schedule and to submit your program bio!</p>
-              
-              <p style="font-size: 16px; color: #374151;">We can't wait to get started!</p>
-              <p style="font-size: 14px; color: #6b7280; font-weight: bold; text-transform: uppercase;">- The Directing Team</p>
-          </div>`,
-      });
-    } catch (emailError) {
-      console.error("Welcome Email failed:", emailError);
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const emailContext = await getRoleAcceptanceEmailContextPg(tenant, auditionId);
+        if (emailContext && emailContext.guardianEmails.length > 0) {
+          const emailPayload = buildRoleAcceptanceEmail({
+            studentName: emailContext.studentName,
+            roleName: emailContext.roleName,
+            showTitle: emailContext.showTitle,
+          });
+          await getResend().emails.send({
+            from: process.env.EMAIL_FROM_ADDRESS || 'Casting Team <casting@open-backstage.org>',
+            to: emailContext.guardianEmails,
+            subject: emailPayload.subject,
+            html: emailPayload.html,
+          });
+        }
+      } catch (emailError) {
+        console.error("Welcome Email failed:", emailError);
+      }
     }
 
     return { success: true };

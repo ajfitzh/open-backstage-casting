@@ -4,6 +4,9 @@ import { NextResponse } from "next/server"
 
 const { auth } = NextAuth(authConfig)
 
+const STATIC_ASSET_RE =
+  /\.(?:ico|png|jpg|jpeg|svg|webp|gif|css|js|map|woff2?|ttf|txt|xml|json)$/i;
+
 export default auth((req) => {
   const { nextUrl } = req
   const isLoggedIn = !!req.auth
@@ -15,7 +18,7 @@ export default auth((req) => {
   if (
     pathname.startsWith("/api") || 
     pathname.startsWith("/_next") || 
-    pathname.includes(".") // Catch files like favicon.ico, etc.
+    STATIC_ASSET_RE.test(pathname) // Catch static assets like favicon.ico without letting dotted routes bypass auth
   ) {
     return NextResponse.next();
   }
@@ -52,8 +55,8 @@ export default auth((req) => {
     ? 'open-backstage.org' 
     : 'localhost:3000';
 
-  const currentHost = hostname.split(':')[0];
-  const baseHost = mainDomain.split(':')[0];
+  const currentHost = hostname.split(':')[0].toLowerCase();
+  const baseHost = mainDomain.split(':')[0].toLowerCase();
 
   const isMainDomain = currentHost === baseHost || currentHost === `www.${baseHost}`;
   
@@ -94,7 +97,10 @@ export default auth((req) => {
     return NextResponse.rewrite(new URL(`/${tenant}${pathname}${nextUrl.search}`, req.url));
   }
 
-  return NextResponse.next();
+  // ==========================================
+  // 6. REJECT UNKNOWN / UNRECOGNIZED HOSTS
+  // ==========================================
+  return new NextResponse("Not Found", { status: 404 });
 })
 
 export const config = {

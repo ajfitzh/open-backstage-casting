@@ -2,6 +2,9 @@ import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const originalFetch = globalThis.fetch;
+const originalDatabaseUrl = process.env.DATABASE_URL;
+const originalMasterRegistryId = process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID;
+const originalBaserowToken = process.env.BASEROW_API_TOKEN;
 
 type TenantConfigModule = typeof import('../../app/lib/tenant-config.ts');
 
@@ -12,10 +15,17 @@ function loadTenantConfig(tag: string): Promise<TenantConfigModule> {
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+  else process.env.DATABASE_URL = originalDatabaseUrl;
+  if (originalMasterRegistryId === undefined) delete process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID;
+  else process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID = originalMasterRegistryId;
+  if (originalBaserowToken === undefined) delete process.env.BASEROW_API_TOKEN;
+  else process.env.BASEROW_API_TOKEN = originalBaserowToken;
 });
 
 describe('getTenantTableConfig', () => {
-  it('throws when NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID is not configured', async () => {
+  it('throws when DATABASE_URL and NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID are both unset', async () => {
+    delete process.env.DATABASE_URL;
     delete process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID;
     const { getTenantTableConfig } = await loadTenantConfig('no-env');
 
@@ -23,6 +33,27 @@ describe('getTenantTableConfig', () => {
       () => getTenantTableConfig('cytfred'),
       /Missing NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID/
     );
+  });
+
+  it('does not throw Missing NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID or call Baserow when DATABASE_URL is set and Baserow env vars are absent', async () => {
+    process.env.DATABASE_URL = 'postgresql://user:pass@127.0.0.1:1/nonexistent';
+    delete process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID;
+    delete process.env.BASEROW_API_TOKEN;
+    delete process.env.NEXT_PUBLIC_BASEROW_TOKEN;
+
+    let fetchCalled = false;
+    globalThis.fetch = (async () => {
+      fetchCalled = true;
+      throw new Error('fetch should not be called');
+    }) as typeof fetch;
+
+    const { getTenantTableConfig } = await loadTenantConfig('pg-first-no-baserow');
+
+    await assert.rejects(
+      () => getTenantTableConfig('cytfred'),
+      /Tenant "cytfred" not found/
+    );
+    assert.equal(fetchCalled, false);
   });
 
   it('returns dummy config for system and marketing slugs without calling fetch', async () => {

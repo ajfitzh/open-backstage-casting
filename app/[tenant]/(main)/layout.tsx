@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { cookies } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
 import { auth } from "@/auth";
 import { 
   getUserProfile, 
@@ -39,14 +40,20 @@ export default async function MainLayout({
   
   const session = await auth();
   const email = session?.user?.email;
+  if (!email) {
+    redirect("/login");
+  }
+
+  const org = await getOrganizationBySlugPg(currentTenant).catch(() => null);
+  if (!org) {
+    notFound();
+  }
   
   // 1. Resolve User Identity & Unread Mailbox Count
-  const [userProfile, unreadMailboxCount] = email
-    ? await Promise.all([
-        getUserProfile(currentTenant, email),
-        getUnreadMailboxCountPg(currentTenant, email),
-      ])
-    : [null, 0]; 
+  const [userProfile, unreadMailboxCount] = await Promise.all([
+    getUserProfile(currentTenant, email),
+    getUnreadMailboxCountPg(currentTenant, email),
+  ]);
 
   // Resolve selected production from active_production_id cookie, falling back to active show
   const { show: selectedProduction } = await getSelectedProduction(currentTenant);
@@ -96,25 +103,22 @@ export default async function MainLayout({
     : "parent";
 
   let isOnShowTeam = false;
-  if (email && userProfile?.id && !canPageDownstairs(globalRole, productionRole)) {
+  if (userProfile?.id && !canPageDownstairs(globalRole, productionRole)) {
     const numericId = Number(userProfile.id);
     if (!Number.isNaN(numericId) && numericId > 0) {
-      const org = await getOrganizationBySlugPg(currentTenant).catch(() => null);
-      if (org) {
-        const db = getDb();
-        const rows = await db
-          .select({ id: schema.showTeam.id })
-          .from(schema.showTeam)
-          .where(
-            and(
-              eq(schema.showTeam.organizationId, org.id),
-              eq(schema.showTeam.personId, numericId)
-            )
+      const db = getDb();
+      const rows = await db
+        .select({ id: schema.showTeam.id })
+        .from(schema.showTeam)
+        .where(
+          and(
+            eq(schema.showTeam.organizationId, org.id),
+            eq(schema.showTeam.personId, numericId)
           )
-          .limit(1)
-          .catch(() => []);
-        isOnShowTeam = rows.length > 0;
-      }
+        )
+        .limit(1)
+        .catch(() => []);
+      isOnShowTeam = rows.length > 0;
     }
   }
 
