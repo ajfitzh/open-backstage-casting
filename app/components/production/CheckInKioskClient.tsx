@@ -42,12 +42,13 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     const [pendingQueue, setPendingQueue] = useState<OfflineCheckInMutation[]>([]);
     const [isOnline, setIsOnline] = useState<boolean>(true);
     const [isFlushing, setIsFlushing] = useState<boolean>(false);
-    const [processingId, setProcessingId] = useState<number | null>(null);
+    const [processingIds, setProcessingIds] = useState<Set<number>>(() => new Set());
     const [scannerOpen, setScannerOpen] = useState(false);
     const [lastScanBanner, setLastScanBanner] = useState<string | null>(null);
 
     const queueRef = useRef<OfflineCheckInMutation[]>([]);
     const flushingRef = useRef<boolean>(false);
+    const inFlightPersonIdsRef = useRef<Set<number>>(new Set());
 
     const persistSnapshot = useCallback(
         (roster: any[], attendance: any[]) => {
@@ -124,6 +125,10 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
         if (flushedCount > 0 && remaining.length === 0) {
             toast.success(
                 `Synced ${flushedCount} queued check-in${flushedCount === 1 ? "" : "s"}!`
+            );
+        } else if (remaining.length > 0) {
+            toast.error(
+                `Sync failed — ${remaining.length} check-in${remaining.length === 1 ? "" : "s"} kept queued for retry.`
             );
         }
     }, [event.id, persistQueue, productionId, tenant]);
@@ -223,8 +228,17 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     );
 
     const handleAction = async (personId: number, action: "IN" | "OUT" | "ABSENT") => {
+        if (inFlightPersonIdsRef.current.has(personId)) {
+            return;
+        }
+        inFlightPersonIdsRef.current.add(personId);
+        setProcessingIds((prev) => {
+            const next = new Set(prev);
+            next.add(personId);
+            return next;
+        });
+
         const now = new Date().toISOString();
-        setProcessingId(personId);
 
         // Apply instantaneous optimistic update and persist to localStorage immediately
         setLocalAttendance((prev) => {
@@ -239,7 +253,12 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
             setIsOnline(false);
             enqueueOfflineMutation(personId, action, now);
             toast.info("Saved offline — will sync automatically when back online.");
-            setProcessingId(null);
+            inFlightPersonIdsRef.current.delete(personId);
+            setProcessingIds((prev) => {
+                const next = new Set(prev);
+                next.delete(personId);
+                return next;
+            });
             return;
         }
 
@@ -266,7 +285,12 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
             enqueueOfflineMutation(personId, action, now);
             toast.info("Offline — check-in queued for auto-sync.");
         } finally {
-            setProcessingId(null);
+            inFlightPersonIdsRef.current.delete(personId);
+            setProcessingIds((prev) => {
+                const next = new Set(prev);
+                next.delete(personId);
+                return next;
+            });
         }
     };
 
@@ -395,7 +419,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
                     const isCheckedIn = !!statusRecord?.checkIn;
                     const isCheckedOut = !!statusRecord?.checkOut;
                     const isAbsent = statusRecord?.status === "Unexcused Absence";
-                    const isProcessing = processingId === actor.personId;
+                    const isProcessing = processingIds.has(actor.personId);
 
                     return (
                         <div key={actor.personId} className="bg-zinc-900 border border-white/5 rounded-2xl p-4 flex flex-col justify-between shadow-lg">
