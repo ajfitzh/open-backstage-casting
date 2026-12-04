@@ -18,11 +18,13 @@ import {
   ArrowLeft,
   AlertCircle,
   Tag,
+  Mail,
 } from "lucide-react";
 import ActorProfileModal from "@/app/components/ActorProfileModal";
 import ScoringSidebar, { type BallotDraft } from "./ScoringSidebar";
 import VideoRecorderModal from "./VideoRecorderModal";
 import InlineVideoPlayer from "./InlineVideoPlayer";
+import CallbackInviteModal from "./CallbackInviteModal";
 import CastPublishBar from "@/app/components/casting/CastPublishBar";
 import { type JudgeRole, ROLE_THEMES } from "./AuditionsClient";
 import {
@@ -80,6 +82,7 @@ export default function CallbacksClient({
   const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null);
   const [inspectingActorId, setInspectingActorId] = useState<number | null>(null);
   const [showPromoteModal, setShowPromoteModal] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
   const [promoteSearch, setPromoteSearch] = useState("");
   const [editingGroupFor, setEditingGroupFor] = useState<{
     id: number;
@@ -402,6 +405,14 @@ export default function CallbacksClient({
               >
                 <UserPlus size={13} /> Add to Callbacks
               </button>
+              <button
+                type="button"
+                disabled={calledBackList.length === 0}
+                onClick={() => setShowInviteModal(true)}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap shadow-lg shadow-emerald-900/30"
+              >
+                <Mail size={13} /> Send Callback Invites
+              </button>
               <CastPublishBar tenant={tenant} productionId={productionId} mode="callbacks" />
               {compareIds.length >= 2 && (
                 <button
@@ -536,6 +547,14 @@ export default function CallbacksClient({
                             <span className="font-black text-sm text-white truncate">
                               {person.name}
                             </span>
+                            {person.callbackNotifiedAt && (
+                              <span
+                                title={`Callback invite sent ${new Date(person.callbackNotifiedAt).toLocaleString()}`}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[9px] font-black uppercase tracking-wider shrink-0"
+                              >
+                                <CheckCircle2 size={10} /> Notified
+                              </span>
+                            )}
                             {person.conflictsList.length > 0 && (
                               <AlertCircle size={12} className="text-amber-400 shrink-0" />
                             )}
@@ -1001,6 +1020,27 @@ export default function CallbacksClient({
             handleVideoSaved(recordingTarget.auditionId, recordingTarget.kind, publicUrl)
           }
           onClose={() => setRecordingTarget(null)}
+        />
+      )}
+
+      {/* SEND CALLBACK INVITES MODAL */}
+      {showInviteModal && (
+        <CallbackInviteModal
+          tenant={tenant}
+          productionId={productionId}
+          productionTitle={productionTitle}
+          performers={calledBackList}
+          onClose={() => setShowInviteModal(false)}
+          onSent={(notifiedIds, notifiedAtIso) => {
+            const notifiedSet = new Set(notifiedIds);
+            setAllPerformers((prev) =>
+              prev.map((p) =>
+                notifiedSet.has(p.id) || notifiedSet.has(p.originalId)
+                  ? { ...p, callbackNotifiedAt: notifiedAtIso }
+                  : p
+              )
+            );
+          }}
         />
       )}
     </>

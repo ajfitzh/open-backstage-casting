@@ -681,4 +681,20 @@ export const saveVenueLeaseMetadataSchema = z.object({
   }),
 });
 
+export const sendPanelCallbackInvitesSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  auditionIds: z
+    .array(positiveIntIdSchema)
+    .min(1, "Select at least one callback performer.")
+    .max(200, "Too many performers selected at once."),
+  callbackDetails: z.object({
+    dateTime: z.string().trim().min(1, "Callback date & time is required.").max(160),
+    location: z.string().trim().min(1, "Callback location or room is required.").max(200),
+    prepNotes: z.string().trim().max(3_000, "Preparation notes are too long.").optional().default(""),
+    confirmResend: z.boolean().optional().default(false),
+  }),
+});
+
+
 

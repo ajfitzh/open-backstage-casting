@@ -113,6 +113,7 @@ export const auditions = pgTable(
     auditionNumber: text("audition_number"),
     status: text("status").default("Pending"),
     callbackStatus: text("callback_status"),
+    callbackNotifiedAt: timestamp("callback_notified_at", { withTimezone: true }),
 
     willingToAlterAppearance: boolean("willing_to_alter_appearance").default(false),
     fearOfHeights: boolean("fear_of_heights").default(false),

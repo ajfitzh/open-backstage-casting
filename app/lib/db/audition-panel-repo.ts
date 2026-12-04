@@ -20,6 +20,7 @@ import {
   type PanelConsensus,
   type VideoKind,
 } from "../audition-workflow-helpers";
+import { resolveCallbackRecipientEmails } from "../audition-email";
 
 function extId(row: { id: number; baserowId: number | null }): number {
   return row.baserowId ?? row.id;
@@ -66,6 +67,7 @@ export interface AuditionDeckPerformer {
   status: string;
   callbackStatus: string;
   isCalledBack: boolean;
+  callbackNotifiedAt: string | null;
   timeSlot: string;
   slotId: number | null;
   session: "Scheduled" | "Video/Remote" | "Walk-In";
@@ -338,6 +340,7 @@ export async function getAuditionDeckDataPg(
       status,
       callbackStatus: aud.callbackStatus || "",
       isCalledBack,
+      callbackNotifiedAt: aud.callbackNotifiedAt ? aud.callbackNotifiedAt.toISOString() : null,
       timeSlot: rawTimeSlot,
       slotId: slot ? extId(slot) : null,
       session,
@@ -710,3 +713,120 @@ export async function bulkCreateAuditionSlotsPg(
 
   return { success: true as const, createdCount: inserted.length };
 }
+
+export interface CallbackInviteRecipient {
+  auditionPkId: number;
+  auditionExternalId: number;
+  studentName: string;
+  callbackGroup: string;
+  callbackNotifiedAt: string | null;
+  emails: string[];
+}
+
+export async function loadCallbackInviteRecipientsPg(
+  tenantSlug: string,
+  productionId: number,
+  auditionIds: number[]
+): Promise<
+  | {
+      success: true;
+      orgName: string;
+      showTitle: string;
+      recipients: CallbackInviteRecipient[];
+    }
+  | { success: false; error: string }
+> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false, error: "Organization not found." };
+
+  const prod = await resolveProduction(org.id, productionId);
+  if (!prod) return { success: false, error: "Production not found." };
+
+  const uniqueIds = Array.from(new Set(auditionIds.filter((n) => Number.isInteger(n) && n > 0)));
+  if (uniqueIds.length === 0) {
+    return { success: false, error: "Select at least one callback performer." };
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      aud: schema.auditions,
+      person: schema.people,
+      family: schema.families,
+    })
+    .from(schema.auditions)
+    .leftJoin(schema.people, eq(schema.auditions.performerId, schema.people.id))
+    .leftJoin(schema.families, eq(schema.people.familyId, schema.families.id))
+    .where(
+      and(
+        eq(schema.auditions.organizationId, org.id),
+        eq(schema.auditions.productionId, prod.id),
+        or(
+          inArray(schema.auditions.id, uniqueIds),
+          inArray(schema.auditions.baserowId, uniqueIds)
+        )
+      )
+    )
+    .orderBy(asc(schema.auditions.id));
+
+  const seenPk = new Set<number>();
+  const recipients: CallbackInviteRecipient[] = [];
+
+  for (const { aud, person, family } of rows) {
+    if (seenPk.has(aud.id)) continue;
+    seenPk.add(aud.id);
+
+    const studentName =
+      person?.fullName?.trim() ||
+      `${person?.firstName || ""} ${person?.lastName || ""}`.trim() ||
+      "Performer";
+
+    const emails = resolveCallbackRecipientEmails(person, family);
+
+    recipients.push({
+      auditionPkId: aud.id,
+      auditionExternalId: extId(aud),
+      studentName,
+      callbackGroup: (aud.callbackStatus || "").trim(),
+      callbackNotifiedAt: aud.callbackNotifiedAt ? aud.callbackNotifiedAt.toISOString() : null,
+      emails,
+    });
+  }
+
+  return {
+    success: true,
+    orgName: org.name,
+    showTitle: prod.title,
+    recipients,
+  };
+}
+
+export async function markCallbackAuditionsNotifiedPg(
+  tenantSlug: string,
+  auditionPkIds: number[],
+  notifiedAt: Date
+): Promise<{ success: boolean; updatedCount: number }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false, updatedCount: 0 };
+
+  const cleanIds = Array.from(new Set(auditionPkIds.filter((n) => Number.isInteger(n) && n > 0)));
+  if (cleanIds.length === 0) return { success: true, updatedCount: 0 };
+
+  const db = getDb();
+  const updated = await db
+    .update(schema.auditions)
+    .set({
+      callbackNotifiedAt: notifiedAt,
+      updatedAt: notifiedAt,
+    })
+    .where(
+      and(
+        eq(schema.auditions.organizationId, org.id),
+        inArray(schema.auditions.id, cleanIds)
+      )
+    )
+    .returning({ id: schema.auditions.id });
+
+  return { success: true, updatedCount: updated.length };
+}
+

@@ -1,0 +1,1 @@
+ALTER TABLE "auditions" ADD COLUMN "callback_notified_at" timestamp with time zone;

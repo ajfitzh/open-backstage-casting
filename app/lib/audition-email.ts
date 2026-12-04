@@ -88,3 +88,131 @@ export function buildAuditionConfirmationEmail(input: {
             </div>`,
   };
 }
+
+export interface CallbackInviteDetails {
+  dateTime: string;
+  location: string;
+  prepNotes?: string;
+  confirmResend?: boolean;
+}
+
+const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Extracts deduplicated, validated student + guardian email addresses strictly
+ * from trusted database records (`people` + optional `families` row).
+ */
+export function resolveCallbackRecipientEmails(
+  person: {
+    email?: string | null;
+    familyEmail?: string | null;
+    secondaryEmail?: string | null;
+  } | null | undefined,
+  family?: {
+    email?: string | null;
+    primaryEmail?: string | null;
+    secondaryEmail?: string | null;
+  } | null
+): string[] {
+  const rawCandidates = [
+    person?.email,
+    person?.familyEmail,
+    person?.secondaryEmail,
+    family?.email,
+    family?.primaryEmail,
+    family?.secondaryEmail,
+  ];
+  const seen = new Set<string>();
+  const emails: string[] = [];
+
+  for (const raw of rawCandidates) {
+    const clean = (raw || "").trim().toLowerCase();
+    if (!clean || seen.has(clean)) continue;
+    if (!SIMPLE_EMAIL_RE.test(clean)) continue;
+    seen.add(clean);
+    emails.push(clean);
+  }
+  return emails;
+}
+
+/**
+ * Prevents accidental duplicate callback invite emails unless `confirmResend` is explicitly true.
+ */
+export function evaluateCallbackResendGuard(
+  recipients: ReadonlyArray<{ studentName: string; callbackNotifiedAt: string | null }>,
+  confirmResend: boolean
+): { blocked: boolean; alreadyNotifiedNames: string[] } {
+  const alreadyNotifiedNames = recipients
+    .filter((r) => Boolean(r.callbackNotifiedAt))
+    .map((r) => r.studentName);
+  return {
+    blocked: alreadyNotifiedNames.length > 0 && !confirmResend,
+    alreadyNotifiedNames,
+  };
+}
+
+export function buildCallbackInviteEmail(input: {
+  orgName: string;
+  showTitle: string;
+  studentName: string;
+  callbackGroup?: string | null;
+  dateTime: string;
+  location: string;
+  prepNotes?: string | null;
+  portalUrl?: string | null;
+}): { subject: string; html: string } {
+  const orgName = input.orgName.trim() || "Open Backstage";
+  const showTitle = input.showTitle.trim() || "Our Upcoming Production";
+  const studentName = input.studentName.trim() || "Performer";
+  const dateTime = input.dateTime.trim();
+  const location = input.location.trim();
+  const callbackGroup = input.callbackGroup?.trim() || "";
+  const prepNotes = input.prepNotes?.trim() || "";
+  const portalUrl = input.portalUrl?.trim() || "";
+
+  const safeOrgName = escapeHtml(orgName);
+  const safeShowTitle = escapeHtml(showTitle);
+  const safeStudentName = escapeHtml(studentName);
+  const safeCallbackGroup = escapeHtml(callbackGroup);
+  const safeDateTime = escapeHtml(dateTime);
+  const safeLocation = escapeHtml(location);
+  const safePrepNotes = escapeHtml(prepNotes);
+  const safePortalUrl = escapeHtml(portalUrl);
+
+  const groupRow = safeCallbackGroup
+    ? `<li style="margin-bottom:6px;">🎭 <strong>Callback Group / Roles:</strong> ${safeCallbackGroup}</li>`
+    : "";
+
+  const prepBlock = safePrepNotes
+    ? `<div style="background-color:#f9fafb;border:1px solid #e5e7eb;padding:14px 16px;border-radius:10px;margin:18px 0;">
+        <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#6d28d9;margin-bottom:6px;">Preparation &amp; Materials</div>
+        <p style="margin:0;font-size:14px;color:#374151;line-height:1.6;white-space:pre-wrap;">${safePrepNotes}</p>
+      </div>`
+    : "";
+
+  const ctaBlock = safePortalUrl
+    ? `<p style="margin-top:22px;"><a href="${safePortalUrl}" style="display:inline-block;background:#6d28d9;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 20px;border-radius:10px;font-size:14px;">Open Family Portal</a></p>`
+    : "";
+
+  return {
+    subject: sanitizeEmailSubject(`🎭 Callback Invitation: ${studentName} — ${showTitle}`),
+    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:600px;margin:0 auto;padding:24px;border:1px solid #e4e4e7;border-radius:14px;background:#ffffff;">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#6d28d9;margin-bottom:6px;">${safeOrgName} • Callbacks</div>
+      <h2 style="margin:0 0 12px;color:#18181b;font-size:22px;">You&apos;ve Been Called Back!</h2>
+      <p style="font-size:15px;color:#27272a;line-height:1.6;margin:0 0 16px;">
+        Congratulations! <strong>${safeStudentName}</strong> has been invited to callbacks for <em>${safeShowTitle}</em>.
+      </p>
+      <div style="background-color:#f5f3ff;border:1px solid #ddd6fe;padding:15px 18px;border-radius:10px;margin:16px 0;">
+        <ul style="margin:0;padding-left:0;list-style-type:none;font-size:14px;color:#27272a;line-height:1.6;">
+          <li style="margin-bottom:6px;">🗓️ <strong>Date &amp; Time:</strong> ${safeDateTime}</li>
+          <li style="margin-bottom:6px;">📍 <strong>Location / Room:</strong> ${safeLocation}</li>
+          ${groupRow}
+        </ul>
+      </div>
+      ${prepBlock}
+      ${ctaBlock}
+      <p style="margin-top:20px;font-size:13px;color:#71717a;">Break a leg! — The ${safeOrgName} Directing Team</p>
+    </div>`,
+  };
+}
+
