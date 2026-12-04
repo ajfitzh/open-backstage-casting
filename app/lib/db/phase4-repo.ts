@@ -124,6 +124,9 @@ export async function updateOrganizationBrandingPg(
     .set({ settings: nextSettings, updatedAt: new Date() })
     .where(eq(schema.organizations.id, org.id));
 
+  const { revalidateCacheTag, tenantConfigCacheTag } = await import("@/app/lib/cache-tags");
+  await revalidateCacheTag(tenantConfigCacheTag(tenantSlug));
+
   await recordAuditLogPg(tenantSlug, {
     actorEmail: actor.email,
     actorName: actor.name,

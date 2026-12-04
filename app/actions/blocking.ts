@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { isPostgresEnabled } from "@/db";
 import type {
   SceneBlockingData,
@@ -9,6 +9,7 @@ import type {
 } from "@/db/schema/operations";
 import type { VenueStageProfile } from "@/db/schema/productions";
 import { requirePermission, requireStaffAccess } from "@/app/lib/auth-guard";
+import { venueProfileCacheTag } from "@/app/lib/cache-tags";
 import {
   bulkImportSceneScriptPg,
   deleteScriptLinePg,
@@ -326,6 +327,7 @@ export async function saveVenueStageProfileAction(
       return result;
     }
 
+    revalidateTag(venueProfileCacheTag(parsed.data.venueId));
     if (parsed.data.productionId) {
       revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
     }

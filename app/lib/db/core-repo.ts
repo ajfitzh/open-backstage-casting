@@ -777,5 +777,8 @@ export async function updateOrganizationBillingPg(
     .where(eq(schema.organizations.id, org.id))
     .returning();
 
+  const { revalidateCacheTag, tenantConfigCacheTag } = await import("@/app/lib/cache-tags");
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+
   return { success: true as const, organization: updated };
 }

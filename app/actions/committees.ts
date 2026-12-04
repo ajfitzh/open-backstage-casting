@@ -4,8 +4,9 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { requireAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
+import { tenantConfigCacheTag } from "@/app/lib/cache-tags";
 import {
   addCommitteeVolunteerPg,
   deleteCommitteeVolunteerPg,
@@ -141,6 +142,7 @@ export async function saveCommitteeTargetsAction(
       })
       .where(eq(schema.organizations.id, org.id));
 
+    revalidateTag(tenantConfigCacheTag(org.slug));
     return { success: true as const };
   } catch (error) {
     console.error("Save Committee Targets Error:", error);
@@ -179,6 +181,7 @@ export async function saveVenueCostEstimatesAction(
       })
       .where(eq(schema.organizations.id, org.id));
 
+    revalidateTag(tenantConfigCacheTag(org.slug));
     return { success: true as const };
   } catch (error) {
     console.error("Save Venue Cost Estimates Error:", error);

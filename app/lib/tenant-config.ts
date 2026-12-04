@@ -33,25 +33,41 @@ export async function getTenantTableConfig(tenantSlug: string) {
     Boolean(databaseUrl) &&
     process.env.DATA_BACKEND?.trim().toLowerCase() !== "baserow";
 
-  // 🟢 2. POSTGRES-FIRST TENANT LOOKUP
+  // 🟢 2. POSTGRES-FIRST TENANT LOOKUP (with tagged Next.js cache)
   // Whenever DATABASE_URL is set, query the Postgres organizations table first
   // without requiring legacy Baserow Master Registry env vars or calling api.baserow.io.
   if (usePostgresFirst) {
     try {
-      const [{ getDb, schema }, { eq }] = await Promise.all([
-        import("../../db/index.ts"),
-        import("drizzle-orm"),
-      ]);
-      const db = getDb();
-      const [org] = await db
-        .select({ name: schema.organizations.name })
-        .from(schema.organizations)
-        .where(eq(schema.organizations.slug, cleanSlug.toLowerCase()))
-        .limit(1);
+      const normalizedSlug = cleanSlug.toLowerCase();
+      const {
+        TENANT_CONFIG_REVALIDATE_SECONDS,
+        runWithTaggedCache,
+        tenantConfigCacheTag,
+      } = await import("./cache-tags.ts");
+
+      const org = await runWithTaggedCache(
+        ["tenant-config", normalizedSlug],
+        [tenantConfigCacheTag(normalizedSlug)],
+        TENANT_CONFIG_REVALIDATE_SECONDS,
+        async () => {
+          const [{ getDb, schema }, { eq }] = await Promise.all([
+            import("../../db/index.ts"),
+            import("drizzle-orm"),
+          ]);
+          const db = getDb();
+          const [row] = await db
+            .select({ name: schema.organizations.name })
+            .from(schema.organizations)
+            .where(eq(schema.organizations.slug, normalizedSlug))
+            .limit(1);
+          return row ? { name: row.name?.trim() || null } : null;
+        }
+      );
+
       if (org) {
         return {
           ...SYSTEM_DUMMY_CONFIG,
-          TENANT_NAME: org.name?.trim() || null,
+          TENANT_NAME: org.name,
         };
       }
     } catch (err) {

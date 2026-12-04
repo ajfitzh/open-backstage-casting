@@ -337,39 +337,53 @@ export async function getBlockingBoardDataPg(
         )
       ),
     prod.venueId
-      ? db
-          .select({
-            id: schema.venues.id,
-            name: schema.venues.name,
-            stageProfile: schema.venues.stageProfile,
-          })
-          .from(schema.venues)
-          .where(
-            and(
-              eq(schema.venues.organizationId, org.id),
-              eq(schema.venues.id, prod.venueId)
-            )
-          )
-          .limit(1)
-          .then((rows) => rows[0] ?? null)
-          .catch(async () => {
-            const fallbackRows = await db
-              .select({
-                id: schema.venues.id,
-                name: schema.venues.name,
-              })
-              .from(schema.venues)
-              .where(
-                and(
-                  eq(schema.venues.organizationId, org.id),
-                  eq(schema.venues.id, prod.venueId!)
+      ? (async () => {
+          const venueId = prod.venueId!;
+          const {
+            VENUE_PROFILE_REVALIDATE_SECONDS,
+            runWithTaggedCache,
+            venueProfileCacheTag,
+          } = await import("@/app/lib/cache-tags");
+          return runWithTaggedCache(
+            ["venue-profile", String(org.id), String(venueId)],
+            [venueProfileCacheTag(venueId)],
+            VENUE_PROFILE_REVALIDATE_SECONDS,
+            async () =>
+              db
+                .select({
+                  id: schema.venues.id,
+                  name: schema.venues.name,
+                  stageProfile: schema.venues.stageProfile,
+                })
+                .from(schema.venues)
+                .where(
+                  and(
+                    eq(schema.venues.organizationId, org.id),
+                    eq(schema.venues.id, venueId)
+                  )
                 )
-              )
-              .limit(1)
-              .catch(() => []);
-            const row = fallbackRows[0];
-            return row ? { id: row.id, name: row.name, stageProfile: null } : null;
-          })
+                .limit(1)
+                .then((rows) => rows[0] ?? null)
+                .catch(async () => {
+                  const fallbackRows = await db
+                    .select({
+                      id: schema.venues.id,
+                      name: schema.venues.name,
+                    })
+                    .from(schema.venues)
+                    .where(
+                      and(
+                        eq(schema.venues.organizationId, org.id),
+                        eq(schema.venues.id, venueId)
+                      )
+                    )
+                    .limit(1)
+                    .catch(() => []);
+                  const row = fallbackRows[0];
+                  return row ? { id: row.id, name: row.name, stageProfile: null } : null;
+                })
+          );
+        })()
       : Promise.resolve(null),
   ]);
 
@@ -596,6 +610,9 @@ export async function saveVenueStageProfilePg(
   if (!updated) {
     return { ok: false, error: "Venue not found in this organization." };
   }
+
+  const { revalidateCacheTag, venueProfileCacheTag } = await import("@/app/lib/cache-tags");
+  await revalidateCacheTag(venueProfileCacheTag(venueId));
 
   return { ok: true, stageProfile: sanitized };
 }

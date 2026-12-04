@@ -680,6 +680,9 @@ export async function saveVenueSeatsPg(
     .set({ seatingCapacity: activeCount, updatedAt: new Date() })
     .where(eq(schema.venues.id, venue.id));
 
+  const { revalidateCacheTag, venueProfileCacheTag } = await import("@/app/lib/cache-tags");
+  await revalidateCacheTag(venueProfileCacheTag(venue.id));
+
   return { success: true as const, savedCount: uniqueSeats.length, activeCapacity: activeCount };
 }
 
