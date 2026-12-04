@@ -23,8 +23,13 @@ import {
   submitProposalPg,
   updateApplicantStatusPg,
   updateClassSchedulePg,
+  updateClassSyllabusPg,
 } from "@/app/lib/db/wardrobe-academy-repo";
-import { formatZodError, reviewClassProposalSchema } from "@/app/lib/action-schemas";
+import {
+  formatZodError,
+  reviewClassProposalSchema,
+  updateClassSyllabusSchema,
+} from "@/app/lib/action-schemas";
 
 export async function handleLogout() {
   await signOut({ redirectTo: "/login" });
@@ -106,6 +111,44 @@ export async function reviewClassProposalAction(
   } catch (error) {
     console.error("Failed to review class proposal:", error);
     return { success: false as const, error: "Failed to update proposal status." };
+  }
+}
+
+export async function updateClassSyllabusAction(
+  classId: number,
+  syllabusUrl: string | null,
+  explicitTenant?: string
+) {
+  try {
+    const tenant = await resolveTenant(explicitTenant);
+    const parsed = updateClassSyllabusSchema.safeParse({
+      tenant,
+      classId,
+      syllabusUrl,
+    });
+    if (!parsed.success) {
+      return { success: false as const, error: formatZodError(parsed.error) };
+    }
+
+    const guard = await requireStaffAccess(parsed.data.tenant);
+    if (!guard.ok) return { success: false as const, error: guard.error };
+
+    const normalizedUrl = parsed.data.syllabusUrl ? parsed.data.syllabusUrl : null;
+    const res = await updateClassSyllabusPg(
+      parsed.data.tenant,
+      parsed.data.classId,
+      normalizedUrl
+    );
+    if (res.success) {
+      revalidatePath(`/${parsed.data.tenant}/education`);
+      revalidatePath(`/${parsed.data.tenant}/education/portal`);
+      revalidatePath(`/${parsed.data.tenant}/education/proposals`);
+      revalidatePath(`/${parsed.data.tenant}/education/planning`);
+    }
+    return res;
+  } catch (error) {
+    console.error("Failed to update class syllabus:", error);
+    return { success: false as const, error: "Failed to save syllabus." };
   }
 }
 

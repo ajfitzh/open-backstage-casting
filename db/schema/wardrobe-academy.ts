@@ -116,6 +116,7 @@ export const classes = pgTable(
     waitlistEnabled: boolean("waitlist_enabled").default(true).notNull(),
     description: text("description"),
     objectives: text("objectives"),
+    syllabusUrl: text("syllabus_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

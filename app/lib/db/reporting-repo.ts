@@ -7,6 +7,10 @@ import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { formatAgeRangeHelper } from "./role-helpers";
+import {
+  eventDateToWeekday,
+  type ProductionRehearsalSlot,
+} from "@/app/lib/reporting-helpers";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -96,45 +100,74 @@ export async function getClassroomPlannerDataPg(tenantSlug: string) {
   if (!org) return null;
 
   const db = getDb();
-  const [venueRows, spaceRows, rateRows, sessionRows, classRows, peopleRows, enrollmentRows] =
-    await Promise.all([
-      db
-        .select()
-        .from(schema.venues)
-        .where(eq(schema.venues.organizationId, org.id))
-        .orderBy(asc(schema.venues.name)),
-      db
-        .select()
-        .from(schema.spaces)
-        .where(eq(schema.spaces.organizationId, org.id))
-        .orderBy(asc(schema.spaces.roomName)),
-      db
-        .select()
-        .from(schema.rentalRates)
-        .where(eq(schema.rentalRates.organizationId, org.id)),
-      db
-        .select()
-        .from(schema.sessions)
-        .where(eq(schema.sessions.organizationId, org.id)),
-      db
-        .select()
-        .from(schema.classes)
-        .where(eq(schema.classes.organizationId, org.id))
-        .orderBy(asc(schema.classes.className)),
-      db
-        .select({
-          id: schema.people.id,
-          fullName: schema.people.fullName,
-          firstName: schema.people.firstName,
-          lastName: schema.people.lastName,
-        })
-        .from(schema.people)
-        .where(eq(schema.people.organizationId, org.id)),
-      db
-        .select({ classId: schema.classEnrollments.classId })
-        .from(schema.classEnrollments)
-        .where(eq(schema.classEnrollments.organizationId, org.id)),
-    ]);
+  const [
+    venueRows,
+    spaceRows,
+    rateRows,
+    sessionRows,
+    classRows,
+    peopleRows,
+    enrollmentRows,
+    productionRows,
+    eventRows,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(schema.venues)
+      .where(eq(schema.venues.organizationId, org.id))
+      .orderBy(asc(schema.venues.name)),
+    db
+      .select()
+      .from(schema.spaces)
+      .where(eq(schema.spaces.organizationId, org.id))
+      .orderBy(asc(schema.spaces.roomName)),
+    db
+      .select()
+      .from(schema.rentalRates)
+      .where(eq(schema.rentalRates.organizationId, org.id)),
+    db
+      .select()
+      .from(schema.sessions)
+      .where(eq(schema.sessions.organizationId, org.id)),
+    db
+      .select()
+      .from(schema.classes)
+      .where(eq(schema.classes.organizationId, org.id))
+      .orderBy(asc(schema.classes.className)),
+    db
+      .select({
+        id: schema.people.id,
+        fullName: schema.people.fullName,
+        firstName: schema.people.firstName,
+        lastName: schema.people.lastName,
+      })
+      .from(schema.people)
+      .where(eq(schema.people.organizationId, org.id)),
+    db
+      .select({ classId: schema.classEnrollments.classId })
+      .from(schema.classEnrollments)
+      .where(eq(schema.classEnrollments.organizationId, org.id)),
+    db
+      .select({
+        id: schema.productions.id,
+        title: schema.productions.title,
+        venueId: schema.productions.venueId,
+        status: schema.productions.status,
+      })
+      .from(schema.productions)
+      .where(eq(schema.productions.organizationId, org.id)),
+    db
+      .select({
+        id: schema.events.id,
+        productionId: schema.events.productionId,
+        eventDate: schema.events.eventDate,
+        startTime: schema.events.startTime,
+        endTime: schema.events.endTime,
+        eventType: schema.events.eventType,
+      })
+      .from(schema.events)
+      .where(eq(schema.events.organizationId, org.id)),
+  ]);
 
   const rateByVenue = new Map<number, (typeof rateRows)[number]>();
   for (const r of rateRows) {
@@ -231,7 +264,41 @@ export async function getClassroomPlannerDataPg(tenantSlug: string) {
     ])
   ).sort((a, b) => sessionSortWeight(b) - sessionSortWeight(a));
 
-  return { venues, spaces, sessions, classes };
+  const activeProductionMap = new Map(
+    productionRows
+      .filter((p) => {
+        if (!p.venueId) return false;
+        const st = (p.status || "").trim().toLowerCase();
+        return st !== "archived" && st !== "completed" && st !== "cancelled";
+      })
+      .map((p) => [p.id, p])
+  );
+
+  const rehearsalEvents: ProductionRehearsalSlot[] = [];
+  for (const evt of eventRows) {
+    if (!evt.productionId || !evt.eventDate || !evt.startTime) continue;
+    const prod = activeProductionMap.get(evt.productionId);
+    if (!prod || !prod.venueId) continue;
+    const day = eventDateToWeekday(evt.eventDate);
+    if (!day) continue;
+    const time = evt.endTime
+      ? `${evt.startTime.trim()} - ${evt.endTime.trim()}`
+      : evt.startTime.trim();
+    const venue = venueMap.get(prod.venueId);
+    rehearsalEvents.push({
+      eventId: evt.id,
+      productionId: prod.id,
+      productionTitle: prod.title || "Production",
+      venueId: prod.venueId,
+      venueName: venue?.name || "Venue",
+      eventDate: evt.eventDate,
+      day,
+      time,
+      eventType: evt.eventType || "Rehearsal",
+    });
+  }
+
+  return { venues, spaces, sessions, classes, rehearsalEvents };
 }
 
 export async function upsertClassroomSpacePg(

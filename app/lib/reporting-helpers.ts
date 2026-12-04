@@ -86,15 +86,65 @@ export function evaluateRoomCapacity(
   return { status: "ok", utilizationPct };
 }
 
+export interface ProductionRehearsalSlot {
+  eventId: number;
+  productionId: number;
+  productionTitle: string;
+  venueId: number;
+  venueName: string;
+  eventDate: string;
+  day: string;
+  time: string;
+  eventType: string;
+}
+
+export function eventDateToWeekday(eventDate: string | null | undefined): string | null {
+  if (!eventDate) return null;
+  const match = String(eventDate).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (Number.isNaN(d.getTime())) return null;
+  const weekdays = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
+  return weekdays[d.getUTCDay()] ?? null;
+}
+
 export interface RoomConflict {
   spaceId: number;
   day: string;
   classIds: [number, number];
   classNames: [string, string];
+  conflictKind?: "class" | "rehearsal";
+  rehearsalEvent?: {
+    eventId: number;
+    productionTitle: string;
+    venueName: string;
+    eventDate: string;
+    eventType: string;
+    time: string;
+  };
 }
 
 export function detectRoomConflicts(
-  classes: { id: number; name: string; spaceId: number | null; day: string; time: string }[]
+  classes: {
+    id: number;
+    name: string;
+    spaceId: number | null;
+    venueId?: number | null;
+    day: string;
+    time: string;
+  }[],
+  rehearsalEvents: ProductionRehearsalSlot[] = []
 ): RoomConflict[] {
   const conflicts: RoomConflict[] = [];
   const byRoomDay = new Map<string, typeof classes>();
@@ -116,6 +166,49 @@ export function detectRoomConflicts(
             day: list[i].day,
             classIds: [list[i].id, list[j].id],
             classNames: [list[i].name, list[j].name],
+            conflictKind: "class",
+          });
+        }
+      }
+    }
+  }
+
+  if (rehearsalEvents.length > 0) {
+    const seenClassRehearsal = new Set<string>();
+    for (const cls of classes) {
+      if (!cls.spaceId || !cls.venueId || !cls.day || cls.day === "TBD") continue;
+      const clsDayLower = cls.day.trim().toLowerCase();
+
+      for (const evt of rehearsalEvents) {
+        if (evt.venueId !== cls.venueId) continue;
+        const evtDayLower = (evt.day || "").trim().toLowerCase();
+        if (!evtDayLower) continue;
+        const dayMatches =
+          clsDayLower === evtDayLower || clsDayLower === "all week";
+        if (!dayMatches) continue;
+
+        if (doTimeRangesOverlap(cls.time, evt.time)) {
+          const dedupeKey = `${cls.id}::${evt.productionId}::${evtDayLower}::${evt.time}`;
+          if (seenClassRehearsal.has(dedupeKey)) continue;
+          seenClassRehearsal.add(dedupeKey);
+
+          conflicts.push({
+            spaceId: cls.spaceId,
+            day: evt.day,
+            classIds: [cls.id, cls.id],
+            classNames: [
+              cls.name,
+              `${evt.productionTitle} (${evt.eventType || "Rehearsal"})`,
+            ],
+            conflictKind: "rehearsal",
+            rehearsalEvent: {
+              eventId: evt.eventId,
+              productionTitle: evt.productionTitle,
+              venueName: evt.venueName,
+              eventDate: evt.eventDate,
+              eventType: evt.eventType || "Rehearsal",
+              time: evt.time,
+            },
           });
         }
       }

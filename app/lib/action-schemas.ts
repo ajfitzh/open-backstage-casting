@@ -390,6 +390,31 @@ export const reviewClassProposalSchema = z.object({
   decision: z.enum(["Approved", "Rejected"]),
 });
 
+export function isValidHttpsSyllabusUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export const syllabusUrlSchema = z
+  .string()
+  .trim()
+  .max(2_000, "Syllabus URL is too long.")
+  .refine(
+    (val) => val === "" || isValidHttpsSyllabusUrl(val),
+    "Syllabus URL must be a valid https:// document link."
+  )
+  .nullable();
+
+export const updateClassSyllabusSchema = z.object({
+  tenant: tenantSlugSchema,
+  classId: positiveIntIdSchema,
+  syllabusUrl: syllabusUrlSchema,
+});
+
 // ==============================================================================
 // 7. COMMITTEES SERVER ACTIONS (app/actions/committees.ts)
 // ==============================================================================

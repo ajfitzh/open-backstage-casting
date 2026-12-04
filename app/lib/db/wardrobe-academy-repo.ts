@@ -142,6 +142,7 @@ export async function getClassesPg(tenantSlug: string) {
       status: row.status || "Pending",
       description: row.description || "",
       objectives: row.objectives || "",
+      syllabusUrl: row.syllabusUrl || null,
       minAge,
       maxAge,
       ageRange: formatAgeRangeHelper(minAge, maxAge),
@@ -199,6 +200,7 @@ export async function getClassByIdPg(tenantSlug: string, externalClassId: number
     day: cls.day || "TBD",
     time: cls.timeSlot || "TBD",
     description: cls.description || "",
+    syllabusUrl: cls.syllabusUrl || null,
     ageRange: formatAgeRangeHelper(cls.minAge, cls.maxAge),
     spaceName: spaceRow[0]?.roomName || "",
     students: enrollmentRows.length,
@@ -343,6 +345,7 @@ export async function submitProposalPg(
     name: string;
     description?: string;
     objectives?: string;
+    syllabusUrl?: string | null;
     session?: string;
     teacher?: string;
     type?: string;
@@ -389,6 +392,7 @@ export async function submitProposalPg(
       className: data.name.trim(),
       description: data.description || null,
       objectives: data.objectives || null,
+      syllabusUrl: data.syllabusUrl?.trim() || null,
       sessionId,
       teacherId,
       type: data.type || "General",
@@ -397,6 +401,30 @@ export async function submitProposalPg(
     .returning();
 
   return { success: true as const, id: extId(inserted) };
+}
+
+export async function updateClassSyllabusPg(
+  tenantSlug: string,
+  externalClassId: number,
+  syllabusUrl: string | null
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const cls = await resolveClassRow(org.id, externalClassId);
+  if (!cls) return { success: false as const, error: "Class not found." };
+
+  const cleanUrl = syllabusUrl?.trim() || null;
+  const db = getDb();
+  await db
+    .update(schema.classes)
+    .set({
+      syllabusUrl: cleanUrl,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(schema.classes.organizationId, org.id), eq(schema.classes.id, cls.id)));
+
+  return { success: true as const, syllabusUrl: cleanUrl };
 }
 
 export async function claimBountyPg(

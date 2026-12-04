@@ -28,6 +28,7 @@ import {
   detectRoomConflicts,
   evaluateRoomCapacity,
   parseClassTimeRange,
+  type ProductionRehearsalSlot,
 } from "@/app/lib/reporting-helpers";
 import type {
   ClassroomPlannerClass,
@@ -52,12 +53,14 @@ export default function ClassPlanner({
   initialSpaces,
   sessions,
   initialClasses,
+  rehearsalEvents = [],
 }: {
   tenant: string;
   initialVenues: ClassroomVenueItem[];
   initialSpaces: ClassroomSpaceItem[];
   sessions: string[];
   initialClasses: ClassroomPlannerClass[];
+  rehearsalEvents?: ProductionRehearsalSlot[];
 }) {
   const [activeTab, setActiveTab] = useState<"board" | "rooms">("board");
   const [venues, setVenues] = useState<ClassroomVenueItem[]>(initialVenues);
@@ -123,21 +126,39 @@ export default function ClassPlanner({
             id: c.id,
             name: c.name,
             spaceId: c.spaceId,
+            venueId: c.venueId,
             day: c.day,
             time: c.time,
-          }))
+          })),
+        rehearsalEvents
       ),
-    [sessionClasses]
+    [sessionClasses, rehearsalEvents]
   );
 
-  const conflictClassIds = useMemo(() => {
-    const set = new Set<number>();
+  const conflictReasonByClassId = useMemo(() => {
+    const map = new Map<number, string>();
     for (const c of conflicts) {
-      set.add(c.classIds[0]);
-      set.add(c.classIds[1]);
+      if (c.conflictKind === "rehearsal" && c.rehearsalEvent) {
+        map.set(
+          c.classIds[0],
+          `Overlaps ${c.rehearsalEvent.productionTitle} (${c.rehearsalEvent.eventType} • ${c.rehearsalEvent.time})`
+        );
+      } else {
+        if (!map.has(c.classIds[0])) {
+          map.set(c.classIds[0], `Room overlap with ${c.classNames[1]}`);
+        }
+        if (!map.has(c.classIds[1])) {
+          map.set(c.classIds[1], `Room overlap with ${c.classNames[0]}`);
+        }
+      }
     }
-    return set;
+    return map;
   }, [conflicts]);
+
+  const conflictClassIds = useMemo(
+    () => new Set<number>(conflictReasonByClassId.keys()),
+    [conflictReasonByClassId]
+  );
 
   // Dynamic sorted time buckets built from actual class times
   const timeBuckets = useMemo(() => {
@@ -551,6 +572,7 @@ export default function ClassPlanner({
                                 rooms={namedSpaces}
                                 capacity={room.capacity}
                                 hasConflict={conflictClassIds.has(cls.id)}
+                                conflictReason={conflictReasonByClassId.get(cls.id)}
                                 saving={savingId === cls.id}
                                 onAssign={(spaceId) => handleAssignRoom(cls, spaceId)}
                               />
@@ -818,6 +840,7 @@ function ClassCard({
   rooms,
   capacity,
   hasConflict,
+  conflictReason,
   saving,
   onAssign,
 }: {
@@ -825,6 +848,7 @@ function ClassCard({
   rooms: ClassroomSpaceItem[];
   capacity: number | null;
   hasConflict: boolean;
+  conflictReason?: string;
   saving: boolean;
   onAssign: (spaceId: number | null) => void;
 }) {
@@ -871,7 +895,8 @@ function ClassCard({
 
       {hasConflict && (
         <p className="text-[10px] font-black text-red-400 flex items-center gap-1">
-          <AlertTriangle size={11} /> Room time overlap detected
+          <AlertTriangle size={11} className="shrink-0" />{" "}
+          <span>{conflictReason || "Room time overlap detected"}</span>
         </p>
       )}
       {fit.status === "over_capacity" && (

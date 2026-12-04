@@ -16,8 +16,11 @@ import {
   UserPlus,
   Trash2,
   Settings2,
+  FileText,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
-import { fetchRosterAction } from "@/app/lib/actions";
+import { fetchRosterAction, updateClassSyllabusAction } from "@/app/lib/actions";
 import {
   deleteAcademyClass,
   enrollStudentInClass,
@@ -38,6 +41,7 @@ interface EducationClass {
   maxAge?: number;
   type?: string;
   status?: string;
+  syllabusUrl?: string | null;
 }
 
 export interface ClassStudent {
@@ -92,6 +96,8 @@ export default function ClassManagerModal({ tenant = "", cls, adminOptions, onCl
   const [maxAge, setMaxAge] = useState(String(cls.maxAge ?? 18));
   const [type, setType] = useState(cls.type || "Acting");
   const [status, setStatus] = useState(cls.status || "Active");
+  const [syllabusUrl, setSyllabusUrl] = useState<string | null>(cls.syllabusUrl || null);
+  const [uploadingSyllabus, setUploadingSyllabus] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -205,6 +211,73 @@ export default function ClassManagerModal({ tenant = "", cls, adminOptions, onCl
       onClose();
     } else {
       setNotice({ type: "error", text: res.error || "Could not delete class." });
+    }
+  };
+
+  const handleSyllabusUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !tenant) return;
+
+    setUploadingSyllabus(true);
+    setNotice(null);
+    try {
+      const presignRes = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          fileType: file.type || "application/pdf",
+          contentType: file.type || "application/pdf",
+          sizeBytes: file.size,
+          tenant,
+          folder: "syllabi",
+        }),
+      });
+
+      const presignData = await presignRes.json();
+      if (!presignRes.ok || !presignData?.uploadUrl || !presignData?.publicUrl) {
+        throw new Error(presignData?.error || "Could not prepare syllabus upload.");
+      }
+
+      const putRes = await fetch(presignData.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": presignData.contentType || file.type || "application/pdf" },
+        body: file,
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`Upload failed (${putRes.status}).`);
+      }
+
+      const saveRes = await updateClassSyllabusAction(cls.id, presignData.publicUrl, tenant);
+      if (!saveRes.success) {
+        throw new Error(saveRes.error || "Could not save syllabus URL.");
+      }
+
+      setSyllabusUrl(presignData.publicUrl);
+      setNotice({ type: "success", text: "Class syllabus uploaded." });
+      router.refresh();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Syllabus upload failed.";
+      setNotice({ type: "error", text: message });
+    } finally {
+      setUploadingSyllabus(false);
+    }
+  };
+
+  const handleRemoveSyllabus = async () => {
+    if (!tenant || !syllabusUrl) return;
+    setUploadingSyllabus(true);
+    setNotice(null);
+    const res = await updateClassSyllabusAction(cls.id, null, tenant);
+    setUploadingSyllabus(false);
+    if (res.success) {
+      setSyllabusUrl(null);
+      setNotice({ type: "success", text: "Syllabus link removed." });
+      router.refresh();
+    } else {
+      setNotice({ type: "error", text: res.error || "Could not remove syllabus." });
     }
   };
 
@@ -536,6 +609,70 @@ export default function ClassManagerModal({ tenant = "", cls, adminOptions, onCl
                         <option value="Cancelled">Cancelled</option>
                         <option value="Draft">Draft</option>
                       </select>
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-zinc-950/70 border border-white/10 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+                        <FileText size={16} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold uppercase tracking-wider text-zinc-300">
+                          Teacher Syllabus (PDF / Doc)
+                        </div>
+                        <div className="text-[11px] text-zinc-500 truncate">
+                          {syllabusUrl
+                            ? "Syllabus attached and available to staff & families."
+                            : "Upload a PDF or Word document for this class."}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {syllabusUrl && (
+                        <>
+                          <a
+                            href={syllabusUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-200 text-xs font-bold transition-colors"
+                          >
+                            <ExternalLink size={13} /> View
+                          </a>
+                          <button
+                            type="button"
+                            disabled={uploadingSyllabus || busy}
+                            onClick={handleRemoveSyllabus}
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-bold transition-colors disabled:opacity-50"
+                          >
+                            Remove
+                          </button>
+                        </>
+                      )}
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                          uploadingSyllabus || !tenant
+                            ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                            : "bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30"
+                        }`}
+                      >
+                        {uploadingSyllabus ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Upload size={13} />
+                        )}
+                        {uploadingSyllabus
+                          ? "Uploading..."
+                          : syllabusUrl
+                            ? "Replace Syllabus"
+                            : "Upload Syllabus"}
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                          disabled={uploadingSyllabus || !tenant}
+                          onChange={handleSyllabusUpload}
+                          className="hidden"
+                        />
+                      </label>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-4 border-t border-white/10">

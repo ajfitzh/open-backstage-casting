@@ -38,6 +38,7 @@ export default async function ClassPlanningPage({
       initialSpaces={plannerData.spaces}
       sessions={plannerData.sessions}
       initialClasses={plannerData.classes}
+      rehearsalEvents={plannerData.rehearsalEvents}
     />
   );
 }
