@@ -72,7 +72,8 @@
     "stripe": "^22.1.1",
     "tailwind-merge": "^2.2.1",
     "three": "^0.187.0",
-    "verovio": "^6.4.1"
+    "verovio": "^6.4.1",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@babel/plugin-transform-private-methods": "^7.28.6",

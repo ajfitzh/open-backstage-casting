@@ -28,6 +28,20 @@ import {
   buildRehearsalReportEmailHtml,
   type PromoDiscountType,
 } from "@/app/lib/phase2-helpers";
+import {
+  createPromoCodeSchema,
+  formatZodError,
+  listPromoCodesSchema,
+  sellDoorTicketsSchema,
+  sendRehearsalReportEmailSchema,
+  submitFamilyConflictSchema,
+  ticketOrderIdActionSchema,
+  togglePromoCodeSchema,
+  updateAssignmentCastTrackSchema,
+  updateFamilyConflictSchema,
+  validatePromoCodeSchema,
+  withdrawFamilyConflictSchema,
+} from "@/app/lib/action-schemas";
 
 export async function sellDoorTicketsAction(
   tenant: string,
@@ -39,14 +53,17 @@ export async function sellDoorTicketsAction(
     paymentMethod: "cash" | "comp" | "card_terminal";
   }
 ) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = sellDoorTicketsSchema.safeParse({ tenant, performanceId, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
-  const res = await sellDoorTicketsPg(tenant, performanceId, input);
+  const res = await sellDoorTicketsPg(parsed.data.tenant, parsed.data.performanceId, parsed.data.input);
   if (!res.success) return res;
 
   // Optionally email QR tickets if a real buyer email was entered and Resend is configured
-  const cleanEmail = (input.buyerEmail || "").trim().toLowerCase();
+  const cleanEmail = (parsed.data.input.buyerEmail || "").trim().toLowerCase();
   if (
     process.env.RESEND_API_KEY &&
     cleanEmail &&
@@ -61,7 +78,7 @@ export async function sellDoorTicketsAction(
         subject: `Your Tickets: ${res.performanceLabel} (${res.orgName})`,
         html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e4e4e7;border-radius:12px;">
           <h2 style="margin:0 0 10px;">Your Box Office Tickets</h2>
-          <p>Hi ${input.buyerName || "Guest"},</p>
+          <p>Hi ${parsed.data.input.buyerName || "Guest"},</p>
           <p>Here are your ticket code(s) for <strong>${res.performanceLabel}</strong> (${res.performanceDate}):</p>
           <ul style="font-family:monospace;font-size:15px;">
             ${res.tickets.map((t) => `<li>${t.code}</li>`).join("")}
@@ -74,33 +91,39 @@ export async function sellDoorTicketsAction(
     }
   }
 
-  revalidatePath(`/${tenant}/box-office`);
-  revalidatePath(`/${tenant}/tickets`);
-  revalidatePath(`/${tenant}/reports`);
+  revalidatePath(`/${parsed.data.tenant}/box-office`);
+  revalidatePath(`/${parsed.data.tenant}/tickets`);
+  revalidatePath(`/${parsed.data.tenant}/reports`);
   return res;
 }
 
 export async function cancelTicketOrderAction(tenant: string, orderId: number) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = ticketOrderIdActionSchema.safeParse({ tenant, orderId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
-  const res = await cancelTicketOrderPg(tenant, orderId);
+  const res = await cancelTicketOrderPg(parsed.data.tenant, parsed.data.orderId);
   if (res.success) {
-    revalidatePath(`/${tenant}/box-office`);
-    revalidatePath(`/${tenant}/tickets`);
-    revalidatePath(`/${tenant}/reports`);
+    revalidatePath(`/${parsed.data.tenant}/box-office`);
+    revalidatePath(`/${parsed.data.tenant}/tickets`);
+    revalidatePath(`/${parsed.data.tenant}/reports`);
   }
   return res;
 }
 
 export async function resendTicketOrderEmailAction(tenant: string, orderId: number) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = ticketOrderIdActionSchema.safeParse({ tenant, orderId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!process.env.RESEND_API_KEY) {
     return { success: false as const, error: "RESEND_API_KEY is not configured." };
   }
 
-  const order = await getOrderForResendPg(tenant, orderId);
+  const order = await getOrderForResendPg(parsed.data.tenant, parsed.data.orderId);
   if (!order) return { success: false as const, error: "Order not found." };
   if (!order.buyerEmail || order.buyerEmail.endsWith(".local")) {
     return { success: false as const, error: "Order has no deliverable email address." };
@@ -132,9 +155,12 @@ export async function resendTicketOrderEmailAction(tenant: string, orderId: numb
 }
 
 export async function listPromoCodesAction(tenant: string, productionId?: number) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = listPromoCodesSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error), promos: [] };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error, promos: [] };
-  const promos = await listPromoCodesPg(tenant, productionId);
+  const promos = await listPromoCodesPg(parsed.data.tenant, parsed.data.productionId);
   return { success: true as const, promos };
 }
 
@@ -148,18 +174,24 @@ export async function createPromoCodeAction(
     maxUses?: number | null;
   }
 ) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = createPromoCodeSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
-  const res = await createPromoCodePg(tenant, input);
-  if (res.success) revalidatePath(`/${tenant}/box-office`);
+  const res = await createPromoCodePg(parsed.data.tenant, parsed.data.input);
+  if (res.success) revalidatePath(`/${parsed.data.tenant}/box-office`);
   return res;
 }
 
 export async function togglePromoCodeAction(tenant: string, promoId: number, active: boolean) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = togglePromoCodeSchema.safeParse({ tenant, promoId, active });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
-  const res = await togglePromoCodePg(tenant, promoId, active);
-  if (res.success) revalidatePath(`/${tenant}/box-office`);
+  const res = await togglePromoCodePg(parsed.data.tenant, parsed.data.promoId, parsed.data.active);
+  if (res.success) revalidatePath(`/${parsed.data.tenant}/box-office`);
   return res;
 }
 
@@ -169,7 +201,15 @@ export async function validatePromoCodeAction(
   unitPriceCents: number,
   quantity: number
 ) {
-  return await validatePromoCodePg(tenant, rawCode, unitPriceCents, quantity);
+  const parsed = validatePromoCodeSchema.safeParse({ tenant, rawCode, unitPriceCents, quantity });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
+  return await validatePromoCodePg(
+    parsed.data.tenant,
+    parsed.data.rawCode,
+    parsed.data.unitPriceCents,
+    parsed.data.quantity
+  );
 }
 
 export async function updateAssignmentCastTrackAction(
@@ -178,12 +218,24 @@ export async function updateAssignmentCastTrackAction(
   assignmentId: number,
   castTrack: string
 ) {
-  const guard = await requirePermission(tenant, "manage_casting", productionId);
+  const parsed = updateAssignmentCastTrackSchema.safeParse({
+    tenant,
+    productionId,
+    assignmentId,
+    castTrack,
+  });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
-  const res = await updateAssignmentCastTrackPg(tenant, assignmentId, castTrack);
+  const res = await updateAssignmentCastTrackPg(
+    parsed.data.tenant,
+    parsed.data.assignmentId,
+    parsed.data.castTrack
+  );
   if (res.success) {
-    revalidatePath(`/${tenant}/production/${productionId}/casting`);
-    revalidatePath(`/${tenant}/production/${productionId}/cast`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/casting`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/cast`);
   }
   return res;
 }
@@ -198,12 +250,20 @@ export async function submitFamilyConflictAction(
     notes: string;
   }
 ) {
+  const parsed = submitFamilyConflictSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requireAuthenticatedUser();
   if (!guard.ok) return { success: false as const, error: guard.error };
-  const res = await submitFamilyConflictPg(tenant, productionId, guard.user.email, input);
+  const res = await submitFamilyConflictPg(
+    parsed.data.tenant,
+    parsed.data.productionId,
+    guard.user.email,
+    parsed.data.input
+  );
   if (res.success) {
-    revalidatePath(`/${tenant}`);
-    revalidatePath(`/${tenant}/production/${productionId}/conflicts`);
+    revalidatePath(`/${parsed.data.tenant}`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/conflicts`);
   }
   return res;
 }
@@ -217,12 +277,20 @@ export async function updateFamilyConflictAction(
     notes: string;
   }
 ) {
+  const parsed = updateFamilyConflictSchema.safeParse({ tenant, productionId, conflictId, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requireAuthenticatedUser();
   if (!guard.ok) return { success: false as const, error: guard.error };
-  const res = await updateFamilyConflictPg(tenant, guard.user.email, conflictId, input);
+  const res = await updateFamilyConflictPg(
+    parsed.data.tenant,
+    guard.user.email,
+    parsed.data.conflictId,
+    parsed.data.input
+  );
   if (res.success) {
-    revalidatePath(`/${tenant}`);
-    revalidatePath(`/${tenant}/production/${productionId}/conflicts`);
+    revalidatePath(`/${parsed.data.tenant}`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/conflicts`);
   }
   return res;
 }
@@ -232,12 +300,19 @@ export async function withdrawFamilyConflictAction(
   productionId: number,
   conflictId: number
 ) {
+  const parsed = withdrawFamilyConflictSchema.safeParse({ tenant, productionId, conflictId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requireAuthenticatedUser();
   if (!guard.ok) return { success: false as const, error: guard.error };
-  const res = await withdrawFamilyConflictPg(tenant, guard.user.email, conflictId);
+  const res = await withdrawFamilyConflictPg(
+    parsed.data.tenant,
+    guard.user.email,
+    parsed.data.conflictId
+  );
   if (res.success) {
-    revalidatePath(`/${tenant}`);
-    revalidatePath(`/${tenant}/production/${productionId}/conflicts`);
+    revalidatePath(`/${parsed.data.tenant}`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/conflicts`);
   }
   return res;
 }
@@ -254,14 +329,17 @@ export async function sendRehearsalReportEmailAction(
     techCostumeNotes: string;
   }
 ) {
-  const guard = await requireStaffAccess(tenant);
+  const parsed = sendRehearsalReportEmailSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(parsed.data.tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL required." };
   if (!process.env.RESEND_API_KEY) {
     return { success: false as const, error: "RESEND_API_KEY is not configured." };
   }
 
-  const org = await getOrganizationBySlugPg(tenant);
+  const org = await getOrganizationBySlugPg(parsed.data.tenant);
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();

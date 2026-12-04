@@ -22,6 +22,17 @@ import {
   buildAuditionConfirmationEmail,
   buildRoleAcceptanceEmail,
 } from "@/app/lib/audition-email";
+import {
+  acceptRoleAndSignSchema,
+  cancelAuditionSchema,
+  formatZodError,
+  lookupExistingAuditionsSchema,
+  saveAuditionScoreSchema,
+  saveCongratsAdSchema,
+  saveStudentBioSchema,
+  saveTicketsSoldSchema,
+  submitRealAuditionSchema,
+} from "@/app/lib/action-schemas";
 import { issueAccountSetupTokenPg } from "@/app/lib/db/core-repo";
 import { getAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
 import {
@@ -63,16 +74,24 @@ function getResend() {
 
 // 1. Save the Program Bio
 export async function saveStudentBio(tenant: string, auditionId: number, bio: string) {
-  const access = await assertAuditionHouseholdAccess(tenant, auditionId);
+  const parsed = saveStudentBioSchema.safeParse({ tenant, auditionId, bio });
+  if (!parsed.success) {
+    return { error: true, success: false, message: formatZodError(parsed.error) };
+  }
+  const access = await assertAuditionHouseholdAccess(parsed.data.tenant, parsed.data.auditionId);
   if (!access.ok) return { error: true, success: false, message: access.error };
-  return await saveStudentBioPg(tenant, auditionId, bio);
+  return await saveStudentBioPg(parsed.data.tenant, parsed.data.auditionId, parsed.data.bio);
 }
 
 // 2. Save the Congrats Ad
 export async function saveCongratsAd(tenant: string, auditionId: number, adText: string) {
-  const access = await assertAuditionHouseholdAccess(tenant, auditionId);
+  const parsed = saveCongratsAdSchema.safeParse({ tenant, auditionId, adText });
+  if (!parsed.success) {
+    return { error: true, success: false, message: formatZodError(parsed.error) };
+  }
+  const access = await assertAuditionHouseholdAccess(parsed.data.tenant, parsed.data.auditionId);
   if (!access.ok) return { error: true, success: false, message: access.error };
-  return await saveCongratsAdPg(tenant, auditionId, adText);
+  return await saveCongratsAdPg(parsed.data.tenant, parsed.data.auditionId, parsed.data.adText);
 }
 
 // 3. Update Tickets Sold
@@ -82,9 +101,20 @@ export async function saveTicketsSold(
   productionId: number,
   tickets: number
 ) {
-  const access = await assertCastingOrHousehold(tenant, productionId, studentId);
+  const parsed = saveTicketsSoldSchema.safeParse({ tenant, studentId, productionId, tickets });
+  if (!parsed.success) return { error: formatZodError(parsed.error), success: false };
+  const access = await assertCastingOrHousehold(
+    parsed.data.tenant,
+    parsed.data.productionId,
+    parsed.data.studentId
+  );
   if (!access.ok) return { error: access.error, success: false };
-  return await saveTicketsSoldPg(tenant, studentId, productionId, tickets);
+  return await saveTicketsSoldPg(
+    parsed.data.tenant,
+    parsed.data.studentId,
+    parsed.data.productionId,
+    parsed.data.tickets
+  );
 }
 
 async function assertAuditionHouseholdAccess(tenant: string, auditionId: number, ownerEmail?: string | null, allowGuestOwnerEmail = false) {
@@ -110,24 +140,19 @@ export async function lookupExistingAuditions(
   email: string,
   productionId: number
 ) {
-  const normalizedTenant = tenant.trim();
-  const normalizedEmail = email
-    .trim()
-    .toLowerCase();
-
-  if (
-    !normalizedTenant ||
-    !normalizedEmail ||
-    !Number.isInteger(productionId) ||
-    productionId <= 0
-  ) {
+  const parsed = lookupExistingAuditionsSchema.safeParse({
+    tenant,
+    email: typeof email === "string" ? email.trim().toLowerCase() : email,
+    productionId,
+  });
+  if (!parsed.success) {
     return [];
   }
 
   return getExistingAuditionsData(
-    normalizedTenant,
-    normalizedEmail,
-    productionId
+    parsed.data.tenant,
+    parsed.data.email.toLowerCase(),
+    parsed.data.productionId
   );
 }
 
@@ -137,13 +162,28 @@ export async function submitRealAudition(
   formData: any,
   lookupEmail: string
 ) {
+  const parsed = submitRealAuditionSchema.safeParse({
+    tenant,
+    productionId,
+    formData,
+    lookupEmail,
+  });
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
   try {
-    const pgRes = await submitRealAuditionPg(tenant, productionId, formData, lookupEmail);
+    const pgRes = await submitRealAuditionPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      formData,
+      parsed.data.lookupEmail
+    );
     if (!pgRes.success) return { success: false, error: pgRes.error };
 
     let showTitle = "Our Upcoming Production";
     try {
-      const showObj = await getShowById(tenant, productionId);
+      const showObj = await getShowById(parsed.data.tenant, parsed.data.productionId);
       if (showObj?.title) showTitle = showObj.title;
     } catch (e) {
       console.error("Could not fetch show title for email", e);
@@ -161,7 +201,7 @@ export async function submitRealAudition(
         });
         await getResend().emails.send({
           from: process.env.EMAIL_FROM_ADDRESS || 'Casting Team <casting@open-backstage.org>',
-          to: lookupEmail,
+          to: parsed.data.lookupEmail,
           subject: emailPayload.subject,
           html: emailPayload.html,
         });
@@ -173,7 +213,7 @@ export async function submitRealAudition(
     let accountSetup: AccountSetupState = "unavailable";
     let setupToken: string | null = null;
     try {
-      const issued = await issueAccountSetupTokenPg(tenant, lookupEmail);
+      const issued = await issueAccountSetupTokenPg(parsed.data.tenant, parsed.data.lookupEmail);
       if (issued.status === "passwordless") {
         accountSetup = "passwordless";
         setupToken = issued.token;
@@ -202,10 +242,18 @@ export async function cancelAudition(
   auditionId: number,
   ownerEmail?: string | null
 ) {
+  const parsed = cancelAuditionSchema.safeParse({ tenant, auditionId, ownerEmail });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   try {
-    const access = await assertAuditionHouseholdAccess(tenant, auditionId, ownerEmail, true);
+    const access = await assertAuditionHouseholdAccess(
+      parsed.data.tenant,
+      parsed.data.auditionId,
+      parsed.data.ownerEmail,
+      true
+    );
     if (!access.ok) return { success: false as const, error: access.error };
-    return await cancelAuditionPg(tenant, auditionId);
+    return await cancelAuditionPg(parsed.data.tenant, parsed.data.auditionId);
   } catch (error) {
     console.error("Cancellation Error:", error);
     return { success: false, error: "Failed to cancel audition." };
@@ -218,16 +266,24 @@ export async function saveAuditionScore(
   scores: { vocal: number; acting: number; dance: number; presence: number; notes: string },
   judgeRole: string
 ) {
+  const parsed = saveAuditionScoreSchema.safeParse({ tenant, auditionId, scores, judgeRole });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   try {
-    const context = await getAuditionGuardContextPg(tenant, auditionId);
+    const context = await getAuditionGuardContextPg(parsed.data.tenant, parsed.data.auditionId);
     if (!context) return { success: false as const, error: "Audition not found." };
     const guard = await requirePermission(
-      tenant,
+      parsed.data.tenant,
       "manage_casting",
       context.productionId > 0 ? context.productionId : undefined
     );
     if (!guard.ok) return { success: false as const, error: guard.error };
-    return await saveAuditionScorePg(tenant, auditionId, scores, judgeRole);
+    return await saveAuditionScorePg(
+      parsed.data.tenant,
+      parsed.data.auditionId,
+      parsed.data.scores,
+      parsed.data.judgeRole
+    );
   } catch (error) {
     console.error("Scoring Error:", error);
     return { success: false, error: "Failed to connect to database." };
@@ -243,16 +299,26 @@ export async function acceptRoleAndSign(
   _parentEmail: string,
   signatures: string
 ) {
+  const parsed = acceptRoleAndSignSchema.safeParse({ tenant, auditionId, signatures });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   try {
-    const access = await assertAuditionHouseholdAccess(tenant, auditionId);
+    const access = await assertAuditionHouseholdAccess(parsed.data.tenant, parsed.data.auditionId);
     if (!access.ok) return { success: false as const, error: access.error };
 
-    const pgRes = await acceptRoleAndSignPg(tenant, auditionId, signatures);
+    const pgRes = await acceptRoleAndSignPg(
+      parsed.data.tenant,
+      parsed.data.auditionId,
+      parsed.data.signatures
+    );
     if (!pgRes.success) return pgRes;
 
     if (process.env.RESEND_API_KEY) {
       try {
-        const emailContext = await getRoleAcceptanceEmailContextPg(tenant, auditionId);
+        const emailContext = await getRoleAcceptanceEmailContextPg(
+          parsed.data.tenant,
+          parsed.data.auditionId
+        );
         if (emailContext && emailContext.guardianEmails.length > 0) {
           const emailPayload = buildRoleAcceptanceEmail({
             studentName: emailContext.studentName,

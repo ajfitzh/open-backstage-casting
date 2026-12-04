@@ -22,6 +22,16 @@ import {
   parseScriptText,
   type SceneScriptLineDto,
 } from "@/app/lib/blocking-script";
+import {
+  bulkImportSceneScriptSchema,
+  deleteScriptLineSchema,
+  formatZodError,
+  reorderScriptLinesSchema,
+  saveLineBlockingSchema,
+  saveSceneBlockingSchema,
+  saveVenueStageProfileSchema,
+  upsertScriptLineSchema,
+} from "@/app/lib/action-schemas";
 
 export async function saveSceneBlockingAction(
   tenant: string,
@@ -29,14 +39,17 @@ export async function saveSceneBlockingAction(
   sceneId: number,
   blockingData: SceneBlockingData
 ): Promise<{ ok: boolean; blockingData?: SceneBlockingData; error?: string }> {
-  if (!Number.isFinite(productionId) || productionId <= 0) {
-    return { ok: false, error: "Invalid production ID." };
-  }
-  if (!Number.isFinite(sceneId) || sceneId <= 0) {
-    return { ok: false, error: "Invalid scene ID." };
+  const parsed = saveSceneBlockingSchema.safeParse({
+    tenant,
+    productionId,
+    sceneId,
+    blockingData,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requirePermission(tenant, "manage_casting", productionId);
+  const authResult = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -47,17 +60,17 @@ export async function saveSceneBlockingAction(
 
   try {
     const result = await saveSceneBlockingDataPg(
-      tenant,
-      productionId,
-      sceneId,
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.sceneId,
       blockingData
     );
     if (!result.ok) {
       return result;
     }
 
-    revalidatePath(`/${tenant}/production/${productionId}/blocking`);
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true, blockingData: result.blockingData };
   } catch (err) {
     console.error("[Blocking] Failed to save scene blocking:", err);
@@ -72,14 +85,18 @@ export async function bulkImportSceneScript(
   rawText: string,
   mode: "replace" | "append" = "replace"
 ): Promise<{ ok: boolean; lines?: SceneScriptLineDto[]; error?: string }> {
-  if (!Number.isFinite(productionId) || productionId <= 0) {
-    return { ok: false, error: "Invalid production ID." };
-  }
-  if (!Number.isFinite(sceneId) || sceneId <= 0) {
-    return { ok: false, error: "Invalid scene ID." };
+  const parsed = bulkImportSceneScriptSchema.safeParse({
+    tenant,
+    productionId,
+    sceneId,
+    rawText,
+    mode,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requirePermission(tenant, "manage_casting", productionId);
+  const authResult = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -87,25 +104,25 @@ export async function bulkImportSceneScript(
     return { ok: false, error: "Database is not enabled for script storage." };
   }
 
-  const parsedLines = parseScriptText(rawText);
+  const parsedLines = parseScriptText(parsed.data.rawText);
   if (parsedLines.length === 0) {
     return { ok: false, error: "No script lines could be parsed from the input." };
   }
 
   try {
     const result = await bulkImportSceneScriptPg(
-      tenant,
-      productionId,
-      sceneId,
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.sceneId,
       parsedLines,
-      mode
+      parsed.data.mode
     );
     if (!result.ok) {
       return result;
     }
 
-    revalidatePath(`/${tenant}/production/${productionId}/blocking`);
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true, lines: result.lines };
   } catch (err) {
     console.error("[Blocking] Failed to bulk import script:", err);
@@ -119,14 +136,17 @@ export async function saveLineBlocking(
   lineId: number,
   blockingState: ScriptLineBlockingState | null
 ): Promise<{ ok: boolean; line?: SceneScriptLineDto; error?: string }> {
-  if (!Number.isFinite(productionId) || productionId <= 0) {
-    return { ok: false, error: "Invalid production ID." };
-  }
-  if (!Number.isFinite(lineId) || lineId <= 0) {
-    return { ok: false, error: "Invalid script line ID." };
+  const parsed = saveLineBlockingSchema.safeParse({
+    tenant,
+    productionId,
+    lineId,
+    blockingState,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requirePermission(tenant, "manage_casting", productionId);
+  const authResult = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -135,13 +155,13 @@ export async function saveLineBlocking(
   }
 
   try {
-    const result = await saveLineBlockingPg(tenant, lineId, blockingState);
+    const result = await saveLineBlockingPg(parsed.data.tenant, parsed.data.lineId, blockingState);
     if (!result.ok) {
       return result;
     }
 
-    revalidatePath(`/${tenant}/production/${productionId}/blocking`);
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true, line: result.line };
   } catch (err) {
     console.error("[Blocking] Failed to save line blocking:", err);
@@ -162,14 +182,16 @@ export async function upsertScriptLine(
     blockingState?: ScriptLineBlockingState | null;
   }
 ): Promise<{ ok: boolean; line?: SceneScriptLineDto; error?: string }> {
-  if (!Number.isFinite(productionId) || productionId <= 0) {
-    return { ok: false, error: "Invalid production ID." };
-  }
-  if (!Number.isFinite(input.sceneId) || input.sceneId <= 0) {
-    return { ok: false, error: "Invalid scene ID." };
+  const parsed = upsertScriptLineSchema.safeParse({
+    tenant,
+    productionId,
+    input,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requirePermission(tenant, "manage_casting", productionId);
+  const authResult = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -178,13 +200,13 @@ export async function upsertScriptLine(
   }
 
   try {
-    const result = await upsertScriptLinePg(tenant, productionId, input);
+    const result = await upsertScriptLinePg(parsed.data.tenant, parsed.data.productionId, input);
     if (!result.ok) {
       return result;
     }
 
-    revalidatePath(`/${tenant}/production/${productionId}/blocking`);
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true, line: result.line };
   } catch (err) {
     console.error("[Blocking] Failed to upsert script line:", err);
@@ -197,14 +219,16 @@ export async function deleteScriptLine(
   productionId: number,
   lineId: number
 ): Promise<{ ok: boolean; error?: string }> {
-  if (!Number.isFinite(productionId) || productionId <= 0) {
-    return { ok: false, error: "Invalid production ID." };
-  }
-  if (!Number.isFinite(lineId) || lineId <= 0) {
-    return { ok: false, error: "Invalid script line ID." };
+  const parsed = deleteScriptLineSchema.safeParse({
+    tenant,
+    productionId,
+    lineId,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requirePermission(tenant, "manage_casting", productionId);
+  const authResult = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -213,13 +237,13 @@ export async function deleteScriptLine(
   }
 
   try {
-    const result = await deleteScriptLinePg(tenant, lineId);
+    const result = await deleteScriptLinePg(parsed.data.tenant, parsed.data.lineId);
     if (!result.ok) {
       return result;
     }
 
-    revalidatePath(`/${tenant}/production/${productionId}/blocking`);
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true };
   } catch (err) {
     console.error("[Blocking] Failed to delete script line:", err);
@@ -233,14 +257,17 @@ export async function reorderScriptLines(
   sceneId: number,
   orderedLineIds: number[]
 ): Promise<{ ok: boolean; lines?: SceneScriptLineDto[]; error?: string }> {
-  if (!Number.isFinite(productionId) || productionId <= 0) {
-    return { ok: false, error: "Invalid production ID." };
-  }
-  if (!Number.isFinite(sceneId) || sceneId <= 0) {
-    return { ok: false, error: "Invalid scene ID." };
+  const parsed = reorderScriptLinesSchema.safeParse({
+    tenant,
+    productionId,
+    sceneId,
+    orderedLineIds,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requirePermission(tenant, "manage_casting", productionId);
+  const authResult = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -250,17 +277,17 @@ export async function reorderScriptLines(
 
   try {
     const result = await reorderScriptLinesPg(
-      tenant,
-      productionId,
-      sceneId,
-      orderedLineIds
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.sceneId,
+      parsed.data.orderedLineIds
     );
     if (!result.ok) {
       return result;
     }
 
-    revalidatePath(`/${tenant}/production/${productionId}/blocking`);
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true, lines: result.lines };
   } catch (err) {
     console.error("[Blocking] Failed to reorder script lines:", err);
@@ -274,11 +301,17 @@ export async function saveVenueStageProfileAction(
   stageProfile: VenueStageProfile,
   productionId?: number
 ): Promise<{ ok: boolean; stageProfile?: VenueStageProfile; error?: string }> {
-  if (!Number.isFinite(venueId) || venueId <= 0) {
-    return { ok: false, error: "Invalid venue ID." };
+  const parsed = saveVenueStageProfileSchema.safeParse({
+    tenant,
+    venueId,
+    stageProfile,
+    productionId,
+  });
+  if (!parsed.success) {
+    return { ok: false, error: formatZodError(parsed.error) };
   }
 
-  const authResult = await requireStaffAccess(tenant);
+  const authResult = await requireStaffAccess(parsed.data.tenant);
   if (!authResult.ok) {
     return { ok: false, error: authResult.error };
   }
@@ -288,15 +321,15 @@ export async function saveVenueStageProfileAction(
   }
 
   try {
-    const result = await saveVenueStageProfilePg(tenant, venueId, stageProfile);
+    const result = await saveVenueStageProfilePg(parsed.data.tenant, parsed.data.venueId, stageProfile);
     if (!result.ok) {
       return result;
     }
 
-    if (productionId && Number.isFinite(productionId) && productionId > 0) {
-      revalidatePath(`/${tenant}/production/${productionId}/blocking`);
+    if (parsed.data.productionId) {
+      revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/blocking`);
     }
-    revalidatePath(`/${tenant}/production/active/blocking`);
+    revalidatePath(`/${parsed.data.tenant}/production/active/blocking`);
     return { ok: true, stageProfile: result.stageProfile };
   } catch (err) {
     console.error("[Blocking] Failed to save venue stage profile:", err);

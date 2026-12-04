@@ -12,6 +12,13 @@ import {
   buildCastNotificationPlan,
   type CastNotificationCandidate,
 } from "@/app/lib/phase1-helpers";
+import {
+  formatZodError,
+  getCastPublishStateSchema,
+  sendCallbackInvitesSchema,
+  sendCastNotificationsSchema,
+  toggleCastPublishedSchema,
+} from "@/app/lib/action-schemas";
 
 async function resolveProduction(orgId: number, externalId: number) {
   const db = getDb();
@@ -103,14 +110,17 @@ async function loadNotificationCandidates(orgId: number, internalProdId: number)
 }
 
 export async function getCastPublishStateAction(tenant: string, productionId: number) {
-  const guard = await requirePermission(tenant, "manage_casting", productionId);
+  const parsed = getCastPublishStateSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL required." };
 
-  const org = await getOrganizationBySlugPg(tenant);
+  const org = await getOrganizationBySlugPg(parsed.data.tenant);
   if (!org) return { success: false as const, error: "Organization not found." };
 
-  const prod = await resolveProduction(org.id, productionId);
+  const prod = await resolveProduction(org.id, parsed.data.productionId);
   if (!prod) return { success: false as const, error: "Production not found." };
 
   const plan = await loadNotificationCandidates(org.id, prod.id);
@@ -130,26 +140,29 @@ export async function toggleCastPublishedAction(
   productionId: number,
   publish: boolean
 ) {
-  const guard = await requirePermission(tenant, "manage_casting", productionId);
+  const parsed = toggleCastPublishedSchema.safeParse({ tenant, productionId, publish });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL required." };
 
-  const org = await getOrganizationBySlugPg(tenant);
+  const org = await getOrganizationBySlugPg(parsed.data.tenant);
   if (!org) return { success: false as const, error: "Organization not found." };
 
-  const prod = await resolveProduction(org.id, productionId);
+  const prod = await resolveProduction(org.id, parsed.data.productionId);
   if (!prod) return { success: false as const, error: "Production not found." };
 
-  const nextPublishedAt = publish ? new Date() : null;
+  const nextPublishedAt = parsed.data.publish ? new Date() : null;
   const db = getDb();
   await db
     .update(schema.productions)
     .set({ castPublishedAt: nextPublishedAt, updatedAt: new Date() })
     .where(eq(schema.productions.id, prod.id));
 
-  revalidatePath(`/${tenant}`);
-  revalidatePath(`/${tenant}/production/${productionId}/casting`);
-  revalidatePath(`/${tenant}/production/${productionId}/cast`);
+  revalidatePath(`/${parsed.data.tenant}`);
+  revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/casting`);
+  revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/cast`);
 
   return {
     success: true as const,
@@ -162,7 +175,10 @@ export async function sendCallbackInvitesAction(
   productionId: number,
   customMessage = ""
 ) {
-  const guard = await requirePermission(tenant, "view_auditions", productionId);
+  const parsed = sendCallbackInvitesSchema.safeParse({ tenant, productionId, customMessage });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requirePermission(parsed.data.tenant, "view_auditions", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL required." };
   if (!process.env.RESEND_API_KEY) {
@@ -172,10 +188,10 @@ export async function sendCallbackInvitesAction(
     };
   }
 
-  const org = await getOrganizationBySlugPg(tenant);
+  const org = await getOrganizationBySlugPg(parsed.data.tenant);
   if (!org) return { success: false as const, error: "Organization not found." };
 
-  const prod = await resolveProduction(org.id, productionId);
+  const prod = await resolveProduction(org.id, parsed.data.productionId);
   if (!prod) return { success: false as const, error: "Production not found." };
 
   const plan = await loadNotificationCandidates(org.id, prod.id);
@@ -186,8 +202,8 @@ export async function sendCallbackInvitesAction(
   const resend = new Resend(process.env.RESEND_API_KEY);
   const from = process.env.EMAIL_FROM_ADDRESS || "Casting Team <casting@open-backstage.org>";
   const origin = await buildTenantOrigin();
-  const noteBlock = customMessage.trim()
-    ? `<p style="background:#f4f4f5;padding:12px 14px;border-radius:8px;color:#27272a;font-size:14px;white-space:pre-wrap;">${customMessage.trim()}</p>`
+  const noteBlock = parsed.data.customMessage.trim()
+    ? `<p style="background:#f4f4f5;padding:12px 14px;border-radius:8px;color:#27272a;font-size:14px;white-space:pre-wrap;">${parsed.data.customMessage.trim()}</p>`
     : "";
 
   let sent = 0;
@@ -226,7 +242,15 @@ export async function sendCastNotificationsAction(
   mode: "cast_only" | "all",
   customMessage = ""
 ) {
-  const guard = await requirePermission(tenant, "manage_casting", productionId);
+  const parsed = sendCastNotificationsSchema.safeParse({
+    tenant,
+    productionId,
+    mode,
+    customMessage,
+  });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
+  const guard = await requirePermission(parsed.data.tenant, "manage_casting", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL required." };
   if (!process.env.RESEND_API_KEY) {
@@ -236,10 +260,10 @@ export async function sendCastNotificationsAction(
     };
   }
 
-  const org = await getOrganizationBySlugPg(tenant);
+  const org = await getOrganizationBySlugPg(parsed.data.tenant);
   if (!org) return { success: false as const, error: "Organization not found." };
 
-  const prod = await resolveProduction(org.id, productionId);
+  const prod = await resolveProduction(org.id, parsed.data.productionId);
   if (!prod) return { success: false as const, error: "Production not found." };
 
   // Ensure cast list is published when sending cast notifications

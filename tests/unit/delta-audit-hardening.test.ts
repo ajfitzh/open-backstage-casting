@@ -51,8 +51,8 @@ describe("delta audit hardening", () => {
     assert.ok(fnStart > -1);
     const fnBody = source.slice(fnStart);
 
-    assert.match(fnBody, /assertAuditionHouseholdAccess\(tenant, auditionId\)/);
-    assert.match(fnBody, /getRoleAcceptanceEmailContextPg\(tenant, auditionId\)/);
+    assert.match(fnBody, /assertAuditionHouseholdAccess\((?:parsed\.data\.)?tenant, (?:parsed\.data\.)?auditionId\)/);
+    assert.match(fnBody, /getRoleAcceptanceEmailContextPg\(\s*(?:parsed\.data\.)?tenant,\s*(?:parsed\.data\.)?auditionId\s*\)/);
     assert.match(fnBody, /buildRoleAcceptanceEmail/);
     assert.match(fnBody, /to: emailContext\.guardianEmails/);
     assert.equal(fnBody.includes("to: parentEmail"), false);
