@@ -291,3 +291,267 @@ export const sendCastNotificationsSchema = z.object({
   mode: z.enum(["cast_only", "all"]),
   customMessage: z.string().max(4_000, "Custom message is too long."),
 });
+
+// ==============================================================================
+// 5. WARDROBE & MEASUREMENTS SERVER ACTIONS (app/actions/wardrobe.ts)
+// ==============================================================================
+
+const optionalMeasurementNumberSchema = z
+  .number()
+  .finite("Measurement must be a valid number.")
+  .min(0, "Measurement cannot be negative.")
+  .max(200, "Measurement is out of range.")
+  .nullable()
+  .optional();
+
+export const getGarmentInventoryWithQrSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema.optional(),
+});
+
+export const upsertGarmentInputSchema = z.object({
+  sku: z.string().trim().max(80).optional(),
+  category: z.string().trim().min(1, "Category is required.").max(80),
+  binLocation: z.string().trim().max(120).optional(),
+  photoUrl: z.string().trim().max(2_000).nullable().optional(),
+  chest: optionalMeasurementNumberSchema,
+  waist: optionalMeasurementNumberSchema,
+  hips: optionalMeasurementNumberSchema,
+  inseam: optionalMeasurementNumberSchema,
+  girth: optionalMeasurementNumberSchema,
+  neck: optionalMeasurementNumberSchema,
+  hatHead: optionalMeasurementNumberSchema,
+  shoeSize: optionalMeasurementNumberSchema,
+  gloveSize: z.string().trim().max(32).nullable().optional(),
+  status: z.string().trim().max(64).optional(),
+  notes: z.string().max(2_000, "Notes are too long.").optional(),
+});
+
+export const createGarmentItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  input: upsertGarmentInputSchema,
+});
+
+export const updateGarmentItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  garmentId: positiveIntIdSchema,
+  input: upsertGarmentInputSchema,
+});
+
+export const deleteGarmentItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  garmentId: positiveIntIdSchema,
+});
+
+export const checkoutGarmentItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  garmentId: positiveIntIdSchema,
+  input: z.object({
+    status: z.string().trim().min(1, "Status is required.").max(64),
+    assignedProductionId: positiveIntIdSchema.nullable().optional(),
+    assignedPersonId: positiveIntIdSchema.nullable().optional(),
+  }),
+});
+
+export const lookupGarmentBySkuSchema = z.object({
+  tenant: tenantSlugSchema,
+  skuOrQr: z.string().trim().min(1, "SKU or QR code is required.").max(160),
+});
+
+export const saveActorMeasurementsSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  personId: positiveIntIdSchema,
+  data: z.object({
+    height: optionalMeasurementNumberSchema,
+    chest: optionalMeasurementNumberSchema,
+    waist: optionalMeasurementNumberSchema,
+    hips: optionalMeasurementNumberSchema,
+    inseam: optionalMeasurementNumberSchema,
+    girth: optionalMeasurementNumberSchema,
+    neck: optionalMeasurementNumberSchema,
+    hatHead: optionalMeasurementNumberSchema,
+    shoeSize: optionalMeasurementNumberSchema,
+    gloveSize: z.string().trim().max(32).nullable().optional(),
+  }),
+});
+
+// ==============================================================================
+// 6. EDUCATION PROPOSAL REVIEW (app/lib/actions.ts)
+// ==============================================================================
+
+export const reviewClassProposalSchema = z.object({
+  tenant: tenantSlugSchema,
+  classId: positiveIntIdSchema,
+  decision: z.enum(["Approved", "Rejected"]),
+});
+
+// ==============================================================================
+// 7. COMMITTEES SERVER ACTIONS (app/actions/committees.ts)
+// ==============================================================================
+
+export const submitCommitteeReportSchema = z.object({
+  tenant: tenantSlugSchema,
+  data: z.object({
+    productionId: z.union([positiveIntIdSchema, z.string().trim().min(1).max(32)]).nullable().optional(),
+    submitterId: z.union([positiveIntIdSchema, z.string().trim().min(1).max(32)]).nullable().optional(),
+    committeeName: z.string().trim().min(1, "Committee name is required.").max(120),
+    phase: z.string().trim().max(64).optional(),
+    progressUpdate: z.string().max(10_000, "Progress update is too long.").optional(),
+    attendanceNotes: z.string().max(5_000, "Attendance notes are too long.").optional(),
+    blockers: z.string().max(5_000, "Blockers text is too long.").optional(),
+    completion: z.union([z.number().min(0).max(100), z.string().trim().max(16)]).optional(),
+    moneySpent: z.union([z.number().min(0).max(1_000_000), z.string().trim().max(32)]).optional(),
+  }),
+});
+
+export const saveCommitteeAssignmentsSchema = z.object({
+  tenant: tenantSlugSchema,
+  phase: z.enum(["Pre-Show", "Show Week"]),
+  assignments: z.record(z.string().max(32), z.string().max(120)),
+  chairs: z.record(z.string().max(32), z.boolean()),
+});
+
+export const addCommitteeVolunteerSchema = z.object({
+  tenant: tenantSlugSchema,
+  data: z.object({
+    name: z.string().trim().min(1, "Volunteer name is required.").max(120),
+    email: z.string().trim().max(254),
+    phone: z.string().trim().max(40),
+  }),
+});
+
+export const updateCommitteeVolunteerSchema = z.object({
+  tenant: tenantSlugSchema,
+  rowId: positiveIntIdSchema,
+  data: z.object({
+    name: z.string().trim().min(1, "Volunteer name is required.").max(120),
+    email: z.string().trim().max(254),
+    phone: z.string().trim().max(40),
+  }),
+});
+
+export const deleteCommitteeVolunteerSchema = z.object({
+  tenant: tenantSlugSchema,
+  rowId: positiveIntIdSchema,
+});
+
+export const saveCommitteeTargetsSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  targets: z.record(z.string().max(120), z.number().finite().min(0).max(10_000)),
+});
+
+export const saveVenueCostEstimatesSchema = z.object({
+  tenant: tenantSlugSchema,
+  estimates: z.record(z.string().max(32), z.number().finite().min(0).max(10_000_000)),
+});
+
+// ==============================================================================
+// 8. AUDITION PANEL SERVER ACTIONS (app/actions/audition-panel.ts)
+// ==============================================================================
+
+const ALLOWED_AUDITION_VIDEO_HOST_PATTERNS = [
+  /(^|\.)youtube\.com$/i,
+  /(^|\.)youtu\.be$/i,
+  /(^|\.)youtube-nocookie\.com$/i,
+  /(^|\.)drive\.google\.com$/i,
+  /(^|\.)docs\.google\.com$/i,
+  /(^|\.)digitaloceanspaces\.com$/i,
+  /(^|\.)amazonaws\.com$/i,
+  /(^|\.)vercel-storage\.com$/i,
+];
+
+export function isValidHttpsAuditionVideoUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return false;
+    return ALLOWED_AUDITION_VIDEO_HOST_PATTERNS.some((re) => re.test(parsed.hostname));
+  } catch {
+    return false;
+  }
+}
+
+export const auditionVideoUrlSchema = z
+  .string()
+  .trim()
+  .max(2_000, "Video URL is too long.")
+  .refine(
+    (val) => val === "" || isValidHttpsAuditionVideoUrl(val),
+    "Video URL must be a valid https:// YouTube, Google Drive, or cloud storage link."
+  )
+  .nullable();
+
+const judgeScoreSchema = z
+  .number()
+  .finite("Score must be a valid number.")
+  .min(0, "Score must be between 0 and 10.")
+  .max(10, "Score must be between 0 and 10.")
+  .nullable()
+  .optional();
+
+export const fetchAuditionDeckDataSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  callbacksOnly: z.boolean().optional(),
+});
+
+export const saveJudgeBallotSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  auditionId: positiveIntIdSchema,
+  input: z.object({
+    round: z.enum(["audition", "callback"]).optional(),
+    judgeRoleOverride: z.string().trim().max(80).optional(),
+    vocalScore: judgeScoreSchema,
+    actingScore: judgeScoreSchema,
+    danceScore: judgeScoreSchema,
+    stagePresenceScore: judgeScoreSchema,
+    callbackVote: z.string().trim().max(64).nullable().optional(),
+    suggestedRoles: z.string().max(1_000, "Suggested roles text is too long.").optional(),
+    notes: z.string().max(5_000, "Judge notes are too long.").optional(),
+  }),
+});
+
+export const saveAuditionVideoSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  auditionId: positiveIntIdSchema,
+  videoKind: z.enum(["audition", "dance", "callback"]),
+  videoUrl: auditionVideoUrlSchema,
+});
+
+export const saveGroupDanceVideoSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  auditionIds: z.array(positiveIntIdSchema).min(1, "Select at least one audition.").max(200),
+  videoUrl: auditionVideoUrlSchema,
+});
+
+export const toggleCallbackSelectionSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  auditionId: positiveIntIdSchema,
+  isCalledBack: z.boolean(),
+  callbackGroup: z.string().trim().max(120).optional(),
+});
+
+export const bulkCreateAuditionSlotsSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  slots: z
+    .array(
+      z.object({
+        timeLabel: z.string().trim().min(1, "Time label is required.").max(80),
+        dateTime: z.string().trim().min(1, "Date/time is required.").max(80),
+        capacity: z.number().int().min(1, "Capacity must be at least 1.").max(500),
+      })
+    )
+    .min(1, "At least one audition slot is required.")
+    .max(200),
+});
+

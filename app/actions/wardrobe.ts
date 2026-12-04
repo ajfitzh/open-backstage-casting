@@ -15,6 +15,16 @@ import {
   updateGarmentPg,
   type UpsertGarmentInput,
 } from "@/app/lib/db/wardrobe-academy-repo";
+import {
+  checkoutGarmentItemSchema,
+  createGarmentItemSchema,
+  deleteGarmentItemSchema,
+  formatZodError,
+  getGarmentInventoryWithQrSchema,
+  lookupGarmentBySkuSchema,
+  saveActorMeasurementsSchema,
+  updateGarmentItemSchema,
+} from "@/app/lib/action-schemas";
 
 export async function generateQrDataUrl(payload: string): Promise<string> {
   return QRCode.toDataURL(payload, {
@@ -28,7 +38,12 @@ export async function generateQrDataUrl(payload: string): Promise<string> {
 }
 
 export async function getGarmentInventoryWithQr(tenant: string, productionId?: number) {
-  const guard = await requirePermission(tenant, "view_cast_list", productionId);
+  const parsed = getGarmentInventoryWithQrSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error), items: [] };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list", parsed.data.productionId);
   if (!guard.ok) {
     return { success: false as const, error: guard.error, items: [] };
   }
@@ -37,7 +52,7 @@ export async function getGarmentInventoryWithQr(tenant: string, productionId?: n
     return { success: true as const, items: [] };
   }
 
-  const items = await listGarmentsPg(tenant);
+  const items = await listGarmentsPg(parsed.data.tenant);
   const withQr = await Promise.all(
     items.map(async (item) => ({
       ...item,
@@ -52,7 +67,12 @@ export async function createGarmentItem(
   productionId: number,
   input: UpsertGarmentInput
 ) {
-  const guard = await requirePermission(tenant, "view_checkin", productionId);
+  const parsed = createGarmentItemSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_checkin", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   if (!isPostgresEnabled()) {
@@ -62,11 +82,11 @@ export async function createGarmentItem(
     };
   }
 
-  const res = await createGarmentPg(tenant, input);
+  const res = await createGarmentPg(parsed.data.tenant, parsed.data.input);
   if (!res.success) return res;
 
   const qrDataUrl = await generateQrDataUrl(res.item.qrCodeValue);
-  revalidatePath(`/${tenant}/production/${productionId}/costumes`);
+  revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/costumes`);
   return { success: true as const, item: { ...res.item, qrDataUrl } };
 }
 
@@ -76,7 +96,12 @@ export async function updateGarmentItem(
   garmentId: number,
   input: UpsertGarmentInput
 ) {
-  const guard = await requirePermission(tenant, "view_checkin", productionId);
+  const parsed = updateGarmentItemSchema.safeParse({ tenant, productionId, garmentId, input });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_checkin", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   if (!isPostgresEnabled()) {
@@ -86,11 +111,11 @@ export async function updateGarmentItem(
     };
   }
 
-  const res = await updateGarmentPg(tenant, garmentId, input);
+  const res = await updateGarmentPg(parsed.data.tenant, parsed.data.garmentId, parsed.data.input);
   if (!res.success) return res;
 
   const qrDataUrl = await generateQrDataUrl(res.item.qrCodeValue);
-  revalidatePath(`/${tenant}/production/${productionId}/costumes`);
+  revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/costumes`);
   return { success: true as const, item: { ...res.item, qrDataUrl } };
 }
 
@@ -99,17 +124,22 @@ export async function deleteGarmentItem(
   productionId: number,
   garmentId: number
 ) {
-  const guard = await requirePermission(tenant, "view_checkin", productionId);
+  const parsed = deleteGarmentItemSchema.safeParse({ tenant, productionId, garmentId });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_checkin", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   if (!isPostgresEnabled()) {
     return { success: false as const, error: "PostgreSQL is required." };
   }
 
-  const res = await deleteGarmentPg(tenant, garmentId);
+  const res = await deleteGarmentPg(parsed.data.tenant, parsed.data.garmentId);
   if (!res.success) return res;
 
-  revalidatePath(`/${tenant}/production/${productionId}/costumes`);
+  revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/costumes`);
   return { success: true as const };
 }
 
@@ -123,26 +153,44 @@ export async function checkoutGarmentItem(
     assignedPersonId?: number | null;
   }
 ) {
-  const guard = await requirePermission(tenant, "view_checkin", productionId);
+  const parsed = checkoutGarmentItemSchema.safeParse({ tenant, productionId, garmentId, input });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_checkin", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
 
-  const res = await checkoutGarmentPg(tenant, garmentId, {
-    status: input.status,
-    productionId: input.assignedProductionId,
-    personId: input.assignedPersonId,
+  const res = await checkoutGarmentPg(parsed.data.tenant, parsed.data.garmentId, {
+    status: parsed.data.input.status,
+    productionId: parsed.data.input.assignedProductionId,
+    personId: parsed.data.input.assignedPersonId,
   });
   if (!res.success) return res;
 
   const qrDataUrl = await generateQrDataUrl(res.item.qrCodeValue);
-  revalidatePath(`/${tenant}/production/${productionId}/costumes`);
+  revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/costumes`);
   return { success: true as const, item: { ...res.item, qrDataUrl } };
 }
 
 export async function lookupGarmentBySku(tenant: string, skuOrQr: string) {
+  const parsed = lookupGarmentBySkuSchema.safeParse({ tenant, skuOrQr });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false as const, error: guard.error };
+
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
-  const item = await getGarmentBySkuPg(tenant, skuOrQr);
-  if (!item) return { success: false as const, error: `No garment found matching "${skuOrQr}".` };
+  const item = await getGarmentBySkuPg(parsed.data.tenant, parsed.data.skuOrQr);
+  if (!item) {
+    return {
+      success: false as const,
+      error: `No garment found matching "${parsed.data.skuOrQr}".`,
+    };
+  }
 
   const qrDataUrl = await generateQrDataUrl(item.qrCodeValue);
   return { success: true as const, item: { ...item, qrDataUrl } };
@@ -158,19 +206,32 @@ export async function saveActorMeasurements(
     waist?: number | null;
     hips?: number | null;
     inseam?: number | null;
+    girth?: number | null;
+    neck?: number | null;
+    hatHead?: number | null;
     shoeSize?: number | null;
+    gloveSize?: string | null;
   }
 ) {
-  const guard = await requirePermission(tenant, "view_checkin", productionId);
+  const parsed = saveActorMeasurementsSchema.safeParse({ tenant, productionId, personId, data });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_checkin", parsed.data.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
   if (!isPostgresEnabled()) {
     return { success: false as const, error: "PostgreSQL is required." };
   }
 
-  const res = await savePersonMeasurementsPg(tenant, personId, data);
+  const res = await savePersonMeasurementsPg(
+    parsed.data.tenant,
+    parsed.data.personId,
+    parsed.data.data
+  );
   if (res.success) {
-    revalidatePath(`/${tenant}/production/${productionId}/costumes`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/costumes`);
   }
   return res;
 }

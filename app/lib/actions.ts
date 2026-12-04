@@ -19,10 +19,12 @@ import {
 import {
   claimBountyPg,
   getClassRosterPg,
+  reviewClassProposalPg,
   submitProposalPg,
   updateApplicantStatusPg,
   updateClassSchedulePg,
 } from "@/app/lib/db/wardrobe-academy-repo";
+import { formatZodError, reviewClassProposalSchema } from "@/app/lib/action-schemas";
 
 export async function handleLogout() {
   await signOut({ redirectTo: "/login" });
@@ -72,6 +74,38 @@ export async function claimBountyAction(
   } catch (error) {
     console.error("Failed to claim bounty:", error);
     return { success: false };
+  }
+}
+
+export async function reviewClassProposalAction(
+  classId: number,
+  decision: "Approved" | "Rejected",
+  explicitTenant?: string
+) {
+  try {
+    const tenant = await resolveTenant(explicitTenant);
+    const parsed = reviewClassProposalSchema.safeParse({ tenant, classId, decision });
+    if (!parsed.success) {
+      return { success: false as const, error: formatZodError(parsed.error) };
+    }
+
+    const guard = await requirePermission(parsed.data.tenant, "edit_compliance");
+    if (!guard.ok) return { success: false as const, error: guard.error };
+
+    const res = await reviewClassProposalPg(
+      parsed.data.tenant,
+      parsed.data.classId,
+      parsed.data.decision
+    );
+    if (res.success) {
+      revalidatePath(`/${parsed.data.tenant}/education`);
+      revalidatePath(`/${parsed.data.tenant}/education/proposals`);
+      revalidatePath(`/${parsed.data.tenant}/education/portal`);
+    }
+    return res;
+  } catch (error) {
+    console.error("Failed to review class proposal:", error);
+    return { success: false as const, error: "Failed to update proposal status." };
   }
 }
 

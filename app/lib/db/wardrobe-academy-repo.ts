@@ -484,6 +484,29 @@ export async function updateClassSchedulePg(
   return { success: true as const };
 }
 
+export async function reviewClassProposalPg(
+  tenantSlug: string,
+  externalClassId: number,
+  decision: "Approved" | "Rejected"
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const cls = await resolveClassRow(org.id, externalClassId);
+  if (!cls) return { success: false as const, error: "Class proposal not found." };
+
+  const db = getDb();
+  await db
+    .update(schema.classes)
+    .set({
+      status: decision,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(schema.classes.organizationId, org.id), eq(schema.classes.id, cls.id)));
+
+  return { success: true as const, status: decision };
+}
+
 // ==============================================================================
 // ✂️ COSTUME MEASUREMENTS & GARMENT INVENTORY (QR / BARCODE)
 // ==============================================================================

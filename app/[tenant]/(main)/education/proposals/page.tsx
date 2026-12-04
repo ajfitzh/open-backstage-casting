@@ -25,7 +25,7 @@ export default async function ProposalsPage({ params }: { params: { tenant: stri
       </div>
       <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
          {/* Render our new component! */}
-         <ProposalsClient proposals={proposals} />
+         <ProposalsClient tenant={tenant} proposals={proposals} />
       </div>
     </div>
   );
