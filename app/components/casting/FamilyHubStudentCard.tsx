@@ -1,7 +1,7 @@
 // app/components/casting/FamilyHubStudentCard.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, AlertCircle, CheckCircle2, PenTool, Lock, Ticket, Megaphone, CreditCard, Loader2, QrCode, MapPin, Mic, Package, Shirt, Sparkles, BookOpen, Info, ZoomIn } from "lucide-react";
 import AcceptRoleModal from "./AcceptRoleModal";
@@ -33,11 +33,15 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
   const [isEditingBio, setIsEditingBio] = useState(false);
   const [bioText, setBioText] = useState(student.bio || "");
   const [isSavingBio, setIsSavingBio] = useState(false);
+  const [bioError, setBioError] = useState<string | null>(null);
+  const bioSaveLockRef = useRef(false);
 
   // Congrats Ad State
   const [isEditingAd, setIsEditingAd] = useState(false);
   const [adText, setAdText] = useState(student.congratsAd || "");
   const [isSavingAd, setIsSavingAd] = useState(false);
+  const [adError, setAdError] = useState<string | null>(null);
+  const adSaveLockRef = useRef(false);
 
   // Tickets State
   const [ticketsSold, setTicketsSold] = useState(student.ticketsSold || 0);
@@ -90,17 +94,49 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
   const wordCount = bioText.trim().split(/\s+/).filter((w: string) => w.length > 0).length;
 
   const handleSaveBio = async () => {
+     if (bioSaveLockRef.current) return;
+     bioSaveLockRef.current = true;
      setIsSavingBio(true);
-     await saveStudentBio(tenant, student.id, bioText);
-     setIsEditingBio(false);
-     setIsSavingBio(false);
+     setBioError(null);
+     try {
+       const res = await saveStudentBio(tenant, student.id, bioText);
+       if (res && typeof res === "object" && "success" in res && res.success === false) {
+         setBioError(
+           ("error" in res && typeof res.error === "string" && res.error) ||
+             "Could not save program bio."
+         );
+         return;
+       }
+       setIsEditingBio(false);
+     } catch {
+       setBioError("Could not save program bio. Please try again.");
+     } finally {
+       bioSaveLockRef.current = false;
+       setIsSavingBio(false);
+     }
   };
 
   const handleSaveAd = async () => {
+     if (adSaveLockRef.current) return;
+     adSaveLockRef.current = true;
      setIsSavingAd(true);
-     await saveCongratsAd(tenant, student.id, adText);
-     setIsEditingAd(false);
-     setIsSavingAd(false);
+     setAdError(null);
+     try {
+       const res = await saveCongratsAd(tenant, student.id, adText);
+       if (res && typeof res === "object" && "success" in res && res.success === false) {
+         setAdError(
+           ("error" in res && typeof res.error === "string" && res.error) ||
+             "Could not save congrats ad."
+         );
+         return;
+       }
+       setIsEditingAd(false);
+     } catch {
+       setAdError("Could not save congrats ad. Please try again.");
+     } finally {
+       adSaveLockRef.current = false;
+       setIsSavingAd(false);
+     }
   };
 
   const handleSaveTickets = async () => {
@@ -464,10 +500,18 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
                      <div className="p-4 border-t border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-black/20 animate-in slide-in-from-top-2 rounded-b-xl">
                         <textarea 
                            value={bioText}
-                           onChange={(e) => setBioText(e.target.value)}
+                           onChange={(e) => {
+                             setBioText(e.target.value);
+                             if (bioError) setBioError(null);
+                           }}
                            placeholder={`E.g. ${student.name} is thrilled to be performing in ${show.title}...`}
                            className="w-full bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded-xl p-4 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all min-h-[120px]"
                         />
+                        {bioError && (
+                          <p role="alert" className="mt-2 text-xs font-bold text-red-700 dark:text-red-400">
+                            {bioError}
+                          </p>
+                        )}
                         <div className="flex items-center justify-between mt-3">
                            <span className={`text-xs font-bold ${wordCount > 100 ? 'text-red-700 dark:text-red-400' : 'text-slate-600 dark:text-zinc-400'}`}>
                               {wordCount} / 100 words
@@ -546,10 +590,18 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
                      <div className="p-4 border-t border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-black/20 animate-in slide-in-from-top-2 rounded-b-xl">
                         <textarea 
                            value={adText}
-                           onChange={(e) => setAdText(e.target.value)}
+                           onChange={(e) => {
+                             setAdText(e.target.value);
+                             if (adError) setAdError(null);
+                           }}
                            placeholder={`E.g. We are so proud of you, ${student.name}! Break a leg!`}
                            className="w-full bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded-xl p-4 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all min-h-[80px]"
                         />
+                        {adError && (
+                          <p role="alert" className="mt-2 text-xs font-bold text-red-700 dark:text-red-400">
+                            {adError}
+                          </p>
+                        )}
                         <div className="flex justify-end mt-3 gap-2">
                            <button
                              type="button"

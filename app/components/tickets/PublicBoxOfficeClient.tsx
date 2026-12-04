@@ -1,7 +1,7 @@
 // app/components/tickets/PublicBoxOfficeClient.tsx
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -126,6 +126,7 @@ export default function PublicBoxOfficeClient({
   const [promoCode, setPromoCode] = useState("");
   const [compSuccess, setCompSuccess] = useState<{ orderId: number; codes: string[] } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedPerfId = selectedPerf?.perf.id ?? null;
@@ -187,12 +188,13 @@ export default function PublicBoxOfficeClient({
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPerf) return;
+    if (!selectedPerf || submittingRef.current) return;
     if (seatMap.hasSeatingMap && selectedSeatIds.length === 0) {
       setError("Please choose at least one seat on the seating map before checking out.");
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     setCompSuccess(null);
@@ -226,6 +228,7 @@ export default function PublicBoxOfficeClient({
           codes: (data.tickets || []).map((t: { code: string }) => t.code),
         });
         setSeatRefreshNonce((n) => n + 1);
+        submittingRef.current = false;
         setSubmitting(false);
         return;
       }
@@ -233,9 +236,13 @@ export default function PublicBoxOfficeClient({
         throw new Error(data.error || "Unable to start Stripe Checkout.");
       }
       // On native iOS, opens Stripe Checkout in SFSafariViewController so native Apple Pay works.
-      await openNativeCheckoutUrl(data.url, () => setSubmitting(false));
+      await openNativeCheckoutUrl(data.url, () => {
+        submittingRef.current = false;
+        setSubmitting(false);
+      });
     } catch (err: any) {
       setError(err?.message || "Something went wrong. Please try again.");
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
