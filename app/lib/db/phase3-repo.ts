@@ -27,6 +27,13 @@ import {
   type MarketCentroidSummary,
   type VenueMarketProximity,
 } from "../venue-market-distance";
+import {
+  inferRentalRateUnitAndCents,
+  mapRentalRateInputToColumns,
+  type RentalRateUnitType,
+  type VenueLeaseMetadata,
+} from "../venue-lease-helpers";
+import { revalidateCacheTag, tenantConfigCacheTag } from "../cache-tags";
 
 export async function listPublicClassesPg(tenantSlug: string) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -325,6 +332,26 @@ export interface VenueHistoricalShow {
   healthStatus: ShowHealthGrade;
 }
 
+export interface VenueExplorerSpace {
+  id: number;
+  venueId: number;
+  name: string;
+  capacity: number | null;
+  notes: string | null;
+  squareFootage: number | null;
+}
+
+export interface VenueExplorerRentalRate {
+  id: number;
+  venueId: number;
+  name: string;
+  unitType: RentalRateUnitType;
+  rateCents: number;
+  hourlyRate: number | null;
+  flatRate: number | null;
+  weekendRate: number | null;
+}
+
 export interface VenueExplorerItem {
   id: number;
   name: string;
@@ -334,6 +361,8 @@ export interface VenueExplorerItem {
   seatCount: number;
   sections: { name: string; count: number }[];
   seats: VenueExplorerSeat[];
+  spaces: VenueExplorerSpace[];
+  rentalRates: VenueExplorerRentalRate[];
   showCount: number;
   recentShows: VenueHistoricalShow[];
   totalTicketsSold: number;
@@ -357,80 +386,114 @@ export async function getVenueExplorerBundlePg(
   }
 
   const db = getDb();
-  const [venueRows, seatRows, prodRows, seasonRows, perfRows, orderRows, peopleZipRows, castCounts] =
-    await Promise.all([
-      db
-        .select()
-        .from(schema.venues)
-        .where(eq(schema.venues.organizationId, org.id))
-        .orderBy(asc(schema.venues.name)),
-      db
-        .select({
-          id: schema.seats.id,
-          venueId: schema.seats.venueId,
-          section: schema.seats.section,
-          rowLabel: schema.seats.rowLabel,
-          seatNumber: schema.seats.seatNumber,
-          status: schema.seats.status,
-          gridX: schema.seats.gridX,
-          gridY: schema.seats.gridY,
-        })
-        .from(schema.seats)
-        .where(eq(schema.seats.organizationId, org.id))
-        .orderBy(asc(schema.seats.gridY), asc(schema.seats.gridX), asc(schema.seats.seatNumber)),
-      db
-        .select({
-          id: schema.productions.id,
-          venueId: schema.productions.venueId,
-          seasonId: schema.productions.seasonId,
-          title: schema.productions.title,
-          sessionLabel: schema.productions.sessionLabel,
-          status: schema.productions.status,
-          type: schema.productions.type,
-          openingNight: schema.productions.openingNight,
-          closingNight: schema.productions.closingNight,
-          ticketPriceStandard: schema.productions.ticketPriceStandard,
-          historicalCastSize: schema.productions.historicalCastSize,
-        })
-        .from(schema.productions)
-        .where(eq(schema.productions.organizationId, org.id))
-        .orderBy(desc(schema.productions.openingNight), desc(schema.productions.id)),
-      db
-        .select({
-          id: schema.seasons.id,
-          name: schema.seasons.name,
-        })
-        .from(schema.seasons)
-        .where(eq(schema.seasons.organizationId, org.id)),
-      db
-        .select({
-          productionId: schema.performances.productionId,
-          ticketsSold: schema.performances.ticketsSold,
-          totalInventory: schema.performances.totalInventory,
-          ticketPrice: schema.performances.ticketPrice,
-        })
-        .from(schema.performances)
-        .where(eq(schema.performances.organizationId, org.id)),
-      db
-        .select({
-          productionId: schema.ticketOrders.productionId,
-          quantity: schema.ticketOrders.quantity,
-          totalCents: schema.ticketOrders.totalCents,
-          status: schema.ticketOrders.status,
-        })
-        .from(schema.ticketOrders)
-        .where(eq(schema.ticketOrders.organizationId, org.id)),
-      db
-        .select({
-          id: schema.people.id,
-          familyId: schema.people.familyId,
-          familyEmail: schema.people.familyEmail,
-          zipcode: schema.people.zipcode,
-        })
-        .from(schema.people)
-        .where(eq(schema.people.organizationId, org.id)),
-      getDistinctCastCountsByProductionPg(org.id),
-    ]);
+  const [
+    venueRows,
+    seatRows,
+    spaceRows,
+    rentalRateRows,
+    prodRows,
+    seasonRows,
+    perfRows,
+    orderRows,
+    peopleZipRows,
+    castCounts,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(schema.venues)
+      .where(eq(schema.venues.organizationId, org.id))
+      .orderBy(asc(schema.venues.name)),
+    db
+      .select({
+        id: schema.seats.id,
+        venueId: schema.seats.venueId,
+        section: schema.seats.section,
+        rowLabel: schema.seats.rowLabel,
+        seatNumber: schema.seats.seatNumber,
+        status: schema.seats.status,
+        gridX: schema.seats.gridX,
+        gridY: schema.seats.gridY,
+      })
+      .from(schema.seats)
+      .where(eq(schema.seats.organizationId, org.id))
+      .orderBy(asc(schema.seats.gridY), asc(schema.seats.gridX), asc(schema.seats.seatNumber)),
+    db
+      .select({
+        id: schema.spaces.id,
+        venueId: schema.spaces.venueId,
+        roomName: schema.spaces.roomName,
+        capacity: schema.spaces.capacity,
+        floorType: schema.spaces.floorType,
+        squareFootage: schema.spaces.squareFootage,
+      })
+      .from(schema.spaces)
+      .where(eq(schema.spaces.organizationId, org.id))
+      .orderBy(asc(schema.spaces.roomName), asc(schema.spaces.id)),
+    db
+      .select({
+        id: schema.rentalRates.id,
+        venueId: schema.rentalRates.venueId,
+        name: schema.rentalRates.name,
+        flatRate: schema.rentalRates.flatRate,
+        hourlyRate: schema.rentalRates.hourlyRate,
+        weekendRate: schema.rentalRates.weekendRate,
+      })
+      .from(schema.rentalRates)
+      .where(eq(schema.rentalRates.organizationId, org.id))
+      .orderBy(asc(schema.rentalRates.name), asc(schema.rentalRates.id)),
+    db
+      .select({
+        id: schema.productions.id,
+        venueId: schema.productions.venueId,
+        seasonId: schema.productions.seasonId,
+        title: schema.productions.title,
+        sessionLabel: schema.productions.sessionLabel,
+        status: schema.productions.status,
+        type: schema.productions.type,
+        openingNight: schema.productions.openingNight,
+        closingNight: schema.productions.closingNight,
+        ticketPriceStandard: schema.productions.ticketPriceStandard,
+        historicalCastSize: schema.productions.historicalCastSize,
+      })
+      .from(schema.productions)
+      .where(eq(schema.productions.organizationId, org.id))
+      .orderBy(desc(schema.productions.openingNight), desc(schema.productions.id)),
+    db
+      .select({
+        id: schema.seasons.id,
+        name: schema.seasons.name,
+      })
+      .from(schema.seasons)
+      .where(eq(schema.seasons.organizationId, org.id)),
+    db
+      .select({
+        productionId: schema.performances.productionId,
+        ticketsSold: schema.performances.ticketsSold,
+        totalInventory: schema.performances.totalInventory,
+        ticketPrice: schema.performances.ticketPrice,
+      })
+      .from(schema.performances)
+      .where(eq(schema.performances.organizationId, org.id)),
+    db
+      .select({
+        productionId: schema.ticketOrders.productionId,
+        quantity: schema.ticketOrders.quantity,
+        totalCents: schema.ticketOrders.totalCents,
+        status: schema.ticketOrders.status,
+      })
+      .from(schema.ticketOrders)
+      .where(eq(schema.ticketOrders.organizationId, org.id)),
+    db
+      .select({
+        id: schema.people.id,
+        familyId: schema.people.familyId,
+        familyEmail: schema.people.familyEmail,
+        zipcode: schema.people.zipcode,
+      })
+      .from(schema.people)
+      .where(eq(schema.people.organizationId, org.id)),
+    getDistinctCastCountsByProductionPg(org.id),
+  ]);
 
   // Deduplicate households by familyId -> familyEmail -> person id
   const householdZipByKey = new Map<string, string>();
@@ -472,6 +535,44 @@ export async function getVenueExplorerBundlePg(
       gridY: s.gridY ?? 0,
     });
     seatsByVenue.set(s.venueId, list);
+  }
+
+  const spacesByVenue = new Map<number, VenueExplorerSpace[]>();
+  for (const sp of spaceRows) {
+    if (!sp.venueId) continue;
+    const list = spacesByVenue.get(sp.venueId) || [];
+    list.push({
+      id: sp.id,
+      venueId: sp.venueId,
+      name: sp.roomName,
+      capacity: sp.capacity ?? null,
+      notes: sp.floorType || null,
+      squareFootage: sp.squareFootage ?? null,
+    });
+    spacesByVenue.set(sp.venueId, list);
+  }
+
+  const rentalRatesByVenue = new Map<number, VenueExplorerRentalRate[]>();
+  for (const rr of rentalRateRows) {
+    if (!rr.venueId) continue;
+    const list = rentalRatesByVenue.get(rr.venueId) || [];
+    const { unitType, rateCents } = inferRentalRateUnitAndCents({
+      name: rr.name,
+      hourlyRate: rr.hourlyRate ?? null,
+      flatRate: rr.flatRate ?? null,
+      weekendRate: rr.weekendRate ?? null,
+    });
+    list.push({
+      id: rr.id,
+      venueId: rr.venueId,
+      name: rr.name,
+      unitType,
+      rateCents,
+      hourlyRate: rr.hourlyRate ?? null,
+      flatRate: rr.flatRate ?? null,
+      weekendRate: rr.weekendRate ?? null,
+    });
+    rentalRatesByVenue.set(rr.venueId, list);
   }
 
   const perfStatsByProd = new Map<
@@ -613,6 +714,8 @@ export async function getVenueExplorerBundlePg(
       seatCount: seats.length,
       sections,
       seats,
+      spaces: spacesByVenue.get(v.id) || [],
+      rentalRates: rentalRatesByVenue.get(v.id) || [],
       showCount: vProds.length,
       recentShows,
       totalTicketsSold,
@@ -756,3 +859,328 @@ export async function listInventoryForQrLabelsPg(
     })),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Venue Spaces, Rental Rates & Church Lease Metadata CRUD
+// ---------------------------------------------------------------------------
+
+export async function createVenueSpacePg(
+  tenantSlug: string,
+  input: {
+    venueId: number;
+    name: string;
+    capacity?: number | null;
+    notes?: string | null;
+    squareFootage?: number | null;
+  }
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [venue] = await db
+    .select({ id: schema.venues.id })
+    .from(schema.venues)
+    .where(and(eq(schema.venues.organizationId, org.id), eq(schema.venues.id, input.venueId)))
+    .limit(1);
+  if (!venue) return { success: false as const, error: "Venue not found." };
+
+  const [created] = await db
+    .insert(schema.spaces)
+    .values({
+      organizationId: org.id,
+      venueId: venue.id,
+      roomName: input.name.trim(),
+      capacity: input.capacity ?? null,
+      floorType: input.notes?.trim() || null,
+      squareFootage: input.squareFootage ?? null,
+    })
+    .returning();
+
+  const space: VenueExplorerSpace = {
+    id: created.id,
+    venueId: venue.id,
+    name: created.roomName,
+    capacity: created.capacity ?? null,
+    notes: created.floorType || null,
+    squareFootage: created.squareFootage ?? null,
+  };
+  return { success: true as const, space };
+}
+
+export async function updateVenueSpacePg(
+  tenantSlug: string,
+  spaceId: number,
+  input: {
+    name: string;
+    capacity?: number | null;
+    notes?: string | null;
+    squareFootage?: number | null;
+  }
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [updated] = await db
+    .update(schema.spaces)
+    .set({
+      roomName: input.name.trim(),
+      capacity: input.capacity ?? null,
+      floorType: input.notes?.trim() || null,
+      squareFootage: input.squareFootage ?? null,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(schema.spaces.organizationId, org.id), eq(schema.spaces.id, spaceId)))
+    .returning();
+
+  if (!updated) return { success: false as const, error: "Space not found." };
+
+  const space: VenueExplorerSpace = {
+    id: updated.id,
+    venueId: updated.venueId ?? 0,
+    name: updated.roomName,
+    capacity: updated.capacity ?? null,
+    notes: updated.floorType || null,
+    squareFootage: updated.squareFootage ?? null,
+  };
+  return { success: true as const, space };
+}
+
+export async function deleteVenueSpacePg(tenantSlug: string, spaceId: number) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [deleted] = await db
+    .delete(schema.spaces)
+    .where(and(eq(schema.spaces.organizationId, org.id), eq(schema.spaces.id, spaceId)))
+    .returning({ id: schema.spaces.id });
+
+  if (!deleted) return { success: false as const, error: "Space not found." };
+  return { success: true as const, deletedId: deleted.id };
+}
+
+export async function createVenueRentalRatePg(
+  tenantSlug: string,
+  input: {
+    venueId: number;
+    name: string;
+    unitType: RentalRateUnitType;
+    rateCents: number;
+    spaceId?: number | null;
+  }
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [venue] = await db
+    .select({ id: schema.venues.id })
+    .from(schema.venues)
+    .where(and(eq(schema.venues.organizationId, org.id), eq(schema.venues.id, input.venueId)))
+    .limit(1);
+  if (!venue) return { success: false as const, error: "Venue not found." };
+
+  let spaceName: string | null = null;
+  if (input.spaceId) {
+    const [sp] = await db
+      .select({ roomName: schema.spaces.roomName })
+      .from(schema.spaces)
+      .where(
+        and(
+          eq(schema.spaces.organizationId, org.id),
+          eq(schema.spaces.venueId, venue.id),
+          eq(schema.spaces.id, input.spaceId)
+        )
+      )
+      .limit(1);
+    spaceName = sp?.roomName || null;
+  }
+
+  const cols = mapRentalRateInputToColumns({
+    name: input.name,
+    unitType: input.unitType,
+    rateCents: input.rateCents,
+    spaceName,
+  });
+
+  const [created] = await db
+    .insert(schema.rentalRates)
+    .values({
+      organizationId: org.id,
+      venueId: venue.id,
+      name: cols.name,
+      hourlyRate: cols.hourlyRate,
+      flatRate: cols.flatRate,
+      weekendRate: cols.weekendRate,
+    })
+    .returning();
+
+  const { unitType, rateCents } = inferRentalRateUnitAndCents({
+    name: created.name,
+    hourlyRate: created.hourlyRate ?? null,
+    flatRate: created.flatRate ?? null,
+    weekendRate: created.weekendRate ?? null,
+  });
+
+  const rate: VenueExplorerRentalRate = {
+    id: created.id,
+    venueId: venue.id,
+    name: created.name,
+    unitType,
+    rateCents,
+    hourlyRate: created.hourlyRate ?? null,
+    flatRate: created.flatRate ?? null,
+    weekendRate: created.weekendRate ?? null,
+  };
+  return { success: true as const, rate };
+}
+
+export async function updateVenueRentalRatePg(
+  tenantSlug: string,
+  rateId: number,
+  input: {
+    name: string;
+    unitType: RentalRateUnitType;
+    rateCents: number;
+    spaceId?: number | null;
+  }
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [existing] = await db
+    .select({ id: schema.rentalRates.id, venueId: schema.rentalRates.venueId })
+    .from(schema.rentalRates)
+    .where(and(eq(schema.rentalRates.organizationId, org.id), eq(schema.rentalRates.id, rateId)))
+    .limit(1);
+  if (!existing) return { success: false as const, error: "Rental rate not found." };
+
+  let spaceName: string | null = null;
+  if (input.spaceId && existing.venueId) {
+    const [sp] = await db
+      .select({ roomName: schema.spaces.roomName })
+      .from(schema.spaces)
+      .where(
+        and(
+          eq(schema.spaces.organizationId, org.id),
+          eq(schema.spaces.venueId, existing.venueId),
+          eq(schema.spaces.id, input.spaceId)
+        )
+      )
+      .limit(1);
+    spaceName = sp?.roomName || null;
+  }
+
+  const cols = mapRentalRateInputToColumns({
+    name: input.name,
+    unitType: input.unitType,
+    rateCents: input.rateCents,
+    spaceName,
+  });
+
+  const [updated] = await db
+    .update(schema.rentalRates)
+    .set({
+      name: cols.name,
+      hourlyRate: cols.hourlyRate,
+      flatRate: cols.flatRate,
+      weekendRate: cols.weekendRate,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(schema.rentalRates.organizationId, org.id), eq(schema.rentalRates.id, rateId)))
+    .returning();
+
+  if (!updated) return { success: false as const, error: "Rental rate not found." };
+
+  const { unitType, rateCents } = inferRentalRateUnitAndCents({
+    name: updated.name,
+    hourlyRate: updated.hourlyRate ?? null,
+    flatRate: updated.flatRate ?? null,
+    weekendRate: updated.weekendRate ?? null,
+  });
+
+  const rate: VenueExplorerRentalRate = {
+    id: updated.id,
+    venueId: updated.venueId ?? 0,
+    name: updated.name,
+    unitType,
+    rateCents,
+    hourlyRate: updated.hourlyRate ?? null,
+    flatRate: updated.flatRate ?? null,
+    weekendRate: updated.weekendRate ?? null,
+  };
+  return { success: true as const, rate };
+}
+
+export async function deleteVenueRentalRatePg(tenantSlug: string, rateId: number) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [deleted] = await db
+    .delete(schema.rentalRates)
+    .where(and(eq(schema.rentalRates.organizationId, org.id), eq(schema.rentalRates.id, rateId)))
+    .returning({ id: schema.rentalRates.id });
+
+  if (!deleted) return { success: false as const, error: "Rental rate not found." };
+  return { success: true as const, deletedId: deleted.id };
+}
+
+export async function saveVenueLeaseMetadataPg(
+  tenantSlug: string,
+  venueId: number,
+  lease: VenueLeaseMetadata
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const db = getDb();
+  const [venue] = await db
+    .select({ id: schema.venues.id })
+    .from(schema.venues)
+    .where(and(eq(schema.venues.organizationId, org.id), eq(schema.venues.id, venueId)))
+    .limit(1);
+  if (!venue) return { success: false as const, error: "Venue not found." };
+
+  const cleanLease: VenueLeaseMetadata = {
+    leaseStart: lease.leaseStart?.trim() || null,
+    leaseEnd: lease.leaseEnd?.trim() || null,
+    noticeDeadline: lease.noticeDeadline?.trim() || null,
+    depositAmountCents:
+      typeof lease.depositAmountCents === "number" &&
+      Number.isFinite(lease.depositAmountCents) &&
+      lease.depositAmountCents >= 0
+        ? Math.round(lease.depositAmountCents)
+        : null,
+    depositPaid: Boolean(lease.depositPaid),
+    insuranceCertOnFile: Boolean(lease.insuranceCertOnFile),
+    contactNotes: lease.contactNotes?.trim() || null,
+  };
+
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingLeases =
+    currentSettings.venueLeases && typeof currentSettings.venueLeases === "object"
+      ? (currentSettings.venueLeases as Record<string, VenueLeaseMetadata>)
+      : {};
+
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        venueLeases: {
+          ...existingLeases,
+          [String(venue.id)]: cleanLease,
+        },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return { success: true as const, lease: cleanLease };
+}
+

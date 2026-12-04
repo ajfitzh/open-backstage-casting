@@ -17,6 +17,8 @@ export interface AuthorizedPickupEntry {
   phone?: string;
 }
 
+import type { VenueLeaseMetadata } from "../../app/lib/venue-lease-helpers.ts";
+
 export interface OrganizationSettings {
   primaryColor?: string;
   logoUrl?: string;
@@ -26,6 +28,7 @@ export interface OrganizationSettings {
   waiverText?: string;
   committeeTemplates?: string[];
   venueCostEstimates?: Record<string, number>;
+  venueLeases?: Record<string, VenueLeaseMetadata>;
   committeeTargetsByShow?: Record<string, Record<string, number>>;
 }
 

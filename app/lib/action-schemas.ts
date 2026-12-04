@@ -580,3 +580,105 @@ export const bulkCreateAuditionSlotsSchema = z.object({
     .max(200),
 });
 
+// ---------------------------------------------------------------------------
+// Venue Spaces, Rental Rates & Church Lease Tracker
+// ---------------------------------------------------------------------------
+
+const optionalIsoDateSchema = z
+  .string()
+  .trim()
+  .refine((val) => val === "" || /^\d{4}-\d{2}-\d{2}$/.test(val), {
+    message: "Date must be in YYYY-MM-DD format.",
+  })
+  .nullable()
+  .optional();
+
+export const createVenueSpaceSchema = z.object({
+  tenant: tenantSlugSchema,
+  venueId: positiveIntIdSchema,
+  name: z.string().trim().min(1, "Space name is required.").max(120),
+  capacity: z.number().int().min(0, "Capacity cannot be negative.").max(25_000).nullable().optional(),
+  notes: z.string().trim().max(500, "Notes/equipment text is too long.").nullable().optional(),
+  squareFootage: z
+    .number()
+    .int()
+    .min(0, "Square footage cannot be negative.")
+    .max(1_000_000)
+    .nullable()
+    .optional(),
+});
+
+export const updateVenueSpaceSchema = z.object({
+  tenant: tenantSlugSchema,
+  spaceId: positiveIntIdSchema,
+  name: z.string().trim().min(1, "Space name is required.").max(120),
+  capacity: z.number().int().min(0, "Capacity cannot be negative.").max(25_000).nullable().optional(),
+  notes: z.string().trim().max(500, "Notes/equipment text is too long.").nullable().optional(),
+  squareFootage: z
+    .number()
+    .int()
+    .min(0, "Square footage cannot be negative.")
+    .max(1_000_000)
+    .nullable()
+    .optional(),
+});
+
+export const deleteVenueSpaceSchema = z.object({
+  tenant: tenantSlugSchema,
+  spaceId: positiveIntIdSchema,
+});
+
+export const rentalRateUnitTypeSchema = z.enum(["hourly", "daily", "flat", "weekend"]);
+
+export const createVenueRentalRateSchema = z.object({
+  tenant: tenantSlugSchema,
+  venueId: positiveIntIdSchema,
+  name: z.string().trim().min(1, "Rate label is required.").max(140),
+  unitType: rentalRateUnitTypeSchema,
+  rateCents: z
+    .number()
+    .int("Rate must be a whole number of cents.")
+    .min(0, "Rate cannot be negative.")
+    .max(50_000_000, "Rate exceeds maximum allowed amount."),
+  spaceId: positiveIntIdSchema.nullable().optional(),
+});
+
+export const updateVenueRentalRateSchema = z.object({
+  tenant: tenantSlugSchema,
+  rateId: positiveIntIdSchema,
+  name: z.string().trim().min(1, "Rate label is required.").max(140),
+  unitType: rentalRateUnitTypeSchema,
+  rateCents: z
+    .number()
+    .int("Rate must be a whole number of cents.")
+    .min(0, "Rate cannot be negative.")
+    .max(50_000_000, "Rate exceeds maximum allowed amount."),
+  spaceId: positiveIntIdSchema.nullable().optional(),
+});
+
+export const deleteVenueRentalRateSchema = z.object({
+  tenant: tenantSlugSchema,
+  rateId: positiveIntIdSchema,
+});
+
+export const saveVenueLeaseMetadataSchema = z.object({
+  tenant: tenantSlugSchema,
+  venueId: positiveIntIdSchema,
+  lease: z.object({
+    leaseStart: optionalIsoDateSchema,
+    leaseEnd: optionalIsoDateSchema,
+    noticeDeadline: optionalIsoDateSchema,
+    depositAmountCents: z
+      .number()
+      .int("Deposit must be a whole number of cents.")
+      .min(0, "Deposit cannot be negative.")
+      .max(50_000_000, "Deposit exceeds maximum allowed amount.")
+      .nullable()
+      .optional(),
+    depositPaid: z.boolean().optional(),
+    insuranceCertOnFile: z.boolean().optional(),
+    contactNotes: z.string().trim().max(2_000, "Contact notes are too long.").nullable().optional(),
+  }),
+});
+
+

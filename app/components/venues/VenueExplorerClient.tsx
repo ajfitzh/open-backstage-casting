@@ -13,7 +13,9 @@ import {
   ChevronRight,
   Compass,
   DollarSign,
+  DoorOpen,
   ExternalLink,
+  FileCheck2,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -27,6 +29,8 @@ import {
 import type {
   ShowHealthGrade,
   VenueExplorerItem,
+  VenueExplorerRentalRate,
+  VenueExplorerSpace,
   VenueHistoricalShow,
 } from "@/app/lib/db/phase3-repo";
 import {
@@ -36,8 +40,13 @@ import {
   type MarketCentroidSummary,
   type MarketFitTier,
 } from "@/app/lib/venue-market-distance";
+import {
+  evaluateLeaseNoticeAlerts,
+  type VenueLeaseMetadata,
+} from "@/app/lib/venue-lease-helpers";
 import { saveVenueCostEstimatesAction } from "@/app/actions/committees";
 import VenueSeatingChart, { getSectionColor } from "@/app/components/tickets/VenueSeatingChart";
+import VenueSpacesLeaseDrawer from "@/app/components/venues/VenueSpacesLeaseDrawer";
 
 interface VenueExplorerClientProps {
   tenant: string;
@@ -45,6 +54,7 @@ interface VenueExplorerClientProps {
   marketSummary?: MarketCentroidSummary;
   householdZipCounts?: HouseholdZipCount[];
   initialCostEstimates?: Record<number, number>;
+  initialVenueLeases?: Record<number, VenueLeaseMetadata>;
 }
 
 type MarketKey =
@@ -190,11 +200,19 @@ const COST_STORAGE_KEY = "ob_venue_cost_estimates_v1";
 
 export default function VenueExplorerClient({
   tenant,
-  venues,
+  venues: initialVenues,
   marketSummary,
   householdZipCounts = [],
   initialCostEstimates = {},
+  initialVenueLeases = {},
 }: VenueExplorerClientProps) {
+  const [venues, setVenues] = useState<VenueExplorerItem[]>(initialVenues);
+  const [venueLeases, setVenueLeases] =
+    useState<Record<number, VenueLeaseMetadata>>(initialVenueLeases);
+  const [leaseDrawer, setLeaseDrawer] = useState<{
+    venueId: number;
+    tab: "spaces" | "rates" | "lease";
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [sizeFilter, setSizeFilter] = useState<SizeFilter>("all");
   const [marketFilter, setMarketFilter] = useState<MarketKey | "All">("All");
@@ -226,6 +244,30 @@ export default function VenueExplorerClient({
     show: VenueHistoricalShow;
     venue: VenueExplorerItem;
   } | null>(null);
+
+  const leaseAlerts = useMemo(
+    () => evaluateLeaseNoticeAlerts(venues, venueLeases),
+    [venues, venueLeases]
+  );
+
+  const drawerVenue = useMemo(
+    () => (leaseDrawer ? venues.find((v) => v.id === leaseDrawer.venueId) || null : null),
+    [leaseDrawer, venues]
+  );
+
+  const handleVenueSpacesChange = (venueId: number, spaces: VenueExplorerSpace[]) => {
+    setVenues((prev) => prev.map((v) => (v.id === venueId ? { ...v, spaces } : v)));
+    setSelectedVenue((prev) => (prev && prev.id === venueId ? { ...prev, spaces } : prev));
+  };
+
+  const handleVenueRatesChange = (venueId: number, rentalRates: VenueExplorerRentalRate[]) => {
+    setVenues((prev) => prev.map((v) => (v.id === venueId ? { ...v, rentalRates } : v)));
+    setSelectedVenue((prev) => (prev && prev.id === venueId ? { ...prev, rentalRates } : prev));
+  };
+
+  const handleVenueLeaseChange = (venueId: number, lease: VenueLeaseMetadata) => {
+    setVenueLeases((prev) => ({ ...prev, [venueId]: lease }));
+  };
 
   const prospectiveResult = useMemo(() => {
     const q = prospectiveZip.trim();
@@ -408,6 +450,66 @@ export default function VenueExplorerClient({
           </Link>
         </div>
       </div>
+
+      {/* LEASE NOTICE & EXPIRATION ALERT BANNER (<= 45 DAYS) */}
+      {leaseAlerts.length > 0 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 shrink-0">
+                <AlertTriangle size={16} />
+              </div>
+              <div>
+                <h2 className="text-xs font-black uppercase tracking-wider text-amber-200">
+                  Upcoming Lease &amp; Notice Deadlines ({leaseAlerts.length})
+                </h2>
+                <p className="text-[11px] text-amber-200/75">
+                  Action needed within 45 days for church / facility renewals or notice windows.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {leaseAlerts.map((alert) => (
+              <button
+                key={`${alert.venueId}-${alert.kind}`}
+                type="button"
+                onClick={() => setLeaseDrawer({ venueId: alert.venueId, tab: "lease" })}
+                className={`text-left px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
+                  alert.severity === "overdue"
+                    ? "bg-red-500/15 border-red-500/40 hover:bg-red-500/20 text-red-200"
+                    : alert.severity === "urgent"
+                      ? "bg-amber-500/20 border-amber-400/45 hover:bg-amber-500/25 text-amber-100"
+                      : "bg-zinc-950/70 border-amber-500/25 hover:border-amber-400/50 text-amber-200"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black truncate">{alert.venueName}</div>
+                  <div className="text-[11px] opacity-85">
+                    {alert.kind === "notice_deadline" ? "Notice deadline" : "Lease ends"}:{" "}
+                    <span className="font-bold">{alert.dateIso}</span>
+                  </div>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                    alert.severity === "overdue"
+                      ? "bg-red-500/30 text-red-100"
+                      : alert.severity === "urgent"
+                        ? "bg-amber-500/30 text-amber-100"
+                        : "bg-amber-500/15 text-amber-300"
+                  }`}
+                >
+                  {alert.daysUntil < 0
+                    ? `${Math.abs(alert.daysUntil)}d overdue`
+                    : alert.daysUntil === 0
+                      ? "Today"
+                      : `${alert.daysUntil}d left`}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* SEASON REVENUE & COST SIMULATOR */}
       <div className="bg-zinc-900/70 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -902,6 +1004,36 @@ export default function VenueExplorerClient({
                       </div>
                     </div>
                   </div>
+
+                  {/* SPACES, RATES & LEASE STRIP */}
+                  <div
+                    className="flex items-center justify-between gap-2 pt-3 border-t border-white/5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-zinc-400">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 border border-white/5">
+                        <DoorOpen size={11} className="text-blue-400" />
+                        {venue.spaces.length} {venue.spaces.length === 1 ? "space" : "spaces"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 border border-white/5">
+                        <DollarSign size={11} className="text-emerald-400" />
+                        {venue.rentalRates.length} {venue.rentalRates.length === 1 ? "rate" : "rates"}
+                      </span>
+                      {venueLeases[venue.id]?.noticeDeadline && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300">
+                          <FileCheck2 size={11} />
+                          Notice {venueLeases[venue.id]?.noticeDeadline}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setLeaseDrawer({ venueId: venue.id, tab: "spaces" })}
+                      className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-black uppercase tracking-wider text-zinc-200 transition-colors shrink-0"
+                    >
+                      Spaces &amp; Lease
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -1323,6 +1455,13 @@ export default function VenueExplorerClient({
                   <Users size={12} /> Rental estimates save automatically in your browser.
                 </span>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLeaseDrawer({ venueId: selectedVenue.id, tab: "spaces" })}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-black uppercase tracking-wider transition-colors"
+                  >
+                    <DoorOpen size={13} /> Spaces, Rates &amp; Lease
+                  </button>
                   <Link
                     href="/box-office"
                     onClick={() => setSelectedVenue(null)}
@@ -1559,6 +1698,21 @@ export default function VenueExplorerClient({
           </div>,
           document.body
         )}
+
+      {/* SPACES, RATES & LEASE DRAWER */}
+      {drawerVenue && leaseDrawer && (
+        <VenueSpacesLeaseDrawer
+          key={`${drawerVenue.id}-${leaseDrawer.tab}`}
+          tenant={tenant}
+          venue={drawerVenue}
+          initialTab={leaseDrawer.tab}
+          lease={venueLeases[drawerVenue.id] || {}}
+          onClose={() => setLeaseDrawer(null)}
+          onSpacesChange={handleVenueSpacesChange}
+          onRatesChange={handleVenueRatesChange}
+          onLeaseChange={handleVenueLeaseChange}
+        />
+      )}
     </div>
   );
 }

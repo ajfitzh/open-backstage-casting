@@ -2,6 +2,7 @@ import { isPostgresEnabled } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { getVenueExplorerBundlePg } from "@/app/lib/db/phase3-repo";
 import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
+import { normalizeVenueLeases } from "@/app/lib/venue-lease-helpers";
 import VenueExplorerClient from "@/app/components/venues/VenueExplorerClient";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,8 @@ export default async function VenuesPage({
     }
   }
 
+  const initialVenueLeases = normalizeVenueLeases(org?.settings?.venueLeases);
+
   return (
     <main className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
       <VenueExplorerClient
@@ -49,6 +52,7 @@ export default async function VenuesPage({
         marketSummary={bundle.marketSummary}
         householdZipCounts={bundle.householdZipCounts}
         initialCostEstimates={initialCostEstimates}
+        initialVenueLeases={initialVenueLeases}
       />
     </main>
   );
