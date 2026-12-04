@@ -129,4 +129,85 @@ describe("delta audit hardening", () => {
     const calls = source.match(/await issueConflictAutoRefund\(/g) || [];
     assert.equal(calls.length, 2, "Both payment_intent.succeeded and checkout.session.completed must auto-refund conflicts");
   });
+
+  it("BlockingStage3D wraps Canvas in ErrorBoundary, sets safe mobile gl props, and avoids remote drei <Text> fonts", () => {
+    const source = readRepo(
+      "app/[tenant]/(main)/production/[id]/blocking/BlockingStage3D.tsx"
+    );
+    assert.match(source, /class BlockingStage3DErrorBoundary extends React\.Component/);
+    assert.match(source, /failIfMajorPerformanceCaveat: false/);
+    assert.match(source, /webglcontextlost/);
+    assert.equal(source.includes("<Text"), false, "Should not use drei <Text> with remote font fetches");
+  });
+
+  it("resolves 3D stage architecture, venue rig, and all She Stoops to Conquer beats cleanly with null stage_profile and NaN inputs", async () => {
+    const [math, sheStoops] = await Promise.all([
+      import("../../app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts"),
+      import("../../app/[tenant]/(main)/production/[id]/blocking/demo-she-stoops.ts"),
+    ]);
+
+    // 1. Null stage_profile falls back cleanly to finite architecture and lighting rig
+    const profile = math.resolveVenueStageProfile({ name: "Spotsylvania HS", stageProfile: null });
+    const arch = math.sanitizeStageArchitectureMeters(
+      math.venueStageProfileToArchitectureMeters(profile)
+    );
+    const rig = math.sanitizeVenueLightingRigFor3D(profile.defaultLightingRig);
+
+    assert.ok(Number.isFinite(arch.widthMeters) && arch.widthMeters > 0);
+    assert.ok(Number.isFinite(arch.depthMeters) && arch.depthMeters > 0);
+    assert.ok(rig.fixtures.length > 0);
+
+    // 2. Corrupted / NaN inputs are sanitized to finite values
+    const cleanArch = math.sanitizeStageArchitectureMeters({
+      widthMeters: Number.NaN,
+      depthMeters: Number.POSITIVE_INFINITY,
+      prosceniumHeightMeters: -5,
+    });
+    assert.ok(Number.isFinite(cleanArch.widthMeters) && cleanArch.widthMeters >= 3);
+    assert.ok(Number.isFinite(cleanArch.depthMeters) && cleanArch.depthMeters >= 2.5);
+    assert.ok(Number.isFinite(cleanArch.prosceniumHeightMeters) && cleanArch.prosceniumHeightMeters >= 2.4);
+
+    const cleanRig = math.sanitizeVenueLightingRigFor3D(null);
+    assert.ok(cleanRig.fixtures.length > 0);
+
+    const cleanPiece = math.sanitizeSetPieceFor3D({
+      id: "bad-piece",
+      label: "",
+      shape: "circle",
+      x: Number.NaN,
+      z: Number.POSITIVE_INFINITY,
+      w: 0,
+      d: Number.NaN,
+      rotation: Number.NaN,
+      color: "",
+    });
+    assert.ok(Number.isFinite(cleanPiece.x) && Number.isFinite(cleanPiece.z));
+    assert.ok(cleanPiece.w > 0 && cleanPiece.d > 0);
+
+    // 3. Every beat across all She Stoops to Conquer scenes resolves finite fixtures & palette
+    const demo = sheStoops.createSheStoopsDemoFixture();
+    assert.ok(demo.scenes.length > 0);
+    let totalBeatsChecked = 0;
+    for (const scene of demo.scenes) {
+      const beats = scene.blockingData?.beats ?? [];
+      for (const beat of beats) {
+        totalBeatsChecked += 1;
+        const fixtures = math.resolveVenueRigFixtures({
+          rig,
+          lightingZones: beat.lightingZones,
+          fixtureOverrides: beat.fixtureOverrides,
+          arch,
+        });
+        for (const f of fixtures) {
+          for (const v of [...f.fixturePosition, ...f.targetPosition]) {
+            assert.ok(Number.isFinite(v), `Non-finite fixture coordinate in beat ${beat.id}`);
+          }
+          assert.ok(Number.isFinite(f.intensity) && Number.isFinite(f.angle));
+        }
+        const palette = math.computeCycloramaPalette(beat.lightingZones);
+        assert.ok(Number.isFinite(palette.stripIntensity));
+      }
+    }
+    assert.ok(totalBeatsChecked > 0);
+  });
 });

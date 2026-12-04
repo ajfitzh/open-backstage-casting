@@ -29,6 +29,11 @@ import {
   normalizedToWorldMeters,
   resolveColorTempOrHex,
   resolveVenueRigFixtures,
+  safeFiniteNumber,
+  sanitizeSetPieceFor3D,
+  sanitizeStageActorFor3D,
+  sanitizeStageArchitectureMeters,
+  sanitizeVenueLightingRigFor3D,
   worldMetersToNormalized,
 } from "./blocking-math";
 
@@ -537,13 +542,26 @@ function TheatricalSpotFixture3D({
 
   // Orient ConeGeometry (apex at +Y/2, base at -Y/2) from fixture down to target
   const beamTransform = useMemo(() => {
-    const start = new THREE.Vector3(fx, fy, fz);
-    const end = new THREE.Vector3(tx, ty, tz);
+    const sFx = safeFiniteNumber(fx, 0);
+    const sFy = safeFiniteNumber(fy, 5.5);
+    const sFz = safeFiniteNumber(fz, 4);
+    const sTx = safeFiniteNumber(tx, 0);
+    const sTy = safeFiniteNumber(ty, 0);
+    const sTz = safeFiniteNumber(tz, 0);
+
+    const start = new THREE.Vector3(sFx, sFy, sFz);
+    const end = new THREE.Vector3(sTx, sTy, sTz);
     const midpoint = start.clone().add(end).multiplyScalar(0.5);
+    const length = start.distanceTo(end);
+    if (!Number.isFinite(length) || length < 1e-4) {
+      return { midpoint, quaternion: new THREE.Quaternion(), length: 0.01 };
+    }
     const up = new THREE.Vector3(0, 1, 0);
     const toFixture = start.clone().sub(end).normalize();
-    const quaternion = new THREE.Quaternion().setFromUnitVectors(up, toFixture);
-    const length = start.distanceTo(end);
+    const quaternion =
+      toFixture.y < -0.9999
+        ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI)
+        : new THREE.Quaternion().setFromUnitVectors(up, toFixture);
     return { midpoint, quaternion, length };
   }, [fx, fy, fz, tx, ty, tz]);
 
@@ -1848,7 +1866,77 @@ function ActorMannequin3D({
   );
 }
 
-export default function BlockingStage3D({
+interface BlockingStage3DErrorBoundaryProps {
+  onSwitchTo2D?: () => void;
+  children: React.ReactNode;
+}
+
+interface BlockingStage3DErrorBoundaryState {
+  error: Error | null;
+  retryKey: number;
+}
+
+class BlockingStage3DErrorBoundary extends React.Component<
+  BlockingStage3DErrorBoundaryProps,
+  BlockingStage3DErrorBoundaryState
+> {
+  constructor(props: BlockingStage3DErrorBoundaryProps) {
+    super(props);
+    this.state = { error: null, retryKey: 0 };
+  }
+
+  static getDerivedStateFromError(error: Error): Partial<BlockingStage3DErrorBoundaryState> {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error("[BlockingStage3D] 3D render error:", error, info.componentStack);
+  }
+
+  handleRetry = () => {
+    this.setState((prev) => ({ error: null, retryKey: prev.retryKey + 1 }));
+  };
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div
+          role="alert"
+          className="relative w-full aspect-[100/65] min-h-[320px] bg-zinc-950 border border-zinc-800 rounded-2xl p-6 flex flex-col items-center justify-center text-center gap-3 shadow-xl"
+        >
+          <p className="text-sm font-bold text-zinc-100">
+            3D Stage View Unavailable
+          </p>
+          <p className="text-xs text-zinc-400 max-w-md font-mono break-words">
+            {this.state.error.message || "WebGL rendering failed on this device."}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+            <button
+              type="button"
+              onClick={this.handleRetry}
+              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition"
+            >
+              Retry 3D View
+            </button>
+            {this.props.onSwitchTo2D && (
+              <button
+                type="button"
+                onClick={this.props.onSwitchTo2D}
+                className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-semibold transition"
+              >
+                Switch to 2D View
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return <React.Fragment key={this.state.retryKey}>{this.props.children}</React.Fragment>;
+  }
+}
+
+function BlockingStage3DInner({
   stageConfig,
   stageArchitecture,
   stagePresetLabel,
@@ -1874,21 +1962,62 @@ export default function BlockingStage3D({
   onActorRotateEnd,
   onPieceDragEnd,
   onFixtureFocusDragEnd,
+  onSwitchTo2D,
 }: BlockingStage3DProps) {
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>("house-center");
   const [transitionNonce, setTransitionNonce] = useState(0);
   const [showLightBeams, setShowLightBeams] = useState(false);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag3D>(null);
+  const [contextLost, setContextLost] = useState(false);
 
   const orbitControlsRef = useRef<OrbitControlsInstance | null>(null);
   const lastDragEndAtRef = useRef(0);
+
+  const safeArch = useMemo(
+    () => sanitizeStageArchitectureMeters(stageArchitecture),
+    [stageArchitecture]
+  );
+
+  const safeStageConfig = useMemo(
+    () => ({
+      showGrid: stageConfig?.showGrid ?? true,
+      showApron: stageConfig?.showApron ?? true,
+    }),
+    [stageConfig]
+  );
+
+  const safeLightingZones = useMemo(
+    () => lightingZones ?? {},
+    [lightingZones]
+  );
+
+  const safeFixtureOverrides = useMemo(
+    () => (Array.isArray(fixtureOverrides) ? fixtureOverrides : []),
+    [fixtureOverrides]
+  );
+
+  const safeSetPieces = useMemo(
+    () =>
+      Array.isArray(setPieces)
+        ? setPieces.filter(Boolean).map(sanitizeSetPieceFor3D)
+        : [],
+    [setPieces]
+  );
+
+  const safeActors = useMemo(
+    () =>
+      Array.isArray(actors)
+        ? actors.filter(Boolean).map(sanitizeStageActorFor3D)
+        : [],
+    [actors]
+  );
 
   const isEditable = Boolean(canEdit && !isPlaying && !isScrubbing);
   const effectiveDrag: ActiveDrag3D = isEditable ? activeDrag : null;
   const orbitEnabled = effectiveDrag === null;
 
   const activeRig = useMemo(
-    () => venueRig ?? getLightingRigPresetById(DEFAULT_LIGHTING_RIG_ID),
+    () => sanitizeVenueLightingRigFor3D(venueRig),
     [venueRig]
   );
 
@@ -1898,34 +2027,34 @@ export default function BlockingStage3D({
   );
 
   const activePose = useMemo(
-    () => getCameraPoseForPreset(cameraPreset, stageArchitecture),
-    [cameraPreset, stageArchitecture]
+    () => getCameraPoseForPreset(cameraPreset, safeArch),
+    [cameraPreset, safeArch]
   );
 
   const maxOrbitDistance = useMemo(() => {
     const baseDist =
-      Math.max(stageArchitecture.widthMeters, stageArchitecture.depthMeters) * 2.6;
+      Math.max(safeArch.widthMeters, safeArch.depthMeters) * 2.6;
     const farthestMountZ = activeRig.fixtures.reduce(
       (maxZ, f) => Math.max(maxZ, Math.abs(f.mountPositionMeters.z)),
       0
     );
     return Math.max(baseDist, farthestMountZ * 2.4);
-  }, [stageArchitecture, activeRig]);
+  }, [safeArch, activeRig]);
 
   const spotFixtures = useMemo(
     () =>
       resolveVenueRigFixtures({
         rig: activeRig,
-        lightingZones,
-        fixtureOverrides,
-        arch: stageArchitecture,
+        lightingZones: safeLightingZones,
+        fixtureOverrides: safeFixtureOverrides,
+        arch: safeArch,
       }),
-    [activeRig, lightingZones, fixtureOverrides, stageArchitecture]
+    [activeRig, safeLightingZones, safeFixtureOverrides, safeArch]
   );
 
   const cycPalette = useMemo(
-    () => computeCycloramaPalette(lightingZones),
-    [lightingZones]
+    () => computeCycloramaPalette(safeLightingZones),
+    [safeLightingZones]
   );
 
   const hasActiveLightingCues = spotFixtures.length > 0;
@@ -2048,8 +2177,8 @@ export default function BlockingStage3D({
 
           <span className="text-[10px] font-mono text-zinc-500">
             {stagePresetLabel ? `${stagePresetLabel} · ` : ""}
-            {stageArchitecture.widthMeters.toFixed(1)}m ×{" "}
-            {stageArchitecture.depthMeters.toFixed(1)}m
+            {safeArch.widthMeters.toFixed(1)}m ×{" "}
+            {safeArch.depthMeters.toFixed(1)}m
           </span>
         </div>
       </div>
@@ -2091,10 +2220,59 @@ export default function BlockingStage3D({
           </div>
         )}
 
+        {contextLost ? (
+          <div
+            role="alert"
+            className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-zinc-950/95 p-6 text-center"
+          >
+            <p className="text-sm font-bold text-zinc-100">
+              WebGL Context Interrupted
+            </p>
+            <p className="text-xs text-zinc-400 max-w-sm">
+              Your browser released the 3D graphics context to save memory. Tap below to restore or switch to 2D.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setContextLost(false)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition"
+              >
+                Restore 3D View
+              </button>
+              {onSwitchTo2D && (
+                <button
+                  type="button"
+                  onClick={onSwitchTo2D}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-semibold transition"
+                >
+                  Switch to 2D View
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
         <Canvas
           frameloop="demand"
           shadows
           dpr={[1, 1.5]}
+          gl={{
+            antialias: true,
+            alpha: false,
+            powerPreference: "default",
+            failIfMajorPerformanceCaveat: false,
+          }}
+          onCreated={({ gl }) => {
+            const canvas = gl.domElement;
+            const handleContextLost = (event: Event) => {
+              event.preventDefault();
+              setContextLost(true);
+            };
+            const handleContextRestored = () => {
+              setContextLost(false);
+            };
+            canvas.addEventListener("webglcontextlost", handleContextLost, false);
+            canvas.addEventListener("webglcontextrestored", handleContextRestored, false);
+          }}
           camera={{
             position: activePose.position,
             fov: 45,
@@ -2105,15 +2283,15 @@ export default function BlockingStage3D({
           <StageDemandInvalidator
             isPlaying={isPlaying}
             isScrubbing={isScrubbing}
-            actors={actors}
-            setPieces={setPieces}
-            lightingZones={lightingZones}
-            fixtureOverrides={fixtureOverrides}
+            actors={safeActors}
+            setPieces={safeSetPieces}
+            lightingZones={safeLightingZones}
+            fixtureOverrides={safeFixtureOverrides}
             showLightBeams={showLightBeams}
             showFiveFootGrid={showFiveFootGrid}
             selectedActorId={selectedActorId}
             selectedPieceId={selectedPieceId}
-            stageArchitecture={stageArchitecture}
+            stageArchitecture={safeArch}
           />
           <color attach="background" args={["#09090d"]} />
           <fog attach="fog" args={["#09090d", 28, 76]} />
@@ -2129,8 +2307,8 @@ export default function BlockingStage3D({
               {hasHighSpill ? (
                 <directionalLight
                   position={[
-                    stageArchitecture.widthMeters * 0.9,
-                    stageArchitecture.prosceniumHeightMeters * 0.85,
+                    safeArch.widthMeters * 0.9,
+                    safeArch.prosceniumHeightMeters * 0.85,
                     4,
                   ]}
                   intensity={ambientFill * 1.1}
@@ -2138,7 +2316,7 @@ export default function BlockingStage3D({
                 />
               ) : (
                 <directionalLight
-                  position={[6, stageArchitecture.prosceniumHeightMeters + 6, 12]}
+                  position={[6, safeArch.prosceniumHeightMeters + 6, 12]}
                   intensity={0.14}
                   color="#e2e8f0"
                 />
@@ -2157,7 +2335,7 @@ export default function BlockingStage3D({
               <ambientLight intensity={Math.max(0.28, ambientFill)} color={ambientColor} />
               <hemisphereLight args={[ambientColor, "#1c1917", 0.34]} />
               <directionalLight
-                position={[6, stageArchitecture.prosceniumHeightMeters + 6, 10]}
+                position={[6, safeArch.prosceniumHeightMeters + 6, 10]}
                 intensity={0.82}
                 color="#fff7ed"
                 castShadow
@@ -2178,7 +2356,7 @@ export default function BlockingStage3D({
 
           <StageDragController3D
             activeDrag={effectiveDrag}
-            arch={stageArchitecture}
+            arch={safeArch}
             onMoveActor={onMoveActor}
             onRotateActor={onRotateActor}
             onMovePiece={onMovePiece}
@@ -2187,9 +2365,9 @@ export default function BlockingStage3D({
           />
 
           <ProsceniumArchitecture
-            arch={stageArchitecture}
-            showGrid={stageConfig.showGrid}
-            showApron={stageConfig.showApron}
+            arch={safeArch}
+            showGrid={safeStageConfig.showGrid}
+            showApron={safeStageConfig.showApron}
             showFiveFootGrid={showFiveFootGrid}
             showLightBeams={showLightBeams}
             canEdit={isEditable}
@@ -2204,11 +2382,11 @@ export default function BlockingStage3D({
             onClearSelection={handleClearSelectionSafe}
           />
 
-          {setPieces.map((piece) => (
+          {safeSetPieces.map((piece) => (
             <SetPiece3D
               key={piece.id}
               piece={piece}
-              arch={stageArchitecture}
+              arch={safeArch}
               isSelected={selectedPieceId === piece.id}
               canEdit={isEditable}
               isDragging={
@@ -2220,11 +2398,11 @@ export default function BlockingStage3D({
             />
           ))}
 
-          {actors.map((actor) => (
+          {safeActors.map((actor) => (
             <ActorMannequin3D
               key={actor.personId}
               actor={actor}
-              arch={stageArchitecture}
+              arch={safeArch}
               isSelected={selectedActorId === actor.personId}
               canEdit={isEditable}
               isDragging={
@@ -2241,7 +2419,16 @@ export default function BlockingStage3D({
             />
           ))}
         </Canvas>
+        )}
       </div>
     </div>
+  );
+}
+
+export default function BlockingStage3D(props: BlockingStage3DProps) {
+  return (
+    <BlockingStage3DErrorBoundary onSwitchTo2D={props.onSwitchTo2D}>
+      <BlockingStage3DInner {...props} />
+    </BlockingStage3DErrorBoundary>
   );
 }

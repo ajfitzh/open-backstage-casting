@@ -136,4 +136,25 @@ describe('getTenantTableConfig', () => {
       /Tenant "nonexistent" not found/
     );
   });
+
+  it('handles partial/null table IDs in registry rows without throwing', async () => {
+    delete process.env.DATABASE_URL;
+    process.env.NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID = '999';
+    process.env.BASEROW_API_TOKEN = 'test-token';
+
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          results: [{ Name: 'Partial Theater', PEOPLE: null, PRODUCTIONS: undefined }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    const { getTenantTableConfig } = await loadTenantConfig('partial-row');
+    const cfg = await getTenantTableConfig('partial');
+    assert.equal(cfg.TENANT_NAME, 'Partial Theater');
+    assert.equal(cfg.PEOPLE, null);
+    assert.equal(cfg.PRODUCTIONS, null);
+    assert.equal(cfg.AUDITION_SLOTS, 772);
+  });
 });

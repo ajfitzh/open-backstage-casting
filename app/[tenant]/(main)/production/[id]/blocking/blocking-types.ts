@@ -484,6 +484,7 @@ export interface BlockingStage3DProps {
   onActorRotateEnd?: (personId: string) => void;
   onPieceDragEnd?: (pieceId: string) => void;
   onFixtureFocusDragEnd?: (fixtureId: string) => void;
+  onSwitchTo2D?: () => void;
 }
 
 export interface BlockingTeleprompterPanelProps {

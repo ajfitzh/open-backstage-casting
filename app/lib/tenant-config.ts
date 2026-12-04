@@ -20,9 +20,11 @@ const SYSTEM_DUMMY_CONFIG = {
 };
 
 export async function getTenantTableConfig(tenantSlug: string) {
+  const cleanSlug = (tenantSlug || "").trim();
+
   // 🟢 1. CATCH MARKETING & SYSTEM ROUTES
   // If the middleware feeds us these system routes, return the dummy config
-  if (!tenantSlug || ["(marketing)", "marketing", "www", "home", "login", "api"].includes(tenantSlug)) {
+  if (!cleanSlug || ["(marketing)", "marketing", "www", "home", "login", "api"].includes(cleanSlug)) {
     return SYSTEM_DUMMY_CONFIG;
   }
 
@@ -44,16 +46,16 @@ export async function getTenantTableConfig(tenantSlug: string) {
       const [org] = await db
         .select({ name: schema.organizations.name })
         .from(schema.organizations)
-        .where(eq(schema.organizations.slug, tenantSlug.toLowerCase()))
+        .where(eq(schema.organizations.slug, cleanSlug.toLowerCase()))
         .limit(1);
       if (org) {
         return {
           ...SYSTEM_DUMMY_CONFIG,
-          TENANT_NAME: org.name,
+          TENANT_NAME: org.name?.trim() || null,
         };
       }
     } catch (err) {
-      console.error(`[Tenant Config] Postgres lookup failed for ${tenantSlug}:`, err);
+      console.error(`[Tenant Config] Postgres lookup failed for ${cleanSlug}:`, err);
     }
   }
 
@@ -72,31 +74,32 @@ export async function getTenantTableConfig(tenantSlug: string) {
 
   if (usePostgresFirst) {
     if (!masterRegistryTableId || !apiToken) {
-      throw new Error(`[Tenant Config Error] Tenant "${tenantSlug}" not found in Master Registry.`);
+      throw new Error(`[Tenant Config Error] Tenant "${cleanSlug}" not found in Master Registry.`);
     }
   } else if (!masterRegistryTableId) {
     throw new Error("Missing NEXT_PUBLIC_MASTER_REGISTRY_TABLE_ID");
   }
 
-  const url = `${baseUrl}/api/database/rows/table/${masterRegistryTableId}/?filter__Slug__equal=${encodeURIComponent(tenantSlug)}&user_field_names=true`;
+  const url = `${baseUrl}/api/database/rows/table/${masterRegistryTableId}/?filter__Slug__equal=${encodeURIComponent(cleanSlug)}&user_field_names=true`;
 
   const res = await fetch(url, {
     headers: { "Authorization": `Token ${apiToken}` },
     next: { revalidate: 3600 } 
   });
 
-  if (!res.ok) throw new Error(`Failed to fetch tenant registry for ${tenantSlug}`);
+  if (!res.ok) throw new Error(`Failed to fetch tenant registry for ${cleanSlug}`);
 
   const data = await res.json();
 
   if (!data.results || data.results.length === 0) {
-    throw new Error(`[Tenant Config Error] Tenant "${tenantSlug}" not found in Master Registry.`);
+    throw new Error(`[Tenant Config Error] Tenant "${cleanSlug}" not found in Master Registry.`);
   }
 
   const tenantRow = data.results[0];
 
   // Perfectly mapped to your specific schema keys, while aliasing to match baserow.ts
   return {
+    ...SYSTEM_DUMMY_CONFIG,
     TENANT_NAME: tenantRow.Name || tenantRow.NAME || null,
 
     // Direct matches

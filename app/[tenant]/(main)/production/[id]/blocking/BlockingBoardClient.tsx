@@ -3117,6 +3117,7 @@ export default function BlockingBoardClient({
                   onActorRotateEnd={handleActorRotateEnd}
                   onPieceDragEnd={handlePieceDragEnd}
                   onFixtureFocusDragEnd={handleFixtureFocusDragEnd}
+                  onSwitchTo2D={() => setStageViewMode("2d")}
                 />
               ) : (
                 <BlockingStage2D

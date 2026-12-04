@@ -2796,4 +2796,139 @@ export function getPrevBeatStartTime(
   return timeline.beats[prevIndex]?.startTimeSec ?? 0;
 }
 
+/**
+ * Returns `value` clamped to `[min, max]` when finite, otherwise `fallback`.
+ */
+export function safeFiniteNumber(
+  value: unknown,
+  fallback: number,
+  min = -Infinity,
+  max = Infinity
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return clamp(value, min, max);
+}
+
+/**
+ * Sanitizes StageArchitectureMeters so Three.js geometry and camera rigs never receive
+ * NaN, Infinity, or zero/negative dimensions (e.g. when venues.stage_profile is null).
+ */
+export function sanitizeStageArchitectureMeters(
+  arch?: Partial<StageArchitectureMeters> | null
+): StageArchitectureMeters {
+  const widthMeters = safeFiniteNumber(arch?.widthMeters, 12.192, 3, 60);
+  const depthMeters = safeFiniteNumber(arch?.depthMeters, 8.534, 2.5, 50);
+  const apronDepthMeters = safeFiniteNumber(arch?.apronDepthMeters, 1.829, 0, 12);
+  const wingWidthMeters = safeFiniteNumber(arch?.wingWidthMeters, 2.438, 0.5, 20);
+  const prosceniumHeightMeters = safeFiniteNumber(
+    arch?.prosceniumHeightMeters,
+    5.486,
+    2.4,
+    24
+  );
+  const deckElevationMeters = safeFiniteNumber(arch?.deckElevationMeters, 0.914, 0, 5);
+
+  return {
+    widthMeters,
+    depthMeters,
+    apronDepthMeters,
+    wingWidthMeters,
+    prosceniumHeightMeters,
+    deckElevationMeters,
+  };
+}
+
+/**
+ * Sanitizes a VenueLightingRig for 3D rendering, falling back to the default rig preset
+ * when null/undefined or malformed and ensuring every fixture has finite coordinates.
+ */
+export function sanitizeVenueLightingRigFor3D(
+  rig?: VenueLightingRig | null
+): VenueLightingRig {
+  const fallbackRig = getLightingRigPresetById(DEFAULT_LIGHTING_RIG_ID);
+  if (!rig || !Array.isArray(rig.fixtures)) {
+    return fallbackRig;
+  }
+
+  return {
+    id: typeof rig.id === "string" && rig.id.trim() ? rig.id : fallbackRig.id,
+    name: typeof rig.name === "string" && rig.name.trim() ? rig.name : fallbackRig.name,
+    ambientFill: safeFiniteNumber(rig.ambientFill, fallbackRig.ambientFill, 0, 1),
+    ambientColor:
+      typeof rig.ambientColor === "string" && rig.ambientColor.trim()
+        ? rig.ambientColor
+        : fallbackRig.ambientColor,
+    fixtures: rig.fixtures
+      .filter((f): f is VenueLightFixture => Boolean(f && typeof f === "object" && f.id))
+      .map((f) => ({
+        ...f,
+        label: typeof f.label === "string" && f.label.trim() ? f.label : f.id,
+        mountPositionMeters: {
+          x: safeFiniteNumber(f.mountPositionMeters?.x, 0, -40, 40),
+          y: safeFiniteNumber(f.mountPositionMeters?.y, 5.5, 1, 30),
+          z: safeFiniteNumber(f.mountPositionMeters?.z, 4, -40, 40),
+        },
+        defaultTargetNormalized: {
+          x: safeFiniteNumber(f.defaultTargetNormalized?.x, 0.5, 0, 1),
+          z: safeFiniteNumber(f.defaultTargetNormalized?.z, 0.5, 0, 1),
+        },
+        beamAngleDeg: safeFiniteNumber(f.beamAngleDeg, 36, 5, 140),
+        maxCandela: safeFiniteNumber(f.maxCandela, 45, 0, 500),
+        colorTempOrHex:
+          typeof f.colorTempOrHex === "string" && f.colorTempOrHex.trim()
+            ? f.colorTempOrHex
+            : "#fff4e0",
+        capabilities: Array.isArray(f.capabilities) ? f.capabilities : [],
+      })),
+  };
+}
+
+/**
+ * Sanitizes a NormalizedSetPiece so BoxGeometry/CylinderGeometry and scale factors
+ * never receive NaN, Infinity, or zero dimensions.
+ */
+export function sanitizeSetPieceFor3D(piece: NormalizedSetPiece): NormalizedSetPiece {
+  return {
+    ...piece,
+    id: String(piece.id || "piece"),
+    label: typeof piece.label === "string" && piece.label.trim() ? piece.label : "Set Piece",
+    shape: piece.shape === "circle" ? "circle" : "rect",
+    x: safeFiniteNumber(piece.x, 0.5, 0, 1),
+    z: safeFiniteNumber(piece.z, 0.5, 0, 1),
+    w: safeFiniteNumber(piece.w, 0.12, 0.02, 1),
+    d: safeFiniteNumber(piece.d, 0.12, 0.02, 1),
+    rotation: safeFiniteNumber(piece.rotation, 0, -3600, 3600),
+    color: typeof piece.color === "string" && piece.color.trim() ? piece.color : "#71717a",
+  };
+}
+
+/**
+ * Sanitizes a StageActorMarker so Three.js actor mannequins never receive NaN positions,
+ * rotations, opacities, or physical dimensions.
+ */
+export function sanitizeStageActorFor3D(actor: StageActorMarker): StageActorMarker {
+  return {
+    ...actor,
+    position: {
+      x: safeFiniteNumber(actor.position?.x, 0.5, 0, 1),
+      z: safeFiniteNumber(actor.position?.z, 0.5, 0, 1),
+    },
+    previousPosition: actor.previousPosition
+      ? {
+          x: safeFiniteNumber(actor.previousPosition.x, 0.5, 0, 1),
+          z: safeFiniteNumber(actor.previousPosition.z, 0.5, 0, 1),
+        }
+      : null,
+    facingDeg: safeFiniteNumber(actor.facingDeg, 0, -3600, 3600),
+    opacity: safeFiniteNumber(actor.opacity, 1, 0, 1),
+    color: typeof actor.color === "string" && actor.color.trim() ? actor.color : "#60a5fa",
+    dimensions: {
+      heightMeters: safeFiniteNumber(actor.dimensions?.heightMeters, 1.65, 0.8, 2.5),
+      shoulderWidthMeters: safeFiniteNumber(actor.dimensions?.shoulderWidthMeters, 0.42, 0.2, 0.9),
+      depthMeters: safeFiniteNumber(actor.dimensions?.depthMeters, 0.24, 0.12, 0.6),
+    },
+  };
+}
+
+
 

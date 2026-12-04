@@ -68,7 +68,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   const userEmail = session?.user?.email || "";
 
   // Respect the active_production_id cookie (historical/upcoming switcher), falling back to the active show
-  const { show, defaultActiveShow, isViewingHistorical } = await getSelectedProduction(tenant);
+  const { show, defaultActiveShow, isViewingHistorical } = await getSelectedProduction(tenant).catch(() => ({
+    show: null,
+    defaultActiveShow: null,
+    isViewingHistorical: false,
+  }));
 
   if (!show) {
       return <div className="p-20 text-center text-zinc-500 font-bold uppercase tracking-widest">No Active Show Found</div>;
@@ -82,7 +86,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       ? getUserProductionRole(tenant, sessionUserId, show.id).catch(() => null)
       : Promise.resolve(null),
     getTenantTableConfig(tenant).catch(() => null),
-    getAllShows(tenant),
+    getAllShows(tenant).catch(() => []),
   ]);
 
   const realGlobalRole = resolveTenantScopedRole({
@@ -238,8 +242,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   if (!isStaff) {
       // CHAIR LOGBOOK LOGIC: Check if this parent is a Committee Chair
       const myPersonId = userProfile?.id ? parseInt(userProfile.id) : null;
-      const allCommitteeData = await getCommitteeData(tenant, show.id);
-      const chairRecord = allCommitteeData.find((c: any) => c.email === userEmail && c.isChair);
+      const allCommitteeData = await getCommitteeData(tenant, show.id).catch(() => []);
+      const chairRecord = (allCommitteeData || []).find((c: any) => c.email === userEmail && c.isChair);
       const showFamilyAuditionBanner =
         Boolean(upcomingShow) && (eligibility.showAuditionBanner || !eligibility.hasAnyDobOnFile);
 
@@ -399,14 +403,14 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     orgLeaders,
     showAssets
   ] = await Promise.all([
-      getAssignments(tenant, show.id),
-      getCreativeTeam(tenant, show.id),
-      getClasses(tenant),
-      getAuditionees(tenant, show.id).catch(()=>[]),
-      getScenes(tenant, show.id).catch(()=>[]),
-      getProductionEvents(tenant, show.id).catch(()=>[]),
-      getSeasons(tenant),
-      getCommitteeData(tenant, show.id).catch(()=>[]),
+      getAssignments(tenant, show.id).catch(() => []),
+      getCreativeTeam(tenant, show.id).catch(() => []),
+      getClasses(tenant).catch(() => []),
+      getAuditionees(tenant, show.id).catch(() => []),
+      getScenes(tenant, show.id).catch(() => []),
+      getProductionEvents(tenant, show.id).catch(() => []),
+      getSeasons(tenant).catch(() => []),
+      getCommitteeData(tenant, show.id).catch(() => []),
       isPostgresEnabled() ? getOrgLeadershipPg(tenant, 4).catch(() => []) : Promise.resolve([]),
       isPostgresEnabled() ? getProductionAssetsPg(tenant, show.id).catch(() => []) : Promise.resolve([])
   ]);
@@ -421,9 +425,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     }));
 
   // SMART PHASE DETECTION
-  const uniqueCast = new Set(assignments.filter((a: any) => a.personId).map((a: any) => a.personId));
-  const uniqueAuditionees = new Set(auditionees.filter((a: any) => a.studentId).map((a: any) => a.studentId));
-  const uniqueRegistered = new Set(committeeData.filter((c: any) => c.studentName).map((c: any) => c.studentName));
+  const uniqueCast = new Set((assignments || []).filter((a: any) => a?.personId).map((a: any) => a.personId));
+  const uniqueAuditionees = new Set((auditionees || []).filter((a: any) => a?.studentId).map((a: any) => a.studentId));
+  const uniqueRegistered = new Set((committeeData || []).filter((c: any) => c?.studentName).map((c: any) => c.studentName));
 
   let displayCount = 0;
   let displayLabel = "Cast";
@@ -443,7 +447,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       displayLabel = historicalCast ? "Cast" : "Registered";
   }
 
-  const rawTags = show.workflowOverrides?.map((tag: any) => tag.value) || [];
+  const rawTags = Array.isArray(show.workflowOverrides)
+    ? show.workflowOverrides.map((tag: any) => tag?.value).filter(Boolean)
+    : [];
   const workflowStatus = { tags: rawTags };
 
   const getShowTheme = (title: string) => {
@@ -460,7 +466,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     const hay = `${a?.name || ''} ${a?.type || ''}`.toLowerCase();
     return hay.includes('script') || hay.includes('libretto') || link.includes('drive.google.com');
   })?.link || '';
-  const resolvedShowScript = await resolveScriptForProduction(show, null, scriptDriveFallback);
+  const resolvedShowScript = await resolveScriptForProduction(show, null, scriptDriveFallback).catch(
+    () => ({ script: null, fallbackDriveUrl: scriptDriveFallback || null, source: "none" as const })
+  );
   const hasScriptOrFallback = Boolean(
     resolvedShowScript.script || resolvedShowScript.fallbackDriveUrl
   );

@@ -51,18 +51,22 @@ export default async function MainLayout({
   
   // 1. Resolve User Identity & Unread Mailbox Count
   const [userProfile, unreadMailboxCount] = await Promise.all([
-    getUserProfile(currentTenant, email),
-    getUnreadMailboxCountPg(currentTenant, email),
+    getUserProfile(currentTenant, email).catch(() => null),
+    getUnreadMailboxCountPg(currentTenant, email).catch(() => 0),
   ]);
 
   // Resolve selected production from active_production_id cookie, falling back to active show
-  const { show: selectedProduction } = await getSelectedProduction(currentTenant);
+  const { show: selectedProduction } = await getSelectedProduction(currentTenant).catch(() => ({
+    show: null,
+    defaultActiveShow: null,
+    isViewingHistorical: false,
+  }));
   const activeId = selectedProduction?.id;
   
   // 3. Resolve Production-Specific Role
   let productionRole = null;
   if (userProfile && activeId) {
-      productionRole = await getUserProductionRole(currentTenant, Number(userProfile.id), activeId);
+      productionRole = await getUserProductionRole(currentTenant, Number(userProfile.id), activeId).catch(() => null);
   }
 
   const sessionRole = (session?.user as { role?: string } | undefined)?.role;
