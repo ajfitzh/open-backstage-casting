@@ -69,21 +69,35 @@ async function issueConflictAutoRefund(params: {
   }
 }
 
-export async function POST(req: NextRequest) {
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!webhookSecret) {
-    console.error('[Stripe Webhook] Missing STRIPE_WEBHOOK_SECRET.');
-    return NextResponse.json({ error: 'Webhook secret not configured.' }, { status: 500 });
-  }
+const MAX_STRIPE_WEBHOOK_BODY_BYTES = 512 * 1024;
 
+export async function POST(req: NextRequest) {
   const signature = req.headers.get('stripe-signature');
   if (!signature) {
     return NextResponse.json({ error: 'Missing stripe-signature header.' }, { status: 400 });
   }
 
+  const contentLengthHeader = req.headers.get('content-length');
+  if (contentLengthHeader) {
+    const parsedLength = Number(contentLengthHeader);
+    if (Number.isFinite(parsedLength) && parsedLength > MAX_STRIPE_WEBHOOK_BODY_BYTES) {
+      return NextResponse.json({ error: 'Webhook payload too large.' }, { status: 400 });
+    }
+  }
+
+  const rawBody = await req.text();
+  if (rawBody.length > MAX_STRIPE_WEBHOOK_BODY_BYTES) {
+    return NextResponse.json({ error: 'Webhook payload too large.' }, { status: 400 });
+  }
+
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!webhookSecret) {
+    console.error('[Stripe Webhook] Missing STRIPE_WEBHOOK_SECRET.');
+    return NextResponse.json({ error: 'Invalid Stripe signature.' }, { status: 401 });
+  }
+
   let event: Stripe.Event;
   try {
-    const rawBody = await req.text();
     const stripe = getStripeClient();
     event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   } catch (err: any) {

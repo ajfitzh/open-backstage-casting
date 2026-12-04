@@ -23,13 +23,37 @@ import {
 } from "@/app/lib/seat-picker-helpers";
 import { ticketingConflictFromError } from "@/app/lib/ticketing-integrity";
 
+const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
+
 export async function POST(req: NextRequest) {
   if (!isPostgresEnabled()) {
     return NextResponse.json({ error: "Ticketing requires PostgreSQL." }, { status: 503 });
   }
 
+  const contentLengthHeader = req.headers.get("content-length");
+  if (contentLengthHeader) {
+    const parsedLength = Number(contentLengthHeader);
+    if (Number.isFinite(parsedLength) && parsedLength > MAX_CHECKOUT_BODY_BYTES) {
+      return NextResponse.json({ error: "Request payload too large." }, { status: 400 });
+    }
+  }
+
+  let body: Record<string, any>;
   try {
-    const body = await req.json();
+    const rawText = await req.text();
+    if (rawText.length > MAX_CHECKOUT_BODY_BYTES) {
+      return NextResponse.json({ error: "Request payload too large." }, { status: 400 });
+    }
+    const parsed = JSON.parse(rawText);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
+    }
+    body = parsed;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
+  }
+
+  try {
     const tenant = typeof body.tenant === "string" ? body.tenant.trim().toLowerCase() : "";
     const performanceId = Number(body.performanceId);
     const referredByPersonId = body.referredByPersonId ? Number(body.referredByPersonId) : null;
