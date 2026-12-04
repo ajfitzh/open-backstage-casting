@@ -10,6 +10,7 @@ import {
 } from "@/app/lib/baserow";
 import { BaserowClient } from "@/app/lib/BaserowClient";
 import { getSelectedProduction } from "@/app/lib/production-context";
+import { getProductionScriptDocumentPg } from "@/app/lib/db/productions-repo";
 import { getFamilyMembers } from "@/app/actions/family";
 import { isPostgresEnabled } from "@/db";
 import { getProductionAssetsPg } from "@/app/lib/db/operations-repo";
@@ -50,6 +51,26 @@ function extractDriveFallbackUrl(assets: Array<{ name?: string; link?: string; t
     }
   }
   return "";
+}
+
+function createDatabaseScriptReader(
+  tenant: string,
+  productionId: number | null
+): () => Promise<string | null> {
+  let pending: Promise<string | null> | undefined;
+
+  return () => {
+    if (!productionId || !isPostgresEnabled()) return Promise.resolve(null);
+    if (!pending) {
+      pending = getProductionScriptDocumentPg(tenant, productionId)
+        .then((document) => {
+          if (!document) return null;
+          return typeof document === "string" ? document : JSON.stringify(document);
+        })
+        .catch(() => null);
+    }
+    return pending;
+  };
 }
 
 export async function loadShowScriptPageData(
@@ -98,7 +119,8 @@ export async function loadShowScriptPageData(
   }
 
   // Allow direct template slug preview (e.g. /shows/charlie-brown-christmas/script)
-  // even before a tenant creates a matching production row.
+  // even before a tenant creates a matching production row. The database
+  // script is loaded only after access is allowed.
   const preResolved = await resolveScriptForProduction(production, rawSlug);
   if (!production && !preResolved.script) {
     return { status: "not_found" };
@@ -198,7 +220,13 @@ export async function loadShowScriptPageData(
   }
 
   const driveFallback = extractDriveFallbackUrl(showAssets as any[]);
-  const resolved = await resolveScriptForProduction(production, rawSlug, driveFallback);
+  const readDatabaseScript = createDatabaseScriptReader(
+    tenant,
+    productionId && Number.isInteger(productionId) && productionId > 0 ? productionId : null
+  );
+  const resolved = await resolveScriptForProduction(production, rawSlug, driveFallback, {
+    readDatabaseScript,
+  });
 
   const attributionMap = resolved.script
     ? buildCastAttributionMap(

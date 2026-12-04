@@ -26,6 +26,7 @@ describe("PostgreSQL multi-tenant Drizzle schema", () => {
     schema.rentalRates,
     schema.seats,
     schema.productions,
+    schema.productionScriptDocuments,
     schema.performances,
     schema.ticketOrders,
     schema.tickets,
@@ -61,13 +62,13 @@ describe("PostgreSQL multi-tenant Drizzle schema", () => {
     schema.classEnrollments,
   ];
 
-  it("defines organizations + onboarding requests + all 45 tenant-scoped tables", () => {
+  it("defines organizations + onboarding requests + all 46 tenant-scoped tables", () => {
     assert.equal(getTableName(schema.organizations), "organizations");
     assert.equal(
       getTableName(schema.organizationOnboardingRequests),
       "organization_onboarding_requests"
     );
-    assert.equal(tenantScopedTables.length, 45);
+    assert.equal(tenantScopedTables.length, 46);
   });
 
   it("ensures every tenant-scoped table has an organizationId foreign-key column", () => {

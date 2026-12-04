@@ -29,6 +29,12 @@ import type {
   StageZoneKey,
 } from "../db/schema/operations.ts";
 import type { VenueStageProfile } from "../db/schema/productions.ts";
+import type {
+  ScriptCharacter,
+  ScriptElement,
+  ShowScriptDocument,
+} from "../src/types/script.ts";
+import { validateAndNormalizeScriptDocument } from "../app/lib/script-document-validation.ts";
 
 export const QA_ACTIVE_SHOW_TITLE = "She Stoops to Conquer";
 export const QA_OLD_PRETEND_SHOW_TITLE = "QA Test Show: Active";
@@ -1864,4 +1870,249 @@ export function buildSheStoopsSeedData(
       scriptKeyframes: totalKeyframes,
     },
   };
+}
+
+const ACT_NUMBERS: Record<string, number> = {
+  I: 1,
+  II: 2,
+  III: 3,
+  IV: 4,
+  V: 5,
+};
+
+const SCRIPT_CHARACTER_NAMES: Record<SheStoopsCharacterKey, string> = {
+  HARDCASTLE: "HARDCASTLE",
+  MRS_HARDCASTLE: "MRS. HARDCASTLE",
+  KATE: "MISS HARDCASTLE",
+  MARLOW: "MARLOW",
+  TONY: "TONY",
+  CONSTANCE: "MISS NEVILLE",
+  HASTINGS: "HASTINGS",
+  SIR_CHARLES: "SIR CHARLES",
+  DIGGORY: "DIGGORY",
+  LANDLORD: "LANDLORD",
+  MAID: "MAID",
+  ROGER: "ROGER",
+  FIRST_SERVANT: "FIRST SERVANT",
+  SECOND_SERVANT: "SECOND SERVANT",
+  THIRD_SERVANT: "THIRD SERVANT",
+  FIRST_FELLOW: "FIRST FELLOW",
+  SECOND_FELLOW: "SECOND FELLOW",
+  THIRD_FELLOW: "THIRD FELLOW",
+  FOURTH_FELLOW: "FOURTH FELLOW",
+};
+
+/** Script speaker labels (as parsed from the production markdown) to cast keys. */
+const SPEAKER_TO_CHARACTER_KEY: Record<string, SheStoopsCharacterKey> = {
+  HARDCASTLE: "HARDCASTLE",
+  "MR. HARDCASTLE": "HARDCASTLE",
+  "MR HARDCASTLE": "HARDCASTLE",
+  "MRS. HARDCASTLE": "MRS_HARDCASTLE",
+  "MRS HARDCASTLE": "MRS_HARDCASTLE",
+  "MISS HARDCASTLE": "KATE",
+  KATE: "KATE",
+  "KATE HARDCASTLE": "KATE",
+  MARLOW: "MARLOW",
+  CHARLES: "MARLOW",
+  "CHARLES MARLOW": "MARLOW",
+  TONY: "TONY",
+  "TONY LUMPKIN": "TONY",
+  "MISS NEVILLE": "CONSTANCE",
+  CONSTANCE: "CONSTANCE",
+  "CONSTANCE NEVILLE": "CONSTANCE",
+  HASTINGS: "HASTINGS",
+  "GEORGE HASTINGS": "HASTINGS",
+  "SIR CHARLES": "SIR_CHARLES",
+  "SIR CHARLES MARLOW": "SIR_CHARLES",
+  DIGGORY: "DIGGORY",
+  LANDLORD: "LANDLORD",
+  MAID: "MAID",
+  PIMPLE: "MAID",
+  ROGER: "ROGER",
+  SERVANT: "FIRST_SERVANT",
+  "FIRST SERVANT": "FIRST_SERVANT",
+  "SECOND SERVANT": "SECOND_SERVANT",
+  "THIRD SERVANT": "THIRD_SERVANT",
+  "FIRST FELLOW": "FIRST_FELLOW",
+  "SECOND FELLOW": "SECOND_FELLOW",
+  "THIRD FELLOW": "THIRD_FELLOW",
+  "FOURTH FELLOW": "FOURTH_FELLOW",
+};
+
+const SCRIPT_BADGE_COLORS = [
+  "#b45309",
+  "#db2777",
+  "#7c3aed",
+  "#2563eb",
+  "#ea580c",
+  "#0891b2",
+  "#059669",
+  "#4f46e5",
+  "#65a30d",
+  "#0f766e",
+  "#e11d48",
+  "#0284c7",
+  "#78716c",
+  "#a16207",
+  "#be123c",
+  "#0e7490",
+  "#7c2d12",
+  "#4338ca",
+  "#3f6212",
+  "#a21caf",
+] as const;
+
+export interface SheStoopsLicensedScriptOptions {
+  productionId: string;
+  blueprintRoleIdByKey?: ReadonlyMap<SheStoopsCharacterKey, number | string>;
+}
+
+function scriptCharacterId(key: string): string {
+  return key.toLowerCase().replace(/_/g, "-");
+}
+
+function extraCharacterId(speaker: string): string {
+  const slug = speaker
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "speaker";
+}
+
+function actNumberFromLabel(act: string): number {
+  const match = act.trim().match(/^Act\s+([IVX]+)$/i);
+  const roman = match?.[1]?.toUpperCase() || "";
+  const actNumber = ACT_NUMBERS[roman];
+  if (!actNumber) {
+    throw new Error(`Unsupported She Stoops act label "${act}"`);
+  }
+  return actNumber;
+}
+
+function badgeColorAt(index: number): string {
+  return SCRIPT_BADGE_COLORS[index % SCRIPT_BADGE_COLORS.length];
+}
+
+interface ResolvedScriptSpeaker {
+  id: string;
+  scriptName: string;
+  key?: SheStoopsCharacterKey;
+}
+
+function resolveScriptSpeaker(characterName: string | null): ResolvedScriptSpeaker | null {
+  const normalized = (characterName || "").toUpperCase().replace(/\s+/g, " ").trim();
+  if (!normalized) return null;
+  const key = SPEAKER_TO_CHARACTER_KEY[normalized];
+  if (key) {
+    return {
+      id: scriptCharacterId(key),
+      scriptName: SCRIPT_CHARACTER_NAMES[key],
+      key,
+    };
+  }
+  return {
+    id: extraCharacterId(normalized),
+    scriptName: normalized,
+  };
+}
+
+/**
+ * Builds the interactive Script Reader document for the QA She Stoops production.
+ * `licenseStatus` is `"licensed"` so the Script tab publishes the same 8 scenes
+ * and 551 lines already parsed for the Blocking Board, with no Spaces upload.
+ */
+export function buildSheStoopsLicensedScriptDocument(
+  seed: BuiltSheStoopsSeed,
+  options: SheStoopsLicensedScriptOptions
+): ShowScriptDocument {
+  const productionId = options.productionId.trim();
+  if (!productionId) {
+    throw new Error("A productionId is required to build the She Stoops licensed script.");
+  }
+
+  const characters: ScriptCharacter[] = SHE_STOOPS_CAST_SPECS.map((spec, index) => {
+    const blueprintRoleId = options.blueprintRoleIdByKey?.get(spec.key);
+    return {
+      id: scriptCharacterId(spec.key),
+      scriptName: SCRIPT_CHARACTER_NAMES[spec.key],
+      badgeColor: badgeColorAt(index),
+      ...(blueprintRoleId !== undefined &&
+      blueprintRoleId !== null &&
+      String(blueprintRoleId).trim() !== ""
+        ? { blueprintRoleId }
+        : {}),
+    };
+  });
+
+  const knownIds = new Set(characters.map((character) => character.id));
+  const sceneNumberByAct = new Map<number, number>();
+
+  const scenes = seed.scenes.map((scene) => {
+    const act = actNumberFromLabel(scene.act);
+    const sceneNumber = (sceneNumberByAct.get(act) ?? 0) + 1;
+    sceneNumberByAct.set(act, sceneNumber);
+
+    const elements: ScriptElement[] = scene.scriptLines.map((line) => {
+      const speaker = resolveScriptSpeaker(line.characterName);
+      if (speaker && !knownIds.has(speaker.id)) {
+        characters.push({
+          id: speaker.id,
+          scriptName: speaker.scriptName,
+          badgeColor: badgeColorAt(characters.length),
+        });
+        knownIds.add(speaker.id);
+      }
+
+      return {
+        id: `${scene.key}-el${String(line.sortOrder).padStart(3, "0")}`,
+        type: line.lineType,
+        text: line.lineText,
+        ...(speaker ? { characterIds: [speaker.id] } : {}),
+      };
+    });
+
+    const castCharacterIds: string[] = [];
+    const seenCast = new Set<string>();
+    for (const element of elements) {
+      for (const characterId of element.characterIds || []) {
+        if (seenCast.has(characterId)) continue;
+        seenCast.add(characterId);
+        castCharacterIds.push(characterId);
+      }
+    }
+    for (const key of scene.featuredRoles) {
+      const characterId = scriptCharacterId(key);
+      if (seenCast.has(characterId)) continue;
+      seenCast.add(characterId);
+      castCharacterIds.push(characterId);
+    }
+
+    return {
+      id: scene.key,
+      act,
+      sceneNumber,
+      title: scene.sceneName,
+      setting: scene.location,
+      ...(castCharacterIds.length > 0 ? { castCharacterIds } : {}),
+      elements,
+    };
+  });
+
+  const candidate: ShowScriptDocument = {
+    schemaVersion: "1.0.0",
+    productionId,
+    showTitle: QA_ACTIVE_SHOW_TITLE,
+    licenseStatus: "licensed",
+    characters,
+    scenes,
+  };
+
+  const validation = validateAndNormalizeScriptDocument(candidate);
+  if (!validation.ok) {
+    throw new Error(
+      `She Stoops licensed script failed validation: ${validation.errors.join(" ")}`
+    );
+  }
+
+  return validation.document;
 }
