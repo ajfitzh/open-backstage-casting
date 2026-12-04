@@ -6,6 +6,7 @@ import { and, eq, or } from "drizzle-orm";
 import { requirePermission } from "@/app/lib/auth-guard";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { getPlaybillDataPg } from "@/app/lib/db/operations-repo";
 import { generatePlaybillPdf } from "@/app/lib/playbill-pdf";
 
@@ -68,19 +69,12 @@ export async function GET(req: NextRequest) {
     }
 
     const db = getDb();
-    const [prod] = await db
-      .select()
-      .from(schema.productions)
-      .where(
-        and(
-          eq(schema.productions.organizationId, org.id),
-          or(
-            eq(schema.productions.baserowId, productionId),
-            eq(schema.productions.id, productionId)
-          )
-        )
-      )
-      .limit(1);
+    const prod = await resolveOrgRowByPkThenBaserowId(
+      db,
+      schema.productions,
+      org.id,
+      productionId
+    );
 
     if (!prod) {
       return NextResponse.json({ error: "Production not found." }, { status: 404 });

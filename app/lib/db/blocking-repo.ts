@@ -27,6 +27,7 @@ import {
 } from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-math";
 import type { ActorBuildType } from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-types";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveByPkThenBaserowId } from "./id-resolution";
 
 const VALID_STAGE_ZONES = new Set<StageZoneKey>([
   "USL",
@@ -612,20 +613,7 @@ export async function saveSceneBlockingDataPg(
   if (!prod) return { ok: false, error: "Production not found." };
 
   const db = getDb();
-  const [sceneRow] = await db
-    .select()
-    .from(schema.scenes)
-    .where(
-      and(
-        eq(schema.scenes.organizationId, org.id),
-        eq(schema.scenes.productionId, prod.id),
-        or(
-          eq(schema.scenes.baserowId, externalSceneId),
-          eq(schema.scenes.id, externalSceneId)
-        )
-      )
-    )
-    .limit(1);
+  const sceneRow = await resolveSceneRow(org.id, prod.id, externalSceneId);
 
   if (!sceneRow) {
     return { ok: false, error: "Scene not found in this production." };
@@ -700,21 +688,36 @@ async function resolveSceneRow(
   externalSceneId: number
 ) {
   const db = getDb();
-  const [sceneRow] = await db
-    .select()
-    .from(schema.scenes)
-    .where(
-      and(
-        eq(schema.scenes.organizationId, orgId),
-        eq(schema.scenes.productionId, prodId),
-        or(
-          eq(schema.scenes.baserowId, externalSceneId),
-          eq(schema.scenes.id, externalSceneId)
+  return resolveByPkThenBaserowId(
+    async () => {
+      const [row] = await db
+        .select()
+        .from(schema.scenes)
+        .where(
+          and(
+            eq(schema.scenes.organizationId, orgId),
+            eq(schema.scenes.productionId, prodId),
+            eq(schema.scenes.id, externalSceneId)
+          )
         )
-      )
-    )
-    .limit(1);
-  return sceneRow ?? null;
+        .limit(1);
+      return row ?? null;
+    },
+    async () => {
+      const [row] = await db
+        .select()
+        .from(schema.scenes)
+        .where(
+          and(
+            eq(schema.scenes.organizationId, orgId),
+            eq(schema.scenes.productionId, prodId),
+            eq(schema.scenes.baserowId, externalSceneId)
+          )
+        )
+        .limit(1);
+      return row ?? null;
+    }
+  );
 }
 
 function mapScriptLineRow(

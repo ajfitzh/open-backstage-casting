@@ -7,6 +7,7 @@ import { requirePermission } from "@/app/lib/auth-guard";
 import { buildCalendarFeedPath } from "@/app/lib/phase1-helpers";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import {
   resolveCallSheetRecipients,
   type CallSheetConflict,
@@ -40,19 +41,12 @@ async function loadProductionRosterAndConflicts(
   if (!org) return null;
 
   const db = getDb();
-  const [prod] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, org.id),
-        or(
-          eq(schema.productions.baserowId, productionId),
-          eq(schema.productions.id, productionId)
-        )
-      )
-    )
-    .limit(1);
+  const prod = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.productions,
+    org.id,
+    productionId
+  );
 
   if (!prod) return null;
 

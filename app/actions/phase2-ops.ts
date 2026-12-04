@@ -6,6 +6,7 @@ import { Resend } from "resend";
 import { and, eq, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import {
   requireAuthenticatedUser,
   requirePermission,
@@ -343,16 +344,12 @@ export async function sendRehearsalReportEmailAction(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [prod] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, org.id),
-        or(eq(schema.productions.baserowId, productionId), eq(schema.productions.id, productionId))
-      )
-    )
-    .limit(1);
+  const prod = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.productions,
+    org.id,
+    parsed.data.productionId
+  );
   if (!prod) return { success: false as const, error: "Production not found." };
 
   // Find creative team + production staff emails

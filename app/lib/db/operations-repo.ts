@@ -18,6 +18,7 @@ import {
 } from "@/app/lib/show-week-types";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
 import { splitPersonName } from "@/app/lib/text-hygiene";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -36,103 +37,27 @@ function personDisplayName(person: {
 }
 
 async function resolveProductionRow(orgId: number, externalProdId: number) {
-  const db = getDb();
-  const [byId] = await db
-    .select()
-    .from(schema.productions)
-    .where(and(eq(schema.productions.organizationId, orgId), eq(schema.productions.id, externalProdId)))
-    .limit(1);
-  if (byId) return byId;
-
-  const [byBaserow] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        eq(schema.productions.baserowId, externalProdId)
-      )
-    )
-    .limit(1);
-  return byBaserow ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalProdId);
 }
 
 async function resolveEventRow(orgId: number, externalEventId: number) {
-  const db = getDb();
-  const [evt] = await db
-    .select()
-    .from(schema.events)
-    .where(
-      and(
-        eq(schema.events.organizationId, orgId),
-        or(eq(schema.events.baserowId, externalEventId), eq(schema.events.id, externalEventId))
-      )
-    )
-    .limit(1);
-  return evt ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.events, orgId, externalEventId);
 }
 
 async function resolveSceneRow(orgId: number, externalSceneId: number) {
-  const db = getDb();
-  const [scene] = await db
-    .select()
-    .from(schema.scenes)
-    .where(
-      and(
-        eq(schema.scenes.organizationId, orgId),
-        or(eq(schema.scenes.baserowId, externalSceneId), eq(schema.scenes.id, externalSceneId))
-      )
-    )
-    .limit(1);
-  return scene ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.scenes, orgId, externalSceneId);
 }
 
 async function resolvePersonRow(orgId: number, externalPersonId: number) {
-  const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(eq(schema.people.baserowId, externalPersonId), eq(schema.people.id, externalPersonId))
-      )
-    )
-    .limit(1);
-  return person ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, externalPersonId);
 }
 
 async function resolveAssignmentRow(orgId: number, externalAssignId: number) {
-  const db = getDb();
-  const [row] = await db
-    .select()
-    .from(schema.assignments)
-    .where(
-      and(
-        eq(schema.assignments.organizationId, orgId),
-        or(
-          eq(schema.assignments.baserowId, externalAssignId),
-          eq(schema.assignments.id, externalAssignId)
-        )
-      )
-    )
-    .limit(1);
-  return row ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.assignments, orgId, externalAssignId);
 }
 
 async function resolveAuditionRow(orgId: number, externalAudId: number) {
-  const db = getDb();
-  const [row] = await db
-    .select()
-    .from(schema.auditions)
-    .where(
-      and(
-        eq(schema.auditions.organizationId, orgId),
-        or(eq(schema.auditions.baserowId, externalAudId), eq(schema.auditions.id, externalAudId))
-      )
-    )
-    .limit(1);
-  return row ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.auditions, orgId, externalAudId);
 }
 
 // ==============================================================================
@@ -838,19 +763,7 @@ export async function saveCommitteeAssignmentsPg(
   const db = getDb();
   for (const [idStr, value] of Object.entries(assignmentsMap)) {
     const extRowId = Number(idStr);
-    const [existing] = await db
-      .select()
-      .from(schema.committeePrefs)
-      .where(
-        and(
-          eq(schema.committeePrefs.organizationId, org.id),
-          or(
-            eq(schema.committeePrefs.baserowId, extRowId),
-            eq(schema.committeePrefs.id, extRowId)
-          )
-        )
-      )
-      .limit(1);
+    const existing = await resolveOrgRowByPkThenBaserowId(db, schema.committeePrefs, org.id, extRowId);
     if (!existing) continue;
 
     const assignedValue = value === "Unassigned" ? null : value;
@@ -931,19 +844,12 @@ export async function updateCommitteeVolunteerPg(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [existing] = await db
-    .select()
-    .from(schema.committeePrefs)
-    .where(
-      and(
-        eq(schema.committeePrefs.organizationId, org.id),
-        or(
-          eq(schema.committeePrefs.baserowId, externalRowId),
-          eq(schema.committeePrefs.id, externalRowId)
-        )
-      )
-    )
-    .limit(1);
+  const existing = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.committeePrefs,
+    org.id,
+    externalRowId
+  );
 
   if (!existing) return { success: false as const, error: "Volunteer row not found." };
 
@@ -987,10 +893,7 @@ export async function deleteCommitteeVolunteerPg(tenantSlug: string, externalRow
     .where(
       and(
         eq(schema.committeePrefs.organizationId, org.id),
-        or(
-          eq(schema.committeePrefs.baserowId, externalRowId),
-          eq(schema.committeePrefs.id, externalRowId)
-        )
+        eq(schema.committeePrefs.id, externalRowId)
       )
     );
   return { success: true as const };
@@ -1583,19 +1486,12 @@ export async function getRolesForShowClientPg(tenantSlug: string, externalShowOr
   let masterShowId = prod?.masterShowId ?? null;
 
   if (!masterShowId) {
-    const [ms] = await db
-      .select()
-      .from(schema.masterShows)
-      .where(
-        and(
-          eq(schema.masterShows.organizationId, org.id),
-          or(
-            eq(schema.masterShows.baserowId, externalShowOrProdId),
-            eq(schema.masterShows.id, externalShowOrProdId)
-          )
-        )
-      )
-      .limit(1);
+    const ms = await resolveOrgRowByPkThenBaserowId(
+      db,
+      schema.masterShows,
+      org.id,
+      externalShowOrProdId
+    );
     masterShowId = ms?.id ?? null;
   }
 
@@ -2054,16 +1950,12 @@ export async function getSeasonBoardPg(tenantSlug: string, externalSeasonId: num
   if (!org) return null;
 
   const db = getDb();
-  const [season] = await db
-    .select()
-    .from(schema.seasons)
-    .where(
-      and(
-        eq(schema.seasons.organizationId, org.id),
-        or(eq(schema.seasons.baserowId, externalSeasonId), eq(schema.seasons.id, externalSeasonId))
-      )
-    )
-    .limit(1);
+  const season = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.seasons,
+    org.id,
+    externalSeasonId
+  );
 
   if (!season) return null;
 
@@ -2142,7 +2034,7 @@ export async function deleteRowPg(tenantSlug: string, tableKey: string, external
     .where(
       and(
         eq(target.organizationId, org.id),
-        or(eq(target.baserowId, externalRowId), eq(target.id, externalRowId))
+        eq(target.id, externalRowId)
       )
     );
   return true;

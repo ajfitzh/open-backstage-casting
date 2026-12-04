@@ -9,6 +9,7 @@ import { Resend } from "resend";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { requireStaffAccess } from "@/app/lib/auth-guard";
 import {
   generateRawResetToken,
@@ -157,16 +158,12 @@ export async function sendAdminInviteAction(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, org.id),
-        or(eq(schema.people.baserowId, personExternalId), eq(schema.people.id, personExternalId))
-      )
-    )
-    .limit(1);
+  const person = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.people,
+    org.id,
+    personExternalId
+  );
 
   if (!person) return { success: false as const, error: "Person not found." };
   const targetEmail = (person.email || person.secondaryEmail || "").trim().toLowerCase();

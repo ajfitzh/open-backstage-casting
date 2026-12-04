@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
   buildGarmentQrPayload,
   computeAgeFromDob,
@@ -56,18 +57,7 @@ async function resolveClassRow(orgId: number, classId: number) {
 }
 
 async function resolvePersonRow(orgId: number, externalPersonId: number) {
-  const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(eq(schema.people.baserowId, externalPersonId), eq(schema.people.id, externalPersonId))
-      )
-    )
-    .limit(1);
-  return person ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, externalPersonId);
 }
 
 // ==============================================================================
@@ -886,19 +876,12 @@ export async function checkoutGarmentPg(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [existing] = await db
-    .select()
-    .from(schema.garmentInventory)
-    .where(
-      and(
-        eq(schema.garmentInventory.organizationId, org.id),
-        or(
-          eq(schema.garmentInventory.baserowId, externalGarmentId),
-          eq(schema.garmentInventory.id, externalGarmentId)
-        )
-      )
-    )
-    .limit(1);
+  const existing = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.garmentInventory,
+    org.id,
+    externalGarmentId
+  );
 
   if (!existing) return { success: false as const, error: "Garment not found." };
 
@@ -1001,19 +984,12 @@ export async function updateGarmentPg(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [existing] = await db
-    .select()
-    .from(schema.garmentInventory)
-    .where(
-      and(
-        eq(schema.garmentInventory.organizationId, org.id),
-        or(
-          eq(schema.garmentInventory.baserowId, externalId),
-          eq(schema.garmentInventory.id, externalId)
-        )
-      )
-    )
-    .limit(1);
+  const existing = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.garmentInventory,
+    org.id,
+    externalId
+  );
 
   if (!existing) return { success: false as const, error: "Garment not found." };
 
@@ -1051,23 +1027,17 @@ export async function deleteGarmentPg(tenantSlug: string, externalId: number) {
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [existing] = await db
-    .select()
-    .from(schema.garmentInventory)
+  const [deleted] = await db
+    .delete(schema.garmentInventory)
     .where(
       and(
         eq(schema.garmentInventory.organizationId, org.id),
-        or(
-          eq(schema.garmentInventory.baserowId, externalId),
-          eq(schema.garmentInventory.id, externalId)
-        )
+        eq(schema.garmentInventory.id, externalId)
       )
     )
-    .limit(1);
+    .returning({ id: schema.garmentInventory.id });
 
-  if (!existing) return { success: false as const, error: "Garment not found." };
-
-  await db.delete(schema.garmentInventory).where(eq(schema.garmentInventory.id, existing.id));
+  if (!deleted) return { success: false as const, error: "Garment not found." };
   return { success: true as const };
 }
 

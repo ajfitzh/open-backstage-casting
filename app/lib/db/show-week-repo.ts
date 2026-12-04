@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import type { RunnerAlert } from "@/db/schema/operations";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
   createEmptyLiveState,
   type ProductionLiveStateDto,
@@ -16,44 +17,11 @@ function extId(row: { id: number; baserowId?: number | null }): number {
 }
 
 async function resolveProductionRow(orgId: number, productionId: number) {
-  const db = getDb();
-  const [prod] = await db
-    .select({
-      id: schema.productions.id,
-      baserowId: schema.productions.baserowId,
-      title: schema.productions.title,
-    })
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        or(
-          eq(schema.productions.id, productionId),
-          eq(schema.productions.baserowId, productionId)
-        )
-      )
-    )
-    .limit(1);
-  return prod ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, productionId);
 }
 
 async function resolvePersonRow(orgId: number, personId: number) {
-  const db = getDb();
-  const [person] = await db
-    .select({
-      id: schema.people.id,
-      baserowId: schema.people.baserowId,
-      fullName: schema.people.fullName,
-    })
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(eq(schema.people.id, personId), eq(schema.people.baserowId, personId))
-      )
-    )
-    .limit(1);
-  return person ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, personId);
 }
 
 function normalizeLiveStateRow(

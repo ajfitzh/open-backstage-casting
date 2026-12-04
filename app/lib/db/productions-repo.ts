@@ -4,6 +4,7 @@
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveByPkThenBaserowId, resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { pickNextUpcomingShow } from "@/app/lib/show-switcher-helpers";
 import { normalizeProductionTitle } from "@/app/lib/text-hygiene";
 import type { ShowScriptDocument } from "@/src/types/script";
@@ -13,97 +14,23 @@ function extId(row: { id: number; baserowId: number | null }): number {
 }
 
 async function resolveProductionRow(orgId: number, externalProdId: number) {
-  const db = getDb();
-  const [byId] = await db
-    .select()
-    .from(schema.productions)
-    .where(and(eq(schema.productions.organizationId, orgId), eq(schema.productions.id, externalProdId)))
-    .limit(1);
-  if (byId) return byId;
-
-  const [byBaserow] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        eq(schema.productions.baserowId, externalProdId)
-      )
-    )
-    .limit(1);
-  return byBaserow ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalProdId);
 }
 
 async function resolvePersonRow(orgId: number, externalPersonId: number) {
-  const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(
-          eq(schema.people.baserowId, externalPersonId),
-          eq(schema.people.id, externalPersonId)
-        )
-      )
-    )
-    .limit(1);
-  return person ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, externalPersonId);
 }
 
 async function resolveSeasonRow(orgId: number, externalSeasonId: number) {
-  const db = getDb();
-  const [season] = await db
-    .select()
-    .from(schema.seasons)
-    .where(
-      and(
-        eq(schema.seasons.organizationId, orgId),
-        or(
-          eq(schema.seasons.baserowId, externalSeasonId),
-          eq(schema.seasons.id, externalSeasonId)
-        )
-      )
-    )
-    .limit(1);
-  return season ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.seasons, orgId, externalSeasonId);
 }
 
 async function resolveMasterShowRow(orgId: number, externalShowId: number) {
-  const db = getDb();
-  const [show] = await db
-    .select()
-    .from(schema.masterShows)
-    .where(
-      and(
-        eq(schema.masterShows.organizationId, orgId),
-        or(
-          eq(schema.masterShows.baserowId, externalShowId),
-          eq(schema.masterShows.id, externalShowId)
-        )
-      )
-    )
-    .limit(1);
-  return show ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.masterShows, orgId, externalShowId);
 }
 
 async function resolvePositionRow(orgId: number, externalPosId: number) {
-  const db = getDb();
-  const [pos] = await db
-    .select()
-    .from(schema.staffPositions)
-    .where(
-      and(
-        eq(schema.staffPositions.organizationId, orgId),
-        or(
-          eq(schema.staffPositions.baserowId, externalPosId),
-          eq(schema.staffPositions.id, externalPosId)
-        )
-      )
-    )
-    .limit(1);
-  return pos ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.staffPositions, orgId, externalPosId);
 }
 
 function mapPgShow(row: {
@@ -164,25 +91,33 @@ export async function getShowByIdPg(tenantSlug: string, id: string | number) {
   if (!Number.isInteger(numericId) || numericId <= 0) return null;
 
   const db = getDb();
-  const [row] = await db
-    .select({
-      prod: schema.productions,
-      seasonName: schema.seasons.name,
-      venueName: schema.venues.name,
-    })
-    .from(schema.productions)
-    .leftJoin(schema.seasons, eq(schema.productions.seasonId, schema.seasons.id))
-    .leftJoin(schema.venues, eq(schema.productions.venueId, schema.venues.id))
-    .where(
-      and(
-        eq(schema.productions.organizationId, org.id),
-        or(
-          eq(schema.productions.baserowId, numericId),
-          eq(schema.productions.id, numericId)
+  const selectShow = (whereClause: ReturnType<typeof and>) =>
+    db
+      .select({
+        prod: schema.productions,
+        seasonName: schema.seasons.name,
+        venueName: schema.venues.name,
+      })
+      .from(schema.productions)
+      .leftJoin(schema.seasons, eq(schema.productions.seasonId, schema.seasons.id))
+      .leftJoin(schema.venues, eq(schema.productions.venueId, schema.venues.id))
+      .where(whereClause)
+      .limit(1)
+      .then((rows) => rows[0] ?? null);
+
+  const row = await resolveByPkThenBaserowId(
+    () =>
+      selectShow(
+        and(eq(schema.productions.organizationId, org.id), eq(schema.productions.id, numericId))
+      ),
+    () =>
+      selectShow(
+        and(
+          eq(schema.productions.organizationId, org.id),
+          eq(schema.productions.baserowId, numericId)
         )
       )
-    )
-    .limit(1);
+  );
 
   return row ? mapPgShow(row) : null;
 }
@@ -630,7 +565,7 @@ export async function deleteAuditionSlotPg(tenantSlug: string, slotId: number) {
     .where(
       and(
         eq(schema.auditionSlots.organizationId, org.id),
-        or(eq(schema.auditionSlots.baserowId, slotId), eq(schema.auditionSlots.id, slotId))
+        eq(schema.auditionSlots.id, slotId)
       )
     );
 
@@ -684,10 +619,7 @@ export async function removeShowTeamMemberPg(tenantSlug: string, assignmentId: n
     .where(
       and(
         eq(schema.showTeam.organizationId, org.id),
-        or(
-          eq(schema.showTeam.baserowId, assignmentId),
-          eq(schema.showTeam.id, assignmentId)
-        )
+        eq(schema.showTeam.id, assignmentId)
       )
     );
 

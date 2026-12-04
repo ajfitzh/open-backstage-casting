@@ -4,6 +4,7 @@ import { AccessToken } from "livekit-server-sdk";
 import { getDb, schema } from "@/db";
 import { getAuthenticatedUser } from "@/app/lib/auth-guard";
 import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import {
   handleIntercomTokenPost,
   readLiveKitServerConfig,
@@ -44,21 +45,14 @@ async function resolveAllowParentStageFeed(
         : NaN;
 
     if (Number.isInteger(numericProdId) && numericProdId > 0) {
-      const rows = await db
-        .select({ allowParentStageFeed: schema.productions.allowParentStageFeed })
-        .from(schema.productions)
-        .where(
-          and(
-            eq(schema.productions.organizationId, orgId),
-            or(
-              eq(schema.productions.id, numericProdId),
-              eq(schema.productions.baserowId, numericProdId)
-            )
-          )
-        )
-        .limit(1);
-      if (rows[0]) {
-        return Boolean(rows[0].allowParentStageFeed);
+      const prod = await resolveOrgRowByPkThenBaserowId(
+        db,
+        schema.productions,
+        orgId,
+        numericProdId
+      );
+      if (prod) {
+        return Boolean(prod.allowParentStageFeed);
       }
     }
 

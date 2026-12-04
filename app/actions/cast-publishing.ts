@@ -7,6 +7,7 @@ import { Resend } from "resend";
 import { and, eq, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { requirePermission } from "@/app/lib/auth-guard";
 import {
   buildCastNotificationPlan,
@@ -21,18 +22,7 @@ import {
 } from "@/app/lib/action-schemas";
 
 async function resolveProduction(orgId: number, externalId: number) {
-  const db = getDb();
-  const [prod] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        or(eq(schema.productions.baserowId, externalId), eq(schema.productions.id, externalId))
-      )
-    )
-    .limit(1);
-  return prod ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalId);
 }
 
 async function buildTenantOrigin(): Promise<string> {

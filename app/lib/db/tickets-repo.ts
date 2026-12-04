@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
   buildTicketQrPayload,
   computeRemainingSeats,
@@ -51,18 +52,7 @@ async function resolveProductionRow(orgId: number, externalProdId: number) {
 }
 
 async function resolvePersonRow(orgId: number, externalPersonId: number) {
-  const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(eq(schema.people.baserowId, externalPersonId), eq(schema.people.id, externalPersonId))
-      )
-    )
-    .limit(1);
-  return person ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, externalPersonId);
 }
 
 export interface PerformanceSummary {

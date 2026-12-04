@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db";
 import { getUserProfile, getUserProductionRole } from "@/app/lib/baserow";
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import {
   canPublishLiveFeed,
   getAllowedWatchFeeds,
@@ -78,22 +79,13 @@ export default async function StageFeedMonitorPage({
 
   let allowParentStageFeed = false;
   if (org && activeProdId) {
-    const db = getDb();
-    const prodRows = await db
-      .select({ allowParentStageFeed: schema.productions.allowParentStageFeed })
-      .from(schema.productions)
-      .where(
-        and(
-          eq(schema.productions.organizationId, org.id),
-          or(
-            eq(schema.productions.id, activeProdId),
-            eq(schema.productions.baserowId, activeProdId)
-          )
-        )
-      )
-      .limit(1)
-      .catch(() => []);
-    allowParentStageFeed = Boolean(prodRows[0]?.allowParentStageFeed);
+    const prod = await resolveOrgRowByPkThenBaserowId(
+      getDb(),
+      schema.productions,
+      org.id,
+      activeProdId
+    ).catch(() => null);
+    allowParentStageFeed = Boolean(prod?.allowParentStageFeed);
   }
 
   const allowedFeeds = getAllowedWatchFeeds(

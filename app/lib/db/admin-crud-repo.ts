@@ -4,6 +4,7 @@
 import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
   computeNextAuditionNumber,
   normalizeAuditionStatus,
@@ -23,48 +24,15 @@ async function resolveOrgId(tenantSlug: string): Promise<number | null> {
 }
 
 async function resolveProduction(orgId: number, externalId: number) {
-  const db = getDb();
-  const [row] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        or(eq(schema.productions.baserowId, externalId), eq(schema.productions.id, externalId))
-      )
-    )
-    .limit(1);
-  return row ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalId);
 }
 
 async function resolvePerson(orgId: number, externalId: number) {
-  const db = getDb();
-  const [row] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(eq(schema.people.baserowId, externalId), eq(schema.people.id, externalId))
-      )
-    )
-    .limit(1);
-  return row ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, externalId);
 }
 
 async function resolveStaffPosition(orgId: number, externalId: number) {
-  const db = getDb();
-  const [row] = await db
-    .select()
-    .from(schema.staffPositions)
-    .where(
-      and(
-        eq(schema.staffPositions.organizationId, orgId),
-        or(eq(schema.staffPositions.baserowId, externalId), eq(schema.staffPositions.id, externalId))
-      )
-    )
-    .limit(1);
-  return row ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.staffPositions, orgId, externalId);
 }
 
 // ============================================================================
@@ -940,7 +908,7 @@ export async function deleteEventPg(tenant: string, eventExternalId: number) {
     .where(
       and(
         eq(schema.events.organizationId, orgId),
-        or(eq(schema.events.baserowId, eventExternalId), eq(schema.events.id, eventExternalId))
+        eq(schema.events.id, eventExternalId)
       )
     );
 
@@ -1016,16 +984,12 @@ export async function updateScenePg(
   if (!orgId) return { success: false, error: "Organization not found." };
 
   const db = getDb();
-  const [existing] = await db
-    .select()
-    .from(schema.scenes)
-    .where(
-      and(
-        eq(schema.scenes.organizationId, orgId),
-        or(eq(schema.scenes.baserowId, sceneExternalId), eq(schema.scenes.id, sceneExternalId))
-      )
-    )
-    .limit(1);
+  const existing = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.scenes,
+    orgId,
+    sceneExternalId
+  );
 
   if (!existing) return { success: false, error: "Scene not found." };
 
@@ -1057,7 +1021,7 @@ export async function deleteScenePg(tenant: string, sceneExternalId: number) {
     .where(
       and(
         eq(schema.scenes.organizationId, orgId),
-        or(eq(schema.scenes.baserowId, sceneExternalId), eq(schema.scenes.id, sceneExternalId))
+        eq(schema.scenes.id, sceneExternalId)
       )
     );
 
@@ -1087,16 +1051,7 @@ export async function createConflictPg(
   let eventDbId: number | null = null;
   let eventDate = "";
   if (input.eventId) {
-    const [ev] = await db
-      .select()
-      .from(schema.events)
-      .where(
-        and(
-          eq(schema.events.organizationId, orgId),
-          or(eq(schema.events.baserowId, input.eventId), eq(schema.events.id, input.eventId))
-        )
-      )
-      .limit(1);
+    const ev = await resolveOrgRowByPkThenBaserowId(db, schema.events, orgId, input.eventId);
     if (ev) {
       eventDbId = ev.id;
       eventDate = ev.eventDate || "";
@@ -1140,10 +1095,7 @@ export async function deleteConflictPg(tenant: string, conflictExternalId: numbe
     .where(
       and(
         eq(schema.conflicts.organizationId, orgId),
-        or(
-          eq(schema.conflicts.baserowId, conflictExternalId),
-          eq(schema.conflicts.id, conflictExternalId)
-        )
+        eq(schema.conflicts.id, conflictExternalId)
       )
     );
 

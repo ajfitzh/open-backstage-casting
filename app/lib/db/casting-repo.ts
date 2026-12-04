@@ -4,6 +4,7 @@
 import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { pickUniqueAuditionNumber, formatHeightFromInches, computeAgeFromDob } from "./role-helpers";
 import { sanitizePersonEmail } from "@/app/lib/person-email";
 import { splitPersonName } from "@/app/lib/text-hygiene";
@@ -18,106 +19,27 @@ function extId(row: { id: number; baserowId: number | null }): number {
 }
 
 async function resolveProduction(orgId: number, externalId: number) {
-  const db = getDb();
-  const [byId] = await db
-    .select()
-    .from(schema.productions)
-    .where(and(eq(schema.productions.organizationId, orgId), eq(schema.productions.id, externalId)))
-    .limit(1);
-  if (byId) return byId;
-
-  const [byBaserow] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(eq(schema.productions.organizationId, orgId), eq(schema.productions.baserowId, externalId))
-    )
-    .limit(1);
-  return byBaserow ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalId);
 }
 
 async function resolvePerson(orgId: number, externalId: number) {
-  const db = getDb();
-  const [person] = await db
-    .select()
-    .from(schema.people)
-    .where(
-      and(
-        eq(schema.people.organizationId, orgId),
-        or(eq(schema.people.baserowId, externalId), eq(schema.people.id, externalId))
-      )
-    )
-    .limit(1);
-  return person ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.people, orgId, externalId);
 }
 
 async function resolveRole(orgId: number, externalId: number) {
-  const db = getDb();
-  const [role] = await db
-    .select()
-    .from(schema.blueprintRoles)
-    .where(
-      and(
-        eq(schema.blueprintRoles.organizationId, orgId),
-        or(
-          eq(schema.blueprintRoles.baserowId, externalId),
-          eq(schema.blueprintRoles.id, externalId)
-        )
-      )
-    )
-    .limit(1);
-  return role ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.blueprintRoles, orgId, externalId);
 }
 
 async function resolveAudition(orgId: number, externalId: number) {
-  const db = getDb();
-  const [aud] = await db
-    .select()
-    .from(schema.auditions)
-    .where(
-      and(
-        eq(schema.auditions.organizationId, orgId),
-        or(eq(schema.auditions.baserowId, externalId), eq(schema.auditions.id, externalId))
-      )
-    )
-    .limit(1);
-  return aud ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.auditions, orgId, externalId);
 }
 
 async function resolveSlot(orgId: number, externalId: number) {
-  const db = getDb();
-  const [slot] = await db
-    .select()
-    .from(schema.auditionSlots)
-    .where(
-      and(
-        eq(schema.auditionSlots.organizationId, orgId),
-        or(
-          eq(schema.auditionSlots.baserowId, externalId),
-          eq(schema.auditionSlots.id, externalId)
-        )
-      )
-    )
-    .limit(1);
-  return slot ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.auditionSlots, orgId, externalId);
 }
 
 async function resolveAssignment(orgId: number, externalId: number) {
-  const db = getDb();
-  const [assignment] = await db
-    .select()
-    .from(schema.assignments)
-    .where(
-      and(
-        eq(schema.assignments.organizationId, orgId),
-        or(
-          eq(schema.assignments.baserowId, externalId),
-          eq(schema.assignments.id, externalId)
-        )
-      )
-    )
-    .limit(1);
-  return assignment ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.assignments, orgId, externalId);
 }
 
 // ==============================================================================

@@ -5,6 +5,7 @@
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { computeAgeFromDob, formatHeightFromInches } from "./role-helpers";
 import {
   clampScore,
@@ -25,33 +26,11 @@ function extId(row: { id: number; baserowId: number | null }): number {
 }
 
 async function resolveProduction(orgId: number, externalId: number) {
-  const db = getDb();
-  const [prod] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        or(eq(schema.productions.baserowId, externalId), eq(schema.productions.id, externalId))
-      )
-    )
-    .limit(1);
-  return prod ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalId);
 }
 
 async function resolveAudition(orgId: number, externalId: number) {
-  const db = getDb();
-  const [aud] = await db
-    .select()
-    .from(schema.auditions)
-    .where(
-      and(
-        eq(schema.auditions.organizationId, orgId),
-        or(eq(schema.auditions.baserowId, externalId), eq(schema.auditions.id, externalId))
-      )
-    )
-    .limit(1);
-  return aud ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.auditions, orgId, externalId);
 }
 
 export interface AuditionDeckPerformer {

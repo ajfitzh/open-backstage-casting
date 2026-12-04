@@ -9,6 +9,7 @@
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { buildTicketQrPayload, generateTicketCode } from "../ticketing-helpers";
 import { formatSeatLabel } from "../seat-picker-helpers";
 import {
@@ -31,33 +32,11 @@ import {
 } from "../parent-hub-helpers";
 
 async function resolveProduction(orgId: number, externalId: number) {
-  const db = getDb();
-  const [prod] = await db
-    .select()
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, orgId),
-        or(eq(schema.productions.baserowId, externalId), eq(schema.productions.id, externalId))
-      )
-    )
-    .limit(1);
-  return prod ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalId);
 }
 
 async function resolvePerformance(orgId: number, externalId: number) {
-  const db = getDb();
-  const [perf] = await db
-    .select()
-    .from(schema.performances)
-    .where(
-      and(
-        eq(schema.performances.organizationId, orgId),
-        or(eq(schema.performances.baserowId, externalId), eq(schema.performances.id, externalId))
-      )
-    )
-    .limit(1);
-  return perf ?? null;
+  return resolveOrgRowByPkThenBaserowId(getDb(), schema.performances, orgId, externalId);
 }
 
 export async function sellDoorTicketsPg(
@@ -464,19 +443,12 @@ export async function updateAssignmentCastTrackPg(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [existing] = await db
-    .select()
-    .from(schema.assignments)
-    .where(
-      and(
-        eq(schema.assignments.organizationId, org.id),
-        or(
-          eq(schema.assignments.baserowId, assignmentExternalId),
-          eq(schema.assignments.id, assignmentExternalId)
-        )
-      )
-    )
-    .limit(1);
+  const existing = await resolveOrgRowByPkThenBaserowId(
+    db,
+    schema.assignments,
+    org.id,
+    assignmentExternalId
+  );
 
   if (!existing) return { success: false as const, error: "Assignment not found." };
 
@@ -884,20 +856,12 @@ export async function submitFamilyConflictPg(
   const db = getDb();
   let linkedEvent: typeof schema.events.$inferSelect | null = null;
   if (input.eventExternalId) {
-    const [ev] = await db
-      .select()
-      .from(schema.events)
-      .where(
-        and(
-          eq(schema.events.organizationId, org.id),
-          or(
-            eq(schema.events.baserowId, input.eventExternalId),
-            eq(schema.events.id, input.eventExternalId)
-          )
-        )
-      )
-      .limit(1);
-    linkedEvent = ev ?? null;
+    linkedEvent = await resolveOrgRowByPkThenBaserowId(
+      db,
+      schema.events,
+      org.id,
+      input.eventExternalId
+    );
     if (linkedEvent) {
       const editCheck = evaluateConflictEditability({
         eventDate: linkedEvent.eventDate,

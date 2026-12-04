@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, asc, eq, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { buildIcsCalendar, type IcsEventInput } from "@/app/lib/features-helpers";
 import { verifyCalendarToken } from "@/app/lib/phase1-helpers";
 
@@ -53,19 +54,12 @@ export async function GET(req: NextRequest) {
     }
 
     const db = getDb();
-    const [production] = await db
-      .select()
-      .from(schema.productions)
-      .where(
-        and(
-          eq(schema.productions.organizationId, org.id),
-          or(
-            eq(schema.productions.baserowId, productionId),
-            eq(schema.productions.id, productionId)
-          )
-        )
-      )
-      .limit(1);
+    const production = await resolveOrgRowByPkThenBaserowId(
+      db,
+      schema.productions,
+      org.id,
+      productionId
+    );
 
     if (!production) {
       return NextResponse.json({ error: "Production not found." }, { status: 404 });
@@ -108,16 +102,12 @@ export async function GET(req: NextRequest) {
     if (studentIdRaw) {
       const studentId = parseInt(studentIdRaw, 10);
       if (Number.isFinite(studentId) && studentId > 0) {
-        const [student] = await db
-          .select()
-          .from(schema.people)
-          .where(
-            and(
-              eq(schema.people.organizationId, org.id),
-              or(eq(schema.people.baserowId, studentId), eq(schema.people.id, studentId))
-            )
-          )
-          .limit(1);
+        const student = await resolveOrgRowByPkThenBaserowId(
+          db,
+          schema.people,
+          org.id,
+          studentId
+        );
 
         if (student) {
           studentName =

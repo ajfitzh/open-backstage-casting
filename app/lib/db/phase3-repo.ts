@@ -7,6 +7,7 @@
 import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { computeClassAvailability, type SeatDraft, type SeatStatus } from "../phase3-helpers";
 import { dedupeIncomingSeats } from "../duplicate-hygiene";
 import {
@@ -693,19 +694,12 @@ export async function listInventoryForQrLabelsPg(
   const db = getDb();
   let internalProdId: number | null = null;
   if (productionExternalId) {
-    const [prod] = await db
-      .select()
-      .from(schema.productions)
-      .where(
-        and(
-          eq(schema.productions.organizationId, org.id),
-          or(
-            eq(schema.productions.baserowId, productionExternalId),
-            eq(schema.productions.id, productionExternalId)
-          )
-        )
-      )
-      .limit(1);
+    const prod = await resolveOrgRowByPkThenBaserowId(
+      db,
+      schema.productions,
+      org.id,
+      productionExternalId
+    );
     internalProdId = prod?.id ?? null;
   }
 

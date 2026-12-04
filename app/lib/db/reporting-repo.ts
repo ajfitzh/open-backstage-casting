@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { formatAgeRangeHelper } from "./role-helpers";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
@@ -311,16 +312,7 @@ export async function assignClassSpaceSchedulePg(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [cls] = await db
-    .select()
-    .from(schema.classes)
-    .where(
-      and(
-        eq(schema.classes.organizationId, org.id),
-        or(eq(schema.classes.baserowId, externalClassId), eq(schema.classes.id, externalClassId))
-      )
-    )
-    .limit(1);
+  const cls = await resolveOrgRowByPkThenBaserowId(db, schema.classes, org.id, externalClassId);
 
   if (!cls) return { success: false as const, error: "Class not found." };
 
@@ -348,16 +340,7 @@ export async function upsertVenueRentalRatePg(
   if (!org) return { success: false as const, error: "Organization not found." };
 
   const db = getDb();
-  const [venue] = await db
-    .select()
-    .from(schema.venues)
-    .where(
-      and(
-        eq(schema.venues.organizationId, org.id),
-        or(eq(schema.venues.id, venueId), eq(schema.venues.baserowId, venueId))
-      )
-    )
-    .limit(1);
+  const venue = await resolveOrgRowByPkThenBaserowId(db, schema.venues, org.id, venueId);
 
   if (!venue) return { success: false as const, error: "Venue not found." };
 
