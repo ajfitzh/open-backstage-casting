@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  bulkReturnShowGarmentsAction,
   checkoutGarmentItem,
   createGarmentItem,
   deleteGarmentItem,
@@ -30,7 +31,10 @@ import {
   saveActorMeasurements,
 } from "@/app/actions/wardrobe";
 import { evaluateGarmentFit } from "@/app/lib/db/role-helpers";
-import { computeCheckoutProgress } from "@/app/lib/features-helpers";
+import {
+  computeCheckoutProgress,
+  filterStillCheckedOutGarments,
+} from "@/app/lib/features-helpers";
 import CameraQrScanner from "./CameraQrScanner";
 
 export interface CastMeasurementItem {
@@ -144,6 +148,13 @@ export default function CostumePullSheet({
   // Label print selection & checkout state
   const [selectedForPrint, setSelectedForPrint] = useState<Set<number>>(new Set());
   const [checkingOutId, setCheckingOutId] = useState<number | null>(null);
+  const [onlyCheckedOut, setOnlyCheckedOut] = useState(false);
+  const [confirmBulkReturn, setConfirmBulkReturn] = useState(false);
+  const [bulkReturning, setBulkReturning] = useState(false);
+  const [bulkReturnNotice, setBulkReturnNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const costumeLoadOutProgress = useMemo(
     () =>
@@ -154,6 +165,11 @@ export default function CostumePullSheet({
         })),
         productionId > 0 ? productionId : null
       ),
+    [garments, productionId]
+  );
+
+  const stillCheckedOutGarments = useMemo(
+    () => filterStillCheckedOutGarments(garments, productionId > 0 ? productionId : null),
     [garments, productionId]
   );
 
@@ -178,22 +194,67 @@ export default function CostumePullSheet({
     }
   };
 
+  const handleBulkReturnShowGarments = async () => {
+    if (!tenant || !productionId) return;
+    setBulkReturning(true);
+    setBulkReturnNotice(null);
+    const res = await bulkReturnShowGarmentsAction(tenant, productionId);
+    setBulkReturning(false);
+    setConfirmBulkReturn(false);
+    if (res.success) {
+      const returnedSet = new Set(res.returnedIds);
+      setGarments((prev) =>
+        prev.map((g) =>
+          returnedSet.has(g.id)
+            ? {
+                ...g,
+                status: "Available",
+                assignedPersonId: null,
+                assignedPersonName: null,
+                checkedOutAt: null,
+              }
+            : g
+        )
+      );
+      if (scanResult && returnedSet.has(scanResult.id)) {
+        setScanResult({
+          ...scanResult,
+          status: "Available",
+          assignedPersonId: null,
+          assignedPersonName: null,
+          checkedOutAt: null,
+        });
+      }
+      setBulkReturnNotice({
+        type: "success",
+        text: `Returned ${res.returnedCount} checked-out garment${res.returnedCount === 1 ? "" : "s"} to Available.`,
+      });
+    } else {
+      setBulkReturnNotice({
+        type: "error",
+        text: res.error || "Could not bulk-return checked-out garments.",
+      });
+    }
+  };
+
   const missingCount = useMemo(
     () => castList.filter((c) => !c.height).length,
     [castList]
   );
 
   const filteredGarments = useMemo(() => {
+    const base = onlyCheckedOut ? stillCheckedOutGarments : garments;
     const q = scanQuery.trim().toLowerCase();
-    if (!q) return garments;
-    return garments.filter(
+    if (!q) return base;
+    return base.filter(
       (g) =>
         g.sku.toLowerCase().includes(q) ||
         g.category.toLowerCase().includes(q) ||
         g.binLocation.toLowerCase().includes(q) ||
-        g.notes.toLowerCase().includes(q)
+        g.notes.toLowerCase().includes(q) ||
+        (g.assignedPersonName || "").toLowerCase().includes(q)
     );
-  }, [garments, scanQuery]);
+  }, [garments, stillCheckedOutGarments, onlyCheckedOut, scanQuery]);
 
   const printableGarments = useMemo(() => {
     if (selectedForPrint.size === 0) return filteredGarments;
@@ -656,33 +717,113 @@ export default function CostumePullSheet({
             )}
 
             {/* Show Costume Load-Out & Strike Return Bar */}
-            <div className="bg-zinc-950 border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center shrink-0">
-                  <ClipboardCheck size={16} className="text-pink-400" />
+            <div className="bg-zinc-950 border border-white/10 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center shrink-0">
+                    <ClipboardCheck size={16} className="text-pink-400" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-widest text-white">
+                      {showTitle} Costume Return Checklist
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      {costumeLoadOutProgress.totalTracked === 0
+                        ? "Assign garments below to a cast member to track show load-out & strike returns."
+                        : `${costumeLoadOutProgress.returned} of ${costumeLoadOutProgress.totalTracked} pulled pieces returned (${stillCheckedOutGarments.length} still checked out)`}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-black uppercase tracking-widest text-white">
-                    {showTitle} Costume Return Checklist
-                  </p>
-                  <p className="text-[11px] text-zinc-400">
-                    {costumeLoadOutProgress.totalTracked === 0
-                      ? "Assign garments below to a cast member to track show load-out & strike returns."
-                      : `${costumeLoadOutProgress.returned} of ${costumeLoadOutProgress.totalTracked} pulled pieces returned (${costumeLoadOutProgress.checkedOut} out with cast)`}
-                  </p>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOnlyCheckedOut((prev) => !prev)}
+                    className={`px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-colors ${
+                      onlyCheckedOut
+                        ? "bg-amber-500/20 border-amber-400/50 text-amber-200"
+                        : "bg-zinc-900 border-white/10 text-zinc-300 hover:border-white/25"
+                    }`}
+                  >
+                    Still Checked Out ({stillCheckedOutGarments.length})
+                  </button>
+
+                  {stillCheckedOutGarments.length > 0 && tenant && productionId > 0 && (
+                    <button
+                      type="button"
+                      disabled={bulkReturning}
+                      onClick={() => {
+                        setConfirmBulkReturn((prev) => !prev);
+                        setBulkReturnNotice(null);
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                    >
+                      <RotateCcw size={13} />
+                      Strike Night: Return All Checked-Out ({stillCheckedOutGarments.length})
+                    </button>
+                  )}
+
+                  {costumeLoadOutProgress.totalTracked > 0 && (
+                    <div className="flex items-center gap-2 min-w-[130px]">
+                      <div className="flex-1 h-2 bg-zinc-900 rounded-full overflow-hidden border border-white/10">
+                        <div
+                          className="h-full bg-emerald-500 transition-all duration-300"
+                          style={{ width: `${costumeLoadOutProgress.percentReturned}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-mono font-black text-emerald-400">
+                        {costumeLoadOutProgress.percentReturned}%
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
-              {costumeLoadOutProgress.totalTracked > 0 && (
-                <div className="flex items-center gap-2.5 min-w-[160px]">
-                  <div className="flex-1 h-2 bg-zinc-900 rounded-full overflow-hidden border border-white/10">
-                    <div
-                      className="h-full bg-emerald-500 transition-all duration-300"
-                      style={{ width: `${costumeLoadOutProgress.percentReturned}%` }}
-                    />
+
+              {confirmBulkReturn && stillCheckedOutGarments.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs font-bold text-amber-200">
+                    Confirm Strike Night return? This will check in{" "}
+                    <span className="text-white font-black">
+                      {stillCheckedOutGarments.length}
+                    </span>{" "}
+                    checked-out garment{stillCheckedOutGarments.length === 1 ? "" : "s"} for{" "}
+                    {showTitle} back to <span className="text-emerald-300">Available</span>.
+                  </p>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={bulkReturning}
+                      onClick={() => setConfirmBulkReturn(false)}
+                      className="px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300 text-xs font-bold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={bulkReturning}
+                      onClick={handleBulkReturnShowGarments}
+                      className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {bulkReturning ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Check size={13} />
+                      )}
+                      {bulkReturning ? "Returning..." : "Confirm Bulk Return"}
+                    </button>
                   </div>
-                  <span className="text-xs font-mono font-black text-emerald-400">
-                    {costumeLoadOutProgress.percentReturned}%
-                  </span>
+                </div>
+              )}
+
+              {bulkReturnNotice && (
+                <div
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border ${
+                    bulkReturnNotice.type === "success"
+                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+                      : "bg-red-500/10 border-red-500/30 text-red-300"
+                  }`}
+                >
+                  {bulkReturnNotice.text}
                 </div>
               )}
             </div>

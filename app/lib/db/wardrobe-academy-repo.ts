@@ -965,6 +965,42 @@ export async function checkoutGarmentPg(
   return { success: true as const, item: mapGarmentRow(org.slug, updated, lookups) };
 }
 
+export async function bulkReturnShowGarmentsPg(
+  tenantSlug: string,
+  externalProductionId: number
+) {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { success: false as const, error: "Organization not found." };
+
+  const prodRow = await resolveProductionRow(org.id, externalProductionId);
+  if (!prodRow) return { success: false as const, error: "Production not found." };
+
+  const db = getDb();
+  const now = new Date();
+  const updated = await db
+    .update(schema.garmentInventory)
+    .set({
+      status: "Available",
+      assignedPersonId: null,
+      checkedOutAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(schema.garmentInventory.organizationId, org.id),
+        eq(schema.garmentInventory.assignedProductionId, prodRow.id),
+        eq(schema.garmentInventory.status, "Checked Out")
+      )
+    )
+    .returning({ id: schema.garmentInventory.id });
+
+  return {
+    success: true as const,
+    returnedCount: updated.length,
+    returnedIds: updated.map((r) => r.id),
+  };
+}
+
 export interface UpsertGarmentInput {
   sku?: string;
   category?: string;

@@ -713,6 +713,12 @@ export const saveCommitteeBudgetsSchema = z.object({
     }),
 });
 
+export const bulkReturnShowGarmentsSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+});
+
+
 
 
 

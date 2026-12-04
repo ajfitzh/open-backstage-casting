@@ -265,3 +265,20 @@ export function computeCheckoutProgress(
     percentReturned,
   };
 }
+
+/**
+ * Filters garments to only those still checked out (optionally scoped to a production).
+ */
+export function filterStillCheckedOutGarments<
+  T extends { status?: string; assignedProductionId?: number | null },
+>(items: readonly T[], productionId?: number | null): T[] {
+  return items.filter((item) => {
+    const isCheckedOut = (item.status || "").toLowerCase() === "checked out";
+    if (!isCheckedOut) return false;
+    if (productionId && productionId > 0) {
+      return item.assignedProductionId === productionId;
+    }
+    return true;
+  });
+}
+

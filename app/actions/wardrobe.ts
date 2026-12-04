@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/app/lib/auth-guard";
 import { isPostgresEnabled } from "@/db";
 import {
+  bulkReturnShowGarmentsPg,
   checkoutGarmentPg,
   createGarmentPg,
   deleteGarmentPg,
@@ -16,6 +17,7 @@ import {
   type UpsertGarmentInput,
 } from "@/app/lib/db/wardrobe-academy-repo";
 import {
+  bulkReturnShowGarmentsSchema,
   checkoutGarmentItemSchema,
   createGarmentItemSchema,
   deleteGarmentItemSchema,
@@ -235,3 +237,29 @@ export async function saveActorMeasurements(
   }
   return res;
 }
+
+export async function bulkReturnShowGarmentsAction(tenant: string, productionId: number) {
+  const parsed = bulkReturnShowGarmentsSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) {
+    return { success: false as const, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_checkin",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false as const, error: guard.error };
+
+  if (!isPostgresEnabled()) {
+    return { success: false as const, error: "PostgreSQL is required." };
+  }
+
+  const res = await bulkReturnShowGarmentsPg(parsed.data.tenant, parsed.data.productionId);
+  if (res.success) {
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/costumes`);
+    revalidatePath(`/${parsed.data.tenant}/inventory`);
+  }
+  return res;
+}
+
