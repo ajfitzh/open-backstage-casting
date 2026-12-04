@@ -98,9 +98,12 @@ describe("delta audit hardening", () => {
   });
 
   it("BlockingStage3D uses frameloop='demand', capped DPR, and targeted invalidate() triggers", () => {
-    const source = readRepo(
-      "app/[tenant]/(main)/production/[id]/blocking/BlockingStage3D.tsx"
-    );
+    const dir = "app/[tenant]/(main)/production/[id]/blocking";
+    const source = [
+      readRepo(`${dir}/BlockingStage3D.tsx`),
+      readRepo(`${dir}/StageControls3D.tsx`),
+      readRepo(`${dir}/StageFixtures3D.tsx`),
+    ].join("\n");
     assert.match(source, /frameloop="demand"/);
     assert.match(source, /dpr=\{\[1, 1\.5\]\}/);
     assert.equal(source.includes("dpr={[1, 2]}"), false);
@@ -131,9 +134,13 @@ describe("delta audit hardening", () => {
   });
 
   it("BlockingStage3D wraps Canvas in ErrorBoundary, sets safe mobile gl props, and avoids remote drei <Text> fonts", () => {
-    const source = readRepo(
-      "app/[tenant]/(main)/production/[id]/blocking/BlockingStage3D.tsx"
-    );
+    const dir = "app/[tenant]/(main)/production/[id]/blocking";
+    const source = [
+      readRepo(`${dir}/BlockingStage3D.tsx`),
+      readRepo(`${dir}/StageControls3D.tsx`),
+      readRepo(`${dir}/StageFixtures3D.tsx`),
+      readRepo(`${dir}/StageCastAndSet3D.tsx`),
+    ].join("\n");
     assert.match(source, /class BlockingStage3DErrorBoundary extends React\.Component/);
     assert.match(source, /failIfMajorPerformanceCaveat: false/);
     assert.match(source, /webglcontextlost/);
