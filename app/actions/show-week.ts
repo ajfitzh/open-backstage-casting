@@ -60,8 +60,10 @@ import {
   saveMicPlotDcaConfigSchema,
   startRunTimingSchema,
   updateStageClockSchema,
+  updateLiveCaptionSchema,
   upsertScriptCueFlagSchema,
 } from "@/app/lib/action-schemas";
+import type { LiveCaptionState } from "@/app/lib/captions-helpers";
 
 interface ResolvedShowWeekActor {
   displayName: string;
@@ -705,6 +707,55 @@ export async function deleteScriptCueFlagAction(input: {
     return { success: false, error: "Failed to delete script cue flag." };
   }
 }
+
+export async function updateLiveCaptionAction(input: {
+  tenant: string;
+  productionId: number;
+  caption: {
+    sceneId?: string | null;
+    lineIndex?: number | null;
+    speaker?: string | null;
+    text?: string;
+    isBlackout?: boolean;
+  };
+}): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const parsed = updateLiveCaptionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Live caption controls require Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const nextCaption: LiveCaptionState = {
+      sceneId: parsed.data.caption.sceneId ?? null,
+      lineIndex: parsed.data.caption.lineIndex ?? null,
+      speaker: parsed.data.caption.speaker ?? null,
+      text: parsed.data.caption.text,
+      isBlackout: parsed.data.caption.isBlackout,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const state = await upsertProductionLiveStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      { liveCaption: nextCaption }
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/captions`);
+    return { success: true, state };
+  } catch (err) {
+    console.error("updateLiveCaptionAction error:", err);
+    return { success: false, error: "Failed to update live captions." };
+  }
+}
+
 
 
 

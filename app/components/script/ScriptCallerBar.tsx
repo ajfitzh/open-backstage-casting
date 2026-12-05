@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Download, Play, RotateCcw } from "lucide-react";
+import { Download, EyeOff, ExternalLink, Play, RotateCcw, Subtitles } from "lucide-react";
 import {
   SCRIPT_CUE_DEPARTMENT_META,
   formatCueBadgeCode,
@@ -13,6 +13,11 @@ interface ScriptCallerBarProps {
   firedCount: number;
   standbyCue: ScriptCueFlag | null;
   nextCue: ScriptCueFlag | null;
+  captionSyncEnabled?: boolean;
+  captionBlackout?: boolean;
+  captionsHref?: string | null;
+  onToggleCaptionSync?: () => void;
+  onToggleCaptionBlackout?: () => void;
   onFireGo: () => void;
   onResetFired: () => void;
   onJumpToCue: (cue: ScriptCueFlag) => void;
@@ -24,6 +29,11 @@ export default function ScriptCallerBar({
   firedCount,
   standbyCue,
   nextCue,
+  captionSyncEnabled = false,
+  captionBlackout = false,
+  captionsHref = null,
+  onToggleCaptionSync,
+  onToggleCaptionBlackout,
   onFireGo,
   onResetFired,
   onJumpToCue,
@@ -65,7 +75,7 @@ export default function ScriptCallerBar({
                 >
                   {formatCueBadgeCode(standbyCue)}
                 </span>
-                <span className="text-xs sm:text-sm font-bold text-white group-hover:text-amber-200 truncate max-w-[16rem] sm:max-w-[20rem]">
+                <span className="text-xs sm:text-sm font-bold text-white group-hover:text-amber-200 truncate max-w-[14rem] sm:max-w-[18rem]">
                   {standbyCue.label || `Line ${standbyCue.lineIndex + 1}`}
                 </span>
               </button>
@@ -79,7 +89,7 @@ export default function ScriptCallerBar({
           </div>
 
           {nextCue && nextMeta && (
-            <div className="hidden md:block border-l border-white/10 pl-3 min-w-0">
+            <div className="hidden lg:block border-l border-white/10 pl-3 min-w-0">
               <span className="block text-[10px] font-black uppercase tracking-widest text-zinc-500">
                 Next GO
               </span>
@@ -93,7 +103,7 @@ export default function ScriptCallerBar({
                 >
                   {formatCueBadgeCode(nextCue)}
                 </span>
-                <span className="text-xs text-zinc-400 truncate max-w-[12rem]">
+                <span className="text-xs text-zinc-400 truncate max-w-[10rem]">
                   {nextCue.label || `Line ${nextCue.lineIndex + 1}`}
                 </span>
               </button>
@@ -102,13 +112,65 @@ export default function ScriptCallerBar({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onToggleCaptionSync && (
+            <button
+              type="button"
+              data-testid="script-caption-sync-toggle"
+              aria-pressed={captionSyncEnabled}
+              onClick={onToggleCaptionSync}
+              title="Sync selected script lines and GO presses to /captions"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-black uppercase tracking-wider transition-colors ${
+                captionSyncEnabled
+                  ? "bg-sky-500/20 border-sky-400/50 text-sky-200"
+                  : "bg-zinc-900 hover:bg-zinc-800 border-white/10 text-zinc-300"
+              }`}
+            >
+              <Subtitles size={13} />
+              <span className="hidden sm:inline">
+                {captionSyncEnabled ? "Captions Live" : "Sync Captions"}
+              </span>
+            </button>
+          )}
+
+          {onToggleCaptionBlackout && (
+            <button
+              type="button"
+              data-testid="script-caption-blackout-btn"
+              aria-pressed={captionBlackout}
+              onClick={onToggleCaptionBlackout}
+              title="Blank / restore the projector surtitle screen"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-black uppercase tracking-wider transition-colors ${
+                captionBlackout
+                  ? "bg-amber-500/25 border-amber-400/60 text-amber-200"
+                  : "bg-zinc-900 hover:bg-zinc-800 border-white/10 text-zinc-300"
+              }`}
+            >
+              <EyeOff size={13} />
+              <span className="hidden sm:inline">
+                {captionBlackout ? "Blackout ON" : "Blackout"}
+              </span>
+            </button>
+          )}
+
+          {captionsHref && (
+            <a
+              href={captionsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open Projector / Audience Captions display in a new tab"
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-[11px] font-bold text-zinc-300 transition-colors"
+            >
+              <ExternalLink size={12} />
+            </a>
+          )}
+
           {firedCount > 0 && (
             <button
               type="button"
               onClick={onResetFired}
               title="Reset fired cues"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 transition-colors"
             >
               <RotateCcw size={13} />
               <span className="hidden sm:inline">Reset</span>
@@ -120,7 +182,7 @@ export default function ScriptCallerBar({
             onClick={onExportCsv}
             disabled={totalCues === 0}
             title="Export Calling Script Cue List CSV"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-200 transition-colors disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-200 transition-colors disabled:opacity-40"
           >
             <Download size={13} />
             <span className="hidden sm:inline">Cue CSV</span>

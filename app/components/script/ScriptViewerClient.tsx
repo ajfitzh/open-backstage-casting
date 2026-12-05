@@ -21,6 +21,7 @@ import {
 } from "@/app/lib/script-cue-helpers";
 import {
   deleteScriptCueFlagAction,
+  updateLiveCaptionAction,
   upsertScriptCueFlagAction,
 } from "@/app/actions/show-week";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
@@ -73,6 +74,8 @@ export default function ScriptViewerClient({
     setEditingEnabled,
   ] = useState(false);
   const [callerModeEnabled, setCallerModeEnabled] = useState(false);
+  const [captionSyncEnabled, setCaptionSyncEnabled] = useState(false);
+  const [captionBlackout, setCaptionBlackout] = useState(false);
   const [cueFlags, setCueFlags] = useState<ScriptCueFlag[]>(initialCueFlags);
   const [firedCueIds, setFiredCueIds] = useState<Set<string>>(() => new Set());
   const [standbyCueId, setStandbyCueId] = useState<string | null>(null);
@@ -325,9 +328,92 @@ export default function ScriptViewerClient({
     }
   }, []);
 
+  const pushCaptionForSceneLine = useCallback(
+    (sceneId: string, lineIndex: number) => {
+      if (!isStaff || !tenant || !productionId || !activeScript) return;
+      const scene = activeScript.scenes.find((s) => s.id === sceneId);
+      const element = scene?.elements[lineIndex];
+      if (!element) return;
+
+      const speakerNames = (element.characterIds ?? [])
+        .map((id) => characterById.get(id)?.scriptName || id)
+        .filter(Boolean);
+      const speaker = speakerNames.length > 0 ? speakerNames.join(" & ") : null;
+
+      setCaptionBlackout(false);
+      void updateLiveCaptionAction({
+        tenant,
+        productionId,
+        caption: {
+          sceneId,
+          lineIndex,
+          speaker,
+          text: element.text || "",
+          isBlackout: false,
+        },
+      });
+    },
+    [isStaff, tenant, productionId, activeScript, characterById]
+  );
+
+  const handleToggleCaptionBlackout = useCallback(() => {
+    if (!isStaff || !tenant || !productionId) return;
+    hapticLight();
+    const nextBlackout = !captionBlackout;
+    setCaptionBlackout(nextBlackout);
+    if (nextBlackout) {
+      void updateLiveCaptionAction({
+        tenant,
+        productionId,
+        caption: {
+          sceneId: activeTimelineEntry?.sceneId ?? null,
+          lineIndex: activeTimelineEntry?.elementIndex ?? null,
+          speaker: null,
+          text: "",
+          isBlackout: true,
+        },
+      });
+    } else if (activeTimelineEntry) {
+      pushCaptionForSceneLine(
+        activeTimelineEntry.sceneId,
+        activeTimelineEntry.elementIndex
+      );
+    }
+  }, [
+    isStaff,
+    tenant,
+    productionId,
+    captionBlackout,
+    activeTimelineEntry,
+    pushCaptionForSceneLine,
+  ]);
+
+  const handleSelectTimelineIndexWithCaption = useCallback(
+    (index: number) => {
+      selectTimelineIndex(index);
+      if (isStaff && callerModeEnabled && captionSyncEnabled) {
+        const entry = rehearsalTimeline[index];
+        if (entry) {
+          pushCaptionForSceneLine(entry.sceneId, entry.elementIndex);
+        }
+      }
+    },
+    [
+      selectTimelineIndex,
+      isStaff,
+      callerModeEnabled,
+      captionSyncEnabled,
+      rehearsalTimeline,
+      pushCaptionForSceneLine,
+    ]
+  );
+
   const handleFireGo = useCallback(() => {
     if (!standbyCue) return;
     hapticLight();
+    if (captionSyncEnabled) {
+      pushCaptionForSceneLine(standbyCue.sceneId, standbyCue.lineIndex);
+    }
     const after = getNextCueAfter(sortedVisibleCues, standbyCue.id);
     setFiredCueIds((prev) => {
       const next = new Set(prev);
@@ -338,7 +424,13 @@ export default function ScriptViewerClient({
     if (after) {
       scrollToCue(after);
     }
-  }, [standbyCue, sortedVisibleCues, scrollToCue]);
+  }, [
+    standbyCue,
+    captionSyncEnabled,
+    pushCaptionForSceneLine,
+    sortedVisibleCues,
+    scrollToCue,
+  ]);
 
   const handleResetFiredCues = useCallback(() => {
     setFiredCueIds(new Set());
@@ -742,7 +834,7 @@ export default function ScriptViewerClient({
             }
             registerBlockRef={registerBlockRef}
             selectTimelineIndex={
-              selectTimelineIndex
+              handleSelectTimelineIndexWithCaption
             }
           />
         )}
@@ -755,6 +847,33 @@ export default function ScriptViewerClient({
           firedCount={firedVisibleCount}
           standbyCue={standbyCue}
           nextCue={nextCue}
+          captionSyncEnabled={captionSyncEnabled}
+          captionBlackout={captionBlackout}
+          captionsHref={
+            tenant && productionId
+              ? `/${tenant}/production/${productionId}/captions`
+              : null
+          }
+          onToggleCaptionSync={
+            tenant && productionId
+              ? () => {
+                  hapticLight();
+                  setCaptionSyncEnabled((prev) => {
+                    const next = !prev;
+                    if (next && activeTimelineEntry) {
+                      pushCaptionForSceneLine(
+                        activeTimelineEntry.sceneId,
+                        activeTimelineEntry.elementIndex
+                      );
+                    }
+                    return next;
+                  });
+                }
+              : undefined
+          }
+          onToggleCaptionBlackout={
+            tenant && productionId ? handleToggleCaptionBlackout : undefined
+          }
           onFireGo={handleFireGo}
           onResetFired={handleResetFiredCues}
           onJumpToCue={scrollToCue}

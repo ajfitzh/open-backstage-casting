@@ -1,7 +1,7 @@
 # Staged — Master Feature Roadmap (Tracks A–G)
 
 **Baseline:** Commit `d85757d` (`627` passing unit tests, 4 Playwright E2E suites).
-**Operational Reminder:** Ensure Drizzle migrations `0007_class_syllabus_url.sql`, `0008_audition_callback_notified_at.sql`, `0009_people_background_check_date.sql`, `0010_production_stage_clock.sql`, and `0011_production_run_timings.sql` are applied to Neon before live testing those columns.
+**Operational Reminder:** Ensure Drizzle migrations `0007_class_syllabus_url.sql`, `0008_audition_callback_notified_at.sql`, `0009_people_background_check_date.sql`, `0010_production_stage_clock.sql`, `0011_production_run_timings.sql`, and `0012_production_live_captions.sql` are applied to Neon before live testing those columns.
 
 ---
 
@@ -11,7 +11,7 @@
 - [x] **A2. Live Run-of-Show Stopwatch & Act/Scene Timer:** Performance-week timer logging actual scene durations vs. rehearsal averages, cumulative over/under pace, and post-show timing reports.
 - [x] **A3. Wireless Mic & DCA Scene Plotter:** Per-scene wireless mic matrix flagging back-to-back mic swaps and exporting X32/Wing channel/DCA scene sheets.
 - [x] **A4. Inline Script Cue Margin Flags (`LX`, `SQ`, `FLY`, `WARN`):** Cue badges anchored to dialogue lines in Script Reader/Teleprompter with one-tap `GO` advancement.
-- [ ] **A5. Projector Surtitles & Audience Captions View (`/captions`):** High-contrast captions view driven by the stage manager's live line scrubber.
+- [x] **A5. Projector Surtitles & Audience Captions View (`/captions`):** High-contrast captions view driven by the stage manager's live line scrubber.
 - [ ] **A6. Local OSC / MIDI Companion Relay Bridge:** Local WebSocket-to-UDP/OSC relay translating live `GO` presses into QLab and ETCnomad/EOS triggers.
 
 ## Track B: Stage Management Paperwork & Deck Automation

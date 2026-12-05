@@ -844,6 +844,19 @@ export const deleteScriptCueFlagSchema = z.object({
   cueId: z.string().trim().min(1, "Cue ID is required").max(64),
 });
 
+export const updateLiveCaptionSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  caption: z.object({
+    sceneId: z.string().trim().max(120).nullable().optional(),
+    lineIndex: z.coerce.number().int().min(0).max(50000).nullable().optional(),
+    speaker: z.string().trim().max(120).nullable().optional(),
+    text: z.string().trim().max(1200).default(""),
+    isBlackout: z.boolean().default(false),
+  }),
+});
+
+
 
 
 

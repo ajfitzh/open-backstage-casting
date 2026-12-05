@@ -17,12 +17,39 @@ export async function GET(
   const { productionId: rawId } = await context.params;
   const productionId = Number(rawId);
   const tenant = req.nextUrl.searchParams.get("tenant")?.trim().toLowerCase() || "";
+  const scope = req.nextUrl.searchParams.get("scope")?.trim().toLowerCase() || "";
 
   if (!tenant || !Number.isFinite(productionId) || productionId <= 0) {
     return NextResponse.json(
       { error: "Valid tenant and productionId are required." },
       { status: 400 }
     );
+  }
+
+  // Audience / projector surtitle polling scope: returns ONLY liveCaption (zero backstage PII)
+  if (scope === "captions") {
+    try {
+      const liveState = await getProductionLiveStatePg(tenant, productionId);
+      return NextResponse.json(
+        {
+          productionId: liveState.productionId,
+          liveCaption: liveState.liveCaption,
+          updatedAt: liveState.updatedAt,
+        },
+        {
+          status: 200,
+          headers: {
+            "Cache-Control": "no-store, max-age=0",
+          },
+        }
+      );
+    } catch (err) {
+      console.error("GET /api/productions/[productionId]/live-state (captions) error:", err);
+      return NextResponse.json(
+        { error: "Unable to load live captions." },
+        { status: 500 }
+      );
+    }
   }
 
   const session = await auth();

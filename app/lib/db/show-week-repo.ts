@@ -6,6 +6,7 @@ import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
   createEmptyLiveState,
+  type LiveCaptionState,
   type ProductionLiveStateDto,
   type ShowCallerBootstrapDto,
   type ShowCallerCastOption,
@@ -14,6 +15,7 @@ import {
   type StudentShowPlotDto,
 } from "@/app/lib/show-week-types";
 import { normalizeStageClockState } from "@/app/lib/stage-clock-helpers";
+import { normalizeLiveCaptionState } from "@/app/lib/captions-helpers";
 import {
   closeOpenTimingEntries,
   type ProductionRunTimingDto,
@@ -67,6 +69,7 @@ function normalizeLiveStateRow(
     onDeckCastNames: castNames,
     activeRunnerAlerts: alerts,
     stageClock: normalizeStageClockState(row.stageClock),
+    liveCaption: normalizeLiveCaptionState(row.liveCaption),
     rehearsalDismissed: Boolean(row.rehearsalDismissed),
     updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
   };
@@ -111,6 +114,7 @@ export async function upsertProductionLiveStatePg(
     onDeckCastNames?: string[];
     activeRunnerAlerts?: RunnerAlert[];
     stageClock?: StageClockState | null;
+    liveCaption?: LiveCaptionState | null;
     rehearsalDismissed?: boolean;
   }
 ): Promise<ProductionLiveStateDto> {
@@ -145,6 +149,8 @@ export async function upsertProductionLiveStatePg(
         : existing.activeRunnerAlerts,
     stageClock:
       patch.stageClock !== undefined ? patch.stageClock : existing.stageClock,
+    liveCaption:
+      patch.liveCaption !== undefined ? patch.liveCaption : existing.liveCaption,
     rehearsalDismissed:
       patch.rehearsalDismissed !== undefined
         ? patch.rehearsalDismissed
