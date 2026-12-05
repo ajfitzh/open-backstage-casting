@@ -60,6 +60,7 @@ export default async function ShowScriptPage({
 
   return (
     <ScriptViewerClient
+      tenant={tenant}
       showSlug={slug}
       productionId={result.productionId}
       productionTitle={result.productionTitle}
@@ -68,6 +69,7 @@ export default async function ShowScriptPage({
       attributionMap={result.attributionMap}
       assignedCharacterIds={result.assignedCharacterIds}
       isStaff={result.isStaff}
+      initialCueFlags={result.cueFlags}
     />
   );
 }

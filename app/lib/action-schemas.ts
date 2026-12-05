@@ -814,6 +814,37 @@ export const saveMicPlotDcaConfigSchema = z.object({
   }),
 });
 
+export const scriptCueDepartmentSchema = z.enum([
+  "LX",
+  "SQ",
+  "FLY",
+  "SPOT",
+  "DECK",
+  "PROJECTION",
+]);
+
+export const upsertScriptCueFlagSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  cue: z.object({
+    id: z.string().trim().min(1).max(64).optional(),
+    sceneId: z.string().trim().min(1, "Scene ID is required").max(120),
+    lineIndex: z.coerce.number().int().min(0).max(50000),
+    department: scriptCueDepartmentSchema,
+    cueNumber: z.string().trim().min(1, "Cue number is required").max(32),
+    label: z.string().trim().max(160).default(""),
+    warnOffsetLines: z.coerce.number().int().min(0).max(50).default(3),
+    autoFollowSec: z.coerce.number().positive().max(3600).nullable().optional(),
+  }),
+});
+
+export const deleteScriptCueFlagSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  cueId: z.string().trim().min(1, "Cue ID is required").max(64),
+});
+
+
 
 
 

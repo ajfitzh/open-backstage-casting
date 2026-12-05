@@ -2,7 +2,10 @@
 
 import React, { useRef } from "react";
 import {
+  Check,
+  Flag,
   Pencil,
+  Plus,
   Users,
 } from "lucide-react";
 import type {
@@ -18,6 +21,14 @@ import {
   type CharacterVisibilityMode,
   type FrontMatterVisibilityMode,
 } from "@/app/lib/script-rehearsal";
+import {
+  SCRIPT_CUE_DEPARTMENT_META,
+  formatCueBadgeCode,
+  getCueAnchorKey,
+  type ScriptCueExecutionState,
+  type ScriptCueFlag,
+  type ScriptCueWarnMarker,
+} from "@/app/lib/script-cue-helpers";
 import type {
   ScriptBlockKey,
 } from "@/app/lib/script-draft-state";
@@ -41,6 +52,17 @@ interface ScriptFullViewProps {
   editingEnabled?: boolean;
   editingBlock?: ScriptBlockKey | null;
   characters?: readonly ScriptCharacter[];
+  callerModeEnabled?: boolean;
+  goCuesByAnchor?: ReadonlyMap<string, ScriptCueFlag[]>;
+  warnMarkersByAnchor?: ReadonlyMap<string, ScriptCueWarnMarker[]>;
+  cueStatesById?: Readonly<Record<string, ScriptCueExecutionState>>;
+  onOpenCueEditor?: (args: {
+    sceneId: string;
+    sceneLabel: string;
+    lineIndex: number;
+    linePreview: string;
+    existingCue?: ScriptCueFlag | null;
+  }) => void;
   onStartEditing?: (
     block: ScriptBlockKey
   ) => void;
@@ -71,6 +93,11 @@ export default function ScriptFullView({
   editingEnabled = false,
   editingBlock = null,
   characters = [],
+  callerModeEnabled = false,
+  goCuesByAnchor,
+  warnMarkersByAnchor,
+  cueStatesById,
+  onOpenCueEditor,
   onStartEditing,
   onSaveElement,
   onCancelEditing,
@@ -130,7 +157,7 @@ export default function ScriptFullView({
             </div>
 
             <div className="p-5 sm:p-6 space-y-4">
-              {scene.elements.map((element) => {
+              {scene.elements.map((element, elementIndex) => {
                 const showPageMarker =
                   element.pageNumber !== undefined &&
                   element.pageNumber !== lastPage;
@@ -178,6 +205,19 @@ export default function ScriptFullView({
                   editingBlock?.elementId ===
                     element.id;
 
+                const anchorKey = getCueAnchorKey(scene.id, elementIndex);
+                const lineCues = goCuesByAnchor?.get(anchorKey) ?? [];
+                const lineWarns = warnMarkersByAnchor?.get(anchorKey) ?? [];
+                const hasStandbyCue = Boolean(
+                  callerModeEnabled &&
+                    lineCues.some((c) => cueStatesById?.[c.id] === "standby")
+                );
+                const showCueMarginRow =
+                  lineCues.length > 0 ||
+                  lineWarns.length > 0 ||
+                  (callerModeEnabled && Boolean(onOpenCueEditor));
+                const sceneLabel = `Act ${scene.act}, Sc ${scene.sceneNumber}: ${scene.title}`;
+
                 const select = () => {
                   if (
                     canSelect &&
@@ -199,6 +239,7 @@ export default function ScriptFullView({
                       )
                     }
                     data-testid={`script-block-${element.id}`}
+                    data-cue-anchor={anchorKey}
                     data-selected={
                       isActive ? "true" : "false"
                     }
@@ -225,12 +266,14 @@ export default function ScriptFullView({
                         select();
                       }
                     }}
-                    className={`space-y-3 rounded-2xl scroll-mt-40 outline-none transition-[box-shadow,opacity] ${
+                    className={`space-y-2.5 rounded-2xl scroll-mt-40 outline-none transition-[box-shadow,opacity] ${
                       visibility === "dim"
                         ? "opacity-45"
                         : ""
                     } ${
-                      isActive
+                      hasStandbyCue
+                        ? "ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-zinc-900"
+                        : isActive
                         ? "ring-2 ring-blue-400/80 ring-offset-2 ring-offset-zinc-900"
                         : canSelect
                         ? "focus-visible:ring-2 focus-visible:ring-blue-500/50"
@@ -246,6 +289,126 @@ export default function ScriptFullView({
                         </span>
 
                         <div className="h-px flex-1 bg-white/10" />
+                      </div>
+                    )}
+
+                    {showCueMarginRow && (
+                      <div
+                        data-testid={`script-cue-margin-${anchorKey}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-1"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {lineWarns.map((warn) => {
+                            const meta = SCRIPT_CUE_DEPARTMENT_META[warn.department];
+                            const state = cueStatesById?.[warn.cueId];
+                            return (
+                              <span
+                                key={`warn-${warn.cueId}`}
+                                data-testid={`script-cue-warn-${warn.cueId}`}
+                                title={`Auto-WARN for ${formatCueBadgeCode(warn)} (Line ${warn.goLineIndex + 1})${warn.label ? ` — ${warn.label}` : ""}`}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider ${meta.warnClass} ${
+                                  state === "fired" ? "opacity-35 line-through" : ""
+                                }`}
+                              >
+                                <span className="font-black">WARN</span>
+                                <span>{formatCueBadgeCode(warn)}</span>
+                              </span>
+                            );
+                          })}
+
+                          {lineCues.map((cue) => {
+                            const meta = SCRIPT_CUE_DEPARTMENT_META[cue.department];
+                            const state = cueStatesById?.[cue.id];
+                            const isFired = callerModeEnabled && state === "fired";
+                            const isStandby = callerModeEnabled && state === "standby";
+                            const interactive = callerModeEnabled && Boolean(onOpenCueEditor);
+
+                            const pillClasses = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-black tracking-wide transition-all ${meta.pillClass} ${
+                              isFired
+                                ? "opacity-45 line-through"
+                                : isStandby
+                                ? "ring-2 ring-emerald-400/80 shadow-md shadow-emerald-500/20"
+                                : ""
+                            } ${interactive ? "cursor-pointer hover:brightness-110" : ""}`;
+
+                            const pillContent = (
+                              <>
+                                {isFired ? (
+                                  <Check size={11} className="shrink-0" />
+                                ) : (
+                                  <Flag size={11} className="shrink-0" />
+                                )}
+                                <span>{formatCueBadgeCode(cue)}</span>
+                                {cue.label && (
+                                  <span className="font-semibold opacity-90 max-w-[14rem] truncate">
+                                    — {cue.label}
+                                  </span>
+                                )}
+                                {cue.autoFollowSec != null && (
+                                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-black/30 opacity-85">
+                                    AF {cue.autoFollowSec}s
+                                  </span>
+                                )}
+                              </>
+                            );
+
+                            if (interactive && onOpenCueEditor) {
+                              return (
+                                <button
+                                  key={cue.id}
+                                  type="button"
+                                  data-testid={`script-cue-pill-${cue.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenCueEditor({
+                                      sceneId: scene.id,
+                                      sceneLabel,
+                                      lineIndex: elementIndex,
+                                      linePreview: element.text,
+                                      existingCue: cue,
+                                    });
+                                  }}
+                                  className={pillClasses}
+                                  title="Click to edit cue flag"
+                                >
+                                  {pillContent}
+                                </button>
+                              );
+                            }
+
+                            return (
+                              <span
+                                key={cue.id}
+                                data-testid={`script-cue-pill-${cue.id}`}
+                                className={pillClasses}
+                              >
+                                {pillContent}
+                              </span>
+                            );
+                          })}
+                        </div>
+
+                        {callerModeEnabled && onOpenCueEditor && (
+                          <button
+                            type="button"
+                            data-stop-popover="true"
+                            data-testid={`script-add-cue-${anchorKey}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenCueEditor({
+                                sceneId: scene.id,
+                                sceneLabel,
+                                lineIndex: elementIndex,
+                                linePreview: element.text,
+                                existingCue: null,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-950/80 hover:bg-amber-500/15 border border-white/10 hover:border-amber-400/40 text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-amber-200 transition-colors shrink-0"
+                          >
+                            <Plus size={11} />
+                            Cue
+                          </button>
+                        )}
                       </div>
                     )}
 

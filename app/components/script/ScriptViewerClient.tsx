@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Radio } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
   ShowScriptDocument,
@@ -8,12 +9,30 @@ import type {
 } from "@/src/types/script";
 import { buildShowSlug } from "@/app/lib/script-helpers";
 import { hapticLight } from "@/app/lib/haptics";
+import {
+  computeCueExecutionStates,
+  exportCallingScriptCueListCsv,
+  getCueAnchorKey,
+  getNextCueAfter,
+  groupCuesAndWarnsByAnchor,
+  sortScriptCuesInOrder,
+  type ScriptCueDepartment,
+  type ScriptCueFlag,
+} from "@/app/lib/script-cue-helpers";
+import {
+  deleteScriptCueFlagAction,
+  upsertScriptCueFlagAction,
+} from "@/app/actions/show-week";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
 import ScriptFullView from "./ScriptFullView";
 import ScriptMyLinesView from "./ScriptMyLinesView";
 import ScriptReaderHeader from "./ScriptReaderHeader";
 import ScriptLineStepper from "./ScriptLineStepper";
 import ScriptDraftToolbar from "./ScriptDraftToolbar";
+import ScriptCallerBar from "./ScriptCallerBar";
+import ScriptCueFlagPopover, {
+  type ScriptCuePopoverTarget,
+} from "./ScriptCueFlagPopover";
 import { exportScriptDocument } from "./downloadScriptDocument";
 import { isNativeCapacitor } from "@/app/lib/capacitor-native";
 import { useScriptDraftDocument } from "./useScriptDraftDocument";
@@ -21,6 +40,7 @@ import { useScriptDraftLossWarning } from "./useScriptDraftLossWarning";
 import { useScriptRehearsalSession } from "./useScriptRehearsalSession";
 
 interface ScriptViewerClientProps {
+  tenant?: string;
   showSlug?: string;
   productionId: number | null;
   productionTitle: string;
@@ -29,9 +49,11 @@ interface ScriptViewerClientProps {
   attributionMap: CharacterCastAttributionMap;
   assignedCharacterIds: string[];
   isStaff: boolean;
+  initialCueFlags?: ScriptCueFlag[];
 }
 
 export default function ScriptViewerClient({
+  tenant,
   showSlug,
   productionId,
   productionTitle,
@@ -40,6 +62,7 @@ export default function ScriptViewerClient({
   attributionMap,
   assignedCharacterIds,
   isStaff,
+  initialCueFlags = [],
 }: ScriptViewerClientProps) {
   const resolvedShowSlug =
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
@@ -49,6 +72,14 @@ export default function ScriptViewerClient({
     editingEnabled,
     setEditingEnabled,
   ] = useState(false);
+  const [callerModeEnabled, setCallerModeEnabled] = useState(false);
+  const [cueFlags, setCueFlags] = useState<ScriptCueFlag[]>(initialCueFlags);
+  const [firedCueIds, setFiredCueIds] = useState<Set<string>>(() => new Set());
+  const [standbyCueId, setStandbyCueId] = useState<string | null>(null);
+  const [cuePopoverTarget, setCuePopoverTarget] =
+    useState<ScriptCuePopoverTarget | null>(null);
+  const [cueSaving, setCueSaving] = useState(false);
+  const [cueError, setCueError] = useState<string | null>(null);
   const [
     exportNotice,
     setExportNotice,
@@ -228,6 +259,230 @@ export default function ScriptViewerClient({
     draft.stopEditing();
   };
 
+  // --- A4: Inline Script Cue Margin Flags & Show Caller Mode ---
+  const visibleSceneIds = useMemo(
+    () => new Set(visibleScenes.map((s) => s.id)),
+    [visibleScenes]
+  );
+
+  const visibleSceneOrder = useMemo(
+    () => visibleScenes.map((s) => s.id),
+    [visibleScenes]
+  );
+
+  const sortedAllCues = useMemo(
+    () =>
+      sortScriptCuesInOrder(
+        cueFlags,
+        (activeScript?.scenes ?? []).map((s) => s.id)
+      ),
+    [cueFlags, activeScript]
+  );
+
+  const sortedVisibleCues = useMemo(
+    () =>
+      sortScriptCuesInOrder(
+        cueFlags.filter((c) => visibleSceneIds.has(c.sceneId)),
+        visibleSceneOrder
+      ),
+    [cueFlags, visibleSceneIds, visibleSceneOrder]
+  );
+
+  const { goByAnchor, warnByAnchor } = useMemo(
+    () => groupCuesAndWarnsByAnchor(sortedVisibleCues),
+    [sortedVisibleCues]
+  );
+
+  const cueStatesById = useMemo(
+    () => computeCueExecutionStates(sortedVisibleCues, firedCueIds, standbyCueId),
+    [sortedVisibleCues, firedCueIds, standbyCueId]
+  );
+
+  const standbyCue = useMemo(
+    () =>
+      sortedVisibleCues.find((c) => cueStatesById[c.id] === "standby") ?? null,
+    [sortedVisibleCues, cueStatesById]
+  );
+
+  const nextCue = useMemo(
+    () => (standbyCue ? getNextCueAfter(sortedVisibleCues, standbyCue.id) : null),
+    [sortedVisibleCues, standbyCue]
+  );
+
+  const firedVisibleCount = useMemo(
+    () => sortedVisibleCues.filter((c) => firedCueIds.has(c.id)).length,
+    [sortedVisibleCues, firedCueIds]
+  );
+
+  const scrollToCue = useCallback((cue: ScriptCueFlag) => {
+    if (typeof document === "undefined") return;
+    const anchor = getCueAnchorKey(cue.sceneId, cue.lineIndex);
+    const el = document.querySelector<HTMLElement>(
+      `[data-cue-anchor="${anchor}"]`
+    );
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, []);
+
+  const handleFireGo = useCallback(() => {
+    if (!standbyCue) return;
+    hapticLight();
+    const after = getNextCueAfter(sortedVisibleCues, standbyCue.id);
+    setFiredCueIds((prev) => {
+      const next = new Set(prev);
+      next.add(standbyCue.id);
+      return next;
+    });
+    setStandbyCueId(after?.id ?? null);
+    if (after) {
+      scrollToCue(after);
+    }
+  }, [standbyCue, sortedVisibleCues, scrollToCue]);
+
+  const handleResetFiredCues = useCallback(() => {
+    setFiredCueIds(new Set());
+    const first = sortedVisibleCues[0] ?? null;
+    setStandbyCueId(first?.id ?? null);
+    if (first) {
+      scrollToCue(first);
+    }
+  }, [sortedVisibleCues, scrollToCue]);
+
+  const handleExportCueCsv = useCallback(() => {
+    if (!activeScript || sortedAllCues.length === 0) return;
+    const csv = exportCallingScriptCueListCsv(sortedAllCues, activeScript.scenes);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${resolvedShowSlug || "script"}-calling-cues.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, [activeScript, sortedAllCues, resolvedShowSlug]);
+
+  const handleSaveCueFlag = useCallback(
+    async (payload: {
+      id?: string;
+      sceneId: string;
+      lineIndex: number;
+      department: ScriptCueDepartment;
+      cueNumber: string;
+      label: string;
+      warnOffsetLines: number;
+      autoFollowSec: number | null;
+    }) => {
+      setCueError(null);
+      if (!tenant || !productionId) {
+        const localCue: ScriptCueFlag = {
+          id: payload.id || `cue_local_${Date.now()}`,
+          sceneId: payload.sceneId,
+          lineIndex: payload.lineIndex,
+          department: payload.department,
+          cueNumber: payload.cueNumber,
+          label: payload.label,
+          warnOffsetLines: payload.warnOffsetLines,
+          ...(payload.autoFollowSec != null
+            ? { autoFollowSec: payload.autoFollowSec }
+            : {}),
+        };
+        setCueFlags((prev) => {
+          const exists = prev.some((c) => c.id === localCue.id);
+          return exists
+            ? prev.map((c) => (c.id === localCue.id ? localCue : c))
+            : [...prev, localCue];
+        });
+        setCuePopoverTarget(null);
+        return;
+      }
+
+      setCueSaving(true);
+      try {
+        const res = await upsertScriptCueFlagAction({
+          tenant,
+          productionId,
+          cue: payload,
+        });
+        if (!res.success || !res.cues) {
+          setCueError(res.error || "Failed to save cue flag.");
+          return;
+        }
+        setCueFlags(res.cues);
+        setCuePopoverTarget(null);
+      } catch {
+        setCueError("Failed to save cue flag.");
+      } finally {
+        setCueSaving(false);
+      }
+    },
+    [tenant, productionId]
+  );
+
+  const handleDeleteCueFlag = useCallback(
+    async (cueId: string) => {
+      setCueError(null);
+      if (!tenant || !productionId) {
+        setCueFlags((prev) => prev.filter((c) => c.id !== cueId));
+        setCuePopoverTarget(null);
+        return;
+      }
+
+      setCueSaving(true);
+      try {
+        const res = await deleteScriptCueFlagAction({
+          tenant,
+          productionId,
+          cueId,
+        });
+        if (!res.success || !res.cues) {
+          setCueError(res.error || "Failed to delete cue flag.");
+          return;
+        }
+        setCueFlags(res.cues);
+        setCuePopoverTarget(null);
+      } catch {
+        setCueError("Failed to delete cue flag.");
+      } finally {
+        setCueSaving(false);
+      }
+    },
+    [tenant, productionId]
+  );
+
+  useEffect(() => {
+    if (!isStaff || !callerModeEnabled || viewMode !== "full" || cuePopoverTarget) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || event.repeat) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          tag === "BUTTON" ||
+          tag === "A" ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+
+      event.preventDefault();
+      handleFireGo();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isStaff, callerModeEnabled, viewMode, cuePopoverTarget, handleFireGo]);
+
   // Pending license / missing script fallback state
   if (
     isPendingLicense ||
@@ -252,7 +507,11 @@ export default function ScriptViewerClient({
         }
       }}
       data-testid="script-viewer-root"
-      className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 pb-[calc(env(safe-area-inset-bottom)+5.5rem)]"
+      className={`min-h-screen bg-zinc-950 text-white p-4 sm:p-6 ${
+        isStaff && callerModeEnabled && viewMode === "full"
+          ? "pb-[calc(env(safe-area-inset-bottom)+8rem)]"
+          : "pb-[calc(env(safe-area-inset-bottom)+5.5rem)]"
+      }`}
     >
       <div className="max-w-4xl mx-auto space-y-5">
         <ScriptReaderHeader
@@ -270,29 +529,70 @@ export default function ScriptViewerClient({
           }}
           draftToolbar={
             isStaff ? (
-              <ScriptDraftToolbar
-                editingEnabled={
-                  editingEnabled
-                }
-                isDirty={draft.isDirty}
-                canUndo={draft.canUndo}
-                exportNotice={
-                  exportNotice
-                }
-                onToggleEditing={
-                  toggleEditing
-                }
-                onUndo={() => {
-                  cancelSpeech();
-                  draft.undo();
-                }}
-                onReset={
-                  handleResetDraft
-                }
-                onExport={
-                  handleExportDraft
-                }
-              />
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-zinc-950/70 border border-white/10 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Radio
+                      size={14}
+                      className={
+                        callerModeEnabled
+                          ? "text-emerald-400 animate-pulse"
+                          : "text-zinc-500"
+                      }
+                    />
+                    <span className="font-black uppercase tracking-wider text-zinc-200">
+                      Show Caller Mode
+                    </span>
+                    <span className="text-[11px] text-zinc-400">
+                      {sortedAllCues.length} cue{sortedAllCues.length === 1 ? "" : "s"} plotted
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="script-caller-mode-toggle"
+                    aria-pressed={callerModeEnabled}
+                    onClick={() => {
+                      hapticLight();
+                      if (viewMode !== "full") {
+                        setViewMode("full");
+                      }
+                      setCallerModeEnabled((prev) => !prev);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
+                      callerModeEnabled
+                        ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200 shadow-sm"
+                        : "bg-zinc-900 border-white/10 text-zinc-300 hover:text-white hover:border-white/25"
+                    }`}
+                  >
+                    {callerModeEnabled ? "Calling Live" : "Enable Caller Mode"}
+                  </button>
+                </div>
+
+                <ScriptDraftToolbar
+                  editingEnabled={
+                    editingEnabled
+                  }
+                  isDirty={draft.isDirty}
+                  canUndo={draft.canUndo}
+                  exportNotice={
+                    exportNotice
+                  }
+                  onToggleEditing={
+                    toggleEditing
+                  }
+                  onUndo={() => {
+                    cancelSpeech();
+                    draft.undo();
+                  }}
+                  onReset={
+                    handleResetDraft
+                  }
+                  onExport={
+                    handleExportDraft
+                  }
+                />
+              </div>
             ) : null
           }
           rehearsalStepper={
@@ -417,6 +717,20 @@ export default function ScriptViewerClient({
             characters={
               activeScript.characters
             }
+            callerModeEnabled={
+              isStaff && callerModeEnabled
+            }
+            goCuesByAnchor={goByAnchor}
+            warnMarkersByAnchor={warnByAnchor}
+            cueStatesById={cueStatesById}
+            onOpenCueEditor={
+              isStaff
+                ? (target) => {
+                    setCueError(null);
+                    setCuePopoverTarget(target);
+                  }
+                : undefined
+            }
             onStartEditing={
               draft.startEditing
             }
@@ -434,6 +748,35 @@ export default function ScriptViewerClient({
         )}
 
       </div>
+
+      {isStaff && callerModeEnabled && viewMode === "full" && (
+        <ScriptCallerBar
+          totalCues={sortedVisibleCues.length}
+          firedCount={firedVisibleCount}
+          standbyCue={standbyCue}
+          nextCue={nextCue}
+          onFireGo={handleFireGo}
+          onResetFired={handleResetFiredCues}
+          onJumpToCue={scrollToCue}
+          onExportCsv={handleExportCueCsv}
+        />
+      )}
+
+      {isStaff && cuePopoverTarget && (
+        <ScriptCueFlagPopover
+          target={cuePopoverTarget}
+          saving={cueSaving}
+          error={cueError}
+          onSave={handleSaveCueFlag}
+          onDelete={handleDeleteCueFlag}
+          onClose={() => {
+            if (!cueSaving) {
+              setCuePopoverTarget(null);
+              setCueError(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

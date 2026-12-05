@@ -19,6 +19,7 @@ export interface AuthorizedPickupEntry {
 
 import type { VenueLeaseMetadata } from "../../app/lib/venue-lease-helpers.ts";
 import type { ProductionMicPlotDcaConfig } from "../../app/lib/mic-plot-helpers.ts";
+import type { ScriptCueFlag } from "../../app/lib/script-cue-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -33,6 +34,7 @@ export interface OrganizationSettings {
   committeeTargetsByShow?: Record<string, Record<string, number>>;
   committeeBudgetsByShow?: Record<string, Record<string, number>>;
   micPlotDcaByShow?: Record<string, ProductionMicPlotDcaConfig>;
+  scriptCuesByShow?: Record<string, ScriptCueFlag[]>;
 }
 
 export const organizations = pgTable(

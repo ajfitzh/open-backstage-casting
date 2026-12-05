@@ -14,6 +14,7 @@ import { getProductionScriptDocumentPg } from "@/app/lib/db/productions-repo";
 import { getFamilyMembers } from "@/app/actions/family";
 import { isPostgresEnabled } from "@/db";
 import { getProductionAssetsPg } from "@/app/lib/db/operations-repo";
+import { getScriptCueFlagsPg } from "@/app/lib/db/show-week-repo";
 import { canAccessShowScript, isStaffRole } from "@/app/lib/permissions";
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
@@ -24,6 +25,7 @@ import {
   resolveScriptForProduction,
   slugifyShowTitle,
 } from "@/app/lib/script-loader";
+import type { ScriptCueFlag } from "@/app/lib/script-cue-helpers";
 import type { CharacterCastAttributionMap, ShowScriptDocument } from "@/src/types/script";
 
 export type ScriptPageLoadResult =
@@ -39,6 +41,7 @@ export type ScriptPageLoadResult =
       attributionMap: CharacterCastAttributionMap;
       assignedCharacterIds: string[];
       isStaff: boolean;
+      cueFlags: ScriptCueFlag[];
     };
 
 function extractDriveFallbackUrl(assets: Array<{ name?: string; link?: string; type?: string }>): string {
@@ -224,9 +227,14 @@ export async function loadShowScriptPageData(
     tenant,
     productionId && Number.isInteger(productionId) && productionId > 0 ? productionId : null
   );
-  const resolved = await resolveScriptForProduction(production, rawSlug, driveFallback, {
-    readDatabaseScript,
-  });
+  const [resolved, cueFlags] = await Promise.all([
+    resolveScriptForProduction(production, rawSlug, driveFallback, {
+      readDatabaseScript,
+    }),
+    productionId && isPostgresEnabled()
+      ? getScriptCueFlagsPg(tenant, productionId).catch(() => [])
+      : Promise.resolve([]),
+  ]);
 
   const attributionMap = resolved.script
     ? buildCastAttributionMap(
@@ -251,5 +259,6 @@ export async function loadShowScriptPageData(
     attributionMap,
     assignedCharacterIds,
     isStaff,
+    cueFlags,
   };
 }

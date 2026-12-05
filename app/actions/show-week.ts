@@ -9,6 +9,7 @@ import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
   deleteProductionRunTimingPg,
+  deleteScriptCueFlagPg,
   finishProductionRunTimingPg,
   getProductionLiveStatePg,
   listProductionRunTimingsPg,
@@ -17,6 +18,7 @@ import {
   saveMicPlotDcaConfigPg,
   startProductionRunTimingPg,
   upsertProductionLiveStatePg,
+  upsertScriptCueFlagPg,
   upsertStudentShowPlotPg,
 } from "@/app/lib/db/show-week-repo";
 import {
@@ -35,6 +37,10 @@ import type {
   RunTimingType,
 } from "@/app/lib/run-of-show-helpers";
 import type { ProductionMicPlotDcaConfig } from "@/app/lib/mic-plot-helpers";
+import type {
+  ScriptCueDepartment,
+  ScriptCueFlag,
+} from "@/app/lib/script-cue-helpers";
 import {
   adjustStageClockSeconds,
   createIdleStageClock,
@@ -46,6 +52,7 @@ import {
 } from "@/app/lib/stage-clock-helpers";
 import {
   deleteRunTimingSchema,
+  deleteScriptCueFlagSchema,
   finishRunTimingSchema,
   formatZodError,
   logRunTimingSplitSchema,
@@ -53,6 +60,7 @@ import {
   saveMicPlotDcaConfigSchema,
   startRunTimingSchema,
   updateStageClockSchema,
+  upsertScriptCueFlagSchema,
 } from "@/app/lib/action-schemas";
 
 interface ResolvedShowWeekActor {
@@ -622,6 +630,82 @@ export async function saveMicPlotDcaConfigAction(input: {
     return { success: false, error: "Failed to save DCA scene plot." };
   }
 }
+
+export async function upsertScriptCueFlagAction(input: {
+  tenant: string;
+  productionId: number;
+  cue: {
+    id?: string;
+    sceneId: string;
+    lineIndex: number;
+    department: ScriptCueDepartment;
+    cueNumber: string;
+    label?: string;
+    warnOffsetLines?: number;
+    autoFollowSec?: number | null;
+  };
+}): Promise<{ success: boolean; cue?: ScriptCueFlag; cues?: ScriptCueFlag[]; error?: string }> {
+  const parsed = upsertScriptCueFlagSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Script cue editing requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const result = await upsertScriptCueFlagPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.cue
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/script`);
+    return { success: true, cue: result.cue, cues: result.cues };
+  } catch (err) {
+    console.error("upsertScriptCueFlagAction error:", err);
+    return { success: false, error: "Failed to save script cue flag." };
+  }
+}
+
+export async function deleteScriptCueFlagAction(input: {
+  tenant: string;
+  productionId: number;
+  cueId: string;
+}): Promise<{ success: boolean; cues?: ScriptCueFlag[]; error?: string }> {
+  const parsed = deleteScriptCueFlagSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Deleting script cues requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const result = await deleteScriptCueFlagPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.cueId
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/script`);
+    return { success: true, cues: result.cues };
+  } catch (err) {
+    console.error("deleteScriptCueFlagAction error:", err);
+    return { success: false, error: "Failed to delete script cue flag." };
+  }
+}
+
 
 
 

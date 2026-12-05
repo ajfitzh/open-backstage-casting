@@ -25,6 +25,11 @@ import {
   normalizeMicPlotDcaConfig,
   type ProductionMicPlotDcaConfig,
 } from "@/app/lib/mic-plot-helpers";
+import {
+  normalizeScriptCueFlag,
+  normalizeScriptCueFlags,
+  type ScriptCueFlag,
+} from "@/app/lib/script-cue-helpers";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
@@ -853,5 +858,109 @@ export async function saveMicPlotDcaConfigPg(
   await revalidateCacheTag(tenantConfigCacheTag(org.slug));
   return cleanConfig;
 }
+
+// ---------------------------------------------------------------------------
+// A4: Inline Script Cue Margin Flags (LX, SQ, FLY, SPOT, DECK, PROJECTION)
+// ---------------------------------------------------------------------------
+
+export async function getScriptCueFlagsPg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ScriptCueFlag[]> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return [];
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.scriptCuesByShow || {}) as Record<string, unknown>;
+  return normalizeScriptCueFlags(byShow[String(productionId)]);
+}
+
+export async function upsertScriptCueFlagPg(
+  tenantSlug: string,
+  productionId: number,
+  input: Omit<ScriptCueFlag, "id"> & { id?: string }
+): Promise<{ cue: ScriptCueFlag; cues: ScriptCueFlag[] }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const resolvedId = input.id?.trim() || `cue_${randomUUID().slice(0, 12)}`;
+  const normalized = normalizeScriptCueFlag({ ...input, id: resolvedId });
+  if (!normalized) {
+    throw new Error("Invalid script cue payload");
+  }
+
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingByShow = (currentSettings.scriptCuesByShow || {}) as Record<
+    string,
+    ScriptCueFlag[]
+  >;
+  const currentList = normalizeScriptCueFlags(existingByShow[String(productionId)]);
+  const idx = currentList.findIndex((c) => c.id === normalized.id);
+  const nextList =
+    idx >= 0
+      ? currentList.map((c, i) => (i === idx ? normalized : c))
+      : [...currentList, normalized];
+
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        scriptCuesByShow: {
+          ...existingByShow,
+          [String(productionId)]: nextList,
+        },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return { cue: normalized, cues: nextList };
+}
+
+export async function deleteScriptCueFlagPg(
+  tenantSlug: string,
+  productionId: number,
+  cueId: string
+): Promise<{ deleted: boolean; cues: ScriptCueFlag[] }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingByShow = (currentSettings.scriptCuesByShow || {}) as Record<
+    string,
+    ScriptCueFlag[]
+  >;
+  const currentList = normalizeScriptCueFlags(existingByShow[String(productionId)]);
+  const nextList = currentList.filter((c) => c.id !== cueId);
+  const deleted = nextList.length !== currentList.length;
+
+  if (deleted) {
+    const db = getDb();
+    await db
+      .update(schema.organizations)
+      .set({
+        settings: {
+          ...currentSettings,
+          scriptCuesByShow: {
+            ...existingByShow,
+            [String(productionId)]: nextList,
+          },
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.organizations.id, org.id));
+
+    await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  }
+
+  return { deleted, cues: nextList };
+}
+
 
 
