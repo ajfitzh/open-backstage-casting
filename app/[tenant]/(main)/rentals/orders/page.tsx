@@ -1,4 +1,5 @@
 import { enforcePagePermission } from "@/app/lib/page-access";
+import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
   listPropInventoryPg,
   listRentalCustomersPg,
@@ -22,7 +23,8 @@ export default async function RentalOrdersPage({
   });
   if (!access.ok) return access.denied;
 
-  const [orders, customers, propsInventory, rates] = await Promise.all([
+  const [org, orders, customers, propsInventory, rates] = await Promise.all([
+    getOrganizationBySlugPg(tenant),
     listRentalOrdersPg(tenant),
     listRentalCustomersPg(tenant),
     listPropInventoryPg(tenant),
@@ -32,6 +34,7 @@ export default async function RentalOrdersPage({
   return (
     <RentalOrdersClient
       tenant={tenant}
+      orgName={org?.name || tenant}
       initialOrders={orders}
       customers={customers}
       propsInventory={propsInventory}

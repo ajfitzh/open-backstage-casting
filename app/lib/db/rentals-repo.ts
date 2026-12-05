@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
@@ -36,6 +36,13 @@ import {
   type RentalOrderStatus,
   type RentalRateBasis,
 } from "@/app/lib/rental-order-helpers";
+import {
+  calculateReturnSettlement,
+  type RentalOrderBillingMeta,
+  type RentalPaymentMethod,
+  type ReturnInspectionCondition,
+  type ReturnSettlementResult,
+} from "@/app/lib/rental-billing-helpers";
 
 function getNonRentableSet(settings: unknown): Set<number> {
   if (!settings || typeof settings !== "object") return new Set();
@@ -710,6 +717,7 @@ export async function listRentalOrdersPg(
   const customerById = new Map(customerRows.map((c) => [c.id, c]));
   const propById = new Map(propRows.map((p) => [p.id, p]));
   const metaMap = getRentalCustomerMetaMap(org.settings);
+  const billingMetaMap = getRentalOrderBillingMetaMap(org.settings);
 
   const itemsByOrder = new Map<number, RentalOrderItemDto[]>();
   for (const row of itemRows) {
@@ -744,7 +752,10 @@ export async function listRentalOrdersPg(
       orderKind: row.orderKind as "external" | "internal",
       customerId: row.customerId ?? null,
       customerName: customer?.name || (row.orderKind === "internal" ? "Internal Production" : "Unknown Renter"),
+      customerEmail: customer?.contactEmail?.trim() || "",
+      customerBillingAddress: customer?.billingAddress?.trim() || "",
       customerTaxExempt: Boolean(customer?.taxExempt),
+      customerTaxExemptCert: customer?.taxExemptCert?.trim() || "",
       customerDepositTier: normalizeDepositTier(meta?.depositTier),
       status: row.status as RentalOrderStatus,
       pickupOn: row.pickupOn ?? null,
@@ -759,6 +770,7 @@ export async function listRentalOrdersPg(
       totalCents: computeOrderTotalCents(row),
       notes: row.notes?.trim() || "",
       items: itemsByOrder.get(row.id) || [],
+      billingMeta: billingMetaMap[String(row.id)],
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -1044,5 +1056,343 @@ export async function updateRentalOrderStatusPg(
   const updated = refreshed.find((o) => o.id === orderId);
   return updated ? { order: updated } : { error: "Order updated but could not be reloaded." };
 }
+
+function getRentalOrderBillingMetaMap(
+  settings: unknown
+): Record<string, RentalOrderBillingMeta> {
+  if (!settings || typeof settings !== "object") return {};
+  const raw = (settings as Record<string, unknown>).rentalOrderBillingMeta;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return { ...(raw as Record<string, RentalOrderBillingMeta>) };
+}
+
+async function saveRentalOrderBillingMeta(
+  org: { id: number; slug: string; settings: unknown },
+  orderId: number,
+  patch: Partial<RentalOrderBillingMeta>
+): Promise<RentalOrderBillingMeta> {
+  const map = getRentalOrderBillingMetaMap(org.settings);
+  const key = String(orderId);
+  const merged: RentalOrderBillingMeta = {
+    ...(map[key] || {}),
+    ...patch,
+  };
+  map[key] = merged;
+
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        rentalOrderBillingMeta: map,
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return merged;
+}
+
+export async function recordRentalPaymentPg(
+  tenantSlug: string,
+  input: {
+    orderId: number;
+    amountCents: number;
+    paymentMethod: RentalPaymentMethod;
+    paymentReference?: string;
+  }
+): Promise<{ order?: RentalOrderDto; error?: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { error: "Organization not found." };
+
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(schema.rentalOrders)
+    .where(
+      and(
+        eq(schema.rentalOrders.organizationId, org.id),
+        eq(schema.rentalOrders.id, input.orderId)
+      )
+    );
+  if (!existing) return { error: "Rental order not found." };
+
+  const currentMeta = getRentalOrderBillingMetaMap(org.settings)[String(input.orderId)] || {};
+  const nextPaidCents = Math.max(0, currentMeta.paidCents || 0) + Math.max(0, Math.round(input.amountCents));
+
+  await saveRentalOrderBillingMeta(org, input.orderId, {
+    paidCents: nextPaidCents,
+    paidAt: new Date().toISOString(),
+    paymentMethod: input.paymentMethod,
+    paymentReference: input.paymentReference?.trim() || currentMeta.paymentReference || "",
+  });
+
+  const refreshed = await listRentalOrdersPg(tenantSlug);
+  const updated = refreshed.find((o) => o.id === input.orderId);
+  return updated ? { order: updated } : { error: "Payment recorded but order could not be reloaded." };
+}
+
+export async function updateRentalDepositPg(
+  tenantSlug: string,
+  input: {
+    orderId: number;
+    action: "hold" | "refund" | "forfeit" | "pending";
+    notes?: string;
+  }
+): Promise<{ order?: RentalOrderDto; error?: string }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { error: "Organization not found." };
+
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(schema.rentalOrders)
+    .where(
+      and(
+        eq(schema.rentalOrders.organizationId, org.id),
+        eq(schema.rentalOrders.id, input.orderId)
+      )
+    );
+  if (!existing) return { error: "Rental order not found." };
+
+  const statusMap: Record<"hold" | "refund" | "forfeit" | "pending", string> = {
+    hold: "held",
+    refund: "refunded",
+    forfeit: "forfeited",
+    pending: "pending",
+  };
+  const nextDepositStatus = statusMap[input.action];
+
+  await db
+    .update(schema.rentalOrders)
+    .set({
+      depositStatus: nextDepositStatus,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.rentalOrders.organizationId, org.id),
+        eq(schema.rentalOrders.id, input.orderId)
+      )
+    );
+
+  const metaPatch: Partial<RentalOrderBillingMeta> = {};
+  if (input.action === "refund") {
+    metaPatch.depositRefundCents = existing.depositCents;
+    metaPatch.depositForfeitedCents = 0;
+  } else if (input.action === "forfeit") {
+    metaPatch.depositRefundCents = 0;
+    metaPatch.depositForfeitedCents = existing.depositCents;
+  } else if (input.action === "hold" || input.action === "pending") {
+    metaPatch.depositRefundCents = 0;
+    metaPatch.depositForfeitedCents = 0;
+  }
+  if (input.notes?.trim()) {
+    metaPatch.inspectionNotes = input.notes.trim();
+  }
+  await saveRentalOrderBillingMeta(org, input.orderId, metaPatch);
+
+  const refreshed = await listRentalOrdersPg(tenantSlug);
+  const updated = refreshed.find((o) => o.id === input.orderId);
+  return updated ? { order: updated } : { error: "Deposit updated but order could not be reloaded." };
+}
+
+export async function completeRentalReturnInspectionPg(
+  tenantSlug: string,
+  input: {
+    orderId: number;
+    returnedOn: string;
+    dailyLateRateCents: number;
+    lateFeeOverrideCents?: number | null;
+    inspectionNotes?: string;
+    closeOrder: boolean;
+    items: Array<{
+      orderItemId: number;
+      condition: ReturnInspectionCondition;
+      quantityAffected?: number;
+      damageFeeCents: number;
+      notes?: string;
+    }>;
+  }
+): Promise<{
+  order?: RentalOrderDto;
+  settlement?: ReturnSettlementResult;
+  error?: string;
+}> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { error: "Organization not found." };
+
+  const db = getDb();
+  const [existingOrder] = await db
+    .select()
+    .from(schema.rentalOrders)
+    .where(
+      and(
+        eq(schema.rentalOrders.organizationId, org.id),
+        eq(schema.rentalOrders.id, input.orderId)
+      )
+    );
+  if (!existingOrder) return { error: "Rental order not found." };
+
+  const existingItems = await db
+    .select()
+    .from(schema.rentalOrderItems)
+    .where(
+      and(
+        eq(schema.rentalOrderItems.organizationId, org.id),
+        eq(schema.rentalOrderItems.orderId, input.orderId)
+      )
+    );
+  const itemById = new Map(existingItems.map((i) => [i.id, i]));
+
+  const depositHeldCents =
+    existingOrder.depositStatus === "held" ? existingOrder.depositCents : 0;
+
+  const settlement = calculateReturnSettlement({
+    depositHeldCents,
+    dueOn: existingOrder.dueOn,
+    returnedOn: input.returnedOn,
+    dailyLateRateCents: input.dailyLateRateCents,
+    lateFeeOverrideCents: input.lateFeeOverrideCents,
+    items: input.items.map((line) => ({
+      orderItemId: line.orderItemId,
+      propId: itemById.get(line.orderItemId)?.propId ?? null,
+      condition: line.condition,
+      quantityAffected: line.quantityAffected,
+      damageFeeCents: line.damageFeeCents,
+      notes: line.notes,
+    })),
+  });
+
+  const now = new Date();
+
+  await db.transaction(async (tx) => {
+    for (const line of input.items) {
+      const dbItem = itemById.get(line.orderItemId);
+      if (!dbItem) continue;
+
+      const affected = Math.min(
+        dbItem.quantity,
+        Math.max(1, line.quantityAffected || 1)
+      );
+
+      let returnCondition: "good" | "damaged" | "lost" = "good";
+      let quantityReturned = dbItem.quantity;
+      let quantityDamaged = 0;
+
+      if (line.condition === "damaged") {
+        returnCondition = "damaged";
+        quantityReturned = dbItem.quantity;
+        quantityDamaged = affected;
+      } else if (line.condition === "missing") {
+        returnCondition = "lost";
+        quantityReturned = Math.max(0, dbItem.quantity - affected);
+        quantityDamaged = 0;
+      }
+
+      await tx
+        .update(schema.rentalOrderItems)
+        .set({
+          active: false,
+          returnedAt: now,
+          returnCondition,
+          quantityReturned,
+          quantityDamaged,
+          damageFeeCents: Math.max(0, Math.round(line.damageFeeCents || 0)),
+          damageNotes: line.notes?.trim() || null,
+        })
+        .where(
+          and(
+            eq(schema.rentalOrderItems.organizationId, org.id),
+            eq(schema.rentalOrderItems.id, dbItem.id)
+          )
+        );
+    }
+
+    // Automatically mark any damaged prop_inventory items as needs_repair
+    if (settlement.damagedPropIds.length > 0) {
+      await tx
+        .update(schema.propInventory)
+        .set({
+          status: "needs_repair",
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(schema.propInventory.organizationId, org.id),
+            inArray(schema.propInventory.id, settlement.damagedPropIds)
+          )
+        );
+    }
+
+    await tx
+      .update(schema.rentalOrders)
+      .set({
+        status: input.closeOrder ? "closed" : "returned",
+        returnedOn: input.returnedOn,
+        damageFeeCents: settlement.totalDamageFeeCents,
+        depositStatus: settlement.resultingDepositStatus,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(schema.rentalOrders.organizationId, org.id),
+          eq(schema.rentalOrders.id, input.orderId)
+        )
+      );
+  });
+
+  await saveRentalOrderBillingMeta(org, input.orderId, {
+    lateFeeCents: settlement.lateFeeCents,
+    depositRefundCents: settlement.depositRefundCents,
+    depositForfeitedCents: settlement.depositForfeitedCents,
+    additionalBalanceDueCents: settlement.additionalBalanceDueCents,
+    inspectedAt: now.toISOString(),
+    inspectionNotes: input.inspectionNotes?.trim() || "",
+  });
+
+  const refreshed = await listRentalOrdersPg(tenantSlug);
+  const updated = refreshed.find((o) => o.id === input.orderId);
+  return updated
+    ? { order: updated, settlement }
+    : { error: "Return inspection saved but order could not be reloaded." };
+}
+
+export async function getRentalInvoiceContextPg(
+  tenantSlug: string,
+  orderId: number
+): Promise<{
+  orgName: string;
+  order: RentalOrderDto;
+  recipientEmail: string;
+} | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const orders = await listRentalOrdersPg(tenantSlug);
+  const order = orders.find((o) => o.id === orderId);
+  if (!order) return null;
+
+  return {
+    orgName: org.name,
+    order,
+    recipientEmail: (order.customerEmail || "").trim(),
+  };
+}
+
+export async function markRentalInvoiceSentPg(
+  tenantSlug: string,
+  orderId: number
+): Promise<void> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return;
+  await saveRentalOrderBillingMeta(org, orderId, {
+    invoiceSentAt: new Date().toISOString(),
+  });
+}
+
 
 

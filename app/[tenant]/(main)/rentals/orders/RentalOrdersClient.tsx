@@ -9,9 +9,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   DollarSign,
   Download,
+  FileText,
   Package,
   Plus,
   Search,
@@ -49,9 +51,19 @@ import {
   type RentalOrderStatus,
   type RentalRateBasis,
 } from "@/app/lib/rental-order-helpers";
+import {
+  computeOrderBalanceDueCents,
+  exportRentalSettlementCsv,
+  type RentalOrderBillingMeta,
+} from "@/app/lib/rental-billing-helpers";
+import {
+  RentalInvoiceDrawer,
+  RentalReturnInspectionModal,
+} from "./RentalBillingModals";
 
 interface Props {
   tenant: string;
+  orgName: string;
   initialOrders: RentalOrderDto[];
   customers: RentalCustomerDto[];
   propsInventory: PropInventoryItemDto[];
@@ -80,6 +92,7 @@ function todayIsoUtc(): string {
 
 export default function RentalOrdersClient({
   tenant,
+  orgName,
   initialOrders,
   customers,
   propsInventory,
@@ -96,6 +109,8 @@ export default function RentalOrdersClient({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<RentalOrderDto | null>(null);
+  const [inspectOrder, setInspectOrder] = useState<RentalOrderDto | null>(null);
   const [isPending, startTransition] = useTransition();
 
   // Order Builder Modal state
@@ -451,6 +466,21 @@ export default function RentalOrdersClient({
     URL.revokeObjectURL(url);
   }
 
+  function handleExportSettlementCsv() {
+    const metaByOrder: Record<string, RentalOrderBillingMeta> = {};
+    for (const o of filteredOrders) {
+      if (o.billingMeta) metaByOrder[String(o.id)] = o.billingMeta;
+    }
+    const csv = exportRentalSettlementCsv(filteredOrders, metaByOrder);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${tenant}-rental-settlement-ledger.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -498,7 +528,15 @@ export default function RentalOrdersClient({
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800"
             >
               <Download className="h-4 w-4 text-zinc-400" />
-              Export CSV
+              Orders CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportSettlementCsv}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-200 hover:border-zinc-700 hover:bg-zinc-800"
+            >
+              <FileText className="h-4 w-4 text-zinc-400" />
+              Ledger CSV
             </button>
             <button
               type="button"
@@ -759,31 +797,71 @@ export default function RentalOrdersClient({
                               Deposit: {formatCentsUsd(order.depositCents)} (
                               {order.depositStatus})
                             </div>
+                            {computeOrderBalanceDueCents(
+                              order,
+                              order.billingMeta
+                            ) === 0 ? (
+                              <div className="mt-0.5 text-[11px] font-medium text-emerald-400">
+                                Paid in full
+                              </div>
+                            ) : (
+                              <div className="mt-0.5 text-[11px] text-amber-300">
+                                Bal:{" "}
+                                {formatCentsUsd(
+                                  computeOrderBalanceDueCents(
+                                    order,
+                                    order.billingMeta
+                                  )
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="px-4 py-3.5 text-right align-top">
-                            <select
-                              value={order.status}
-                              disabled={isPending}
-                              onChange={(e) =>
-                                handleStatusChange(
-                                  order.id,
-                                  e.target.value as RentalOrderStatus
-                                )
-                              }
-                              className={`rounded-lg border px-2.5 py-1 text-xs font-medium focus:outline-none ${
-                                STATUS_BADGE_CLASS[order.status]
-                              }`}
-                            >
-                              {RENTAL_ORDER_STATUSES.map((s) => (
-                                <option
-                                  key={s.value}
-                                  value={s.value}
-                                  className="bg-zinc-900 text-zinc-100"
+                            <div className="flex flex-col items-end gap-1.5">
+                              <select
+                                value={order.status}
+                                disabled={isPending}
+                                onChange={(e) =>
+                                  handleStatusChange(
+                                    order.id,
+                                    e.target.value as RentalOrderStatus
+                                  )
+                                }
+                                className={`rounded-lg border px-2.5 py-1 text-xs font-medium focus:outline-none ${
+                                  STATUS_BADGE_CLASS[order.status]
+                                }`}
+                              >
+                                {RENTAL_ORDER_STATUSES.map((s) => (
+                                  <option
+                                    key={s.value}
+                                    value={s.value}
+                                    className="bg-zinc-900 text-zinc-100"
+                                  >
+                                    {s.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setInvoiceOrder(order)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-800"
                                 >
-                                  {s.label}
-                                </option>
-                              ))}
-                            </select>
+                                  <FileText className="h-3 w-3 text-amber-400" />
+                                  Invoice
+                                </button>
+                                {order.status === "checked_out" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setInspectOrder(order)}
+                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                  >
+                                    <ClipboardCheck className="h-3 w-3" />
+                                    Inspect Return
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1479,6 +1557,37 @@ export default function RentalOrdersClient({
             </form>
           </div>
         </div>
+      )}
+
+      {invoiceOrder && (
+        <RentalInvoiceDrawer
+          tenant={tenant}
+          orgName={orgName}
+          order={invoiceOrder}
+          onClose={() => setInvoiceOrder(null)}
+          onOrderUpdated={(updated) => {
+            setOrders((prev) =>
+              prev.map((o) => (o.id === updated.id ? updated : o))
+            );
+            setInvoiceOrder(updated);
+          }}
+          onNotify={(b) => setBanner(b)}
+        />
+      )}
+
+      {inspectOrder && (
+        <RentalReturnInspectionModal
+          tenant={tenant}
+          order={inspectOrder}
+          onClose={() => setInspectOrder(null)}
+          onCompleted={(updated, summaryText) => {
+            setOrders((prev) =>
+              prev.map((o) => (o.id === updated.id ? updated : o))
+            );
+            setInspectOrder(null);
+            setBanner({ type: "success", text: summaryText });
+          }}
+        />
       )}
     </div>
   );

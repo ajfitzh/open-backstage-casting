@@ -25,6 +25,7 @@ import type { ProductionQuickChangeConfig } from "../../app/lib/quick-change-hel
 import type { ScriptRevisionSnapshot } from "../../app/lib/script-revision-helpers.ts";
 import type { ProductionTechRosterConfig } from "../../app/lib/tech-roster-helpers.ts";
 import type { RentalCustomerMeta } from "../../app/lib/rental-crm-helpers.ts";
+import type { RentalOrderBillingMeta } from "../../app/lib/rental-billing-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -46,6 +47,7 @@ export interface OrganizationSettings {
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
+  rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;
 }
 
 export const organizations = pgTable(

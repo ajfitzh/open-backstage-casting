@@ -1,28 +1,38 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Resend } from "resend";
 import { requirePermission } from "@/app/lib/auth-guard";
 import {
+  completeRentalReturnInspectionSchema,
   createPropInventoryItemSchema,
   createRentalCustomerSchema,
   createRentalOrderSchema,
   deletePropInventoryItemSchema,
   deleteRentalCustomerSchema,
   formatZodError,
+  recordRentalPaymentSchema,
   saveRentalItemRateSchema,
+  sendRentalInvoiceEmailSchema,
   updatePropInventoryItemSchema,
   updateRentalCustomerSchema,
+  updateRentalDepositSchema,
   updateRentalOrderStatusSchema,
 } from "@/app/lib/action-schemas";
 import {
+  completeRentalReturnInspectionPg,
   createPropInventoryItemPg,
   createRentalCustomerPg,
   createRentalOrderPg,
   deletePropInventoryItemPg,
   deleteRentalCustomerPg,
+  getRentalInvoiceContextPg,
+  markRentalInvoiceSentPg,
+  recordRentalPaymentPg,
   saveRentalItemRatePg,
   updatePropInventoryItemPg,
   updateRentalCustomerPg,
+  updateRentalDepositPg,
   updateRentalOrderStatusPg,
 } from "@/app/lib/db/rentals-repo";
 import type {
@@ -41,6 +51,12 @@ import type {
   RentalOrderStatus,
   RentalRateBasis,
 } from "@/app/lib/rental-order-helpers";
+import {
+  buildRentalInvoiceHtml,
+  type RentalPaymentMethod,
+  type ReturnInspectionCondition,
+  type ReturnSettlementResult,
+} from "@/app/lib/rental-billing-helpers";
 
 export async function createPropInventoryItemAction(input: {
   tenant: string;
@@ -409,5 +425,197 @@ export async function saveRentalItemRateAction(input: {
     return { success: false, error: "Failed to save rental item rate." };
   }
 }
+
+export async function recordRentalPaymentAction(input: {
+  tenant: string;
+  orderId: number;
+  amountCents: number;
+  paymentMethod: RentalPaymentMethod;
+  paymentReference?: string;
+}): Promise<{ success: boolean; order?: RentalOrderDto; error?: string }> {
+  const parsed = recordRentalPaymentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const result = await recordRentalPaymentPg(parsed.data.tenant, {
+      orderId: parsed.data.orderId,
+      amountCents: parsed.data.amountCents,
+      paymentMethod: parsed.data.paymentMethod,
+      paymentReference: parsed.data.paymentReference,
+    });
+    if (result.error || !result.order) {
+      return { success: false, error: result.error || "Could not record payment." };
+    }
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    revalidatePath(`/${parsed.data.tenant}/rentals/customers`);
+    return { success: true, order: result.order };
+  } catch (err) {
+    console.error("recordRentalPaymentAction error:", err);
+    return { success: false, error: "Failed to record rental payment." };
+  }
+}
+
+export async function updateRentalDepositAction(input: {
+  tenant: string;
+  orderId: number;
+  action: "hold" | "refund" | "forfeit" | "pending";
+  notes?: string;
+}): Promise<{ success: boolean; order?: RentalOrderDto; error?: string }> {
+  const parsed = updateRentalDepositSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const result = await updateRentalDepositPg(parsed.data.tenant, {
+      orderId: parsed.data.orderId,
+      action: parsed.data.action,
+      notes: parsed.data.notes,
+    });
+    if (result.error || !result.order) {
+      return { success: false, error: result.error || "Could not update deposit." };
+    }
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    revalidatePath(`/${parsed.data.tenant}/rentals/customers`);
+    return { success: true, order: result.order };
+  } catch (err) {
+    console.error("updateRentalDepositAction error:", err);
+    return { success: false, error: "Failed to update security deposit status." };
+  }
+}
+
+export async function completeRentalReturnInspectionAction(input: {
+  tenant: string;
+  orderId: number;
+  returnedOn: string;
+  dailyLateRateCents: number;
+  lateFeeOverrideCents?: number | null;
+  inspectionNotes?: string;
+  closeOrder?: boolean;
+  items: Array<{
+    orderItemId: number;
+    condition: ReturnInspectionCondition;
+    quantityAffected?: number;
+    damageFeeCents: number;
+    notes?: string;
+  }>;
+}): Promise<{
+  success: boolean;
+  order?: RentalOrderDto;
+  settlement?: ReturnSettlementResult;
+  error?: string;
+}> {
+  const parsed = completeRentalReturnInspectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const result = await completeRentalReturnInspectionPg(parsed.data.tenant, {
+      orderId: parsed.data.orderId,
+      returnedOn: parsed.data.returnedOn,
+      dailyLateRateCents: parsed.data.dailyLateRateCents,
+      lateFeeOverrideCents: parsed.data.lateFeeOverrideCents,
+      inspectionNotes: parsed.data.inspectionNotes,
+      closeOrder: parsed.data.closeOrder,
+      items: parsed.data.items,
+    });
+    if (result.error || !result.order) {
+      return {
+        success: false,
+        error: result.error || "Could not complete return inspection.",
+      };
+    }
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    revalidatePath(`/${parsed.data.tenant}/rentals/customers`);
+    revalidatePath(`/${parsed.data.tenant}/inventory/props`);
+    return { success: true, order: result.order, settlement: result.settlement };
+  } catch (err) {
+    console.error("completeRentalReturnInspectionAction error:", err);
+    return { success: false, error: "Failed to complete return inspection." };
+  }
+}
+
+export async function sendRentalInvoiceEmailAction(input: {
+  tenant: string;
+  orderId: number;
+}): Promise<{ success: boolean; sentTo?: string; error?: string }> {
+  const parsed = sendRentalInvoiceEmailSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return {
+      success: false,
+      error: "Email delivery is not configured (missing RESEND_API_KEY).",
+    };
+  }
+
+  const ctx = await getRentalInvoiceContextPg(
+    parsed.data.tenant,
+    parsed.data.orderId
+  );
+  if (!ctx) {
+    return { success: false, error: "Rental order not found." };
+  }
+  if (!ctx.recipientEmail) {
+    return {
+      success: false,
+      error: `No contact email is saved on ${ctx.order.customerName}'s CRM profile. Add an email in the Renter CRM first.`,
+    };
+  }
+
+  const html = buildRentalInvoiceHtml({
+    orgName: ctx.orgName,
+    order: ctx.order,
+    customerEmail: ctx.recipientEmail,
+    customerBillingAddress: ctx.order.customerBillingAddress,
+    taxExemptCert: ctx.order.customerTaxExemptCert,
+    billingMeta: ctx.order.billingMeta,
+  });
+
+  const fromAddress =
+    process.env.EMAIL_FROM_ADDRESS ||
+    "Rentals & Stage Ops <rentals@open-backstage.org>";
+
+  try {
+    const resend = new Resend(apiKey);
+    const { error } = await resend.emails.send({
+      from: fromAddress,
+      to: [ctx.recipientEmail],
+      subject: `Rental Invoice ${ctx.order.orderNumber} — ${ctx.orgName}`,
+      html,
+    });
+    if (error) {
+      return {
+        success: false,
+        error: error.message || "Resend delivery failed.",
+      };
+    }
+    await markRentalInvoiceSentPg(parsed.data.tenant, parsed.data.orderId);
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    return { success: true, sentTo: ctx.recipientEmail };
+  } catch (err) {
+    console.error("sendRentalInvoiceEmailAction error:", err);
+    return { success: false, error: "Failed to send rental invoice email." };
+  }
+}
+
 
 

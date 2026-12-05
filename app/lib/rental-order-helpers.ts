@@ -1,5 +1,6 @@
 import type { PropInventoryItemDto } from "./prop-inventory-helpers.ts";
 import type { RentalDepositTier } from "./rental-crm-helpers.ts";
+import type { RentalOrderBillingMeta } from "./rental-billing-helpers.ts";
 
 export const RENTAL_ORDER_STATUSES = [
   { value: "draft", label: "Draft" },
@@ -50,7 +51,10 @@ export interface RentalOrderDto {
   orderKind: "external" | "internal";
   customerId: number | null;
   customerName: string;
+  customerEmail?: string;
+  customerBillingAddress?: string;
   customerTaxExempt: boolean;
+  customerTaxExemptCert?: string;
   customerDepositTier: RentalDepositTier;
   status: RentalOrderStatus;
   pickupOn: string | null;
@@ -65,6 +69,7 @@ export interface RentalOrderDto {
   totalCents: number;
   notes: string;
   items: RentalOrderItemDto[];
+  billingMeta?: RentalOrderBillingMeta;
   createdAt: string;
   updatedAt: string;
 }

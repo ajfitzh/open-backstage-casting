@@ -1226,3 +1226,66 @@ export const saveRentalItemRateSchema = z
     }
   });
 
+export const rentalPaymentMethodSchema = z.enum([
+  "stripe",
+  "check",
+  "ach",
+  "po",
+  "cash",
+]);
+
+export const rentalDepositActionSchema = z.enum([
+  "hold",
+  "refund",
+  "forfeit",
+  "pending",
+]);
+
+export const returnInspectionConditionSchema = z.enum([
+  "returned_good",
+  "damaged",
+  "missing",
+]);
+
+export const recordRentalPaymentSchema = z.object({
+  tenant: tenantSlugSchema,
+  orderId: positiveIntIdSchema,
+  amountCents: z.coerce.number().int().min(1, "Payment amount must be greater than 0").max(50_000_000),
+  paymentMethod: rentalPaymentMethodSchema.default("stripe"),
+  paymentReference: z.string().trim().max(120).optional().default(""),
+});
+
+export const updateRentalDepositSchema = z.object({
+  tenant: tenantSlugSchema,
+  orderId: positiveIntIdSchema,
+  action: rentalDepositActionSchema,
+  notes: z.string().trim().max(400).optional().default(""),
+});
+
+export const completeRentalReturnInspectionSchema = z.object({
+  tenant: tenantSlugSchema,
+  orderId: positiveIntIdSchema,
+  returnedOn: requiredIsoDateSchema,
+  dailyLateRateCents: z.coerce.number().int().min(0).max(5_000_000).default(0),
+  lateFeeOverrideCents: z.coerce.number().int().min(0).max(50_000_000).nullable().optional(),
+  inspectionNotes: z.string().trim().max(1000).optional().default(""),
+  closeOrder: z.boolean().optional().default(true),
+  items: z
+    .array(
+      z.object({
+        orderItemId: positiveIntIdSchema,
+        condition: returnInspectionConditionSchema,
+        quantityAffected: z.coerce.number().int().min(0).max(1000).optional().default(1),
+        damageFeeCents: z.coerce.number().int().min(0).max(50_000_000).default(0),
+        notes: z.string().trim().max(400).optional().default(""),
+      })
+    )
+    .min(1, "At least one item inspection entry is required"),
+});
+
+export const sendRentalInvoiceEmailSchema = z.object({
+  tenant: tenantSlugSchema,
+  orderId: positiveIntIdSchema,
+});
+
+
