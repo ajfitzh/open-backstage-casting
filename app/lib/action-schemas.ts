@@ -856,6 +856,27 @@ export const updateLiveCaptionSchema = z.object({
   }),
 });
 
+export const sendDailyCallEmailSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  eventId: positiveIntIdSchema.nullable().optional(),
+  eventTitle: z.string().trim().min(1, "Event title is required").max(160),
+  eventDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Event date must be YYYY-MM-DD"),
+  startTime: z.string().trim().min(1, "Start time is required").max(32),
+  endTime: z.string().trim().min(1, "End time is required").max(32),
+  location: z.string().trim().max(240).optional().default(""),
+  notes: z.string().trim().max(2000).optional().default(""),
+  selectedSceneIds: z
+    .array(positiveIntIdSchema)
+    .min(1, "Select at least one scene")
+    .max(200),
+  confirmWithConflicts: z.boolean().default(false),
+});
+
+
 
 
 

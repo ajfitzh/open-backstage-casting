@@ -16,7 +16,7 @@
 
 ## Track B: Stage Management Paperwork & Deck Automation
 *Target parity: BackstageOS, Stagekeep, Scriptation.*
-- [ ] **B1. Automated Daily Call & Conflict Cross-Checker:** Cross-references scheduled scenes against cast assignments and approved family conflicts, flagging overlaps before publishing call sheets.
+- [x] **B1. Automated Daily Call & Conflict Cross-Checker:** Cross-references scheduled scenes against cast assignments and approved family conflicts, flagging overlaps before publishing call sheets.
 - [ ] **B2. Scene-by-Scene Prop & Furniture Preset Deck Sheets:** Auto-generated preset checklists ("Before Act I Scene 3 — SL Prop Table") from 2D/3D Blocking Board placements.
 - [ ] **B3. Timed Quick-Change & Dresser Track Calculator:** Scans consecutive scenes + costume plots to flag turnarounds under 90 seconds for dresser assignment.
 - [ ] **B4. Script Revision Diffing & "Cut Pages" Distribution:** Script versioning highlighting changed/cut lines and notifying affected cast members.
