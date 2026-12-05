@@ -7,15 +7,18 @@ import { auth } from "@/auth";
 import { getDb, schema } from "@/db";
 import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { requirePermission } from "@/app/lib/auth-guard";
 import {
   deleteProductionRunTimingPg,
   deleteScriptCueFlagPg,
   finishProductionRunTimingPg,
+  getPresetDeckStatePg,
   getProductionLiveStatePg,
   listProductionRunTimingsPg,
   logRunTimingSplitPg,
   saveActorMicNumberPg,
   saveMicPlotDcaConfigPg,
+  savePresetDeckStatePg,
   startProductionRunTimingPg,
   upsertProductionLiveStatePg,
   upsertScriptCueFlagPg,
@@ -42,6 +45,12 @@ import type {
   ScriptCueFlag,
 } from "@/app/lib/script-cue-helpers";
 import {
+  defaultLocationForDeckSide,
+  type ManualPresetDeckItem,
+  type PresetDeckSide,
+  type ProductionPresetDeckState,
+} from "@/app/lib/preset-deck-helpers";
+import {
   adjustStageClockSeconds,
   createIdleStageClock,
   pauseStageClockState,
@@ -51,14 +60,18 @@ import {
   type StageClockCalloutUrgency,
 } from "@/app/lib/stage-clock-helpers";
 import {
+  addManualPresetDeckItemSchema,
+  deleteManualPresetDeckItemSchema,
   deleteRunTimingSchema,
   deleteScriptCueFlagSchema,
   finishRunTimingSchema,
   formatZodError,
   logRunTimingSplitSchema,
+  resetPresetDeckChecksSchema,
   saveActorMicAssignmentSchema,
   saveMicPlotDcaConfigSchema,
   startRunTimingSchema,
+  togglePresetDeckItemSchema,
   updateStageClockSchema,
   updateLiveCaptionSchema,
   upsertScriptCueFlagSchema,
@@ -755,6 +768,184 @@ export async function updateLiveCaptionAction(input: {
     return { success: false, error: "Failed to update live captions." };
   }
 }
+
+export async function togglePresetDeckItemAction(input: {
+  tenant: string;
+  productionId: number;
+  itemId: string;
+  checked: boolean;
+}): Promise<{ success: boolean; state?: ProductionPresetDeckState; error?: string }> {
+  const parsed = togglePresetDeckItemSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getPresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const nextChecked = new Set(current.checkedItemIds);
+    if (parsed.data.checked) {
+      nextChecked.add(parsed.data.itemId);
+    } else {
+      nextChecked.delete(parsed.data.itemId);
+    }
+    const saved = await savePresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        checkedItemIds: Array.from(nextChecked),
+      }
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/presets`);
+    return { success: true, state: saved };
+  } catch (err) {
+    console.error("togglePresetDeckItemAction error:", err);
+    return { success: false, error: "Failed to update preset check-off." };
+  }
+}
+
+export async function addManualPresetDeckItemAction(input: {
+  tenant: string;
+  productionId: number;
+  sceneId: number;
+  label: string;
+  deckSide: PresetDeckSide;
+  locationLabel?: string;
+  assignedTo?: string;
+  notes?: string;
+}): Promise<{ success: boolean; state?: ProductionPresetDeckState; error?: string }> {
+  const parsed = addManualPresetDeckItemSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getPresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const nextItem: ManualPresetDeckItem = {
+      id: `manual_${randomUUID().slice(0, 12)}`,
+      sceneId: parsed.data.sceneId,
+      label: parsed.data.label,
+      deckSide: parsed.data.deckSide,
+      locationLabel:
+        parsed.data.locationLabel?.trim() ||
+        defaultLocationForDeckSide(parsed.data.deckSide),
+      ...(parsed.data.assignedTo?.trim()
+        ? { assignedTo: parsed.data.assignedTo.trim() }
+        : {}),
+      ...(parsed.data.notes?.trim() ? { notes: parsed.data.notes.trim() } : {}),
+    };
+
+    const saved = await savePresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        manualItems: [...current.manualItems, nextItem],
+      }
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/presets`);
+    return { success: true, state: saved };
+  } catch (err) {
+    console.error("addManualPresetDeckItemAction error:", err);
+    return { success: false, error: "Failed to add manual preset item." };
+  }
+}
+
+export async function deleteManualPresetDeckItemAction(input: {
+  tenant: string;
+  productionId: number;
+  itemId: string;
+}): Promise<{ success: boolean; state?: ProductionPresetDeckState; error?: string }> {
+  const parsed = deleteManualPresetDeckItemSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getPresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const saved = await savePresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        checkedItemIds: current.checkedItemIds.filter((id) => id !== parsed.data.itemId),
+        manualItems: current.manualItems.filter((item) => item.id !== parsed.data.itemId),
+      }
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/presets`);
+    return { success: true, state: saved };
+  } catch (err) {
+    console.error("deleteManualPresetDeckItemAction error:", err);
+    return { success: false, error: "Failed to remove manual preset item." };
+  }
+}
+
+export async function resetPresetDeckChecksAction(input: {
+  tenant: string;
+  productionId: number;
+}): Promise<{ success: boolean; state?: ProductionPresetDeckState; error?: string }> {
+  const parsed = resetPresetDeckChecksSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getPresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const saved = await savePresetDeckStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        checkedItemIds: [],
+      }
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/presets`);
+    return { success: true, state: saved };
+  } catch (err) {
+    console.error("resetPresetDeckChecksAction error:", err);
+    return { success: false, error: "Failed to reset preset checkboxes." };
+  }
+}
+
 
 
 

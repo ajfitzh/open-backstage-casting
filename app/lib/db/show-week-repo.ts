@@ -32,6 +32,13 @@ import {
   normalizeScriptCueFlags,
   type ScriptCueFlag,
 } from "@/app/lib/script-cue-helpers";
+import {
+  EMPTY_PRESET_DECK_STATE,
+  normalizePresetDeckState,
+  type PresetDeckSceneInput,
+  type PresetDeckStudentPlotInput,
+  type ProductionPresetDeckState,
+} from "@/app/lib/preset-deck-helpers";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
@@ -967,6 +974,167 @@ export async function deleteScriptCueFlagPg(
 
   return { deleted, cues: nextList };
 }
+
+// ---------------------------------------------------------------------------
+// B2: Scene-by-Scene Prop & Furniture Preset Deck Sheets
+// ---------------------------------------------------------------------------
+
+export async function getPresetDeckStatePg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ProductionPresetDeckState> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return { ...EMPTY_PRESET_DECK_STATE };
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ...EMPTY_PRESET_DECK_STATE };
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.presetDeckByShow || {}) as Record<string, unknown>;
+  return normalizePresetDeckState(byShow[String(productionId)]);
+}
+
+export async function savePresetDeckStatePg(
+  tenantSlug: string,
+  productionId: number,
+  state: ProductionPresetDeckState
+): Promise<ProductionPresetDeckState> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const clean = normalizePresetDeckState(state);
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingByShow = (currentSettings.presetDeckByShow || {}) as Record<
+    string,
+    ProductionPresetDeckState
+  >;
+
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        presetDeckByShow: {
+          ...existingByShow,
+          [String(productionId)]: clean,
+        },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return clean;
+}
+
+export async function getPresetDeckBundlePg(
+  tenantSlug: string,
+  productionId: number
+): Promise<{
+  productionId: number;
+  productionTitle: string;
+  scenes: PresetDeckSceneInput[];
+  studentPlots: PresetDeckStudentPlotInput[];
+  deckState: ProductionPresetDeckState;
+} | null> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return null;
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return null;
+
+  const db = getDb();
+  const [sceneRows, sceneAssignRows, plotRows] = await Promise.all([
+    db
+      .select()
+      .from(schema.scenes)
+      .where(
+        and(
+          eq(schema.scenes.organizationId, org.id),
+          eq(schema.scenes.productionId, prod.id)
+        )
+      )
+      .orderBy(asc(schema.scenes.sortOrder), asc(schema.scenes.id)),
+    db
+      .select({
+        sceneId: schema.sceneAssignments.sceneId,
+        personId: schema.sceneAssignments.personId,
+      })
+      .from(schema.sceneAssignments)
+      .where(
+        and(
+          eq(schema.sceneAssignments.organizationId, org.id),
+          eq(schema.sceneAssignments.productionId, prod.id)
+        )
+      ),
+    db
+      .select({
+        personId: schema.studentShowPlots.personId,
+        personalProps: schema.studentShowPlots.personalProps,
+        fullName: schema.people.fullName,
+        firstName: schema.people.firstName,
+        lastName: schema.people.lastName,
+      })
+      .from(schema.studentShowPlots)
+      .leftJoin(schema.people, eq(schema.studentShowPlots.personId, schema.people.id))
+      .where(
+        and(
+          eq(schema.studentShowPlots.organizationId, org.id),
+          eq(schema.studentShowPlots.productionId, prod.id)
+        )
+      ),
+  ]);
+
+  const castByScene = new Map<number, Set<number>>();
+  for (const row of sceneAssignRows) {
+    if (!row.sceneId || !row.personId) continue;
+    let set = castByScene.get(row.sceneId);
+    if (!set) {
+      set = new Set<number>();
+      castByScene.set(row.sceneId, set);
+    }
+    set.add(row.personId);
+  }
+
+  const scenes: PresetDeckSceneInput[] = sceneRows.map((s) => {
+    const blocking = s.blockingData as { setPieces?: unknown } | null;
+    const setPieces = Array.isArray(blocking?.setPieces) ? blocking.setPieces : [];
+    return {
+      id: s.id,
+      sceneName: s.sceneName,
+      act: (s.act || "").trim(),
+      sortOrder: s.sortOrder ?? 0,
+      setPieces,
+      castPersonIds: Array.from(castByScene.get(s.id) ?? []),
+    };
+  });
+
+  const studentPlots: PresetDeckStudentPlotInput[] = plotRows.map((r) => ({
+    personId: r.personId,
+    actorName:
+      r.fullName?.trim() ||
+      `${r.firstName || ""} ${r.lastName || ""}`.trim() ||
+      `Actor #${r.personId}`,
+    personalProps: r.personalProps ?? null,
+  }));
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.presetDeckByShow || {}) as Record<string, unknown>;
+  const deckState = normalizePresetDeckState(byShow[String(productionId)]);
+
+  return {
+    productionId,
+    productionTitle: prod.title || `Production #${productionId}`,
+    scenes,
+    studentPlots,
+    deckState,
+  };
+}
+
 
 
 

@@ -876,6 +876,38 @@ export const sendDailyCallEmailSchema = z.object({
   confirmWithConflicts: z.boolean().default(false),
 });
 
+export const presetDeckSideSchema = z.enum(["SL", "SR", "ONSTAGE", "HAND_PROP"]);
+
+export const togglePresetDeckItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  itemId: z.string().trim().min(1, "Item ID is required").max(160),
+  checked: z.boolean(),
+});
+
+export const addManualPresetDeckItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  sceneId: positiveIntIdSchema,
+  label: z.string().trim().min(1, "Item label is required").max(160),
+  deckSide: presetDeckSideSchema,
+  locationLabel: z.string().trim().max(160).optional().default(""),
+  assignedTo: z.string().trim().max(120).optional().default(""),
+  notes: z.string().trim().max(400).optional().default(""),
+});
+
+export const deleteManualPresetDeckItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  itemId: z.string().trim().min(1).max(160),
+});
+
+export const resetPresetDeckChecksSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+});
+
+
 
 
 
