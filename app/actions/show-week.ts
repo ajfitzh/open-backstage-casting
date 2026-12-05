@@ -8,7 +8,12 @@ import { getDb, schema } from "@/db";
 import { getUserProductionRole, getUserProfile } from "@/app/lib/baserow";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
+  deleteProductionRunTimingPg,
+  finishProductionRunTimingPg,
   getProductionLiveStatePg,
+  listProductionRunTimingsPg,
+  logRunTimingSplitPg,
+  startProductionRunTimingPg,
   upsertProductionLiveStatePg,
   upsertStudentShowPlotPg,
 } from "@/app/lib/db/show-week-repo";
@@ -23,6 +28,10 @@ import type {
   StageClockState,
   StudentShowPlotDto,
 } from "@/app/lib/show-week-types";
+import type {
+  ProductionRunTimingDto,
+  RunTimingType,
+} from "@/app/lib/run-of-show-helpers";
 import {
   adjustStageClockSeconds,
   createIdleStageClock,
@@ -32,7 +41,14 @@ import {
   startStageClockState,
   type StageClockCalloutUrgency,
 } from "@/app/lib/stage-clock-helpers";
-import { formatZodError, updateStageClockSchema } from "@/app/lib/action-schemas";
+import {
+  deleteRunTimingSchema,
+  finishRunTimingSchema,
+  formatZodError,
+  logRunTimingSplitSchema,
+  startRunTimingSchema,
+  updateStageClockSchema,
+} from "@/app/lib/action-schemas";
 
 interface ResolvedShowWeekActor {
   displayName: string;
@@ -367,4 +383,170 @@ export async function updateStageClockAction(
     return { success: false, error: "Failed to update stage clock." };
   }
 }
+
+export async function listRunTimingsAction(
+  tenant: string,
+  productionId: number
+): Promise<{ success: boolean; runs?: ProductionRunTimingDto[]; error?: string }> {
+  const resolved = await resolveShowWeekActor(tenant, productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  try {
+    const runs = await listProductionRunTimingsPg(tenant, productionId);
+    return { success: true, runs };
+  } catch (err) {
+    console.error("listRunTimingsAction error:", err);
+    return { success: false, error: "Failed to load run timings." };
+  }
+}
+
+export async function startRunTimingAction(input: {
+  tenant: string;
+  productionId: number;
+  runLabel: string;
+  runType: RunTimingType;
+  initialSceneId?: number | null;
+  initialSceneLabel?: string | null;
+  initialActLabel?: string | null;
+}): Promise<{ success: boolean; run?: ProductionRunTimingDto; error?: string }> {
+  const parsed = startRunTimingSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Run-of-Show stopwatch requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const run = await startProductionRunTimingPg(parsed.data.tenant, parsed.data.productionId, {
+      runLabel: parsed.data.runLabel,
+      runType: parsed.data.runType,
+      initialSceneId: parsed.data.initialSceneId ?? null,
+      initialSceneLabel: parsed.data.initialSceneLabel ?? null,
+      initialActLabel: parsed.data.initialActLabel ?? null,
+      createdBy: resolved.actor.displayName,
+    });
+    revalidatePath(`/${parsed.data.tenant}/stage-clock`);
+    return { success: true, run };
+  } catch (err) {
+    console.error("startRunTimingAction error:", err);
+    return { success: false, error: "Failed to start run timer." };
+  }
+}
+
+export async function logRunTimingSplitAction(input: {
+  tenant: string;
+  productionId: number;
+  runId: number;
+  sceneId?: number | null;
+  sceneLabel: string;
+  actLabel: string;
+}): Promise<{ success: boolean; run?: ProductionRunTimingDto; error?: string }> {
+  const parsed = logRunTimingSplitSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Logging scene splits requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const run = await logRunTimingSplitPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.runId,
+      {
+        sceneId: parsed.data.sceneId ?? null,
+        sceneLabel: parsed.data.sceneLabel,
+        actLabel: parsed.data.actLabel,
+      }
+    );
+    if (!run) return { success: false, error: "Run timing record not found." };
+    revalidatePath(`/${parsed.data.tenant}/stage-clock`);
+    return { success: true, run };
+  } catch (err) {
+    console.error("logRunTimingSplitAction error:", err);
+    return { success: false, error: "Failed to log scene split." };
+  }
+}
+
+export async function finishRunTimingAction(input: {
+  tenant: string;
+  productionId: number;
+  runId: number;
+}): Promise<{ success: boolean; run?: ProductionRunTimingDto; error?: string }> {
+  const parsed = finishRunTimingSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Ending a run requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const run = await finishProductionRunTimingPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.runId
+    );
+    if (!run) return { success: false, error: "Run timing record not found." };
+    revalidatePath(`/${parsed.data.tenant}/stage-clock`);
+    return { success: true, run };
+  } catch (err) {
+    console.error("finishRunTimingAction error:", err);
+    return { success: false, error: "Failed to finish run timer." };
+  }
+}
+
+export async function deleteRunTimingAction(input: {
+  tenant: string;
+  productionId: number;
+  runId: number;
+}): Promise<{ success: boolean; error?: string }> {
+  const parsed = deleteRunTimingSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Deleting run timings requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const ok = await deleteProductionRunTimingPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.runId
+    );
+    if (!ok) return { success: false, error: "Run timing record not found." };
+    revalidatePath(`/${parsed.data.tenant}/stage-clock`);
+    return { success: true };
+  } catch (err) {
+    console.error("deleteRunTimingAction error:", err);
+    return { success: false, error: "Failed to delete run timing." };
+  }
+}
+
 

@@ -14,6 +14,7 @@ import {
   Radio,
   RotateCcw,
   Send,
+  Timer,
   Tv,
   Users,
   X,
@@ -26,12 +27,15 @@ import {
   dispatchLiveStateUpdated,
   LIVE_STATE_UPDATED_EVENT,
   type ProductionLiveStateDto,
+  type ShowCallerSceneOption,
 } from "@/app/lib/show-week-types";
+import type { ProductionRunTimingDto } from "@/app/lib/run-of-show-helpers";
 import {
   computeStageClockDisplay,
   STAGE_CLOCK_PRESETS,
   type StageClockCalloutUrgency,
 } from "@/app/lib/stage-clock-helpers";
+import RunOfShowStopwatchPanel from "./RunOfShowStopwatchPanel";
 
 interface StageClockClientProps {
   tenant: string;
@@ -39,6 +43,8 @@ interface StageClockClientProps {
   productionTitle: string;
   orgName: string;
   initialLiveState: ProductionLiveStateDto;
+  scenes?: ShowCallerSceneOption[];
+  initialRunTimings?: ProductionRunTimingDto[];
   canControl: boolean;
   initialKioskMode?: boolean;
 }
@@ -57,12 +63,15 @@ export default function StageClockClient({
   productionTitle,
   orgName,
   initialLiveState,
+  scenes = [],
+  initialRunTimings = [],
   canControl,
   initialKioskMode = false,
 }: StageClockClientProps) {
   const [liveState, setLiveState] = useState<ProductionLiveStateDto>(initialLiveState);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [displayOnly, setDisplayOnly] = useState<boolean>(initialKioskMode || !canControl);
+  const [boothTab, setBoothTab] = useState<"clock" | "stopwatch">("clock");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -389,17 +398,57 @@ export default function StageClockClient({
       {/* BOOTH CONTROLLER DOCK (Hidden in Display Mode) */}
       {canControl && !displayOnly && (
         <section className="rounded-3xl bg-zinc-900/90 border border-white/10 p-5 space-y-5">
-          {errorMsg && (
-            <div className="px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-500/35 text-xs font-bold text-red-300">
-              {errorMsg}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+            <div className="inline-flex rounded-xl bg-zinc-950 p-1 border border-white/10">
+              <button
+                type="button"
+                onClick={() => setBoothTab("clock")}
+                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors ${
+                  boothTab === "clock"
+                    ? "bg-emerald-600 text-white"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Clock size={13} /> Countdown &amp; Callouts
+              </button>
+              <button
+                type="button"
+                onClick={() => setBoothTab("stopwatch")}
+                className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors ${
+                  boothTab === "stopwatch"
+                    ? "bg-blue-600 text-white"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <Timer size={13} /> Run-of-Show Stopwatch
+              </button>
             </div>
-          )}
+            <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-500">
+              Booth Controller
+            </span>
+          </div>
 
-          {/* 1-TAP PRESETS */}
-          <div className="space-y-2">
-            <div className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-              Quick Presets (1-Tap Start)
-            </div>
+          {boothTab === "stopwatch" ? (
+            <RunOfShowStopwatchPanel
+              tenant={tenant}
+              productionId={productionId}
+              scenes={scenes}
+              initialRuns={initialRunTimings}
+              nowMs={nowMs}
+            />
+          ) : (
+            <>
+              {errorMsg && (
+                <div className="px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-500/35 text-xs font-bold text-red-300">
+                  {errorMsg}
+                </div>
+              )}
+
+              {/* 1-TAP PRESETS */}
+              <div className="space-y-2">
+                <div className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
+                  Quick Presets (1-Tap Start)
+                </div>
             <div className="flex flex-wrap gap-2">
               {STAGE_CLOCK_PRESETS.map((preset) => (
                 <button
@@ -593,6 +642,8 @@ export default function StageClockClient({
               )}
             </form>
           </div>
+            </>
+          )}
         </section>
       )}
     </div>

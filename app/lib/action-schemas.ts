@@ -756,6 +756,40 @@ export const updateStageClockSchema = z.object({
   ]),
 });
 
+export const runTimingTypeSchema = z.enum(["rehearsal", "dress", "performance"]);
+
+export const startRunTimingSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  runLabel: z.string().trim().min(1, "Run label is required.").max(120),
+  runType: runTimingTypeSchema.default("performance"),
+  initialSceneId: positiveIntIdSchema.nullable().optional(),
+  initialSceneLabel: z.string().trim().max(160).nullable().optional(),
+  initialActLabel: z.string().trim().max(60).nullable().optional(),
+});
+
+export const logRunTimingSplitSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  runId: positiveIntIdSchema,
+  sceneId: positiveIntIdSchema.nullable().optional(),
+  sceneLabel: z.string().trim().min(1, "Scene or segment label is required.").max(160),
+  actLabel: z.string().trim().min(1, "Act label is required.").max(60).default("Act I"),
+});
+
+export const finishRunTimingSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  runId: positiveIntIdSchema,
+});
+
+export const deleteRunTimingSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  runId: positiveIntIdSchema,
+});
+
+
 
 
 

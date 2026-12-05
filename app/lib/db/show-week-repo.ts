@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { randomUUID } from "crypto";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import type { RunnerAlert } from "@/db/schema/operations";
 import { getOrganizationBySlugPg } from "./core-repo";
@@ -13,6 +14,12 @@ import {
   type StudentShowPlotDto,
 } from "@/app/lib/show-week-types";
 import { normalizeStageClockState } from "@/app/lib/stage-clock-helpers";
+import {
+  closeOpenTimingEntries,
+  type ProductionRunTimingDto,
+  type RunTimingEntry,
+  type RunTimingType,
+} from "@/app/lib/run-of-show-helpers";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -496,3 +503,257 @@ export async function upsertStudentShowPlotPg(
     updatedAt: saved.updatedAt ? saved.updatedAt.toISOString() : null,
   };
 }
+
+// ---------------------------------------------------------------------------
+// A2: Production Run-of-Show Stopwatch & Act/Scene Timings
+// ---------------------------------------------------------------------------
+
+function normalizeRunTimingRow(
+  externalProductionId: number,
+  row: typeof schema.productionRunTimings.$inferSelect
+): ProductionRunTimingDto {
+  const runType: RunTimingType =
+    row.runType === "rehearsal" || row.runType === "dress" ? row.runType : "performance";
+  const entries = Array.isArray(row.entries)
+    ? row.entries.filter(
+        (e): e is RunTimingEntry =>
+          Boolean(e && typeof e.id === "string" && typeof e.sceneLabel === "string")
+      )
+    : [];
+  return {
+    id: row.id,
+    productionId: externalProductionId,
+    runLabel: row.runLabel,
+    runType,
+    startedAt: row.startedAt.toISOString(),
+    endedAt: row.endedAt ? row.endedAt.toISOString() : null,
+    entries,
+    createdBy: row.createdBy ?? null,
+    updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
+  };
+}
+
+export async function listProductionRunTimingsPg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ProductionRunTimingDto[]> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return [];
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return [];
+
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(schema.productionRunTimings)
+    .where(
+      and(
+        eq(schema.productionRunTimings.organizationId, org.id),
+        eq(schema.productionRunTimings.productionId, prod.id)
+      )
+    )
+    .orderBy(desc(schema.productionRunTimings.startedAt), desc(schema.productionRunTimings.id))
+    .limit(40);
+
+  return rows.map((r) => normalizeRunTimingRow(productionId, r));
+}
+
+export async function startProductionRunTimingPg(
+  tenantSlug: string,
+  productionId: number,
+  input: {
+    runLabel: string;
+    runType: RunTimingType;
+    initialSceneId?: number | null;
+    initialSceneLabel?: string | null;
+    initialActLabel?: string | null;
+    createdBy?: string | null;
+  }
+): Promise<ProductionRunTimingDto> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) throw new Error("Production not found");
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const initialEntries: RunTimingEntry[] = input.initialSceneLabel?.trim()
+    ? [
+        {
+          id: randomUUID().slice(0, 12),
+          sceneId: input.initialSceneId ?? null,
+          sceneLabel: input.initialSceneLabel.trim(),
+          actLabel: input.initialActLabel?.trim() || "Act I",
+          startedAt: nowIso,
+          endedAt: null,
+          durationSec: null,
+        },
+      ]
+    : [];
+
+  const db = getDb();
+  const [created] = await db
+    .insert(schema.productionRunTimings)
+    .values({
+      organizationId: org.id,
+      productionId: prod.id,
+      runLabel: input.runLabel.trim(),
+      runType: input.runType,
+      startedAt: now,
+      endedAt: null,
+      entries: initialEntries,
+      createdBy: input.createdBy?.trim() || null,
+      updatedAt: now,
+    })
+    .returning();
+
+  return normalizeRunTimingRow(productionId, created);
+}
+
+export async function logRunTimingSplitPg(
+  tenantSlug: string,
+  productionId: number,
+  runId: number,
+  input: {
+    sceneId?: number | null;
+    sceneLabel: string;
+    actLabel: string;
+  }
+): Promise<ProductionRunTimingDto | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) throw new Error("Production not found");
+
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(schema.productionRunTimings)
+    .where(
+      and(
+        eq(schema.productionRunTimings.organizationId, org.id),
+        eq(schema.productionRunTimings.productionId, prod.id),
+        eq(schema.productionRunTimings.id, runId)
+      )
+    )
+    .limit(1);
+
+  if (!existing) return null;
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const prevEntries = Array.isArray(existing.entries) ? existing.entries : [];
+  const closedPrev = closeOpenTimingEntries(prevEntries, nowIso);
+  const nextEntry: RunTimingEntry = {
+    id: randomUUID().slice(0, 12),
+    sceneId: input.sceneId ?? null,
+    sceneLabel: input.sceneLabel.trim(),
+    actLabel: input.actLabel.trim() || "Act I",
+    startedAt: nowIso,
+    endedAt: null,
+    durationSec: null,
+  };
+
+  const [updated] = await db
+    .update(schema.productionRunTimings)
+    .set({
+      entries: [...closedPrev, nextEntry],
+      endedAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(schema.productionRunTimings.organizationId, org.id),
+        eq(schema.productionRunTimings.productionId, prod.id),
+        eq(schema.productionRunTimings.id, existing.id)
+      )
+    )
+    .returning();
+
+  return normalizeRunTimingRow(productionId, updated);
+}
+
+export async function finishProductionRunTimingPg(
+  tenantSlug: string,
+  productionId: number,
+  runId: number
+): Promise<ProductionRunTimingDto | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) throw new Error("Production not found");
+
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(schema.productionRunTimings)
+    .where(
+      and(
+        eq(schema.productionRunTimings.organizationId, org.id),
+        eq(schema.productionRunTimings.productionId, prod.id),
+        eq(schema.productionRunTimings.id, runId)
+      )
+    )
+    .limit(1);
+
+  if (!existing) return null;
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const closedEntries = closeOpenTimingEntries(
+    Array.isArray(existing.entries) ? existing.entries : [],
+    nowIso
+  );
+
+  const [updated] = await db
+    .update(schema.productionRunTimings)
+    .set({
+      entries: closedEntries,
+      endedAt: now,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(schema.productionRunTimings.organizationId, org.id),
+        eq(schema.productionRunTimings.productionId, prod.id),
+        eq(schema.productionRunTimings.id, existing.id)
+      )
+    )
+    .returning();
+
+  return normalizeRunTimingRow(productionId, updated);
+}
+
+export async function deleteProductionRunTimingPg(
+  tenantSlug: string,
+  productionId: number,
+  runId: number
+): Promise<boolean> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return false;
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return false;
+
+  const db = getDb();
+  const [deleted] = await db
+    .delete(schema.productionRunTimings)
+    .where(
+      and(
+        eq(schema.productionRunTimings.organizationId, org.id),
+        eq(schema.productionRunTimings.productionId, prod.id),
+        eq(schema.productionRunTimings.id, runId)
+      )
+    )
+    .returning({ id: schema.productionRunTimings.id });
+
+  return Boolean(deleted);
+}
+

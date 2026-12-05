@@ -5,7 +5,11 @@ import { auth } from "@/auth";
 import { getDb, schema } from "@/db";
 import { getUserProductionRole } from "@/app/lib/baserow";
 import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
-import { getProductionLiveStatePg } from "@/app/lib/db/show-week-repo";
+import {
+  getProductionLiveStatePg,
+  getShowCallerBootstrapPg,
+  listProductionRunTimingsPg,
+} from "@/app/lib/db/show-week-repo";
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { authorizeLiveStateReader } from "@/app/lib/p0-auth";
 import { canControlShowWeek, canViewRunnerAlerts } from "@/app/lib/permissions";
@@ -107,9 +111,13 @@ export default async function StageClockPage({
     );
   }
 
-  const rawLiveState = await getProductionLiveStatePg(tenant, activeProdId).catch(() =>
-    createEmptyLiveState(activeProdId)
-  );
+  const [rawLiveState, bootstrap, initialRunTimings] = await Promise.all([
+    getProductionLiveStatePg(tenant, activeProdId).catch(() =>
+      createEmptyLiveState(activeProdId)
+    ),
+    canControl ? getShowCallerBootstrapPg(tenant, activeProdId).catch(() => null) : Promise.resolve(null),
+    canControl ? listProductionRunTimingsPg(tenant, activeProdId).catch(() => []) : Promise.resolve([]),
+  ]);
   const initialLiveState = {
     ...rawLiveState,
     activeRunnerAlerts: allowRunnerAlerts ? rawLiveState.activeRunnerAlerts : [],
@@ -122,6 +130,8 @@ export default async function StageClockPage({
       productionTitle={selectedProduction?.title || "Active Production"}
       orgName={org?.name || tenant.toUpperCase()}
       initialLiveState={initialLiveState}
+      scenes={bootstrap?.scenes || []}
+      initialRunTimings={initialRunTimings}
       canControl={canControl}
       initialKioskMode={kioskMode}
     />

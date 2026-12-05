@@ -14,6 +14,7 @@ import { organizations, people } from "./core.ts";
 import { productions } from "./productions.ts";
 import { assignments } from "./casting.ts";
 import type { StageClockState } from "../../app/lib/stage-clock-helpers.ts";
+import type { RunTimingEntry } from "../../app/lib/run-of-show-helpers.ts";
 
 export interface BlockingStageConfig {
   widthFt: number;
@@ -500,3 +501,28 @@ export const sceneScriptLines = pgTable(
     index("scene_script_lines_scene_order_idx").on(table.sceneId, table.sortOrder),
   ]
 );
+
+export const productionRunTimings = pgTable(
+  "production_run_timings",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    productionId: integer("production_id")
+      .notNull()
+      .references(() => productions.id, { onDelete: "cascade" }),
+    runLabel: text("run_label").notNull(),
+    runType: text("run_type").notNull().default("performance"),
+    startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    entries: jsonb("entries").$type<RunTimingEntry[]>().notNull().default([]),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("production_run_timings_org_prod_idx").on(table.organizationId, table.productionId),
+  ]
+);
+

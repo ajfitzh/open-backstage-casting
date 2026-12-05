@@ -78,6 +78,13 @@
       "when": 1796431821774,
       "tag": "0010_production_stage_clock",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796432708245,
+      "tag": "0011_production_run_timings",
+      "breakpoints": true
     }
   ]
 }
