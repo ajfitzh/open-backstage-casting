@@ -25,7 +25,7 @@
 ## Track C: Outbound Prop, Costume & Tech Rentals Business
 *Built on existing `db/schema/rentals.ts` tables.*
 - [x] **C1. Prop & Tech Inventory Catalog UI (`/inventory/props`):** CRUD catalog and QR labeling for props, set pieces, and AV gear.
-- [ ] **C2. External Renter & Sister-Theater CRM:** Directory of local schools, churches, and theater groups (`rental_customers`) with tax-exempt and deposit history.
+- [x] **C2. External Renter & Sister-Theater CRM:** Directory of local schools, churches, and theater groups (`rental_customers`) with tax-exempt and deposit history.
 - [ ] **C3. Rental Order Builder & Availability Calendar:** Date-range booking (`rental_orders`, `rental_item_rates`) preventing double-booking across productions and external rentals.
 - [ ] **C4. Rental Invoices, Deposits & Return Inspection:** Automated Stripe/invoice billing, deposit hold/release, and return condition check-in.
 

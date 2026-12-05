@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
@@ -11,6 +11,18 @@ import {
   type PropInventoryCondition,
   type PropInventoryItemDto,
 } from "@/app/lib/prop-inventory-helpers";
+import {
+  classifyRentalAccountStanding,
+  mapCrmTypeToDbType,
+  normalizeCrmCustomerType,
+  normalizeDepositTier,
+  summarizeCustomerOrders,
+  type RawRentalOrderForCrm,
+  type RentalCustomerDto,
+  type RentalCustomerMeta,
+  type RentalCustomerType,
+  type RentalDepositTier,
+} from "@/app/lib/rental-crm-helpers";
 
 function getNonRentableSet(settings: unknown): Set<number> {
   if (!settings || typeof settings !== "object") return new Set();
@@ -243,3 +255,316 @@ export async function deletePropInventoryItemPg(
   await updateNonRentablePropFlag(org, itemId, true);
   return true;
 }
+
+function getRentalCustomerMetaMap(
+  settings: unknown
+): Record<string, RentalCustomerMeta> {
+  if (!settings || typeof settings !== "object") return {};
+  const raw = (settings as Record<string, unknown>).rentalCustomerMeta;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  return { ...(raw as Record<string, RentalCustomerMeta>) };
+}
+
+async function saveRentalCustomerMeta(
+  org: { id: number; slug: string; settings: unknown },
+  customerId: number,
+  meta: RentalCustomerMeta | null
+): Promise<Record<string, RentalCustomerMeta>> {
+  const map = getRentalCustomerMetaMap(org.settings);
+  const key = String(customerId);
+  if (meta === null) {
+    if (!(key in map)) return map;
+    delete map[key];
+  } else {
+    map[key] = meta;
+  }
+
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        rentalCustomerMeta: map,
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return map;
+}
+
+function mapRentalOrderRowForCrm(
+  row: typeof schema.rentalOrders.$inferSelect
+): RawRentalOrderForCrm {
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber,
+    customerId: row.customerId,
+    status: row.status,
+    pickupOn: row.pickupOn ?? null,
+    dueOn: row.dueOn ?? null,
+    returnedOn: row.returnedOn ?? null,
+    subtotalCents: row.subtotalCents,
+    discountCents: row.discountCents,
+    taxCents: row.taxCents,
+    damageFeeCents: row.damageFeeCents,
+    depositCents: row.depositCents,
+    depositStatus: row.depositStatus,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function mapCustomerRowToDto(
+  row: typeof schema.rentalCustomers.$inferSelect,
+  meta: RentalCustomerMeta | undefined,
+  orders: RawRentalOrderForCrm[]
+): RentalCustomerDto {
+  const customerType = normalizeCrmCustomerType(row.customerType, meta?.crmType);
+  const depositTier = normalizeDepositTier(meta?.depositTier);
+  const doNotRent = Boolean(meta?.doNotRent);
+  const standingReason = (meta?.standingReason || "").trim();
+  const orderSummary = summarizeCustomerOrders(orders);
+  const standing = classifyRentalAccountStanding({
+    doNotRent,
+    depositsHeldCents: orderSummary.depositsHeldCents,
+    unpaidBalanceCents: orderSummary.unpaidBalanceCents,
+    hasOverdueOrder: orderSummary.hasOverdueOrder,
+  });
+
+  return {
+    id: row.id,
+    name: row.name,
+    customerType,
+    contactName: row.contactName?.trim() || "",
+    contactEmail: row.contactEmail?.trim() || "",
+    contactPhone: row.contactPhone?.trim() || "",
+    billingAddress: row.billingAddress?.trim() || "",
+    taxExempt: row.taxExempt,
+    taxExemptCert: row.taxExemptCert?.trim() || "",
+    taxExemptExpires: row.taxExemptExpires ?? null,
+    depositTier,
+    doNotRent,
+    standingReason,
+    notes: row.notes?.trim() || "",
+    activeOrderCount: orderSummary.activeOrderCount,
+    lifetimeOrderCount: orderSummary.lifetimeOrderCount,
+    totalBilledCents: orderSummary.totalBilledCents,
+    depositsHeldCents: orderSummary.depositsHeldCents,
+    depositsReturnedCents: orderSummary.depositsReturnedCents,
+    depositsForfeitedCents: orderSummary.depositsForfeitedCents,
+    unpaidBalanceCents: orderSummary.unpaidBalanceCents,
+    standing,
+    recentOrders: orderSummary.recentOrders,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function listRentalCustomersPg(
+  tenantSlug: string
+): Promise<RentalCustomerDto[]> {
+  if (!isPostgresEnabled()) return [];
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return [];
+
+  const db = getDb();
+  const [customerRows, orderRows] = await Promise.all([
+    db
+      .select()
+      .from(schema.rentalCustomers)
+      .where(eq(schema.rentalCustomers.organizationId, org.id))
+      .orderBy(desc(schema.rentalCustomers.updatedAt), desc(schema.rentalCustomers.id)),
+    db
+      .select()
+      .from(schema.rentalOrders)
+      .where(
+        and(
+          eq(schema.rentalOrders.organizationId, org.id),
+          isNotNull(schema.rentalOrders.customerId)
+        )
+      )
+      .orderBy(desc(schema.rentalOrders.createdAt)),
+  ]);
+
+  const ordersByCustomer = new Map<number, RawRentalOrderForCrm[]>();
+  for (const row of orderRows) {
+    if (row.customerId == null) continue;
+    const list = ordersByCustomer.get(row.customerId) || [];
+    list.push(mapRentalOrderRowForCrm(row));
+    ordersByCustomer.set(row.customerId, list);
+  }
+
+  const metaMap = getRentalCustomerMetaMap(org.settings);
+  return customerRows.map((row) =>
+    mapCustomerRowToDto(
+      row,
+      metaMap[String(row.id)],
+      ordersByCustomer.get(row.id) || []
+    )
+  );
+}
+
+export interface RentalCustomerWriteInput {
+  name: string;
+  customerType: RentalCustomerType;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  billingAddress?: string;
+  taxExempt: boolean;
+  taxExemptCert?: string;
+  taxExemptExpires?: string | null;
+  depositTier: RentalDepositTier;
+  doNotRent?: boolean;
+  standingReason?: string;
+  notes?: string;
+}
+
+export async function createRentalCustomerPg(
+  tenantSlug: string,
+  input: RentalCustomerWriteInput
+): Promise<RentalCustomerDto> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const db = getDb();
+  const now = new Date();
+  const taxExemptCert = input.taxExempt
+    ? (input.taxExemptCert || "").trim() || "ON-FILE"
+    : null;
+
+  const [created] = await db
+    .insert(schema.rentalCustomers)
+    .values({
+      organizationId: org.id,
+      name: input.name.trim(),
+      customerType: mapCrmTypeToDbType(input.customerType),
+      contactName: input.contactName?.trim() || null,
+      contactEmail: input.contactEmail?.trim() || null,
+      contactPhone: input.contactPhone?.trim() || null,
+      billingAddress: input.billingAddress?.trim() || null,
+      taxExempt: input.taxExempt,
+      taxExemptCert,
+      taxExemptExpires: input.taxExempt ? input.taxExemptExpires ?? null : null,
+      notes: input.notes?.trim() || null,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+
+  const meta: RentalCustomerMeta = {
+    crmType: input.customerType,
+    depositTier: input.depositTier,
+    doNotRent: Boolean(input.doNotRent),
+    standingReason: input.standingReason?.trim() || "",
+  };
+  await saveRentalCustomerMeta(org, created.id, meta);
+
+  return mapCustomerRowToDto(created, meta, []);
+}
+
+export async function updateRentalCustomerPg(
+  tenantSlug: string,
+  customerId: number,
+  input: RentalCustomerWriteInput
+): Promise<RentalCustomerDto | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const db = getDb();
+  const taxExemptCert = input.taxExempt
+    ? (input.taxExemptCert || "").trim() || "ON-FILE"
+    : null;
+
+  const [updated] = await db
+    .update(schema.rentalCustomers)
+    .set({
+      name: input.name.trim(),
+      customerType: mapCrmTypeToDbType(input.customerType),
+      contactName: input.contactName?.trim() || null,
+      contactEmail: input.contactEmail?.trim() || null,
+      contactPhone: input.contactPhone?.trim() || null,
+      billingAddress: input.billingAddress?.trim() || null,
+      taxExempt: input.taxExempt,
+      taxExemptCert,
+      taxExemptExpires: input.taxExempt ? input.taxExemptExpires ?? null : null,
+      notes: input.notes?.trim() || null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.rentalCustomers.organizationId, org.id),
+        eq(schema.rentalCustomers.id, customerId)
+      )
+    )
+    .returning();
+
+  if (!updated) return null;
+
+  const meta: RentalCustomerMeta = {
+    crmType: input.customerType,
+    depositTier: input.depositTier,
+    doNotRent: Boolean(input.doNotRent),
+    standingReason: input.standingReason?.trim() || "",
+  };
+  await saveRentalCustomerMeta(org, customerId, meta);
+
+  const orderRows = await db
+    .select()
+    .from(schema.rentalOrders)
+    .where(
+      and(
+        eq(schema.rentalOrders.organizationId, org.id),
+        eq(schema.rentalOrders.customerId, customerId)
+      )
+    )
+    .orderBy(desc(schema.rentalOrders.createdAt));
+
+  return mapCustomerRowToDto(
+    updated,
+    meta,
+    orderRows.map(mapRentalOrderRowForCrm)
+  );
+}
+
+export async function deleteRentalCustomerPg(
+  tenantSlug: string,
+  customerId: number
+): Promise<{ deleted: boolean; blockedByOrdersCount?: number }> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const db = getDb();
+  const [orderCountRow] = await db
+    .select({ total: count() })
+    .from(schema.rentalOrders)
+    .where(
+      and(
+        eq(schema.rentalOrders.organizationId, org.id),
+        eq(schema.rentalOrders.customerId, customerId)
+      )
+    );
+
+  const linkedOrders = Number(orderCountRow?.total || 0);
+  if (linkedOrders > 0) {
+    return { deleted: false, blockedByOrdersCount: linkedOrders };
+  }
+
+  const [deleted] = await db
+    .delete(schema.rentalCustomers)
+    .where(
+      and(
+        eq(schema.rentalCustomers.organizationId, org.id),
+        eq(schema.rentalCustomers.id, customerId)
+      )
+    )
+    .returning({ id: schema.rentalCustomers.id });
+
+  if (!deleted) return { deleted: false };
+  await saveRentalCustomerMeta(org, customerId, null);
+  return { deleted: true };
+}
+

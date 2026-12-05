@@ -1055,18 +1055,86 @@ export const deletePropInventoryItemSchema = z.object({
   itemId: positiveIntIdSchema,
 });
 
+export const rentalCustomerTypeSchema = z.enum([
+  "school",
+  "church",
+  "community_theater",
+  "university",
+  "commercial",
+  "individual",
+]);
 
+export const rentalDepositTierSchema = z.enum([
+  "standard",
+  "reduced",
+  "waived",
+  "high_value",
+]);
 
+const optionalEmailSchema = z
+  .string()
+  .trim()
+  .max(160)
+  .refine(
+    (val) => val === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+    "Please enter a valid email address"
+  )
+  .optional()
+  .default("");
 
+const optionalTaxExemptDateSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val === "" || /^\d{4}-\d{2}-\d{2}$/.test(val),
+    "Date must be in YYYY-MM-DD format"
+  )
+  .nullable()
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : null));
 
+const rentalCustomerFieldsShape = {
+  tenant: tenantSlugSchema,
+  name: z.string().trim().min(1, "Organization or renter name is required").max(160),
+  customerType: rentalCustomerTypeSchema.default("community_theater"),
+  contactName: z.string().trim().max(120).optional().default(""),
+  contactEmail: optionalEmailSchema,
+  contactPhone: z.string().trim().max(40).optional().default(""),
+  billingAddress: z.string().trim().max(400).optional().default(""),
+  taxExempt: z.boolean().default(false),
+  taxExemptCert: z.string().trim().max(80).optional().default(""),
+  taxExemptExpires: optionalTaxExemptDateSchema,
+  depositTier: rentalDepositTierSchema.default("standard"),
+  doNotRent: z.boolean().optional().default(false),
+  standingReason: z.string().trim().max(300).optional().default(""),
+  notes: z.string().trim().max(1000).optional().default(""),
+};
 
+function refineTaxExemptCert(
+  data: { taxExempt: boolean; taxExemptCert?: string },
+  ctx: z.RefinementCtx
+) {
+  if (data.taxExempt && (!data.taxExemptCert || data.taxExemptCert.trim().length === 0)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["taxExemptCert"],
+      message: "Tax-exempt certificate ID is required when Tax-Exempt is enabled",
+    });
+  }
+}
 
+export const createRentalCustomerSchema = z
+  .object(rentalCustomerFieldsShape)
+  .superRefine(refineTaxExemptCert);
 
+export const updateRentalCustomerSchema = z
+  .object({
+    ...rentalCustomerFieldsShape,
+    customerId: positiveIntIdSchema,
+  })
+  .superRefine(refineTaxExemptCert);
 
-
-
-
-
-
-
-
+export const deleteRentalCustomerSchema = z.object({
+  tenant: tenantSlugSchema,
+  customerId: positiveIntIdSchema,
+});

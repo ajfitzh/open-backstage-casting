@@ -24,6 +24,7 @@ import type { ProductionPresetDeckState } from "../../app/lib/preset-deck-helper
 import type { ProductionQuickChangeConfig } from "../../app/lib/quick-change-helpers.ts";
 import type { ScriptRevisionSnapshot } from "../../app/lib/script-revision-helpers.ts";
 import type { ProductionTechRosterConfig } from "../../app/lib/tech-roster-helpers.ts";
+import type { RentalCustomerMeta } from "../../app/lib/rental-crm-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -44,6 +45,7 @@ export interface OrganizationSettings {
   scriptRevisionsByShow?: Record<string, ScriptRevisionSnapshot[]>;
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
   nonRentablePropIds?: number[];
+  rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
 }
 
 export const organizations = pgTable(
