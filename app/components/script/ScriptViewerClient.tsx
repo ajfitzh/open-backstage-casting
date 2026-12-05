@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Radio } from "lucide-react";
+import { FileDiff, Radio } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
   ShowScriptDocument,
   ScriptViewMode,
 } from "@/src/types/script";
 import { buildShowSlug } from "@/app/lib/script-helpers";
+import { getTimelineEntryKey } from "@/app/lib/script-rehearsal";
 import { hapticLight } from "@/app/lib/haptics";
 import {
   computeCueExecutionStates,
@@ -29,10 +30,21 @@ import {
   type OscBridgeSettings,
 } from "@/app/lib/osc-bridge-helpers";
 import {
+  REVISION_COLOR_STYLES,
+  diffScriptDocuments,
+  type ScriptRevisionColor,
+  type ScriptRevisionLineDiff,
+  type ScriptRevisionSnapshot,
+} from "@/app/lib/script-revision-helpers";
+import {
   deleteScriptCueFlagAction,
   updateLiveCaptionAction,
   upsertScriptCueFlagAction,
 } from "@/app/actions/show-week";
+import {
+  notifyAffectedCastRevisionAction,
+  publishScriptRevisionAction,
+} from "@/app/actions/script-revisions";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
 import ScriptFullView from "./ScriptFullView";
 import ScriptMyLinesView from "./ScriptMyLinesView";
@@ -46,6 +58,7 @@ import ScriptCueFlagPopover, {
 import ScriptOscBridgePopover, {
   type OscBridgeConnectionStatus,
 } from "./ScriptOscBridgePopover";
+import ScriptRevisionDrawer from "./ScriptRevisionDrawer";
 import { exportScriptDocument } from "./downloadScriptDocument";
 import { isNativeCapacitor } from "@/app/lib/capacitor-native";
 import { useScriptDraftDocument } from "./useScriptDraftDocument";
@@ -63,6 +76,7 @@ interface ScriptViewerClientProps {
   assignedCharacterIds: string[];
   isStaff: boolean;
   initialCueFlags?: ScriptCueFlag[];
+  initialRevisions?: ScriptRevisionSnapshot[];
 }
 
 export default function ScriptViewerClient({
@@ -76,6 +90,7 @@ export default function ScriptViewerClient({
   assignedCharacterIds,
   isStaff,
   initialCueFlags = [],
+  initialRevisions = [],
 }: ScriptViewerClientProps) {
   const resolvedShowSlug =
     showSlug || buildShowSlug({ id: productionId, title: productionTitle });
@@ -96,6 +111,13 @@ export default function ScriptViewerClient({
   const [oscPopoverOpen, setOscPopoverOpen] = useState(false);
   const [oscLastAck, setOscLastAck] = useState<string | null>(null);
   const oscWsRef = useRef<WebSocket | null>(null);
+  const [revisions, setRevisions] =
+    useState<ScriptRevisionSnapshot[]>(initialRevisions);
+  const [revisionDiffEnabled, setRevisionDiffEnabled] = useState(false);
+  const [selectedRevisionId, setSelectedRevisionId] = useState<string>(
+    initialRevisions[0]?.id || "live_draft"
+  );
+  const [revisionDrawerOpen, setRevisionDrawerOpen] = useState(false);
   const [cueFlags, setCueFlags] = useState<ScriptCueFlag[]>(initialCueFlags);
   const [firedCueIds, setFiredCueIds] = useState<Set<string>>(() => new Set());
   const [standbyCueId, setStandbyCueId] = useState<string | null>(null);
@@ -723,6 +745,127 @@ export default function ScriptViewerClient({
     handleFireGo,
   ]);
 
+  // --- B4: Script Revision Diffing & Cut Pages ---
+  const characterNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of activeScript?.characters ?? []) {
+      map[c.id] = c.scriptName || c.id;
+    }
+    return map;
+  }, [activeScript]);
+
+  const pendingDraftDiff = useMemo(() => {
+    if (!script || !activeScript) {
+      return {
+        lineDiffs: [] as ScriptRevisionLineDiff[],
+        affectedCharacterIds: [] as string[],
+        summary: {
+          addedCount: 0,
+          modifiedCount: 0,
+          cutCount: 0,
+          affectedSceneCount: 0,
+        },
+      };
+    }
+    return diffScriptDocuments(script, activeScript);
+  }, [script, activeScript]);
+
+  const activeRevisionSnapshot = useMemo(
+    () => revisions.find((r) => r.id === selectedRevisionId) ?? null,
+    [revisions, selectedRevisionId]
+  );
+
+  const activeRevisionColor: ScriptRevisionColor =
+    selectedRevisionId === "live_draft"
+      ? "Blue"
+      : activeRevisionSnapshot?.colorCode ?? "Blue";
+
+  const { diffsByElementKey, cutLinesBySceneId } = useMemo(() => {
+    const sourceDiffs =
+      selectedRevisionId === "live_draft"
+        ? pendingDraftDiff.lineDiffs
+        : activeRevisionSnapshot?.lineDiffs ?? [];
+    const byKey = new Map<string, ScriptRevisionLineDiff>();
+    const cutsByScene = new Map<string, ScriptRevisionLineDiff[]>();
+    for (const d of sourceDiffs) {
+      if (d.changeType === "cut") {
+        const list = cutsByScene.get(d.sceneId) ?? [];
+        list.push(d);
+        cutsByScene.set(d.sceneId, list);
+      } else {
+        byKey.set(getTimelineEntryKey(d.sceneId, d.elementId), d);
+      }
+    }
+    return { diffsByElementKey: byKey, cutLinesBySceneId: cutsByScene };
+  }, [selectedRevisionId, pendingDraftDiff.lineDiffs, activeRevisionSnapshot]);
+
+  const handlePublishRevision = useCallback(
+    async (payload: {
+      versionLabel: string;
+      colorCode: ScriptRevisionColor;
+      notes: string;
+    }) => {
+      if (pendingDraftDiff.lineDiffs.length === 0) {
+        return { ok: false, error: "No draft changes to publish." };
+      }
+
+      if (!tenant || !productionId) {
+        const localRev: ScriptRevisionSnapshot = {
+          id: `rev_local_${Date.now()}`,
+          versionNumber: revisions.length + 1,
+          versionLabel: payload.versionLabel,
+          colorCode: payload.colorCode,
+          notes: payload.notes,
+          createdAt: new Date().toISOString(),
+          createdBy: "Stage Management",
+          lineDiffs: pendingDraftDiff.lineDiffs,
+          affectedCharacterIds: pendingDraftDiff.affectedCharacterIds,
+        };
+        setRevisions((prev) => [localRev, ...prev]);
+        setSelectedRevisionId(localRev.id);
+        setRevisionDiffEnabled(true);
+        return { ok: true };
+      }
+
+      const res = await publishScriptRevisionAction({
+        tenant,
+        productionId,
+        versionLabel: payload.versionLabel,
+        colorCode: payload.colorCode,
+        notes: payload.notes,
+        lineDiffs: pendingDraftDiff.lineDiffs,
+        affectedCharacterIds: pendingDraftDiff.affectedCharacterIds,
+      });
+      if (!res.success || !res.revisions || !res.revision) {
+        return { ok: false, error: res.error || "Failed to publish revision." };
+      }
+      setRevisions(res.revisions);
+      setSelectedRevisionId(res.revision.id);
+      setRevisionDiffEnabled(true);
+      return { ok: true };
+    },
+    [pendingDraftDiff, tenant, productionId, revisions.length]
+  );
+
+  const handleNotifyAffectedCast = useCallback(
+    async (revisionId: string) => {
+      if (!tenant || !productionId) {
+        return { ok: false, error: "Save production in Postgres to email cast." };
+      }
+      const res = await notifyAffectedCastRevisionAction({
+        tenant,
+        productionId,
+        revisionId,
+        characterNameMap,
+      });
+      if (!res.success) {
+        return { ok: false, error: res.error || "Failed to send notifications." };
+      }
+      return { ok: true, recipientCount: res.recipientCount };
+    },
+    [tenant, productionId, characterNameMap]
+  );
+
   // Pending license / missing script fallback state
   if (
     isPendingLicense ||
@@ -788,25 +931,74 @@ export default function ScriptViewerClient({
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    data-testid="script-caller-mode-toggle"
-                    aria-pressed={callerModeEnabled}
-                    onClick={() => {
-                      hapticLight();
-                      if (viewMode !== "full") {
-                        setViewMode("full");
-                      }
-                      setCallerModeEnabled((prev) => !prev);
-                    }}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
-                      callerModeEnabled
-                        ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200 shadow-sm"
-                        : "bg-zinc-900 border-white/10 text-zinc-300 hover:text-white hover:border-white/25"
-                    }`}
-                  >
-                    {callerModeEnabled ? "Calling Live" : "Enable Caller Mode"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="script-revision-diff-toggle"
+                      aria-pressed={revisionDiffEnabled}
+                      onClick={() => {
+                        hapticLight();
+                        setRevisionDiffEnabled((prev) => !prev);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
+                        revisionDiffEnabled
+                          ? REVISION_COLOR_STYLES[activeRevisionColor].badgeClass
+                          : "bg-zinc-900 border-white/10 text-zinc-300 hover:text-white"
+                      }`}
+                    >
+                      <FileDiff size={12} />
+                      {revisionDiffEnabled
+                        ? activeRevisionSnapshot?.versionLabel || "Live Draft Diff"
+                        : "Revision Diff"}
+                    </button>
+
+                    {revisionDiffEnabled && revisions.length > 0 && (
+                      <select
+                        value={selectedRevisionId}
+                        onChange={(e) => setSelectedRevisionId(e.target.value)}
+                        aria-label="Select script revision"
+                        className="rounded-xl bg-zinc-900 border border-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                      >
+                        <option value="live_draft">
+                          Live Draft ({pendingDraftDiff.lineDiffs.length} edits)
+                        </option>
+                        {revisions.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.versionLabel}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    <button
+                      type="button"
+                      data-testid="script-cut-pages-btn"
+                      onClick={() => setRevisionDrawerOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border bg-zinc-900 border-white/10 text-sky-200 hover:border-sky-400/40 transition-all"
+                    >
+                      Cut Pages ({revisions.length})
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="script-caller-mode-toggle"
+                      aria-pressed={callerModeEnabled}
+                      onClick={() => {
+                        hapticLight();
+                        if (viewMode !== "full") {
+                          setViewMode("full");
+                        }
+                        setCallerModeEnabled((prev) => !prev);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${
+                        callerModeEnabled
+                          ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200 shadow-sm"
+                          : "bg-zinc-900 border-white/10 text-zinc-300 hover:text-white hover:border-white/25"
+                      }`}
+                    >
+                      {callerModeEnabled ? "Calling Live" : "Enable Caller Mode"}
+                    </button>
+                  </div>
                 </div>
 
                 <ScriptDraftToolbar
@@ -963,6 +1155,10 @@ export default function ScriptViewerClient({
             goCuesByAnchor={goByAnchor}
             warnMarkersByAnchor={warnByAnchor}
             cueStatesById={cueStatesById}
+            revisionDiffEnabled={revisionDiffEnabled}
+            activeRevisionColor={activeRevisionColor}
+            diffsByElementKey={diffsByElementKey}
+            cutLinesBySceneId={cutLinesBySceneId}
             onOpenCueEditor={
               isStaff
                 ? (target) => {
@@ -1056,6 +1252,22 @@ export default function ScriptViewerClient({
           onSaveSettings={handleSaveOscSettings}
           onTestPing={handleTestOscPing}
           onClose={() => setOscPopoverOpen(false)}
+        />
+      )}
+
+      {isStaff && revisionDrawerOpen && (
+        <ScriptRevisionDrawer
+          revisions={revisions}
+          pendingDiff={pendingDraftDiff}
+          characterNameMap={characterNameMap}
+          canPersist={Boolean(tenant && productionId)}
+          onPublishRevision={handlePublishRevision}
+          onNotifyAffectedCast={handleNotifyAffectedCast}
+          onSelectRevision={(revId) => {
+            setSelectedRevisionId(revId);
+            setRevisionDiffEnabled(true);
+          }}
+          onClose={() => setRevisionDrawerOpen(false)}
         />
       )}
     </div>

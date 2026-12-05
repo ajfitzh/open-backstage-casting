@@ -942,6 +942,46 @@ export const deleteManualQuickChangeSchema = z.object({
   entryId: z.string().trim().min(1).max(160),
 });
 
+export const scriptRevisionColorSchema = z.enum([
+  "White",
+  "Blue",
+  "Pink",
+  "Yellow",
+  "Green",
+]);
+
+export const scriptRevisionLineDiffSchema = z.object({
+  sceneId: z.string().trim().min(1).max(120),
+  sceneLabel: z.string().trim().min(1).max(200),
+  elementId: z.string().trim().min(1).max(120),
+  lineIndex: z.coerce.number().int().min(0).max(50000),
+  changeType: z.enum(["added", "modified", "cut"]),
+  characterIds: z.array(z.string().trim().min(1).max(120)).max(24).default([]),
+  previousText: z.string().max(4000).optional(),
+  currentText: z.string().max(4000).optional(),
+});
+
+export const publishScriptRevisionSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  versionLabel: z.string().trim().min(1, "Revision label is required").max(120),
+  colorCode: scriptRevisionColorSchema,
+  notes: z.string().trim().max(1000).optional().default(""),
+  lineDiffs: z
+    .array(scriptRevisionLineDiffSchema)
+    .min(1, "At least one changed or cut line is required")
+    .max(500),
+  affectedCharacterIds: z.array(z.string().trim().min(1).max(120)).max(200).default([]),
+});
+
+export const notifyAffectedCastRevisionSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  revisionId: z.string().trim().min(1, "Revision ID is required").max(64),
+  characterNameMap: z.record(z.string().max(120), z.string().max(120)).optional(),
+});
+
+
 
 
 

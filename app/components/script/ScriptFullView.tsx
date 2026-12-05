@@ -29,6 +29,11 @@ import {
   type ScriptCueFlag,
   type ScriptCueWarnMarker,
 } from "@/app/lib/script-cue-helpers";
+import {
+  REVISION_COLOR_STYLES,
+  type ScriptRevisionColor,
+  type ScriptRevisionLineDiff,
+} from "@/app/lib/script-revision-helpers";
 import type {
   ScriptBlockKey,
 } from "@/app/lib/script-draft-state";
@@ -56,6 +61,10 @@ interface ScriptFullViewProps {
   goCuesByAnchor?: ReadonlyMap<string, ScriptCueFlag[]>;
   warnMarkersByAnchor?: ReadonlyMap<string, ScriptCueWarnMarker[]>;
   cueStatesById?: Readonly<Record<string, ScriptCueExecutionState>>;
+  revisionDiffEnabled?: boolean;
+  activeRevisionColor?: ScriptRevisionColor;
+  diffsByElementKey?: ReadonlyMap<string, ScriptRevisionLineDiff>;
+  cutLinesBySceneId?: ReadonlyMap<string, ScriptRevisionLineDiff[]>;
   onOpenCueEditor?: (args: {
     sceneId: string;
     sceneLabel: string;
@@ -97,6 +106,10 @@ export default function ScriptFullView({
   goCuesByAnchor,
   warnMarkersByAnchor,
   cueStatesById,
+  revisionDiffEnabled = false,
+  activeRevisionColor = "Blue",
+  diffsByElementKey,
+  cutLinesBySceneId,
   onOpenCueEditor,
   onStartEditing,
   onSaveElement,
@@ -229,6 +242,11 @@ export default function ScriptFullView({
                   }
                 };
 
+                const lineDiff = revisionDiffEnabled
+                  ? diffsByElementKey?.get(timelineKey) ?? null
+                  : null;
+                const revStyle = REVISION_COLOR_STYLES[activeRevisionColor];
+
                 return (
                   <div
                     key={element.id}
@@ -240,6 +258,7 @@ export default function ScriptFullView({
                     }
                     data-testid={`script-block-${element.id}`}
                     data-cue-anchor={anchorKey}
+                    data-revision-change={lineDiff?.changeType}
                     data-selected={
                       isActive ? "true" : "false"
                     }
@@ -271,6 +290,10 @@ export default function ScriptFullView({
                         ? "opacity-45"
                         : ""
                     } ${
+                      lineDiff
+                        ? `border-l-4 pl-2.5 ${revStyle.borderClass} ${revStyle.tintClass}`
+                        : ""
+                    } ${
                       hasStandbyCue
                         ? "ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-zinc-900"
                         : isActive
@@ -280,6 +303,20 @@ export default function ScriptFullView({
                         : ""
                     }`}
                   >
+                    {lineDiff && (
+                      <div className="flex items-center justify-between gap-2 px-1 pt-1">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-black uppercase tracking-wider ${revStyle.badgeClass}`}
+                        >
+                          * {lineDiff.changeType === "added" ? "Added" : "Revised"} ({activeRevisionColor})
+                        </span>
+                        {lineDiff.changeType === "modified" && lineDiff.previousText && (
+                          <span className="text-[11px] text-zinc-500 line-through truncate max-w-[60%]">
+                            {lineDiff.previousText}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {showPageMarker && (
                       <div className="flex items-center gap-3 pt-1">
                         <div className="h-px flex-1 bg-white/10" />
@@ -506,6 +543,25 @@ export default function ScriptFullView({
                   </div>
                 );
               })}
+
+              {revisionDiffEnabled &&
+                (cutLinesBySceneId?.get(scene.id)?.length ?? 0) > 0 && (
+                  <div className="mt-4 rounded-2xl bg-rose-950/25 border border-rose-500/30 p-4 space-y-2">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-rose-300">
+                      * Cut Lines ({activeRevisionColor} Pages)
+                    </p>
+                    <ul className="space-y-1.5">
+                      {(cutLinesBySceneId?.get(scene.id) ?? []).map((cut) => (
+                        <li
+                          key={`cut-${cut.elementId}`}
+                          className="text-xs text-rose-200/80 line-through"
+                        >
+                          [L{cut.lineIndex + 1}] {cut.previousText}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
             </div>
           </section>
         );

@@ -15,6 +15,7 @@ import { getFamilyMembers } from "@/app/actions/family";
 import { isPostgresEnabled } from "@/db";
 import { getProductionAssetsPg } from "@/app/lib/db/operations-repo";
 import { getScriptCueFlagsPg } from "@/app/lib/db/show-week-repo";
+import { getScriptRevisionsPg } from "@/app/actions/script-revisions";
 import { canAccessShowScript, isStaffRole } from "@/app/lib/permissions";
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
@@ -26,6 +27,7 @@ import {
   slugifyShowTitle,
 } from "@/app/lib/script-loader";
 import type { ScriptCueFlag } from "@/app/lib/script-cue-helpers";
+import type { ScriptRevisionSnapshot } from "@/app/lib/script-revision-helpers";
 import type { CharacterCastAttributionMap, ShowScriptDocument } from "@/src/types/script";
 
 export type ScriptPageLoadResult =
@@ -42,6 +44,7 @@ export type ScriptPageLoadResult =
       assignedCharacterIds: string[];
       isStaff: boolean;
       cueFlags: ScriptCueFlag[];
+      revisions: ScriptRevisionSnapshot[];
     };
 
 function extractDriveFallbackUrl(assets: Array<{ name?: string; link?: string; type?: string }>): string {
@@ -227,12 +230,15 @@ export async function loadShowScriptPageData(
     tenant,
     productionId && Number.isInteger(productionId) && productionId > 0 ? productionId : null
   );
-  const [resolved, cueFlags] = await Promise.all([
+  const [resolved, cueFlags, revisions] = await Promise.all([
     resolveScriptForProduction(production, rawSlug, driveFallback, {
       readDatabaseScript,
     }),
     productionId && isPostgresEnabled()
       ? getScriptCueFlagsPg(tenant, productionId).catch(() => [])
+      : Promise.resolve([]),
+    productionId && isPostgresEnabled()
+      ? getScriptRevisionsPg(tenant, productionId).catch(() => [])
       : Promise.resolve([]),
   ]);
 
@@ -260,5 +266,6 @@ export async function loadShowScriptPageData(
     assignedCharacterIds,
     isStaff,
     cueFlags,
+    revisions,
   };
 }

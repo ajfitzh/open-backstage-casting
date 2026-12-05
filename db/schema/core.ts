@@ -22,6 +22,7 @@ import type { ProductionMicPlotDcaConfig } from "../../app/lib/mic-plot-helpers.
 import type { ScriptCueFlag } from "../../app/lib/script-cue-helpers.ts";
 import type { ProductionPresetDeckState } from "../../app/lib/preset-deck-helpers.ts";
 import type { ProductionQuickChangeConfig } from "../../app/lib/quick-change-helpers.ts";
+import type { ScriptRevisionSnapshot } from "../../app/lib/script-revision-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -39,6 +40,7 @@ export interface OrganizationSettings {
   scriptCuesByShow?: Record<string, ScriptCueFlag[]>;
   presetDeckByShow?: Record<string, ProductionPresetDeckState>;
   quickChangeByShow?: Record<string, ProductionQuickChangeConfig>;
+  scriptRevisionsByShow?: Record<string, ScriptRevisionSnapshot[]>;
 }
 
 export const organizations = pgTable(

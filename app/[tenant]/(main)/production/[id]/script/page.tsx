@@ -70,6 +70,7 @@ export default async function ProductionScriptPage({
       assignedCharacterIds={result.assignedCharacterIds}
       isStaff={result.isStaff}
       initialCueFlags={result.cueFlags}
+      initialRevisions={result.revisions}
     />
   );
 }
