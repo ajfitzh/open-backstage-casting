@@ -43,6 +43,7 @@ export interface OrganizationSettings {
   quickChangeByShow?: Record<string, ProductionQuickChangeConfig>;
   scriptRevisionsByShow?: Record<string, ScriptRevisionSnapshot[]>;
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
+  nonRentablePropIds?: number[];
 }
 
 export const organizations = pgTable(

@@ -1005,6 +1005,57 @@ export const cloneTechEventRosterSchema = z.object({
   targetEventId: positiveIntIdSchema,
 });
 
+export const propCategorySchema = z.enum([
+  "prop",
+  "set_piece",
+  "av_gear",
+  "lighting",
+  "sound",
+  "furniture",
+  "other",
+]);
+
+export const propConditionSchema = z.enum([
+  "excellent",
+  "good",
+  "fair",
+  "needs_repair",
+  "retired",
+]);
+
+export const createPropInventoryItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  name: z.string().trim().min(1, "Item name is required").max(160),
+  sku: z.string().trim().max(48).optional().default(""),
+  category: propCategorySchema.default("prop"),
+  condition: propConditionSchema.default("good"),
+  binLocation: z.string().trim().max(160).optional().default(""),
+  quantityTotal: z.coerce.number().int().min(1, "Quantity must be at least 1").max(10000).default(1),
+  replacementValueCents: z.coerce.number().int().min(0).max(50_000_000).nullable().optional(),
+  rentalEligible: z.boolean().default(true),
+  notes: z.string().trim().max(1000).optional().default(""),
+});
+
+export const updatePropInventoryItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  itemId: positiveIntIdSchema,
+  name: z.string().trim().min(1, "Item name is required").max(160),
+  sku: z.string().trim().min(1, "SKU is required").max(48),
+  category: propCategorySchema,
+  condition: propConditionSchema,
+  binLocation: z.string().trim().max(160).optional().default(""),
+  quantityTotal: z.coerce.number().int().min(1).max(10000),
+  replacementValueCents: z.coerce.number().int().min(0).max(50_000_000).nullable().optional(),
+  rentalEligible: z.boolean(),
+  notes: z.string().trim().max(1000).optional().default(""),
+});
+
+export const deletePropInventoryItemSchema = z.object({
+  tenant: tenantSlugSchema,
+  itemId: positiveIntIdSchema,
+});
+
+
 
 
 
