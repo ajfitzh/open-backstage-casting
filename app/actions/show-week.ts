@@ -15,12 +15,14 @@ import {
   getPresetDeckStatePg,
   getProductionLiveStatePg,
   getQuickChangeConfigPg,
+  getTechRosterConfigPg,
   listProductionRunTimingsPg,
   logRunTimingSplitPg,
   saveActorMicNumberPg,
   saveMicPlotDcaConfigPg,
   savePresetDeckStatePg,
   saveQuickChangeConfigPg,
+  saveTechRosterConfigPg,
   startProductionRunTimingPg,
   upsertProductionLiveStatePg,
   upsertScriptCueFlagPg,
@@ -58,6 +60,10 @@ import type {
   QuickChangeWingLocation,
 } from "@/app/lib/quick-change-helpers";
 import {
+  cloneEventAssignments,
+  type ProductionTechRosterConfig,
+} from "@/app/lib/tech-roster-helpers";
+import {
   adjustStageClockSeconds,
   createIdleStageClock,
   pauseStageClockState,
@@ -67,8 +73,10 @@ import {
   type StageClockCalloutUrgency,
 } from "@/app/lib/stage-clock-helpers";
 import {
+  addCustomTechRoleSchema,
   addManualPresetDeckItemSchema,
   addManualQuickChangeSchema,
+  cloneTechEventRosterSchema,
   deleteManualPresetDeckItemSchema,
   deleteManualQuickChangeSchema,
   deleteRunTimingSchema,
@@ -80,6 +88,7 @@ import {
   saveActorMicAssignmentSchema,
   saveMicPlotDcaConfigSchema,
   saveQuickChangeOverrideSchema,
+  saveTechDutySlotSchema,
   startRunTimingSchema,
   togglePresetDeckItemSchema,
   updateStageClockSchema,
@@ -1132,6 +1141,153 @@ export async function deleteManualQuickChangeAction(input: {
     return { success: false, error: "Failed to delete manual quick-change." };
   }
 }
+
+export async function saveTechDutySlotAction(input: {
+  tenant: string;
+  productionId: number;
+  eventId: number;
+  roleName: string;
+  personId?: number | null;
+  personName?: string;
+  confirmed?: boolean;
+  notes?: string;
+}): Promise<{ success: boolean; config?: ProductionTechRosterConfig; error?: string }> {
+  const parsed = saveTechDutySlotSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getTechRosterConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const evKey = String(parsed.data.eventId);
+    const existingEventRoles = { ...(current.byEventId[evKey] ?? {}) };
+    const trimmedName = parsed.data.personName.trim();
+
+    if (!trimmedName) {
+      delete existingEventRoles[parsed.data.roleName];
+    } else {
+      existingEventRoles[parsed.data.roleName] = {
+        personId: parsed.data.personId ?? null,
+        personName: trimmedName,
+        confirmed: parsed.data.confirmed,
+        ...(parsed.data.notes.trim() ? { notes: parsed.data.notes.trim() } : {}),
+      };
+    }
+
+    const saved = await saveTechRosterConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        byEventId: {
+          ...current.byEventId,
+          [evKey]: existingEventRoles,
+        },
+      }
+    );
+    revalidatePath(
+      `/${parsed.data.tenant}/production/${parsed.data.productionId}/tech-roster`
+    );
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("saveTechDutySlotAction error:", err);
+    return { success: false, error: "Failed to save booth duty assignment." };
+  }
+}
+
+export async function addCustomTechRoleAction(input: {
+  tenant: string;
+  productionId: number;
+  roleName: string;
+}): Promise<{ success: boolean; config?: ProductionTechRosterConfig; error?: string }> {
+  const parsed = addCustomTechRoleSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getTechRosterConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const saved = await saveTechRosterConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        customRoles: [...current.customRoles, parsed.data.roleName],
+      }
+    );
+    revalidatePath(
+      `/${parsed.data.tenant}/production/${parsed.data.productionId}/tech-roster`
+    );
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("addCustomTechRoleAction error:", err);
+    return { success: false, error: "Failed to add custom duty role." };
+  }
+}
+
+export async function cloneTechEventRosterAction(input: {
+  tenant: string;
+  productionId: number;
+  sourceEventId: number;
+  targetEventId: number;
+}): Promise<{ success: boolean; config?: ProductionTechRosterConfig; error?: string }> {
+  const parsed = cloneTechEventRosterSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getTechRosterConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const cloned = cloneEventAssignments(
+      current,
+      parsed.data.sourceEventId,
+      parsed.data.targetEventId
+    );
+    const saved = await saveTechRosterConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      cloned
+    );
+    revalidatePath(
+      `/${parsed.data.tenant}/production/${parsed.data.productionId}/tech-roster`
+    );
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("cloneTechEventRosterAction error:", err);
+    return { success: false, error: "Failed to clone booth roster from previous show." };
+  }
+}
+
 
 
 

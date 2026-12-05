@@ -46,6 +46,13 @@ import {
   type QuickChangeCastInput,
   type QuickChangeSceneInput,
 } from "@/app/lib/quick-change-helpers";
+import {
+  EMPTY_TECH_ROSTER_CONFIG,
+  normalizeTechRosterConfig,
+  type ProductionTechRosterConfig,
+  type TechRosterCrewOption,
+  type TechRosterEventInput,
+} from "@/app/lib/tech-roster-helpers";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
@@ -1401,6 +1408,138 @@ export async function getQuickChangeBundlePg(
     config,
   };
 }
+
+// ---------------------------------------------------------------------------
+// B5: Tech Week Shift & Booth Duty Roster
+// ---------------------------------------------------------------------------
+
+export async function getTechRosterConfigPg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ProductionTechRosterConfig> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return { ...EMPTY_TECH_ROSTER_CONFIG };
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ...EMPTY_TECH_ROSTER_CONFIG };
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.techRosterByShow || {}) as Record<string, unknown>;
+  return normalizeTechRosterConfig(byShow[String(productionId)]);
+}
+
+export async function saveTechRosterConfigPg(
+  tenantSlug: string,
+  productionId: number,
+  config: ProductionTechRosterConfig
+): Promise<ProductionTechRosterConfig> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const clean = normalizeTechRosterConfig(config);
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingByShow = (currentSettings.techRosterByShow || {}) as Record<
+    string,
+    ProductionTechRosterConfig
+  >;
+
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        techRosterByShow: {
+          ...existingByShow,
+          [String(productionId)]: clean,
+        },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return clean;
+}
+
+export async function getTechRosterBundlePg(
+  tenantSlug: string,
+  productionId: number
+): Promise<{
+  productionId: number;
+  productionTitle: string;
+  events: TechRosterEventInput[];
+  crewOptions: TechRosterCrewOption[];
+  config: ProductionTechRosterConfig;
+} | null> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return null;
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return null;
+
+  const db = getDb();
+  const [eventRows, peopleRows] = await Promise.all([
+    db
+      .select()
+      .from(schema.events)
+      .where(
+        and(
+          eq(schema.events.organizationId, org.id),
+          eq(schema.events.productionId, prod.id)
+        )
+      )
+      .orderBy(asc(schema.events.eventDate), asc(schema.events.startTime)),
+    db
+      .select({
+        id: schema.people.id,
+        fullName: schema.people.fullName,
+        firstName: schema.people.firstName,
+        lastName: schema.people.lastName,
+        roles: schema.people.roles,
+      })
+      .from(schema.people)
+      .where(eq(schema.people.organizationId, org.id))
+      .orderBy(asc(schema.people.fullName))
+      .limit(500),
+  ]);
+
+  const events: TechRosterEventInput[] = eventRows.map((e) => ({
+    id: e.id,
+    eventDate: (e.eventDate || "").trim(),
+    startTime: (e.startTime || "").trim(),
+    endTime: (e.endTime || "").trim(),
+    eventType: (e.eventType || "Tech / Performance").trim(),
+    notes: (e.notes || "").trim(),
+  }));
+
+  const crewOptions: TechRosterCrewOption[] = peopleRows
+    .map((p) => ({
+      personId: p.id,
+      name:
+        p.fullName?.trim() ||
+        `${p.firstName || ""} ${p.lastName || ""}`.trim() ||
+        `Person #${p.id}`,
+      roles: Array.isArray(p.roles) ? p.roles : [],
+    }))
+    .filter((p) => Boolean(p.name));
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.techRosterByShow || {}) as Record<string, unknown>;
+  const config = normalizeTechRosterConfig(byShow[String(productionId)]);
+
+  return {
+    productionId,
+    productionTitle: prod.title || `Production #${productionId}`,
+    events,
+    crewOptions,
+    config,
+  };
+}
+
 
 
 

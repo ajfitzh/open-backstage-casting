@@ -20,7 +20,7 @@
 - [x] **B2. Scene-by-Scene Prop & Furniture Preset Deck Sheets:** Auto-generated preset checklists ("Before Act I Scene 3 — SL Prop Table") from 2D/3D Blocking Board placements.
 - [x] **B3. Timed Quick-Change & Dresser Track Calculator:** Scans consecutive scenes + costume plots to flag turnarounds under 90 seconds for dresser assignment.
 - [x] **B4. Script Revision Diffing & "Cut Pages" Distribution:** Script versioning highlighting changed/cut lines and notifying affected cast members.
-- [ ] **B5. Tech Week Shift & Booth Duty Roster:** Dedicated schedule grid for sound, spotlight, deck, and fly/curtain assignments per performance.
+- [x] **B5. Tech Week Shift & Booth Duty Roster:** Dedicated schedule grid for sound, spotlight, deck, and fly/curtain assignments per performance.
 
 ## Track C: Outbound Prop, Costume & Tech Rentals Business
 *Built on existing `db/schema/rentals.ts` tables.*

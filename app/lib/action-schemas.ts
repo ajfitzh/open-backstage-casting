@@ -981,6 +981,31 @@ export const notifyAffectedCastRevisionSchema = z.object({
   characterNameMap: z.record(z.string().max(120), z.string().max(120)).optional(),
 });
 
+export const saveTechDutySlotSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  eventId: positiveIntIdSchema,
+  roleName: z.string().trim().min(1, "Role name is required").max(80),
+  personId: positiveIntIdSchema.nullable().optional(),
+  personName: z.string().trim().max(120).optional().default(""),
+  confirmed: z.boolean().optional().default(false),
+  notes: z.string().trim().max(300).optional().default(""),
+});
+
+export const addCustomTechRoleSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  roleName: z.string().trim().min(1, "Role name is required").max(80),
+});
+
+export const cloneTechEventRosterSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  sourceEventId: positiveIntIdSchema,
+  targetEventId: positiveIntIdSchema,
+});
+
+
 
 
 
