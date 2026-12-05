@@ -32,7 +32,8 @@
     "import:cytfred-admin": "tsx scripts/import-cytfred-admin.ts",
     "cap:sync": "npx cap sync ios",
     "cap:ios": "npx cap open ios",
-    "test:e2e:sharded": "bash scripts/run-playwright-shards.sh"
+    "test:e2e:sharded": "bash scripts/run-playwright-shards.sh",
+    "booth:osc-bridge": "node scripts/osc-bridge-relay.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1032.0",

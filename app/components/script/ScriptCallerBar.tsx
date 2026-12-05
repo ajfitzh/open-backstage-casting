@@ -1,12 +1,13 @@
 "use client";
 
 import React from "react";
-import { Download, EyeOff, ExternalLink, Play, RotateCcw, Subtitles } from "lucide-react";
+import { Download, EyeOff, ExternalLink, Play, Radio, RotateCcw, Subtitles } from "lucide-react";
 import {
   SCRIPT_CUE_DEPARTMENT_META,
   formatCueBadgeCode,
   type ScriptCueFlag,
 } from "@/app/lib/script-cue-helpers";
+import type { OscBridgeConnectionStatus } from "./ScriptOscBridgePopover";
 
 interface ScriptCallerBarProps {
   totalCues: number;
@@ -16,6 +17,9 @@ interface ScriptCallerBarProps {
   captionSyncEnabled?: boolean;
   captionBlackout?: boolean;
   captionsHref?: string | null;
+  oscBridgeEnabled?: boolean;
+  oscBridgeStatus?: OscBridgeConnectionStatus;
+  onOpenOscBridge?: () => void;
   onToggleCaptionSync?: () => void;
   onToggleCaptionBlackout?: () => void;
   onFireGo: () => void;
@@ -32,6 +36,9 @@ export default function ScriptCallerBar({
   captionSyncEnabled = false,
   captionBlackout = false,
   captionsHref = null,
+  oscBridgeEnabled = false,
+  oscBridgeStatus = "disconnected",
+  onOpenOscBridge,
   onToggleCaptionSync,
   onToggleCaptionBlackout,
   onFireGo,
@@ -113,6 +120,31 @@ export default function ScriptCallerBar({
 
         {/* Actions */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenOscBridge && (
+            <button
+              type="button"
+              data-testid="script-osc-bridge-btn"
+              onClick={onOpenOscBridge}
+              title="Configure local OSC / QLab / EOS companion bridge"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-[11px] font-black uppercase tracking-wider transition-colors ${
+                oscBridgeEnabled && oscBridgeStatus === "connected"
+                  ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
+                  : oscBridgeEnabled && oscBridgeStatus === "error"
+                  ? "bg-red-500/15 border-red-400/45 text-red-200"
+                  : "bg-zinc-900 hover:bg-zinc-800 border-white/10 text-zinc-300"
+              }`}
+            >
+              <Radio size={13} />
+              <span className="hidden sm:inline">
+                {oscBridgeEnabled && oscBridgeStatus === "connected"
+                  ? "OSC Live"
+                  : oscBridgeEnabled && oscBridgeStatus === "error"
+                  ? "OSC Err"
+                  : "OSC"}
+              </span>
+            </button>
+          )}
+
           {onToggleCaptionSync && (
             <button
               type="button"

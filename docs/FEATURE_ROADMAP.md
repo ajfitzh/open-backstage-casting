@@ -12,7 +12,7 @@
 - [x] **A3. Wireless Mic & DCA Scene Plotter:** Per-scene wireless mic matrix flagging back-to-back mic swaps and exporting X32/Wing channel/DCA scene sheets.
 - [x] **A4. Inline Script Cue Margin Flags (`LX`, `SQ`, `FLY`, `WARN`):** Cue badges anchored to dialogue lines in Script Reader/Teleprompter with one-tap `GO` advancement.
 - [x] **A5. Projector Surtitles & Audience Captions View (`/captions`):** High-contrast captions view driven by the stage manager's live line scrubber.
-- [ ] **A6. Local OSC / MIDI Companion Relay Bridge:** Local WebSocket-to-UDP/OSC relay translating live `GO` presses into QLab and ETCnomad/EOS triggers.
+- [x] **A6. Local OSC / MIDI Companion Relay Bridge:** Local WebSocket-to-UDP/OSC relay translating live `GO` presses into QLab and ETCnomad/EOS triggers.
 
 ## Track B: Stage Management Paperwork & Deck Automation
 *Target parity: BackstageOS, Stagekeep, Scriptation.*

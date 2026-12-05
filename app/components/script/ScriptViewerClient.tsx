@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Radio } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
@@ -20,6 +20,15 @@ import {
   type ScriptCueFlag,
 } from "@/app/lib/script-cue-helpers";
 import {
+  DEFAULT_OSC_BRIDGE_SETTINGS,
+  OSC_BRIDGE_STORAGE_KEY,
+  buildOscPingFrame,
+  buildOscRelayFrame,
+  normalizeOscBridgeSettings,
+  validateLocalBridgeWsUrl,
+  type OscBridgeSettings,
+} from "@/app/lib/osc-bridge-helpers";
+import {
   deleteScriptCueFlagAction,
   updateLiveCaptionAction,
   upsertScriptCueFlagAction,
@@ -34,6 +43,9 @@ import ScriptCallerBar from "./ScriptCallerBar";
 import ScriptCueFlagPopover, {
   type ScriptCuePopoverTarget,
 } from "./ScriptCueFlagPopover";
+import ScriptOscBridgePopover, {
+  type OscBridgeConnectionStatus,
+} from "./ScriptOscBridgePopover";
 import { exportScriptDocument } from "./downloadScriptDocument";
 import { isNativeCapacitor } from "@/app/lib/capacitor-native";
 import { useScriptDraftDocument } from "./useScriptDraftDocument";
@@ -76,6 +88,14 @@ export default function ScriptViewerClient({
   const [callerModeEnabled, setCallerModeEnabled] = useState(false);
   const [captionSyncEnabled, setCaptionSyncEnabled] = useState(false);
   const [captionBlackout, setCaptionBlackout] = useState(false);
+  const [oscSettings, setOscSettings] = useState<OscBridgeSettings>(
+    DEFAULT_OSC_BRIDGE_SETTINGS
+  );
+  const [oscStatus, setOscStatus] =
+    useState<OscBridgeConnectionStatus>("disconnected");
+  const [oscPopoverOpen, setOscPopoverOpen] = useState(false);
+  const [oscLastAck, setOscLastAck] = useState<string | null>(null);
+  const oscWsRef = useRef<WebSocket | null>(null);
   const [cueFlags, setCueFlags] = useState<ScriptCueFlag[]>(initialCueFlags);
   const [firedCueIds, setFiredCueIds] = useState<Set<string>>(() => new Set());
   const [standbyCueId, setStandbyCueId] = useState<string | null>(null);
@@ -408,12 +428,126 @@ export default function ScriptViewerClient({
     ]
   );
 
+  // --- A6: Local OSC Companion Relay Bridge ---
+  useEffect(() => {
+    if (!isStaff || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(OSC_BRIDGE_STORAGE_KEY);
+      if (raw) {
+        setOscSettings(normalizeOscBridgeSettings(JSON.parse(raw)));
+      }
+    } catch {
+      // Ignore malformed localStorage
+    }
+  }, [isStaff]);
+
+  useEffect(() => {
+    if (!isStaff || !callerModeEnabled || !oscSettings.enabled) {
+      if (oscWsRef.current) {
+        oscWsRef.current.close();
+        oscWsRef.current = null;
+      }
+      setOscStatus("disconnected");
+      return;
+    }
+
+    const check = validateLocalBridgeWsUrl(oscSettings.wsUrl);
+    if (!check.valid || !check.normalizedUrl) {
+      setOscStatus("error");
+      setOscLastAck(check.error || "Invalid local bridge URL.");
+      return;
+    }
+
+    let cancelled = false;
+    setOscStatus("connecting");
+    const ws = new WebSocket(check.normalizedUrl);
+    oscWsRef.current = ws;
+
+    ws.onopen = () => {
+      if (cancelled) return;
+      setOscStatus("connected");
+      setOscLastAck(`Connected to ${check.normalizedUrl}`);
+    };
+
+    ws.onmessage = (event) => {
+      if (cancelled) return;
+      try {
+        const msg = JSON.parse(String(event.data));
+        if (msg.type === "pong") {
+          setOscLastAck(`Pong received (${new Date().toLocaleTimeString()})`);
+        } else if (msg.type === "ack") {
+          setOscLastAck(
+            msg.ok
+              ? `Sent ${String(msg.target || "").toUpperCase()} ${msg.address} -> ${msg.host}:${msg.port}`
+              : `OSC error: ${msg.error || "delivery failed"}`
+          );
+        } else if (msg.type === "error") {
+          setOscLastAck(`Bridge error: ${msg.error || "unknown error"}`);
+        }
+      } catch {
+        // Ignore non-JSON frames
+      }
+    };
+
+    ws.onerror = () => {
+      if (cancelled) return;
+      setOscStatus("error");
+      setOscLastAck(`Unable to reach ${check.normalizedUrl} (is npm run booth:osc-bridge running?)`);
+    };
+
+    ws.onclose = () => {
+      if (cancelled) return;
+      if (oscWsRef.current === ws) {
+        oscWsRef.current = null;
+      }
+      setOscStatus((prev) => (prev === "error" ? "error" : "disconnected"));
+    };
+
+    return () => {
+      cancelled = true;
+      ws.close();
+      if (oscWsRef.current === ws) {
+        oscWsRef.current = null;
+      }
+    };
+  }, [isStaff, callerModeEnabled, oscSettings.enabled, oscSettings.wsUrl]);
+
+  const handleSaveOscSettings = useCallback((next: OscBridgeSettings) => {
+    setOscSettings(next);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(OSC_BRIDGE_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore quota errors
+      }
+    }
+    setOscPopoverOpen(false);
+  }, []);
+
+  const handleTestOscPing = useCallback(() => {
+    const ws = oscWsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify(buildOscPingFrame(oscSettings)));
+  }, [oscSettings]);
+
+  const dispatchOscCue = useCallback(
+    (cue: ScriptCueFlag) => {
+      const ws = oscWsRef.current;
+      if (!oscSettings.enabled || !ws || ws.readyState !== WebSocket.OPEN) return;
+      const frame = buildOscRelayFrame(cue, oscSettings);
+      if (!frame) return;
+      ws.send(JSON.stringify(frame));
+    },
+    [oscSettings]
+  );
+
   const handleFireGo = useCallback(() => {
     if (!standbyCue) return;
     hapticLight();
     if (captionSyncEnabled) {
       pushCaptionForSceneLine(standbyCue.sceneId, standbyCue.lineIndex);
     }
+    dispatchOscCue(standbyCue);
     const after = getNextCueAfter(sortedVisibleCues, standbyCue.id);
     setFiredCueIds((prev) => {
       const next = new Set(prev);
@@ -428,6 +562,7 @@ export default function ScriptViewerClient({
     standbyCue,
     captionSyncEnabled,
     pushCaptionForSceneLine,
+    dispatchOscCue,
     sortedVisibleCues,
     scrollToCue,
   ]);
@@ -544,7 +679,13 @@ export default function ScriptViewerClient({
   );
 
   useEffect(() => {
-    if (!isStaff || !callerModeEnabled || viewMode !== "full" || cuePopoverTarget) {
+    if (
+      !isStaff ||
+      !callerModeEnabled ||
+      viewMode !== "full" ||
+      cuePopoverTarget ||
+      oscPopoverOpen
+    ) {
       return;
     }
 
@@ -573,7 +714,14 @@ export default function ScriptViewerClient({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isStaff, callerModeEnabled, viewMode, cuePopoverTarget, handleFireGo]);
+  }, [
+    isStaff,
+    callerModeEnabled,
+    viewMode,
+    cuePopoverTarget,
+    oscPopoverOpen,
+    handleFireGo,
+  ]);
 
   // Pending license / missing script fallback state
   if (
@@ -854,6 +1002,9 @@ export default function ScriptViewerClient({
               ? `/${tenant}/production/${productionId}/captions`
               : null
           }
+          oscBridgeEnabled={oscSettings.enabled}
+          oscBridgeStatus={oscStatus}
+          onOpenOscBridge={() => setOscPopoverOpen(true)}
           onToggleCaptionSync={
             tenant && productionId
               ? () => {
@@ -894,6 +1045,17 @@ export default function ScriptViewerClient({
               setCueError(null);
             }
           }}
+        />
+      )}
+
+      {isStaff && oscPopoverOpen && (
+        <ScriptOscBridgePopover
+          settings={oscSettings}
+          status={oscStatus}
+          lastAckMessage={oscLastAck}
+          onSaveSettings={handleSaveOscSettings}
+          onTestPing={handleTestOscPing}
+          onClose={() => setOscPopoverOpen(false)}
         />
       )}
     </div>
