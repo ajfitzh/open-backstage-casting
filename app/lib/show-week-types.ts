@@ -1,6 +1,7 @@
 import type { RunnerAlert } from "@/db/schema/operations";
+import type { StageClockState } from "./stage-clock-helpers";
 
-export type { RunnerAlert };
+export type { RunnerAlert, StageClockState };
 
 export interface ProductionLiveStateDto {
   productionId: number;
@@ -10,6 +11,7 @@ export interface ProductionLiveStateDto {
   onDeckSceneLabel: string | null;
   onDeckCastNames: string[];
   activeRunnerAlerts: RunnerAlert[];
+  stageClock: StageClockState | null;
   rehearsalDismissed: boolean;
   updatedAt: string | null;
 }
@@ -66,6 +68,7 @@ export function createEmptyLiveState(productionId: number): ProductionLiveStateD
     onDeckSceneLabel: null,
     onDeckCastNames: [],
     activeRunnerAlerts: [],
+    stageClock: null,
     rehearsalDismissed: false,
     updatedAt: null,
   };

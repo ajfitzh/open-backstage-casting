@@ -9,8 +9,10 @@ import {
   type ShowCallerBootstrapDto,
   type ShowCallerCastOption,
   type ShowCallerSceneOption,
+  type StageClockState,
   type StudentShowPlotDto,
 } from "@/app/lib/show-week-types";
+import { normalizeStageClockState } from "@/app/lib/stage-clock-helpers";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -46,6 +48,7 @@ function normalizeLiveStateRow(
     onDeckSceneLabel: row.onDeckSceneLabel ?? null,
     onDeckCastNames: castNames,
     activeRunnerAlerts: alerts,
+    stageClock: normalizeStageClockState(row.stageClock),
     rehearsalDismissed: Boolean(row.rehearsalDismissed),
     updatedAt: row.updatedAt ? row.updatedAt.toISOString() : null,
   };
@@ -89,6 +92,7 @@ export async function upsertProductionLiveStatePg(
     onDeckSceneLabel?: string | null;
     onDeckCastNames?: string[];
     activeRunnerAlerts?: RunnerAlert[];
+    stageClock?: StageClockState | null;
     rehearsalDismissed?: boolean;
   }
 ): Promise<ProductionLiveStateDto> {
@@ -121,6 +125,8 @@ export async function upsertProductionLiveStatePg(
       patch.activeRunnerAlerts !== undefined
         ? patch.activeRunnerAlerts
         : existing.activeRunnerAlerts,
+    stageClock:
+      patch.stageClock !== undefined ? patch.stageClock : existing.stageClock,
     rehearsalDismissed:
       patch.rehearsalDismissed !== undefined
         ? patch.rehearsalDismissed

@@ -13,6 +13,7 @@ import {
 import { organizations, people } from "./core.ts";
 import { productions } from "./productions.ts";
 import { assignments } from "./casting.ts";
+import type { StageClockState } from "../../app/lib/stage-clock-helpers.ts";
 
 export interface BlockingStageConfig {
   widthFt: number;
@@ -434,6 +435,7 @@ export const productionLiveState = pgTable(
     onDeckSceneLabel: text("on_deck_scene_label"),
     onDeckCastNames: jsonb("on_deck_cast_names").$type<string[]>().notNull().default([]),
     activeRunnerAlerts: jsonb("active_runner_alerts").$type<RunnerAlert[]>().notNull().default([]),
+    stageClock: jsonb("stage_clock").$type<StageClockState | null>().default(null),
     rehearsalDismissed: boolean("rehearsal_dismissed").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

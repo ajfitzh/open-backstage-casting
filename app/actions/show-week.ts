@@ -20,8 +20,19 @@ import { resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import type {
   ProductionLiveStateDto,
   RunnerAlert,
+  StageClockState,
   StudentShowPlotDto,
 } from "@/app/lib/show-week-types";
+import {
+  adjustStageClockSeconds,
+  createIdleStageClock,
+  pauseStageClockState,
+  resumeStageClockState,
+  setHoldStageClockState,
+  startStageClockState,
+  type StageClockCalloutUrgency,
+} from "@/app/lib/stage-clock-helpers";
+import { formatZodError, updateStageClockSchema } from "@/app/lib/action-schemas";
 
 interface ResolvedShowWeekActor {
   displayName: string;
@@ -252,3 +263,108 @@ export async function saveStudentShowPlotAction(
     return { success: false, error: "Failed to save Tech Plot." };
   }
 }
+
+export type StageClockCommand =
+  | { action: "start"; label: string; durationSeconds: number }
+  | { action: "pause" }
+  | { action: "resume" }
+  | { action: "reset" }
+  | { action: "adjust"; deltaSeconds: number }
+  | { action: "hold"; holdReason?: string }
+  | { action: "clear_hold" }
+  | { action: "callout"; message: string; urgency?: StageClockCalloutUrgency }
+  | { action: "clear_callout" };
+
+export async function updateStageClockAction(
+  tenant: string,
+  productionId: number,
+  command: StageClockCommand
+): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const parsed = updateStageClockSchema.safeParse({ tenant, productionId, command });
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Stage Clock controls require Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const existing = await getProductionLiveStatePg(parsed.data.tenant, parsed.data.productionId);
+    const prevClock: StageClockState | null = existing.stageClock ?? null;
+    const nowMs = Date.now();
+    const cmd = parsed.data.command;
+
+    let nextClock: StageClockState;
+    switch (cmd.action) {
+      case "start":
+        nextClock = startStageClockState(
+          prevClock,
+          { label: cmd.label, durationSeconds: cmd.durationSeconds },
+          nowMs
+        );
+        break;
+      case "pause":
+        nextClock = pauseStageClockState(prevClock, nowMs);
+        break;
+      case "resume":
+        nextClock = resumeStageClockState(prevClock, nowMs);
+        break;
+      case "reset":
+        nextClock = {
+          ...createIdleStageClock(nowMs),
+          callout: prevClock?.callout ?? null,
+        };
+        break;
+      case "adjust":
+        nextClock = adjustStageClockSeconds(prevClock, cmd.deltaSeconds, nowMs);
+        break;
+      case "hold":
+        nextClock = setHoldStageClockState(prevClock, cmd.holdReason || null, nowMs);
+        break;
+      case "clear_hold":
+        nextClock =
+          prevClock && prevClock.status === "hold"
+            ? resumeStageClockState(prevClock, nowMs)
+            : prevClock ?? createIdleStageClock(nowMs);
+        break;
+      case "callout":
+        nextClock = {
+          ...(prevClock ?? createIdleStageClock(nowMs)),
+          callout: {
+            id: randomUUID().slice(0, 12),
+            message: cmd.message,
+            urgency: cmd.urgency,
+            createdAt: new Date(nowMs).toISOString(),
+            createdBy: resolved.actor.displayName,
+          },
+          updatedAt: new Date(nowMs).toISOString(),
+        };
+        break;
+      case "clear_callout":
+        nextClock = {
+          ...(prevClock ?? createIdleStageClock(nowMs)),
+          callout: null,
+          updatedAt: new Date(nowMs).toISOString(),
+        };
+        break;
+    }
+
+    const state = await upsertProductionLiveStatePg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      { stageClock: nextClock }
+    );
+    revalidatePath(`/${parsed.data.tenant}/stage-clock`);
+    return { success: true, state };
+  } catch (err) {
+    console.error("updateStageClockAction error:", err);
+    return { success: false, error: "Failed to update stage clock." };
+  }
+}
+

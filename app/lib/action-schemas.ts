@@ -718,6 +718,45 @@ export const bulkReturnShowGarmentsSchema = z.object({
   productionId: positiveIntIdSchema,
 });
 
+export const updateStageClockSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  command: z.discriminatedUnion("action", [
+    z.object({
+      action: z.literal("start"),
+      label: z.string().trim().min(1, "Timer label is required.").max(80),
+      durationSeconds: z
+        .number()
+        .int("Duration must be whole seconds.")
+        .min(0, "Duration cannot be negative.")
+        .max(14_400, "Duration cannot exceed 4 hours."),
+    }),
+    z.object({ action: z.literal("pause") }),
+    z.object({ action: z.literal("resume") }),
+    z.object({ action: z.literal("reset") }),
+    z.object({
+      action: z.literal("adjust"),
+      deltaSeconds: z
+        .number()
+        .int("Adjustment must be whole seconds.")
+        .min(-3_600)
+        .max(3_600),
+    }),
+    z.object({
+      action: z.literal("hold"),
+      holdReason: z.string().trim().max(140, "Hold reason is too long.").optional().default(""),
+    }),
+    z.object({ action: z.literal("clear_hold") }),
+    z.object({
+      action: z.literal("callout"),
+      message: z.string().trim().min(1, "Callout message is required.").max(180),
+      urgency: z.enum(["info", "warning", "urgent"]).optional().default("warning"),
+    }),
+    z.object({ action: z.literal("clear_callout") }),
+  ]),
+});
+
+
 
 
 

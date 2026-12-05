@@ -1,13 +1,13 @@
 # Staged — Master Feature Roadmap (Tracks A–G)
 
 **Baseline:** Commit `d85757d` (`627` passing unit tests, 4 Playwright E2E suites).
-**Operational Reminder:** Ensure Drizzle migrations `0007_class_syllabus_url.sql`, `0008_audition_callback_notified_at.sql`, and `0009_people_background_check_date.sql` are applied to Neon before live testing those columns.
+**Operational Reminder:** Ensure Drizzle migrations `0007_class_syllabus_url.sql`, `0008_audition_callback_notified_at.sql`, `0009_people_background_check_date.sql`, and `0010_production_stage_clock.sql` are applied to Neon before live testing those columns.
 
 ---
 
 ## Track A: Live Show-Control & Booth Hardware Parity
 *Target parity: OnTime, TheatreMix, Cue View, PromptBook, Chataigne.*
-- [ ] **A1. Green Room & Backstage Countdown Clock (`/stage-clock`):** Full-screen lobby/green-room timer ("5 min to Places", "Intermission"), hold alerts, and instant talent callouts synced across booth and backstage iPads.
+- [x] **A1. Green Room & Backstage Countdown Clock (`/stage-clock`):** Full-screen lobby/green-room timer ("5 min to Places", "Intermission"), hold alerts, and instant talent callouts synced across booth and backstage iPads.
 - [ ] **A2. Live Run-of-Show Stopwatch & Act/Scene Timer:** Performance-week timer logging actual scene durations vs. rehearsal averages, cumulative over/under pace, and post-show timing reports.
 - [ ] **A3. Wireless Mic & DCA Scene Plotter:** Per-scene wireless mic matrix flagging back-to-back mic swaps and exporting X32/Wing channel/DCA scene sheets.
 - [ ] **A4. Inline Script Cue Margin Flags (`LX`, `SQ`, `FLY`, `WARN`):** Cue badges anchored to dialogue lines in Script Reader/Teleprompter with one-tap `GO` advancement.

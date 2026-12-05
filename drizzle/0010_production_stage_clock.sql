@@ -1,0 +1,1 @@
+ALTER TABLE "production_live_state" ADD COLUMN "stage_clock" jsonb DEFAULT 'null'::jsonb;
