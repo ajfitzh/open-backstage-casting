@@ -13,6 +13,8 @@ import {
   getProductionLiveStatePg,
   listProductionRunTimingsPg,
   logRunTimingSplitPg,
+  saveActorMicNumberPg,
+  saveMicPlotDcaConfigPg,
   startProductionRunTimingPg,
   upsertProductionLiveStatePg,
   upsertStudentShowPlotPg,
@@ -32,6 +34,7 @@ import type {
   ProductionRunTimingDto,
   RunTimingType,
 } from "@/app/lib/run-of-show-helpers";
+import type { ProductionMicPlotDcaConfig } from "@/app/lib/mic-plot-helpers";
 import {
   adjustStageClockSeconds,
   createIdleStageClock,
@@ -46,6 +49,8 @@ import {
   finishRunTimingSchema,
   formatZodError,
   logRunTimingSplitSchema,
+  saveActorMicAssignmentSchema,
+  saveMicPlotDcaConfigSchema,
   startRunTimingSchema,
   updateStageClockSchema,
 } from "@/app/lib/action-schemas";
@@ -548,5 +553,75 @@ export async function deleteRunTimingAction(input: {
     return { success: false, error: "Failed to delete run timing." };
   }
 }
+
+export async function saveActorMicAssignmentAction(input: {
+  tenant: string;
+  productionId: number;
+  personId: number;
+  micNumber: string | null;
+}): Promise<{ success: boolean; plot?: StudentShowPlotDto; error?: string }> {
+  const parsed = saveActorMicAssignmentSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: Mic assignment editing requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const plot = await saveActorMicNumberPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.personId,
+      parsed.data.micNumber ?? null
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/mic-plot`);
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/roster`);
+    return { success: true, plot };
+  } catch (err) {
+    console.error("saveActorMicAssignmentAction error:", err);
+    return { success: false, error: "Failed to save mic assignment." };
+  }
+}
+
+export async function saveMicPlotDcaConfigAction(input: {
+  tenant: string;
+  productionId: number;
+  config: ProductionMicPlotDcaConfig;
+}): Promise<{ success: boolean; config?: ProductionMicPlotDcaConfig; error?: string }> {
+  const parsed = saveMicPlotDcaConfigSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const resolved = await resolveShowWeekActor(parsed.data.tenant, parsed.data.productionId);
+  if (!resolved.ok) return { success: false, error: resolved.error };
+  if (!resolved.actor.canControl) {
+    return {
+      success: false,
+      error: "Forbidden: DCA Plot editing requires Staff, Director, or Admin access.",
+    };
+  }
+
+  try {
+    const saved = await saveMicPlotDcaConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      parsed.data.config
+    );
+    revalidatePath(`/${parsed.data.tenant}/production/${parsed.data.productionId}/mic-plot`);
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("saveMicPlotDcaConfigAction error:", err);
+    return { success: false, error: "Failed to save DCA scene plot." };
+  }
+}
+
 
 

@@ -20,6 +20,12 @@ import {
   type RunTimingEntry,
   type RunTimingType,
 } from "@/app/lib/run-of-show-helpers";
+import {
+  normalizeMicChannel,
+  normalizeMicPlotDcaConfig,
+  type ProductionMicPlotDcaConfig,
+} from "@/app/lib/mic-plot-helpers";
+import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -756,4 +762,96 @@ export async function deleteProductionRunTimingPg(
 
   return Boolean(deleted);
 }
+
+// ---------------------------------------------------------------------------
+// A3: Wireless Mic & DCA Scene Plotter
+// ---------------------------------------------------------------------------
+
+export async function saveActorMicNumberPg(
+  tenantSlug: string,
+  productionId: number,
+  personId: number,
+  micNumber: string | null | undefined
+): Promise<StudentShowPlotDto> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const [prod, person] = await Promise.all([
+    resolveProductionRow(org.id, productionId),
+    resolvePersonRow(org.id, personId),
+  ]);
+  if (!prod) throw new Error("Production not found");
+  if (!person) throw new Error("Student/person not found");
+
+  const normalizedMic = normalizeMicChannel(micNumber) || null;
+  const now = new Date();
+  const db = getDb();
+
+  const [saved] = await db
+    .insert(schema.studentShowPlots)
+    .values({
+      organizationId: org.id,
+      productionId: prod.id,
+      personId: person.id,
+      micNumber: normalizedMic,
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [
+        schema.studentShowPlots.organizationId,
+        schema.studentShowPlots.productionId,
+        schema.studentShowPlots.personId,
+      ],
+      set: {
+        micNumber: normalizedMic,
+        updatedAt: now,
+      },
+    })
+    .returning();
+
+  return {
+    personId: person.id,
+    externalPersonId: extId(person),
+    productionId,
+    micNumber: saved.micNumber ?? null,
+    personalProps: saved.personalProps ?? null,
+    quickChanges: saved.quickChanges ?? null,
+    updatedAt: saved.updatedAt ? saved.updatedAt.toISOString() : null,
+  };
+}
+
+export async function saveMicPlotDcaConfigPg(
+  tenantSlug: string,
+  productionId: number,
+  config: ProductionMicPlotDcaConfig
+): Promise<ProductionMicPlotDcaConfig> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const cleanConfig = normalizeMicPlotDcaConfig(config);
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingByShow = (currentSettings.micPlotDcaByShow || {}) as Record<
+    string,
+    ProductionMicPlotDcaConfig
+  >;
+
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        micPlotDcaByShow: {
+          ...existingByShow,
+          [String(productionId)]: cleanConfig,
+        },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return cleanConfig;
+}
+
 

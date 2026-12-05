@@ -9,7 +9,7 @@
 *Target parity: OnTime, TheatreMix, Cue View, PromptBook, Chataigne.*
 - [x] **A1. Green Room & Backstage Countdown Clock (`/stage-clock`):** Full-screen lobby/green-room timer ("5 min to Places", "Intermission"), hold alerts, and instant talent callouts synced across booth and backstage iPads.
 - [x] **A2. Live Run-of-Show Stopwatch & Act/Scene Timer:** Performance-week timer logging actual scene durations vs. rehearsal averages, cumulative over/under pace, and post-show timing reports.
-- [ ] **A3. Wireless Mic & DCA Scene Plotter:** Per-scene wireless mic matrix flagging back-to-back mic swaps and exporting X32/Wing channel/DCA scene sheets.
+- [x] **A3. Wireless Mic & DCA Scene Plotter:** Per-scene wireless mic matrix flagging back-to-back mic swaps and exporting X32/Wing channel/DCA scene sheets.
 - [ ] **A4. Inline Script Cue Margin Flags (`LX`, `SQ`, `FLY`, `WARN`):** Cue badges anchored to dialogue lines in Script Reader/Teleprompter with one-tap `GO` advancement.
 - [ ] **A5. Projector Surtitles & Audience Captions View (`/captions`):** High-contrast captions view driven by the stage manager's live line scrubber.
 - [ ] **A6. Local OSC / MIDI Companion Relay Bridge:** Local WebSocket-to-UDP/OSC relay translating live `GO` presses into QLab and ETCnomad/EOS triggers.

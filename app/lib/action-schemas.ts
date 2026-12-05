@@ -789,6 +789,32 @@ export const deleteRunTimingSchema = z.object({
   runId: positiveIntIdSchema,
 });
 
+export const saveActorMicAssignmentSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  personId: positiveIntIdSchema,
+  micNumber: z.string().trim().max(40, "Mic channel label is too long.").nullable().optional(),
+});
+
+export const saveMicPlotDcaConfigSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  config: z.object({
+    dcaLabels: z.record(z.enum(["1", "2", "3", "4", "5", "6", "7", "8"]), z.string().trim().max(40)),
+    bySceneId: z.record(
+      z.string().trim().min(1).max(32),
+      z.object({
+        dcaChannels: z.record(
+          z.enum(["1", "2", "3", "4", "5", "6", "7", "8"]),
+          z.array(z.string().trim().min(1).max(40)).max(64)
+        ),
+        swapNote: z.string().trim().max(300).optional(),
+      })
+    ),
+  }),
+});
+
+
 
 
 
