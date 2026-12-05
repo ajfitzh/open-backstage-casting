@@ -39,6 +39,13 @@ import {
   type PresetDeckStudentPlotInput,
   type ProductionPresetDeckState,
 } from "@/app/lib/preset-deck-helpers";
+import {
+  EMPTY_QUICK_CHANGE_CONFIG,
+  normalizeQuickChangeConfig,
+  type ProductionQuickChangeConfig,
+  type QuickChangeCastInput,
+  type QuickChangeSceneInput,
+} from "@/app/lib/quick-change-helpers";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
@@ -1134,6 +1141,267 @@ export async function getPresetDeckBundlePg(
     deckState,
   };
 }
+
+// ---------------------------------------------------------------------------
+// B3: Timed Quick-Change & Dresser Track Calculator
+// ---------------------------------------------------------------------------
+
+export async function getQuickChangeConfigPg(
+  tenantSlug: string,
+  productionId: number
+): Promise<ProductionQuickChangeConfig> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return { ...EMPTY_QUICK_CHANGE_CONFIG };
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return { ...EMPTY_QUICK_CHANGE_CONFIG };
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.quickChangeByShow || {}) as Record<string, unknown>;
+  return normalizeQuickChangeConfig(byShow[String(productionId)]);
+}
+
+export async function saveQuickChangeConfigPg(
+  tenantSlug: string,
+  productionId: number,
+  config: ProductionQuickChangeConfig
+): Promise<ProductionQuickChangeConfig> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) throw new Error("Organization not found");
+
+  const clean = normalizeQuickChangeConfig(config);
+  const currentSettings = (org.settings || {}) as Record<string, unknown>;
+  const existingByShow = (currentSettings.quickChangeByShow || {}) as Record<
+    string,
+    ProductionQuickChangeConfig
+  >;
+
+  const db = getDb();
+  await db
+    .update(schema.organizations)
+    .set({
+      settings: {
+        ...currentSettings,
+        quickChangeByShow: {
+          ...existingByShow,
+          [String(productionId)]: clean,
+        },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(schema.organizations.id, org.id));
+
+  await revalidateCacheTag(tenantConfigCacheTag(org.slug));
+  return clean;
+}
+
+export async function getQuickChangeBundlePg(
+  tenantSlug: string,
+  productionId: number
+): Promise<{
+  productionId: number;
+  productionTitle: string;
+  scenes: QuickChangeSceneInput[];
+  cast: QuickChangeCastInput[];
+  avgDurationBySceneId: Record<number, number>;
+  config: ProductionQuickChangeConfig;
+} | null> {
+  if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
+    return null;
+  }
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const prod = await resolveProductionRow(org.id, productionId);
+  if (!prod) return null;
+
+  const db = getDb();
+  const [sceneRows, sceneAssignRows, assignmentRows, plotRows, garmentRows, timingRows] =
+    await Promise.all([
+      db
+        .select()
+        .from(schema.scenes)
+        .where(
+          and(
+            eq(schema.scenes.organizationId, org.id),
+            eq(schema.scenes.productionId, prod.id)
+          )
+        )
+        .orderBy(asc(schema.scenes.sortOrder), asc(schema.scenes.id)),
+      db
+        .select({
+          sceneId: schema.sceneAssignments.sceneId,
+          personId: schema.sceneAssignments.personId,
+          roleName: schema.blueprintRoles.roleName,
+        })
+        .from(schema.sceneAssignments)
+        .leftJoin(
+          schema.assignments,
+          eq(schema.sceneAssignments.assignmentId, schema.assignments.id)
+        )
+        .leftJoin(
+          schema.blueprintRoles,
+          eq(schema.assignments.roleId, schema.blueprintRoles.id)
+        )
+        .where(
+          and(
+            eq(schema.sceneAssignments.organizationId, org.id),
+            eq(schema.sceneAssignments.productionId, prod.id)
+          )
+        ),
+      db
+        .select({
+          personId: schema.assignments.personId,
+          roleName: schema.blueprintRoles.roleName,
+          fullName: schema.people.fullName,
+          firstName: schema.people.firstName,
+          lastName: schema.people.lastName,
+        })
+        .from(schema.assignments)
+        .leftJoin(
+          schema.blueprintRoles,
+          eq(schema.assignments.roleId, schema.blueprintRoles.id)
+        )
+        .leftJoin(schema.people, eq(schema.assignments.personId, schema.people.id))
+        .where(
+          and(
+            eq(schema.assignments.organizationId, org.id),
+            eq(schema.assignments.productionId, prod.id)
+          )
+        ),
+      db
+        .select({
+          personId: schema.studentShowPlots.personId,
+          quickChanges: schema.studentShowPlots.quickChanges,
+        })
+        .from(schema.studentShowPlots)
+        .where(
+          and(
+            eq(schema.studentShowPlots.organizationId, org.id),
+            eq(schema.studentShowPlots.productionId, prod.id)
+          )
+        ),
+      db
+        .select({
+          assignedPersonId: schema.garmentInventory.assignedPersonId,
+          category: schema.garmentInventory.category,
+          sku: schema.garmentInventory.sku,
+          notes: schema.garmentInventory.notes,
+        })
+        .from(schema.garmentInventory)
+        .where(
+          and(
+            eq(schema.garmentInventory.organizationId, org.id),
+            eq(schema.garmentInventory.assignedProductionId, prod.id)
+          )
+        ),
+      db
+        .select({ entries: schema.productionRunTimings.entries })
+        .from(schema.productionRunTimings)
+        .where(
+          and(
+            eq(schema.productionRunTimings.organizationId, org.id),
+            eq(schema.productionRunTimings.productionId, prod.id)
+          )
+        )
+        .limit(30),
+    ]);
+
+  // Compute historical average duration per sceneId from production_run_timings
+  const durTotals = new Map<number, { sum: number; count: number }>();
+  for (const run of timingRows) {
+    if (!Array.isArray(run.entries)) continue;
+    for (const entry of run.entries) {
+      if (
+        entry &&
+        typeof entry.sceneId === "number" &&
+        typeof entry.durationSec === "number" &&
+        entry.durationSec > 0
+      ) {
+        const cur = durTotals.get(entry.sceneId) ?? { sum: 0, count: 0 };
+        cur.sum += entry.durationSec;
+        cur.count += 1;
+        durTotals.set(entry.sceneId, cur);
+      }
+    }
+  }
+  const avgDurationBySceneId: Record<number, number> = {};
+  for (const [sid, agg] of durTotals.entries()) {
+    avgDurationBySceneId[sid] = Math.round(agg.sum / agg.count);
+  }
+
+  // Group scene appearances
+  const appearancesByScene = new Map<
+    number,
+    Array<{ personId: number; roleName?: string | null }>
+  >();
+  for (const sa of sceneAssignRows) {
+    if (!sa.sceneId || !sa.personId) continue;
+    const arr = appearancesByScene.get(sa.sceneId) ?? [];
+    arr.push({ personId: sa.personId, roleName: sa.roleName ?? null });
+    appearancesByScene.set(sa.sceneId, arr);
+  }
+
+  const scenes: QuickChangeSceneInput[] = sceneRows.map((s) => ({
+    id: s.id,
+    sceneName: s.sceneName,
+    act: (s.act || "").trim(),
+    sortOrder: s.sortOrder ?? 0,
+    appearances: appearancesByScene.get(s.id) ?? [],
+  }));
+
+  // Group quick-change notes & garments by personId
+  const notesByPerson = new Map<number, string>();
+  for (const p of plotRows) {
+    if (p.quickChanges?.trim()) notesByPerson.set(p.personId, p.quickChanges.trim());
+  }
+
+  const garmentsByPerson = new Map<number, string[]>();
+  for (const g of garmentRows) {
+    if (!g.assignedPersonId) continue;
+    const label = [g.category, g.notes || g.sku].filter(Boolean).join(" — ").trim();
+    if (!label) continue;
+    const arr = garmentsByPerson.get(g.assignedPersonId) ?? [];
+    arr.push(label);
+    garmentsByPerson.set(g.assignedPersonId, arr);
+  }
+
+  const castMap = new Map<number, { name: string; roles: Set<string> }>();
+  for (const row of assignmentRows) {
+    if (!row.personId) continue;
+    const name =
+      row.fullName?.trim() ||
+      `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
+      `Cast #${row.personId}`;
+    const existing = castMap.get(row.personId) ?? { name, roles: new Set<string>() };
+    if (row.roleName?.trim()) existing.roles.add(row.roleName.trim());
+    castMap.set(row.personId, existing);
+  }
+
+  const cast: QuickChangeCastInput[] = Array.from(castMap.entries())
+    .map(([personId, info]) => ({
+      personId,
+      name: info.name,
+      roles: Array.from(info.roles),
+      garments: garmentsByPerson.get(personId) ?? [],
+      quickChangeNotes: notesByPerson.get(personId) ?? null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const settings = (org.settings || {}) as Record<string, unknown>;
+  const byShow = (settings.quickChangeByShow || {}) as Record<string, unknown>;
+  const config = normalizeQuickChangeConfig(byShow[String(productionId)]);
+
+  return {
+    productionId,
+    productionTitle: prod.title || `Production #${productionId}`,
+    scenes,
+    cast,
+    avgDurationBySceneId,
+    config,
+  };
+}
+
 
 
 

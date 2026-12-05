@@ -14,11 +14,13 @@ import {
   finishProductionRunTimingPg,
   getPresetDeckStatePg,
   getProductionLiveStatePg,
+  getQuickChangeConfigPg,
   listProductionRunTimingsPg,
   logRunTimingSplitPg,
   saveActorMicNumberPg,
   saveMicPlotDcaConfigPg,
   savePresetDeckStatePg,
+  saveQuickChangeConfigPg,
   startProductionRunTimingPg,
   upsertProductionLiveStatePg,
   upsertScriptCueFlagPg,
@@ -50,6 +52,11 @@ import {
   type PresetDeckSide,
   type ProductionPresetDeckState,
 } from "@/app/lib/preset-deck-helpers";
+import type {
+  ManualQuickChangeEntry,
+  ProductionQuickChangeConfig,
+  QuickChangeWingLocation,
+} from "@/app/lib/quick-change-helpers";
 import {
   adjustStageClockSeconds,
   createIdleStageClock,
@@ -61,7 +68,9 @@ import {
 } from "@/app/lib/stage-clock-helpers";
 import {
   addManualPresetDeckItemSchema,
+  addManualQuickChangeSchema,
   deleteManualPresetDeckItemSchema,
+  deleteManualQuickChangeSchema,
   deleteRunTimingSchema,
   deleteScriptCueFlagSchema,
   finishRunTimingSchema,
@@ -70,6 +79,7 @@ import {
   resetPresetDeckChecksSchema,
   saveActorMicAssignmentSchema,
   saveMicPlotDcaConfigSchema,
+  saveQuickChangeOverrideSchema,
   startRunTimingSchema,
   togglePresetDeckItemSchema,
   updateStageClockSchema,
@@ -945,6 +955,184 @@ export async function resetPresetDeckChecksAction(input: {
     return { success: false, error: "Failed to reset preset checkboxes." };
   }
 }
+
+export async function saveQuickChangeOverrideAction(input: {
+  tenant: string;
+  productionId: number;
+  transitionKey: string;
+  wingLocation?: QuickChangeWingLocation;
+  assignedDresser?: string;
+  turnaroundOverrideSec?: number | null;
+  fromCostume?: string;
+  toCostume?: string;
+  notes?: string;
+}): Promise<{ success: boolean; config?: ProductionQuickChangeConfig; error?: string }> {
+  const parsed = saveQuickChangeOverrideSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getQuickChangeConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const existing = current.overridesByKey[parsed.data.transitionKey];
+    const nextOverride = {
+      ...existing,
+      transitionKey: parsed.data.transitionKey,
+      ...(parsed.data.wingLocation !== undefined
+        ? { wingLocation: parsed.data.wingLocation }
+        : {}),
+      ...(parsed.data.assignedDresser !== undefined
+        ? { assignedDresser: parsed.data.assignedDresser }
+        : {}),
+      ...(parsed.data.turnaroundOverrideSec !== undefined
+        ? { turnaroundOverrideSec: parsed.data.turnaroundOverrideSec }
+        : {}),
+      ...(parsed.data.fromCostume !== undefined
+        ? { fromCostume: parsed.data.fromCostume }
+        : {}),
+      ...(parsed.data.toCostume !== undefined
+        ? { toCostume: parsed.data.toCostume }
+        : {}),
+      ...(parsed.data.notes !== undefined ? { notes: parsed.data.notes } : {}),
+    };
+
+    const saved = await saveQuickChangeConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        overridesByKey: {
+          ...current.overridesByKey,
+          [parsed.data.transitionKey]: nextOverride,
+        },
+      }
+    );
+    revalidatePath(
+      `/${parsed.data.tenant}/production/${parsed.data.productionId}/quick-changes`
+    );
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("saveQuickChangeOverrideAction error:", err);
+    return { success: false, error: "Failed to save quick-change assignment." };
+  }
+}
+
+export async function addManualQuickChangeAction(input: {
+  tenant: string;
+  productionId: number;
+  personId: number;
+  actorName: string;
+  fromSceneId: number;
+  toSceneId: number;
+  fromCostume: string;
+  toCostume: string;
+  wingLocation: QuickChangeWingLocation;
+  assignedDresser?: string;
+  turnaroundOverrideSec?: number | null;
+  notes?: string;
+}): Promise<{ success: boolean; config?: ProductionQuickChangeConfig; error?: string }> {
+  const parsed = addManualQuickChangeSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getQuickChangeConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const entry: ManualQuickChangeEntry = {
+      id: `qc_${randomUUID().slice(0, 12)}`,
+      personId: parsed.data.personId,
+      actorName: parsed.data.actorName,
+      fromSceneId: parsed.data.fromSceneId,
+      toSceneId: parsed.data.toSceneId,
+      fromCostume: parsed.data.fromCostume,
+      toCostume: parsed.data.toCostume,
+      wingLocation: parsed.data.wingLocation,
+      assignedDresser: parsed.data.assignedDresser || "",
+      turnaroundOverrideSec: parsed.data.turnaroundOverrideSec ?? null,
+      notes: parsed.data.notes || "",
+    };
+
+    const saved = await saveQuickChangeConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        ...current,
+        manualEntries: [...current.manualEntries, entry],
+      }
+    );
+    revalidatePath(
+      `/${parsed.data.tenant}/production/${parsed.data.productionId}/quick-changes`
+    );
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("addManualQuickChangeAction error:", err);
+    return { success: false, error: "Failed to log manual quick-change." };
+  }
+}
+
+export async function deleteManualQuickChangeAction(input: {
+  tenant: string;
+  productionId: number;
+  entryId: string;
+}): Promise<{ success: boolean; config?: ProductionQuickChangeConfig; error?: string }> {
+  const parsed = deleteManualQuickChangeSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const current = await getQuickChangeConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId
+    );
+    const nextOverrides = { ...current.overridesByKey };
+    delete nextOverrides[parsed.data.entryId];
+
+    const saved = await saveQuickChangeConfigPg(
+      parsed.data.tenant,
+      parsed.data.productionId,
+      {
+        overridesByKey: nextOverrides,
+        manualEntries: current.manualEntries.filter((e) => e.id !== parsed.data.entryId),
+      }
+    );
+    revalidatePath(
+      `/${parsed.data.tenant}/production/${parsed.data.productionId}/quick-changes`
+    );
+    return { success: true, config: saved };
+  } catch (err) {
+    console.error("deleteManualQuickChangeAction error:", err);
+    return { success: false, error: "Failed to delete manual quick-change." };
+  }
+}
+
 
 
 

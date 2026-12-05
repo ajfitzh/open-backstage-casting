@@ -907,6 +907,42 @@ export const resetPresetDeckChecksSchema = z.object({
   productionId: positiveIntIdSchema,
 });
 
+export const quickChangeWingSchema = z.enum(["SL", "SR", "Dressing Room"]);
+
+export const saveQuickChangeOverrideSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  transitionKey: z.string().trim().min(1, "Transition key is required").max(160),
+  wingLocation: quickChangeWingSchema.optional(),
+  assignedDresser: z.string().trim().max(120).optional().default(""),
+  turnaroundOverrideSec: z.coerce.number().int().min(0).max(3600).nullable().optional(),
+  fromCostume: z.string().trim().max(160).optional(),
+  toCostume: z.string().trim().max(160).optional(),
+  notes: z.string().trim().max(400).optional(),
+});
+
+export const addManualQuickChangeSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  personId: positiveIntIdSchema,
+  actorName: z.string().trim().min(1).max(120),
+  fromSceneId: positiveIntIdSchema,
+  toSceneId: positiveIntIdSchema,
+  fromCostume: z.string().trim().min(1, "From costume is required").max(160),
+  toCostume: z.string().trim().min(1, "To costume is required").max(160),
+  wingLocation: quickChangeWingSchema.default("SL"),
+  assignedDresser: z.string().trim().max(120).optional().default(""),
+  turnaroundOverrideSec: z.coerce.number().int().min(0).max(3600).nullable().optional(),
+  notes: z.string().trim().max(400).optional().default(""),
+});
+
+export const deleteManualQuickChangeSchema = z.object({
+  tenant: tenantSlugSchema,
+  productionId: positiveIntIdSchema,
+  entryId: z.string().trim().min(1).max(160),
+});
+
+
 
 
 
