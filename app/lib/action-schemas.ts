@@ -1138,3 +1138,91 @@ export const deleteRentalCustomerSchema = z.object({
   tenant: tenantSlugSchema,
   customerId: positiveIntIdSchema,
 });
+
+export const rentalOrderStatusSchema = z.enum([
+  "draft",
+  "reserved",
+  "checked_out",
+  "returned",
+  "closed",
+  "cancelled",
+]);
+
+export const rentalRateBasisSchema = z.enum(["daily", "weekly", "flat"]);
+
+const requiredIsoDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format");
+
+export const rentalOrderLineInputSchema = z.object({
+  propId: positiveIntIdSchema,
+  quantity: z.coerce.number().int().min(1, "Quantity must be at least 1").max(1000),
+  rateBasis: rentalRateBasisSchema.optional(),
+  unitRateOverrideCents: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(50_000_000)
+    .nullable()
+    .optional(),
+});
+
+export const createRentalOrderSchema = z
+  .object({
+    tenant: tenantSlugSchema,
+    customerId: positiveIntIdSchema,
+    status: z.enum(["draft", "reserved"]).default("reserved"),
+    pickupOn: requiredIsoDateSchema,
+    dueOn: requiredIsoDateSchema,
+    discountCents: z.coerce.number().int().min(0).max(50_000_000).default(0),
+    taxRateBps: z.coerce.number().int().min(0).max(2500).default(825),
+    notes: z.string().trim().max(1000).optional().default(""),
+    items: z
+      .array(rentalOrderLineInputSchema)
+      .min(1, "Select at least one prop or tech item")
+      .max(100),
+  })
+  .superRefine((data, ctx) => {
+    if (data.dueOn < data.pickupOn) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dueOn"],
+        message: "Return date must be on or after pickup date",
+      });
+    }
+  });
+
+export const updateRentalOrderStatusSchema = z.object({
+  tenant: tenantSlugSchema,
+  orderId: positiveIntIdSchema,
+  status: rentalOrderStatusSchema,
+});
+
+export const saveRentalItemRateSchema = z
+  .object({
+    tenant: tenantSlugSchema,
+    rateId: positiveIntIdSchema.optional(),
+    itemType: z.enum(["garment", "tech", "prop"]).default("prop"),
+    category: z.string().trim().max(64).nullable().optional(),
+    dailyCents: z.coerce.number().int().min(0).max(50_000_000).nullable().optional(),
+    weeklyCents: z.coerce.number().int().min(0).max(50_000_000).nullable().optional(),
+    flatCents: z.coerce.number().int().min(0).max(50_000_000).nullable().optional(),
+    depositCents: z.coerce.number().int().min(0).max(50_000_000).default(0),
+    bufferDays: z.coerce.number().int().min(0).max(30).default(0),
+    active: z.boolean().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.dailyCents == null &&
+      data.weeklyCents == null &&
+      data.flatCents == null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dailyCents"],
+        message: "Provide at least one rate (daily, weekly, or flat)",
+      });
+    }
+  });
+

@@ -5,19 +5,25 @@ import { requirePermission } from "@/app/lib/auth-guard";
 import {
   createPropInventoryItemSchema,
   createRentalCustomerSchema,
+  createRentalOrderSchema,
   deletePropInventoryItemSchema,
   deleteRentalCustomerSchema,
   formatZodError,
+  saveRentalItemRateSchema,
   updatePropInventoryItemSchema,
   updateRentalCustomerSchema,
+  updateRentalOrderStatusSchema,
 } from "@/app/lib/action-schemas";
 import {
   createPropInventoryItemPg,
   createRentalCustomerPg,
+  createRentalOrderPg,
   deletePropInventoryItemPg,
   deleteRentalCustomerPg,
+  saveRentalItemRatePg,
   updatePropInventoryItemPg,
   updateRentalCustomerPg,
+  updateRentalOrderStatusPg,
 } from "@/app/lib/db/rentals-repo";
 import type {
   PropInventoryCategory,
@@ -29,6 +35,12 @@ import type {
   RentalCustomerType,
   RentalDepositTier,
 } from "@/app/lib/rental-crm-helpers";
+import type {
+  RentalItemRateDto,
+  RentalOrderDto,
+  RentalOrderStatus,
+  RentalRateBasis,
+} from "@/app/lib/rental-order-helpers";
 
 export async function createPropInventoryItemAction(input: {
   tenant: string;
@@ -279,4 +291,123 @@ export async function deleteRentalCustomerAction(input: {
     };
   }
 }
+
+export async function createRentalOrderAction(input: {
+  tenant: string;
+  customerId: number;
+  status: "draft" | "reserved";
+  pickupOn: string;
+  dueOn: string;
+  discountCents?: number;
+  taxRateBps?: number;
+  notes?: string;
+  items: Array<{
+    propId: number;
+    quantity: number;
+    rateBasis?: RentalRateBasis;
+    unitRateOverrideCents?: number | null;
+  }>;
+}): Promise<{ success: boolean; order?: RentalOrderDto; error?: string }> {
+  const parsed = createRentalOrderSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const result = await createRentalOrderPg(parsed.data.tenant, {
+      customerId: parsed.data.customerId,
+      status: parsed.data.status,
+      pickupOn: parsed.data.pickupOn,
+      dueOn: parsed.data.dueOn,
+      discountCents: parsed.data.discountCents,
+      taxRateBps: parsed.data.taxRateBps,
+      notes: parsed.data.notes,
+      items: parsed.data.items,
+    });
+    if (result.error || !result.order) {
+      return { success: false, error: result.error || "Could not create rental order." };
+    }
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    revalidatePath(`/${parsed.data.tenant}/rentals/customers`);
+    return { success: true, order: result.order };
+  } catch (err) {
+    console.error("createRentalOrderAction error:", err);
+    return { success: false, error: "Failed to create rental order." };
+  }
+}
+
+export async function updateRentalOrderStatusAction(input: {
+  tenant: string;
+  orderId: number;
+  status: RentalOrderStatus;
+}): Promise<{ success: boolean; order?: RentalOrderDto; error?: string }> {
+  const parsed = updateRentalOrderStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const result = await updateRentalOrderStatusPg(
+      parsed.data.tenant,
+      parsed.data.orderId,
+      parsed.data.status
+    );
+    if (result.error || !result.order) {
+      return { success: false, error: result.error || "Could not update order status." };
+    }
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    revalidatePath(`/${parsed.data.tenant}/rentals/customers`);
+    return { success: true, order: result.order };
+  } catch (err) {
+    console.error("updateRentalOrderStatusAction error:", err);
+    return { success: false, error: "Failed to update rental order status." };
+  }
+}
+
+export async function saveRentalItemRateAction(input: {
+  tenant: string;
+  rateId?: number;
+  itemType: "garment" | "tech" | "prop";
+  category?: string | null;
+  dailyCents?: number | null;
+  weeklyCents?: number | null;
+  flatCents?: number | null;
+  depositCents: number;
+  bufferDays: number;
+  active: boolean;
+}): Promise<{ success: boolean; rate?: RentalItemRateDto; error?: string }> {
+  const parsed = saveRentalItemRateSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: formatZodError(parsed.error) };
+  }
+
+  const guard = await requirePermission(parsed.data.tenant, "view_cast_list");
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  try {
+    const rate = await saveRentalItemRatePg(parsed.data.tenant, {
+      rateId: parsed.data.rateId,
+      itemType: parsed.data.itemType,
+      category: parsed.data.category ?? null,
+      dailyCents: parsed.data.dailyCents ?? null,
+      weeklyCents: parsed.data.weeklyCents ?? null,
+      flatCents: parsed.data.flatCents ?? null,
+      depositCents: parsed.data.depositCents,
+      bufferDays: parsed.data.bufferDays,
+      active: parsed.data.active,
+    });
+    revalidatePath(`/${parsed.data.tenant}/rentals/orders`);
+    return { success: true, rate };
+  } catch (err) {
+    console.error("saveRentalItemRateAction error:", err);
+    return { success: false, error: "Failed to save rental item rate." };
+  }
+}
+
 
