@@ -14,9 +14,12 @@ const ALLOWED_SLIDE_MIME_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/webp": "webp",
   "application/pdf": "pdf",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
 };
 
-const MAX_SLIDE_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+const MAX_SLIDE_FILE_BYTES = 15 * 1024 * 1024; // 15 MB for images/PDF
+const MAX_VIDEO_FILE_BYTES = 100 * 1024 * 1024; // 100 MB for MP4/WebM clips
 
 function createSpacesClient(): { client: S3Client; bucket: string; cleanEndpoint: string } | null {
   const bucket = (process.env.DO_SPACES_BUCKET || "").trim();
@@ -55,20 +58,26 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: "Slide file is required." }, { status: 400 });
+    return NextResponse.json({ error: "Slide or video file is required." }, { status: 400 });
   }
 
   const ext = ALLOWED_SLIDE_MIME_TYPES[file.type];
   if (!ext) {
     return NextResponse.json(
-      { error: "Only PNG, JPG, WebP images or PDF files are supported." },
+      { error: "Only PNG, JPG, WebP images, PDF, MP4, or WebM files are supported." },
       { status: 400 }
     );
   }
 
-  if (file.size <= 0 || file.size > MAX_SLIDE_FILE_BYTES) {
+  const isVideo = file.type.startsWith("video/");
+  const maxBytes = isVideo ? MAX_VIDEO_FILE_BYTES : MAX_SLIDE_FILE_BYTES;
+  if (file.size <= 0 || file.size > maxBytes) {
     return NextResponse.json(
-      { error: "Slide file must be between 1 byte and 15 MB." },
+      {
+        error: isVideo
+          ? "Video file must be between 1 byte and 100 MB."
+          : "Slide file must be between 1 byte and 15 MB.",
+      },
       { status: 400 }
     );
   }

@@ -56,6 +56,7 @@ export const SERVICE_ITEM_KINDS = [
   "scripture",
   "slide_deck",
   "blank_logo",
+  "video",
 ] as const;
 
 export type ServiceItemKind = (typeof SERVICE_ITEM_KINDS)[number];
@@ -88,6 +89,12 @@ export interface ServiceQueueItem {
   slides?: SlideDeckFrameInput[];
   /** Hold screen label when kind === "blank_logo". */
   logoLabel?: string;
+  /** Video URL (MP4/WebM) when kind === "video". */
+  videoUrl?: string;
+  /** Loop standalone video clip when kind === "video". */
+  videoLoop?: boolean;
+  /** Mute standalone video clip when kind === "video". */
+  videoMuted?: boolean;
   /** Optional VideoPsalm-style cascading theme override at item level. */
   themeOverride?: Partial<PresenterTheme>;
   /** Optional background preset override at item level. */
@@ -140,6 +147,10 @@ export interface PresentationSlideFrame {
   footer?: string;
   /** Optional full-bleed slide image URL for sermon slide decks. */
   imageUrl?: string;
+  /** Optional standalone video clip URL (MP4/WebM). */
+  videoUrl?: string;
+  videoLoop?: boolean;
+  videoMuted?: boolean;
   /** Optional resolved cascading theme (defaultTheme -> service -> item -> slide). */
   resolvedTheme?: PresenterTheme;
   /** Optional resolved cascading background preset ID. */
@@ -911,6 +922,25 @@ export function expandServicePlanToFrames(
       continue;
     }
 
+    if (item.kind === "video") {
+      frames.push({
+        frameId: `${item.id}:video`,
+        queueItemId: item.id,
+        kind: "video",
+        itemTitle: item.title,
+        blockLabel: "Video Clip",
+        lines: [],
+        ...(item.videoUrl ? { videoUrl: item.videoUrl } : {}),
+        ...(typeof item.videoLoop === "boolean" ? { videoLoop: item.videoLoop } : {}),
+        ...(typeof item.videoMuted === "boolean" ? { videoMuted: item.videoMuted } : {}),
+        resolvedTheme: itemStyle.theme,
+        ...(itemStyle.backgroundId ? { resolvedBackgroundId: itemStyle.backgroundId } : {}),
+        slideIndex: 0,
+        totalSlidesInItem: 1,
+      });
+      continue;
+    }
+
     // announcement or scripture
     const lines = item.bodyLines && item.bodyLines.length > 0 ? item.bodyLines : [item.title];
     frames.push({
@@ -1474,4 +1504,92 @@ export function parseVideoPsalmSongbookJson(raw: string): VideoPsalmSongbookImpo
     songs,
     warnings,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Milestone H4: Pure ChordPro Transposition (Stage Monitor)
+// ---------------------------------------------------------------------------
+
+const SHARP_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
+const FLAT_NOTES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"] as const;
+
+const NOTE_TO_SEMITONE: Record<string, number> = {
+  C: 0,
+  "B#": 0,
+  "C#": 1,
+  Db: 1,
+  D: 2,
+  "D#": 3,
+  Eb: 3,
+  E: 4,
+  Fb: 4,
+  F: 5,
+  "E#": 5,
+  "F#": 6,
+  Gb: 6,
+  G: 7,
+  "G#": 8,
+  Ab: 8,
+  A: 9,
+  "A#": 10,
+  Bb: 10,
+  B: 11,
+  Cb: 11,
+};
+
+function transposeNoteName(note: string, semitones: number, preferFlats: boolean): string {
+  const baseIndex = NOTE_TO_SEMITONE[note];
+  if (baseIndex === undefined) return note;
+  const shifted = ((baseIndex + semitones) % 12 + 12) % 12;
+  return preferFlats ? FLAT_NOTES[shifted] : SHARP_NOTES[shifted];
+}
+
+/**
+ * Transposes a single chord symbol including quality suffixes and slash bass
+ * notes (e.g. `G/B`, `Cadd9`, `F#m7`, `Bb`) by `semitones`.
+ */
+export function transposeSingleChord(
+  chord: string,
+  semitones: number,
+  preferFlats?: boolean
+): string {
+  const trimmed = chord.trim();
+  if (!trimmed || semitones % 12 === 0) return trimmed;
+
+  const match = trimmed.match(/^([A-G][#b]?)([^/]*?)(?:\/([A-G][#b]?))?$/);
+  if (!match) return trimmed;
+
+  const [, root, suffix, bass] = match;
+  const useFlats =
+    preferFlats !== undefined
+      ? preferFlats
+      : root.includes("b") || Boolean(bass && bass.includes("b"));
+
+  const nextRoot = transposeNoteName(root, semitones, useFlats);
+  const nextBass = bass ? transposeNoteName(bass, semitones, useFlats) : "";
+  return nextBass ? `${nextRoot}${suffix}/${nextBass}` : `${nextRoot}${suffix}`;
+}
+
+/**
+ * Transposes all `[Chord]` tokens inside a ChordPro string by `semitones` while
+ * leaving lyric text completely untouched.
+ */
+export function transposeChordProText(
+  text: string,
+  semitones: number,
+  preferFlats?: boolean
+): string {
+  if (!text || semitones % 12 === 0) return text;
+  return text.replace(CHORD_BRACKET_RE, (_, innerChord: string) => {
+    return `[${transposeSingleChord(innerChord, semitones, preferFlats)}]`;
+  });
+}
+
+export function transposeChordLines(
+  lines: string[],
+  semitones: number,
+  preferFlats?: boolean
+): string[] {
+  if (semitones % 12 === 0) return lines;
+  return lines.map((line) => transposeChordProText(line, semitones, preferFlats));
 }

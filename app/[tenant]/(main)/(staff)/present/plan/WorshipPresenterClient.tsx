@@ -1289,6 +1289,7 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
                       <option value="announcement">Announcement</option>
                       <option value="scripture">Scripture Reading</option>
                       <option value="slide_deck">Slide Deck</option>
+                      <option value="video">Video Clip (MP4/WebM)</option>
                       <option value="blank_logo">Blank / Logo Hold</option>
                     </select>
                     <input

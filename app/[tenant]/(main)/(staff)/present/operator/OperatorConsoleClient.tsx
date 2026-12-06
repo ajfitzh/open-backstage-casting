@@ -36,11 +36,13 @@ import {
   createInitialPresentLiveState,
   getBackgroundPresetById,
   getJumpableSectionsForQueueItem,
+  getNextAutoAdvanceFrameIndex,
   getPresentChannelName,
   isParentAlertActive,
   mapOperatorKeyToIntent,
   presentLiveReducer,
   resolveEffectiveOutputMode,
+  resolveLiveFrameLines,
   type PresentChannelMessage,
   type PresentLiveAction,
 } from "@/app/lib/present-sync-helpers";
@@ -50,6 +52,7 @@ import {
   saveServicePackOffline,
 } from "@/app/lib/present-offline-cache";
 import QuickScriptureAndAudioPanel from "./QuickScriptureAndAudioPanel";
+import OperatorH4PolishPanel from "./OperatorH4PolishPanel";
 
 interface Props {
   initialDashboard: WorshipPresenterDashboardBundle;
@@ -238,6 +241,33 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
     }, msRemaining);
     return () => window.clearTimeout(timer);
   }, [liveState.alert, dispatchAndSync]);
+
+  // Live 1s clock tick for Pre-Service Countdown preview
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Auto-Advance Loop for announcement / slide_deck items
+  useEffect(() => {
+    if (!liveState.autoLoop.enabled) return;
+    const nextIdx = getNextAutoAdvanceFrameIndex(frames, liveState.activeFrameIndex);
+    if (nextIdx < 0) {
+      dispatchAndSync({ type: "SET_AUTO_LOOP", enabled: false });
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dispatchAndSync({ type: "GO_TO_FRAME", frameIndex: nextIdx, frames });
+    }, Math.max(2, liveState.autoLoop.intervalSec) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [
+    liveState.autoLoop.enabled,
+    liveState.autoLoop.intervalSec,
+    liveState.activeFrameIndex,
+    frames,
+    dispatchAndSync,
+  ]);
 
   // Keyboard-first operator controls
   useEffect(() => {
@@ -682,9 +712,11 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
                 ) : currentFrame ? (
                   <>
                     <div className="space-y-1 text-sm font-semibold text-white">
-                      {currentFrame.lines.map((l, i) => (
-                        <p key={i}>{l}</p>
-                      ))}
+                      {resolveLiveFrameLines(currentFrame, liveState.liveTextOverrides).map(
+                        (l, i) => (
+                          <p key={i}>{l}</p>
+                        )
+                      )}
                     </div>
                     {currentFrame.footer && (
                       <div className="absolute bottom-2 inset-x-3 truncate text-[9px] text-white/60">
@@ -901,6 +933,17 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
         <QuickScriptureAndAudioPanel
           tenantSlug={tenantSlug}
           onPushScriptureLive={handlePushScriptureLive}
+        />
+
+        {/* Milestone H4: Video Transport, Countdown, Auto-Loop, Live Typo Fix & Stage Transpose */}
+        <OperatorH4PolishPanel
+          tenantSlug={tenantSlug}
+          liveState={liveState}
+          currentFrame={currentFrame}
+          activePack={activePack}
+          songs={songs}
+          nowMs={nowMs}
+          dispatchAndSync={dispatchAndSync}
         />
       </div>
     </main>

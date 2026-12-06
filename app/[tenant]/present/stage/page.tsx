@@ -2,9 +2,16 @@
 
 import React from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { Bell, Clock, MessageSquare } from "lucide-react";
+import { Bell, Clock, MessageSquare, Timer } from "lucide-react";
 import { usePresentReceiver } from "@/app/lib/use-present-receiver";
-import { resolveEffectiveOutputMode } from "@/app/lib/present-sync-helpers";
+import {
+  computeCountdownRemainingSec,
+  formatCountdownClock,
+  getEffectiveTransposeSemitones,
+  resolveEffectiveOutputMode,
+  resolveLiveFrameLines,
+} from "@/app/lib/present-sync-helpers";
+import { transposeChordLines } from "@/app/lib/worship-presenter-helpers";
 
 export default function StageConfidenceMonitorPage() {
   const params = useParams<{ tenant: string }>();
@@ -26,20 +33,39 @@ export default function StageConfidenceMonitorPage() {
     second: "2-digit",
   });
 
-  const currentDisplayLines =
-    currentFrame?.chordLines && currentFrame.chordLines.length > 0
-      ? currentFrame.chordLines
+  const currentTranspose = getEffectiveTransposeSemitones(
+    liveState,
+    currentFrame?.queueItemId
+  );
+  const nextTranspose = getEffectiveTransposeSemitones(
+    liveState,
+    nextFrame?.queueItemId
+  );
+
+  const hasCurrentOverride = Boolean(
+    currentFrame && liveState.liveTextOverrides?.[currentFrame.frameId]
+  );
+  const currentDisplayLines = hasCurrentOverride
+    ? resolveLiveFrameLines(currentFrame, liveState.liveTextOverrides)
+    : currentFrame?.chordLines && currentFrame.chordLines.length > 0
+      ? transposeChordLines(currentFrame.chordLines, currentTranspose)
       : currentFrame?.lines || [];
 
-  const nextDisplayLines =
-    nextFrame?.chordLines && nextFrame.chordLines.length > 0
-      ? nextFrame.chordLines
+  const hasNextOverride = Boolean(
+    nextFrame && liveState.liveTextOverrides?.[nextFrame.frameId]
+  );
+  const nextDisplayLines = hasNextOverride
+    ? resolveLiveFrameLines(nextFrame, liveState.liveTextOverrides)
+    : nextFrame?.chordLines && nextFrame.chordLines.length > 0
+      ? transposeChordLines(nextFrame.chordLines, nextTranspose)
       : nextFrame?.lines || [];
+
+  const countdownSec = computeCountdownRemainingSec(liveState.countdown, nowMs);
 
   return (
     <main className="flex h-screen w-screen flex-col justify-between overflow-hidden bg-black p-6 text-zinc-100 select-none">
-      {/* Top Status Bar: Service Title, Output Mode & Live Clock */}
-      <header className="flex items-center justify-between border-b border-zinc-800 pb-4">
+      {/* Top Status Bar: Service Title, Countdown, Transpose, Output Mode & Live Clock */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
         <div>
           <div className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
             Stage Confidence Monitor
@@ -54,7 +80,20 @@ export default function StageConfidenceMonitorPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {liveState.countdown.active && (
+            <div className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-1.5 font-mono text-lg font-bold text-amber-200">
+              <Timer className="h-4 w-4 text-amber-300" />
+              {formatCountdownClock(countdownSec)}
+            </div>
+          )}
+
+          {currentTranspose !== 0 && (
+            <span className="rounded-full border border-indigo-400/50 bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-200">
+              Chords: {currentTranspose > 0 ? `+${currentTranspose}` : currentTranspose} st
+            </span>
+          )}
+
           <span
             className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${
               effectiveMode === "live"
@@ -85,6 +124,13 @@ export default function StageConfidenceMonitorPage() {
               alt={currentFrame.blockLabel || currentFrame.itemTitle}
               className="max-h-[55vh] w-full rounded-xl object-contain"
             />
+          ) : currentFrame?.kind === "video" ? (
+            <div className="text-3xl font-semibold text-indigo-300">
+              ▶ Video Clip: {currentFrame.itemTitle}{" "}
+              <span className="text-lg text-zinc-400">
+                ({liveState.videoTransport.playing ? "Playing" : "Paused"})
+              </span>
+            </div>
           ) : currentDisplayLines.length > 0 ? (
             <div className="space-y-3 text-4xl font-bold leading-snug text-white md:text-5xl">
               {currentDisplayLines.map((line, i) => (

@@ -3,7 +3,10 @@
 import React from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { usePresentReceiver } from "@/app/lib/use-present-receiver";
-import { resolveEffectiveOutputMode } from "@/app/lib/present-sync-helpers";
+import {
+  resolveEffectiveOutputMode,
+  resolveLiveFrameLines,
+} from "@/app/lib/present-sync-helpers";
 
 export default function LivestreamLowerThirdPage() {
   const params = useParams<{ tenant: string }>();
@@ -19,11 +22,13 @@ export default function LivestreamLowerThirdPage() {
   });
 
   const effectiveMode = resolveEffectiveOutputMode(liveState.panic);
+  const liveLines = resolveLiveFrameLines(currentFrame, liveState.liveTextOverrides);
   const showText =
     effectiveMode === "live" &&
     currentFrame &&
     currentFrame.kind !== "blank_logo" &&
-    currentFrame.lines.length > 0;
+    currentFrame.kind !== "video" &&
+    liveLines.length > 0;
 
   return (
     <main
@@ -41,7 +46,7 @@ export default function LivestreamLowerThirdPage() {
         {showText && currentFrame && (
           <div className="rounded-2xl border border-white/15 bg-zinc-950/80 px-8 py-5 text-center shadow-2xl backdrop-blur-md">
             <div className="space-y-1 text-2xl font-bold leading-snug text-white drop-shadow md:text-4xl">
-              {currentFrame.lines.slice(0, 3).map((line, i) => (
+              {liveLines.slice(0, 3).map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>

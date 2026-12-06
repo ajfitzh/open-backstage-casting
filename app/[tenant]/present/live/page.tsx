@@ -1,12 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { usePresentReceiver } from "@/app/lib/use-present-receiver";
 import {
+  computeCountdownRemainingSec,
+  formatCountdownClock,
   getBackgroundPresetById,
   resolveEffectiveOutputMode,
+  resolveLiveFrameLines,
 } from "@/app/lib/present-sync-helpers";
 
 export default function MainProjectorLivePage() {
@@ -15,11 +18,55 @@ export default function MainProjectorLivePage() {
   const tenant = (params?.tenant || "default").toLowerCase();
   const serviceId = searchParams.get("serviceId") || "default";
 
-  const { pack, liveState, currentFrame, alertActive } = usePresentReceiver({
+  const { pack, liveState, currentFrame, alertActive, nowMs } = usePresentReceiver({
     tenant,
     serviceId,
     role: "live",
   });
+
+  const [motionBgFailed, setMotionBgFailed] = useState(false);
+  const clipVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Reset fallback flag whenever operator picks a new motion background URL
+  useEffect(() => {
+    setMotionBgFailed(false);
+  }, [liveState.motionBackgroundUrl]);
+
+  // Synchronize standalone video clip transport (play / pause / mute / volume / seek)
+  useEffect(() => {
+    const el = clipVideoRef.current;
+    if (!el || currentFrame?.kind !== "video") return;
+    el.muted = liveState.videoTransport.muted || Boolean(currentFrame.videoMuted);
+    el.volume = Math.max(0, Math.min(1, liveState.videoTransport.volume));
+    if (liveState.videoTransport.playing) {
+      void el.play().catch(() => {
+        // Browser autoplay policy fallback: retry muted if blocked
+        el.muted = true;
+        void el.play().catch(() => undefined);
+      });
+    } else {
+      el.pause();
+    }
+  }, [
+    currentFrame?.frameId,
+    currentFrame?.kind,
+    currentFrame?.videoMuted,
+    liveState.videoTransport.playing,
+    liveState.videoTransport.muted,
+    liveState.videoTransport.volume,
+  ]);
+
+  useEffect(() => {
+    const el = clipVideoRef.current;
+    if (!el || currentFrame?.kind !== "video") return;
+    if (liveState.videoTransport.seekToSec !== null) {
+      el.currentTime = liveState.videoTransport.seekToSec;
+    }
+  }, [
+    currentFrame?.kind,
+    liveState.videoTransport.seekToSec,
+    liveState.videoTransport.seekNonce,
+  ]);
 
   const effectiveMode = resolveEffectiveOutputMode(liveState.panic);
   const bgPreset = getBackgroundPresetById(
@@ -27,7 +74,16 @@ export default function MainProjectorLivePage() {
   );
   const effectiveTheme = currentFrame?.resolvedTheme || pack?.theme;
   const orgName = pack?.organizationName || tenant.toUpperCase();
-  const isMotion = bgPreset.kind === "motion" && effectiveMode !== "black";
+  const isMotionCss = bgPreset.kind === "motion" && effectiveMode !== "black";
+  const showMotionVideo =
+    Boolean(liveState.motionBackgroundUrl) &&
+    !motionBgFailed &&
+    effectiveMode !== "black" &&
+    currentFrame?.kind !== "video";
+
+  const liveLines = resolveLiveFrameLines(currentFrame, liveState.liveTextOverrides);
+  const countdownSec = computeCountdownRemainingSec(liveState.countdown, nowMs);
+  const showCountdown = liveState.countdown.active && effectiveMode !== "black";
 
   return (
     <main
@@ -38,8 +94,22 @@ export default function MainProjectorLivePage() {
         fontFamily: effectiveTheme?.fontFamily || "Inter, system-ui, sans-serif",
       }}
     >
-      {/* Subtle motion overlay when motion background is selected */}
-      {isMotion && (
+      {/* Looping Muted MP4/WebM Motion Background (falls back gracefully to CSS gradient/still) */}
+      {showMotionVideo && liveState.motionBackgroundUrl && (
+        <video
+          key={liveState.motionBackgroundUrl}
+          src={liveState.motionBackgroundUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          onError={() => setMotionBgFailed(true)}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
+        />
+      )}
+
+      {/* Subtle CSS motion overlay when motion background preset is selected */}
+      {isMotionCss && !showMotionVideo && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 animate-pulse opacity-35"
@@ -55,7 +125,16 @@ export default function MainProjectorLivePage() {
         key={`${effectiveMode}:${currentFrame?.frameId || "empty"}`}
         className="relative z-10 flex h-full w-full max-w-6xl flex-col items-center justify-center px-12 text-center transition-opacity duration-300"
       >
-        {effectiveMode === "black" ? null : effectiveMode === "logo" ? (
+        {effectiveMode === "black" ? null : showCountdown ? (
+          <div className="space-y-4">
+            <div className="text-2xl font-semibold uppercase tracking-[0.25em] text-white/80 drop-shadow md:text-4xl">
+              {liveState.countdown.label || "Service Begins In"}
+            </div>
+            <div className="font-mono text-7xl font-extrabold tracking-tight text-white drop-shadow-[0_6px_32px_rgba(0,0,0,0.8)] md:text-9xl">
+              {formatCountdownClock(countdownSec)}
+            </div>
+          </div>
+        ) : effectiveMode === "logo" ? (
           <div className="space-y-4">
             {effectiveTheme?.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -79,6 +158,14 @@ export default function MainProjectorLivePage() {
                 {orgName}
               </div>
             </div>
+          ) : currentFrame.kind === "video" && currentFrame.videoUrl ? (
+            <video
+              ref={clipVideoRef}
+              src={currentFrame.videoUrl}
+              loop={Boolean(currentFrame.videoLoop)}
+              playsInline
+              className="max-h-[96vh] max-w-[98vw] rounded-lg object-contain shadow-2xl"
+            />
           ) : currentFrame.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -93,7 +180,7 @@ export default function MainProjectorLivePage() {
                 fontSize: `${effectiveTheme?.fontSizePx || 48}px`,
               }}
             >
-              {currentFrame.lines.map((line, i) => (
+              {liveLines.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
             </div>
@@ -112,6 +199,7 @@ export default function MainProjectorLivePage() {
 
       {/* CCLI / Copyright Footer */}
       {effectiveMode === "live" &&
+        !showCountdown &&
         currentFrame?.footer &&
         effectiveTheme?.showCopyrightFooter !== false && (
           <footer className="pointer-events-none absolute bottom-5 inset-x-10 z-10 text-center text-sm font-medium text-white/65 drop-shadow">

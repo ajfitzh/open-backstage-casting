@@ -87,6 +87,9 @@ const serviceQueueItemSchema = z.object({
   scriptureRef: z.string().max(120).optional(),
   slides: z.array(slideDeckFrameSchema).max(60).optional(),
   logoLabel: z.string().max(120).optional(),
+  videoUrl: z.string().url().max(1000).optional(),
+  videoLoop: z.boolean().optional(),
+  videoMuted: z.boolean().optional(),
   themeOverride: themeOverrideSchema,
   backgroundId: z.string().max(64).optional(),
 });
