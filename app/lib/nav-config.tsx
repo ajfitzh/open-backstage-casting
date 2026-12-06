@@ -3,7 +3,7 @@ import {
   Users, Calendar, UserSquare2, AlertOctagon, BarChart3, VenetianMask, 
   Mic2, Megaphone, LayoutGrid, GraduationCap, Theater, Banknote, 
   SlidersHorizontal, Sparkles, FilePlus, Home, Mail,
-  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera, Tv, ShieldCheck, Wallet
+  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera, Tv, ShieldCheck, Wallet, Archive
 } from 'lucide-react';
 
 export const NAV_CONFIG = [
@@ -105,6 +105,7 @@ export const NAV_CONFIG = [
         ]
       },
       { label: "Season Planner", href: "/season-planner", icon: LayoutGrid, permission: "view_cast_list" },
+      { label: "Archive Vault", href: "/archive-vault", icon: Archive, permission: "manage_casting" },
       { label: "Compliance Hub", href: "/season", icon: ClipboardList, permission: "view_cast_list" },
       { label: "Venues & Seating", href: "/venues", icon: MapPin, permission: "view_cast_list" },
     ]
