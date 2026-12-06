@@ -28,6 +28,10 @@ import type { RentalCustomerMeta } from "../../app/lib/rental-crm-helpers.ts";
 import type { RentalOrderBillingMeta } from "../../app/lib/rental-billing-helpers.ts";
 import type { DigitalPlaybillConfig } from "../../app/lib/digital-playbill-helpers.ts";
 import type { FohLobbyConfig } from "../../app/lib/foh-lobby-helpers.ts";
+import type {
+  ProductionVolunteerShiftsState,
+  VolunteerClearanceRecord,
+} from "../../app/lib/volunteer-shifts-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -49,6 +53,8 @@ export interface OrganizationSettings {
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
   digitalPlaybillByShow?: Record<string, DigitalPlaybillConfig>;
   fohLobbyByShow?: Record<string, FohLobbyConfig>;
+  volunteerShiftsByShow?: Record<string, ProductionVolunteerShiftsState>;
+  volunteerClearancesByPerson?: Record<string, VolunteerClearanceRecord>;
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;

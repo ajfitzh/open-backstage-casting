@@ -3,7 +3,7 @@ import {
   Users, Calendar, UserSquare2, AlertOctagon, BarChart3, VenetianMask, 
   Mic2, Megaphone, LayoutGrid, GraduationCap, Theater, Banknote, 
   SlidersHorizontal, Sparkles, FilePlus, Home, Mail,
-  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera, Tv
+  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera, Tv, ShieldCheck
 } from 'lucide-react';
 
 export const NAV_CONFIG = [
@@ -100,6 +100,7 @@ export const NAV_CONFIG = [
         permission: "manage_committees",
         children: [
            { label: "Assignments", href: "/production/active/committees", icon: Users },
+           { label: "Volunteer Shifts", href: "/production/active/volunteers", icon: ShieldCheck },
            { label: "Weekly Reports", href: "/production/active/committees/reports", icon: ClipboardList }
         ]
       },

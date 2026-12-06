@@ -68,6 +68,11 @@ const guardedPages: Array<{ file: string; permission: string; reads: string[] }>
     reads: ["await getCommitteeReports(tenant"],
   },
   {
+    file: "../../app/[tenant]/(main)/production/[id]/volunteers/page.tsx",
+    permission: "manage_committees",
+    reads: ["getVolunteerShiftsDashboardPg(tenant"],
+  },
+  {
     file: "../../app/[tenant]/(main)/(creative)/production/page.tsx",
     permission: "view_cast_list",
     reads: ["getAuditionees(tenant", "getCastDemographics(tenant"],
