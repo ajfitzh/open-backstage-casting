@@ -31,6 +31,7 @@ import {
   type MusicXmlSyncState,
   applyMusicXmlTimingsToBeats,
 } from "@/app/lib/musicxml-sync";
+import { analyzeTrafficFlow } from "@/app/lib/traffic-flow";
 import dynamic from "next/dynamic";
 import BlockingStage2D from "./BlockingStage2D";
 import BlockingTeleprompterPanel from "./BlockingTeleprompterPanel";
@@ -241,6 +242,8 @@ export default function BlockingBoardClient({
   const [savingVenueProfile, setSavingVenueProfile] = useState(false);
   const [rigModalOpen, setRigModalOpen] = useState(false);
   const [showFiveFootGrid, setShowFiveFootGrid] = useState(false);
+  const [showTrafficHeatmap, setShowTrafficHeatmap] = useState(false);
+  const [collisionCursorIndex, setCollisionCursorIndex] = useState(0);
   const [activeLineIndex, setActiveLineIndex] = useState(0);
   const [mobileView, setMobileView] = useState<MobileBlockingView>("stage");
   const [pasteScriptModalOpen, setPasteScriptModalOpen] = useState(false);
@@ -969,6 +972,25 @@ export default function BlockingBoardClient({
     ]
   );
 
+  const trafficAnalysis = useMemo(() => {
+    const actorNames: Record<string, string> = {};
+    for (const member of activeCast) {
+      actorNames[String(member.personId)] = member.roleName
+        ? `${member.roleName} (${member.name})`
+        : member.name;
+    }
+    return analyzeTrafficFlow(beats, stageArchitectureMeters, { actorNames });
+  }, [beats, stageArchitectureMeters, activeCast]);
+
+  const handleJumpToNextCollision = useCallback(() => {
+    if (trafficAnalysis.collisions.length === 0) return;
+    const idx = collisionCursorIndex % trafficAnalysis.collisions.length;
+    const target = trafficAnalysis.collisions[idx];
+    setCollisionCursorIndex((prev) => (prev + 1) % trafficAnalysis.collisions.length);
+    setShowTrafficHeatmap(true);
+    jumpToBeat(target.fromBeatIndex);
+  }, [trafficAnalysis.collisions, collisionCursorIndex, jumpToBeat]);
+
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-4">
       {/* Hidden shared audio player for Virtual Tech Demo */}
@@ -1091,6 +1113,10 @@ export default function BlockingBoardClient({
             blockingFocusBanner={blockingFocusBanner}
             myHighlightedInScene={myHighlightedInScene}
             focusedStudentName={focusedStudentName}
+            showTrafficHeatmap={showTrafficHeatmap}
+            setShowTrafficHeatmap={setShowTrafficHeatmap}
+            trafficAnalysis={trafficAnalysis}
+            handleJumpToNextCollision={handleJumpToNextCollision}
           />
 
           {/* STAGE CANVAS + TRANSPORT BAR + OPTIONAL SIDE-BY-SIDE TELEPROMPTER */}
@@ -1109,6 +1135,9 @@ export default function BlockingBoardClient({
                   stageArchitecture={stageArchitectureMeters}
                   stagePresetLabel={activeStageLabel}
                   showFiveFootGrid={showFiveFootGrid}
+                  showTrafficHeatmap={showTrafficHeatmap}
+                  trafficAnalysis={trafficAnalysis}
+                  activeBeatIndex={safeBeatIndex}
                   lightingZones={
                     interpolatedBeatFrame
                       ? interpolatedBeatFrame.lightingZones
@@ -1141,6 +1170,9 @@ export default function BlockingBoardClient({
                   stageConfig={stageConfig}
                   stageDimensionsMeters={stageArchitectureMeters}
                   showFiveFootGrid={showFiveFootGrid}
+                  showTrafficHeatmap={showTrafficHeatmap}
+                  trafficAnalysis={trafficAnalysis}
+                  activeBeatIndex={safeBeatIndex}
                   isScrubbing={isContinuousTimelineActive}
                   lightingZones={
                     interpolatedBeatFrame

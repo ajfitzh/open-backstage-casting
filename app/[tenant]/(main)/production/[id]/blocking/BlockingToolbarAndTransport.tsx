@@ -13,6 +13,7 @@ import {
   Download,
   Eye,
   FileText,
+  Flame,
   Grid3X3,
   MapPin,
   Music,
@@ -40,6 +41,7 @@ import {
   formatMeasureBeatBadge,
   secondsToMeasureBeat,
 } from "@/app/lib/musicxml-sync";
+import type { TrafficFlowAnalysis } from "@/app/lib/traffic-flow";
 import type {
   AiModalTab,
   BlockingBeat,
@@ -559,6 +561,10 @@ export interface BlockingCanvasSubToolbarProps {
   blockingFocusBanner: BlockingFocusBanner | null;
   myHighlightedInScene: boolean;
   focusedStudentName: string | null;
+  showTrafficHeatmap: boolean;
+  setShowTrafficHeatmap: React.Dispatch<React.SetStateAction<boolean>>;
+  trafficAnalysis: TrafficFlowAnalysis;
+  handleJumpToNextCollision: () => void;
 }
 
 export function BlockingCanvasSubToolbar({
@@ -591,6 +597,10 @@ export function BlockingCanvasSubToolbar({
   blockingFocusBanner,
   myHighlightedInScene,
   focusedStudentName,
+  showTrafficHeatmap,
+  setShowTrafficHeatmap,
+  trafficAnalysis,
+  handleJumpToNextCollision,
 }: BlockingCanvasSubToolbarProps) {
   return (
     <>
@@ -624,6 +634,27 @@ export function BlockingCanvasSubToolbar({
                   <span>
                     ⚠️ {sceneMovement.warnings.length} fast{" "}
                     {sceneMovement.warnings.length === 1 ? "cross" : "crosses"}
+                  </span>
+                </button>
+              )}
+              {trafficAnalysis.collisions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleJumpToNextCollision}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-500/20 hover:bg-orange-500/30 text-orange-200 border border-orange-500/50 transition"
+                  title={trafficAnalysis.collisions
+                    .map(
+                      (c) =>
+                        `${c.beatLabel}: ${c.actorAName} & ${c.actorBName} (${c.minDistanceMeters.toFixed(2)}m)`
+                    )
+                    .join("\n")}
+                >
+                  <AlertTriangle className="w-3 h-3 text-orange-400 shrink-0" />
+                  <span>
+                    {trafficAnalysis.collisions.length}{" "}
+                    {trafficAnalysis.collisions.length === 1
+                      ? "collision"
+                      : "collisions"}
                   </span>
                 </button>
               )}
@@ -832,6 +863,32 @@ export function BlockingCanvasSubToolbar({
               >
                 <Ruler className="w-3.5 h-3.5" />
                 5&apos; Grid
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowTrafficHeatmap((v) => !v)}
+                aria-pressed={showTrafficHeatmap}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${
+                  showTrafficHeatmap
+                    ? "bg-orange-500/20 text-orange-200 border-orange-500/50"
+                    : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200"
+                }`}
+                title={
+                  trafficAnalysis.bottlenecks.length > 0
+                    ? `Toggle Traffic-Flow Heatmap (${trafficAnalysis.bottlenecks.length} bottleneck ${
+                        trafficAnalysis.bottlenecks.length === 1 ? "zone" : "zones"
+                      })`
+                    : "Toggle Traffic-Flow Heatmap & Collision Overlay"
+                }
+              >
+                <Flame className="w-3.5 h-3.5" />
+                <span>Heatmap</span>
+                {trafficAnalysis.bottlenecks.length > 0 && (
+                  <span className="px-1 rounded bg-orange-500/30 text-[10px] font-mono">
+                    {trafficAnalysis.bottlenecks.length}
+                  </span>
+                )}
               </button>
 
               {canEdit && (

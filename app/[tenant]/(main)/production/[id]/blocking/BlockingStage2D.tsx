@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { STAGE_ZONE_KEYS } from "@/app/lib/blocking-export";
+import { heatmapIntensityToColor } from "@/app/lib/traffic-flow";
 import type {
   BlockingStage2DProps,
   NormalizedSetPiece,
@@ -31,6 +32,9 @@ export default function BlockingStage2D({
   stageConfig,
   stageDimensionsMeters,
   showFiveFootGrid = false,
+  showTrafficHeatmap = false,
+  trafficAnalysis = null,
+  activeBeatIndex = 0,
   isScrubbing = false,
   lightingZones,
   setPieces,
@@ -567,6 +571,50 @@ export default function BlockingStage2D({
           </g>
         )}
 
+        {/* TRAFFIC-FLOW HEATMAP OVERLAY */}
+        {showTrafficHeatmap && trafficAnalysis && trafficAnalysis.cells.length > 0 && (
+          <g
+            data-testid="traffic-heatmap-2d"
+            clipPath="url(#stage-deck-clip)"
+            pointerEvents="none"
+          >
+            {trafficAnalysis.cells.map((cell) => {
+              const cellW = STAGE_W / trafficAnalysis.gridCols;
+              const cellH = STAGE_H / trafficAnalysis.gridRows;
+              const x = STAGE_X + cell.col * cellW;
+              const y = STAGE_Y + cell.row * cellH;
+              const fill = heatmapIntensityToColor(cell.intensity);
+              const opacity = clamp(0.14 + cell.intensity * 0.44, 0.14, 0.62);
+              return (
+                <g key={`hm-${cell.col}-${cell.row}`}>
+                  <rect
+                    x={x + 0.15}
+                    y={y + 0.15}
+                    width={Math.max(0.2, cellW - 0.3)}
+                    height={Math.max(0.2, cellH - 0.3)}
+                    rx="0.7"
+                    fill={fill}
+                    fillOpacity={opacity}
+                  />
+                  {cell.isBottleneck && (
+                    <rect
+                      x={x + 0.25}
+                      y={y + 0.25}
+                      width={Math.max(0.2, cellW - 0.5)}
+                      height={Math.max(0.2, cellH - 0.5)}
+                      rx="0.7"
+                      fill="none"
+                      stroke="#fbbf24"
+                      strokeWidth="0.32"
+                      strokeDasharray="0.9 0.6"
+                    />
+                  )}
+                </g>
+              );
+            })}
+          </g>
+        )}
+
         {/* SET PIECES LAYER */}
         {setPieces.map((piece) => {
           const { sx, sy } = normalizedToSvg({ x: piece.x, z: piece.z });
@@ -921,6 +969,56 @@ export default function BlockingStage2D({
             </g>
           );
         })}
+        {/* COLLISION WARNING MARKERS */}
+        {trafficAnalysis &&
+          (showTrafficHeatmap
+            ? trafficAnalysis.collisions
+            : trafficAnalysis.collisionsByBeatIndex[activeBeatIndex] ?? []
+          ).map((collision) => {
+            const { sx, sy } = normalizedToSvg(collision.point);
+            const isCritical = collision.severity === "critical";
+            const accent = isCritical ? "#ef4444" : "#f59e0b";
+            return (
+              <g
+                key={collision.id}
+                transform={`translate(${sx}, ${sy})`}
+                pointerEvents="none"
+              >
+                <title>
+                  {`${collision.actorAName} & ${collision.actorBName} (${collision.minDistanceMeters.toFixed(2)}m · ${collision.beatLabel})`}
+                </title>
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={isCritical ? 2.5 : 2.1}
+                  fill={accent}
+                  fillOpacity="0.22"
+                  stroke={accent}
+                  strokeWidth="0.35"
+                  strokeDasharray="0.8 0.5"
+                />
+                <circle
+                  cx={0}
+                  cy={0}
+                  r={1.15}
+                  fill={isCritical ? "#991b1b" : "#92400e"}
+                  stroke={accent}
+                  strokeWidth="0.28"
+                />
+                <text
+                  x={0}
+                  y={0.12}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fill="#ffffff"
+                  fontSize="1.5"
+                  fontWeight="900"
+                >
+                  !
+                </text>
+              </g>
+            );
+          })}
       </svg>
     </div>
   );

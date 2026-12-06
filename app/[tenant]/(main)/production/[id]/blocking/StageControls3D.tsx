@@ -362,6 +362,8 @@ export function StageDemandInvalidator({
   stageArchitecture,
   isPovActive,
   povTargetKey,
+  showTrafficHeatmap = false,
+  trafficAnalysis,
 }: {
   isPlaying: boolean;
   isScrubbing: boolean;
@@ -376,6 +378,8 @@ export function StageDemandInvalidator({
   stageArchitecture: unknown;
   isPovActive: boolean;
   povTargetKey: string;
+  showTrafficHeatmap?: boolean;
+  trafficAnalysis?: unknown;
 }) {
   const { invalidate } = useThree();
 
@@ -396,6 +400,8 @@ export function StageDemandInvalidator({
     stageArchitecture,
     isPovActive,
     povTargetKey,
+    showTrafficHeatmap,
+    trafficAnalysis,
   ]);
 
   return null;

@@ -31,6 +31,7 @@ import type {
   SceneScriptLineDto,
 } from "@/app/lib/blocking-script";
 import type { ShowCallerBootstrapDto } from "@/app/lib/show-week-types";
+import type { TrafficFlowAnalysis } from "@/app/lib/traffic-flow";
 
 export type {
   ActiveMicEntry,
@@ -386,6 +387,9 @@ export interface BlockingStage2DProps {
   stageConfig: BlockingStageConfig;
   stageDimensionsMeters: StageDimensionsMeters;
   showFiveFootGrid?: boolean;
+  showTrafficHeatmap?: boolean;
+  trafficAnalysis?: TrafficFlowAnalysis | null;
+  activeBeatIndex?: number;
   isScrubbing?: boolean;
   lightingZones?: Partial<Record<StageZoneKey, string>>;
   setPieces: NormalizedSetPiece[];
@@ -463,6 +467,9 @@ export interface BlockingStage3DProps {
   stageArchitecture: StageArchitectureMeters;
   stagePresetLabel?: string;
   showFiveFootGrid?: boolean;
+  showTrafficHeatmap?: boolean;
+  trafficAnalysis?: TrafficFlowAnalysis | null;
+  activeBeatIndex?: number;
   lightingZones?: Partial<Record<StageZoneKey, string>>;
   venueRig?: VenueLightingRig;
   fixtureOverrides?: FixtureCueOverride[];
