@@ -67,6 +67,12 @@ const serverEnvironment = Object.fromEntries(
   }).filter((entry): entry is [string, string] => entry[1] !== undefined)
 );
 
+const smokeBaseUrl =
+  process.env.PLAYWRIGHT_BASE_URL?.trim() || "https://qa.open-backstage.org";
+const isRemoteSmokeRun =
+  Boolean(process.env.PLAYWRIGHT_BASE_URL?.trim()) ||
+  process.argv.some((arg) => arg.includes("e2e/smoke.spec.ts"));
+
 export default defineConfig({
   testDir: "./tests",
   testIgnore: "**/unit/**",
@@ -78,6 +84,7 @@ export default defineConfig({
   reporter: blobDir
     ? [["blob", { outputDir: blobDir }]]
     : [
+        ["list"],
         [
           "html",
           {
@@ -89,10 +96,19 @@ export default defineConfig({
         ],
       ],
   use: {
-    baseURL: E2E_ORIGIN,
+    baseURL: isRemoteSmokeRun ? smokeBaseUrl : E2E_ORIGIN,
     trace: "on-first-retry",
   },
   projects: [
+    {
+      name: "e2e-smoke",
+      testMatch: /e2e\/smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: smokeBaseUrl,
+        trace: "on-first-retry",
+      },
+    },
     {
       name: "smoke",
       testMatch: /ui-.*\.spec\.ts/,
@@ -116,7 +132,7 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testIgnore: ["**/unit/**", "**/ui-*.spec.ts"],
+      testIgnore: ["**/unit/**", "**/ui-*.spec.ts", "**/e2e/smoke.spec.ts"],
       use: {
         ...devices["Desktop Chrome"],
         ...(process.env.CI || isolated
@@ -126,10 +142,14 @@ export default defineConfig({
       dependencies: ["setup"],
     },
   ],
-  webServer: {
-    command: `./node_modules/.bin/next dev --port ${port}`,
-    url: origin,
-    env: serverEnvironment,
-    reuseExistingServer: !isolated && !process.env.CI,
-  },
+  ...(isRemoteSmokeRun
+    ? {}
+    : {
+        webServer: {
+          command: `./node_modules/.bin/next dev --port ${port}`,
+          url: origin,
+          env: serverEnvironment,
+          reuseExistingServer: !isolated && !process.env.CI,
+        },
+      }),
 });
