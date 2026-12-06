@@ -4,9 +4,11 @@ import React, { useRef } from "react";
 import {
   Check,
   Flag,
+  Mic,
   Pencil,
   Plus,
   Users,
+  Volume2,
 } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
@@ -39,6 +41,10 @@ import {
   type LineMasteryStatus,
   type MemorizationSessionState,
 } from "@/app/lib/script-memorization";
+import type {
+  ColdReadAdvanceMode,
+  ColdReadPlaybackStatus,
+} from "@/app/lib/script-coldread";
 import type {
   ScriptBlockKey,
 } from "@/app/lib/script-draft-state";
@@ -74,6 +80,11 @@ interface ScriptFullViewProps {
   onToggleLinePeek?: (elementId: string) => void;
   onToggleWordPeek?: (elementId: string, wordIndex: number) => void;
   onSetLineMastery?: (elementId: string, status: LineMasteryStatus) => void;
+  coldReadActiveKey?: string | null;
+  coldReadStatus?: ColdReadPlaybackStatus;
+  coldReadActorRemainingMs?: number;
+  coldReadAdvanceMode?: ColdReadAdvanceMode;
+  onColdReadAdvance?: () => void;
   onOpenCueEditor?: (args: {
     sceneId: string;
     sceneLabel: string;
@@ -123,6 +134,11 @@ export default function ScriptFullView({
   onToggleLinePeek,
   onToggleWordPeek,
   onSetLineMastery,
+  coldReadActiveKey = null,
+  coldReadStatus = "idle",
+  coldReadActorRemainingMs = 0,
+  coldReadAdvanceMode = "auto_timer",
+  onColdReadAdvance,
   onOpenCueEditor,
   onStartEditing,
   onSaveElement,
@@ -260,6 +276,14 @@ export default function ScriptFullView({
                   : null;
                 const revStyle = REVISION_COLOR_STYLES[activeRevisionColor];
 
+                const isColdReadActive =
+                  coldReadActiveKey !== null &&
+                  coldReadActiveKey === timelineKey;
+                const isColdReadActorTurn =
+                  isColdReadActive && coldReadStatus === "waiting_for_actor";
+                const isColdReadSpeakingCue =
+                  isColdReadActive && coldReadStatus === "speaking_cue";
+
                 return (
                   <div
                     key={element.id}
@@ -272,6 +296,13 @@ export default function ScriptFullView({
                     data-testid={`script-block-${element.id}`}
                     data-cue-anchor={anchorKey}
                     data-revision-change={lineDiff?.changeType}
+                    data-coldread-state={
+                      isColdReadActorTurn
+                        ? "actor_turn"
+                        : isColdReadSpeakingCue
+                        ? "speaking_cue"
+                        : undefined
+                    }
                     data-selected={
                       isActive ? "true" : "false"
                     }
@@ -307,7 +338,11 @@ export default function ScriptFullView({
                         ? `border-l-4 pl-2.5 ${revStyle.borderClass} ${revStyle.tintClass}`
                         : ""
                     } ${
-                      hasStandbyCue
+                      isColdReadActorTurn
+                        ? "ring-2 ring-amber-400 ring-offset-2 ring-offset-zinc-900"
+                        : isColdReadSpeakingCue
+                        ? "ring-2 ring-cyan-400 ring-offset-2 ring-offset-zinc-900"
+                        : hasStandbyCue
                         ? "ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-zinc-900"
                         : isActive
                         ? "ring-2 ring-blue-400/80 ring-offset-2 ring-offset-zinc-900"
@@ -316,6 +351,43 @@ export default function ScriptFullView({
                         : ""
                     }`}
                   >
+                    {isColdReadActorTurn && (
+                      <div
+                        data-testid={`script-coldread-inline-turn-${element.id}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-t-2xl bg-amber-500/20 border-b border-amber-400/35"
+                      >
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-200">
+                          <Mic size={12} className="animate-pulse text-amber-300" />
+                          Your Turn
+                          {coldReadAdvanceMode === "auto_timer"
+                            ? ` · ${(Math.max(0, coldReadActorRemainingMs) / 1000).toFixed(1)}s`
+                            : " · Speak Aloud"}
+                        </span>
+                        {onColdReadAdvance && (
+                          <button
+                            type="button"
+                            data-stop-popover="true"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onColdReadAdvance();
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 text-[10px] font-black uppercase tracking-wider transition-colors"
+                          >
+                            <Check size={11} />
+                            Done / Next
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {isColdReadSpeakingCue && (
+                      <div
+                        data-testid={`script-coldread-inline-cue-${element.id}`}
+                        className="flex items-center gap-1.5 px-3 py-1 rounded-t-2xl bg-cyan-500/15 border-b border-cyan-400/30 text-[10px] font-black uppercase tracking-wider text-cyan-200"
+                      >
+                        <Volume2 size={11} className="animate-pulse text-cyan-300" />
+                        Scene Partner Speaking
+                      </div>
+                    )}
                     {lineDiff && (
                       <div className="flex items-center justify-between gap-2 px-1 pt-1">
                         <span

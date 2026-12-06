@@ -1,5 +1,16 @@
+export interface ScriptSpeechVoice {
+  readonly voiceURI: string;
+  readonly name: string;
+  readonly lang: string;
+  readonly default?: boolean;
+  readonly localService?: boolean;
+}
+
 export interface ScriptSpeechUtterance {
   readonly text: string;
+  rate?: number;
+  pitch?: number;
+  voice?: ScriptSpeechVoice | null;
   onend: ((event?: unknown) => void) | null;
   onerror: ((event?: unknown) => void) | null;
 }
@@ -14,6 +25,9 @@ export type ScriptSpeechUtteranceFactory = (
 ) => ScriptSpeechUtterance;
 
 export interface ScriptSpeechSpeakOptions {
+  rate?: number;
+  pitch?: number;
+  voice?: ScriptSpeechVoice | null;
   onEnd?: () => void;
   onError?: (error: unknown) => void;
 }
@@ -82,6 +96,24 @@ export class ScriptSpeechController {
     } catch (error) {
       options.onError?.(error);
       return false;
+    }
+
+    if (
+      typeof options.rate === "number" &&
+      Number.isFinite(options.rate) &&
+      options.rate > 0
+    ) {
+      utterance.rate = options.rate;
+    }
+    if (
+      typeof options.pitch === "number" &&
+      Number.isFinite(options.pitch) &&
+      options.pitch > 0
+    ) {
+      utterance.pitch = options.pitch;
+    }
+    if (options.voice !== undefined) {
+      utterance.voice = options.voice;
     }
 
     this.activeUtterance = utterance;

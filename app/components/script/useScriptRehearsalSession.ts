@@ -56,10 +56,14 @@ export function useScriptRehearsalSession({
       autoAdvance: readout.autoAdvance,
       speechSpeaking: speech.speaking,
       speechSupported: speech.supported,
+      speechVoices: speech.voices,
     },
     actions: {
       ...publicTimelineActions,
+      syncActiveTimelineIndex:
+        timeline.actions.setActiveTimelineIndex,
       cancelSpeech: speech.cancel,
+      speakLine: speech.speak,
       handleReadLine:
         readout.handleReadLine,
       setAutoAdvance:

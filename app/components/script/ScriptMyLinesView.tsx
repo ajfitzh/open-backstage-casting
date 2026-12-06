@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
@@ -19,6 +19,7 @@ import {
   type LineMasteryStatus,
   type MemorizationSessionState,
 } from "@/app/lib/script-memorization";
+import type { ColdReadPlaybackStatus } from "@/app/lib/script-coldread";
 import { hapticLight } from "@/app/lib/haptics";
 import ScriptMyLineCard from "./ScriptMyLineCard";
 
@@ -35,6 +36,8 @@ interface ScriptMyLinesViewProps {
   onToggleLinePeek?: (elementId: string) => void;
   onToggleWordPeek?: (elementId: string, wordIndex: number) => void;
   onSetLineMastery?: (elementId: string, status: LineMasteryStatus) => void;
+  coldReadActiveElementId?: string | null;
+  coldReadStatus?: ColdReadPlaybackStatus;
 }
 
 export default function ScriptMyLinesView({
@@ -50,6 +53,8 @@ export default function ScriptMyLinesView({
   onToggleLinePeek,
   onToggleWordPeek,
   onSetLineMastery,
+  coldReadActiveElementId = null,
+  coldReadStatus = "idle",
 }: ScriptMyLinesViewProps) {
   const [
     rehearsalState,
@@ -151,6 +156,15 @@ export default function ScriptMyLinesView({
           selectedCharacterId
         ) || null
       : null;
+
+  const cardRefs = useRef(new Map<string, HTMLDivElement>());
+
+  useEffect(() => {
+    if (!active || !coldReadActiveElementId) return;
+    cardRefs.current
+      .get(coldReadActiveElementId)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [active, coldReadActiveElementId]);
 
   if (!active) return null;
 
@@ -267,63 +281,88 @@ export default function ScriptMyLinesView({
               ? false
               : memorizeMode && !revealedIds[entry.element.id];
 
-            return (
-              <ScriptMyLineCard
-                key={entry.element.id}
-                entry={entry}
-                characterById={
-                  characterById
-                }
-                attributionMap={
-                  attributionMap
-                }
-                accentColor={
-                  selectedCharacter
-                    ?.badgeColor ||
-                  "#eab308"
-                }
-                isHidden={isHidden}
-                maskedLine={maskedLine}
-                mastery={
-                  memorizationState?.masteryByLineId[entry.element.id] ??
-                  "unmarked"
-                }
-                onToggleWordPeek={
-                  onToggleWordPeek
-                    ? (wordIndex) =>
-                        onToggleWordPeek(entry.element.id, wordIndex)
-                    : undefined
-                }
-                onSetMastery={
-                  useSharedMemorization && onSetLineMastery
-                    ? (status) =>
-                        onSetLineMastery(entry.element.id, status)
-                    : undefined
-                }
-                onToggleVisibility={() => {
-                  if (useSharedMemorization && onToggleLinePeek) {
-                    onToggleLinePeek(entry.element.id);
-                    return;
-                  }
-                  if (!memorizeMode) {
-                    enableMemorizeMode();
-                    return;
-                  }
+            const isColdReadActive =
+              coldReadActiveElementId !== null &&
+              coldReadActiveElementId === entry.element.id;
+            const isColdReadActorTurn =
+              isColdReadActive && coldReadStatus === "waiting_for_actor";
+            const isColdReadSpeakingCue =
+              isColdReadActive && coldReadStatus === "speaking_cue";
 
-                  toggleLineReveal(
-                    entry.element.id
-                  );
-                }}
-                onReveal={() => {
-                  if (useSharedMemorization && onToggleLinePeek) {
-                    onToggleLinePeek(entry.element.id);
-                    return;
+            return (
+              <div
+                key={entry.element.id}
+                ref={(node) => {
+                  if (node) {
+                    cardRefs.current.set(entry.element.id, node);
+                  } else {
+                    cardRefs.current.delete(entry.element.id);
                   }
-                  toggleLineReveal(
-                    entry.element.id
-                  );
                 }}
-              />
+                className={`rounded-3xl scroll-mt-40 transition-[box-shadow] ${
+                  isColdReadActorTurn
+                    ? "ring-2 ring-amber-400 ring-offset-2 ring-offset-zinc-950"
+                    : isColdReadSpeakingCue
+                    ? "ring-2 ring-cyan-400 ring-offset-2 ring-offset-zinc-950"
+                    : ""
+                }`}
+              >
+                <ScriptMyLineCard
+                  entry={entry}
+                  characterById={
+                    characterById
+                  }
+                  attributionMap={
+                    attributionMap
+                  }
+                  accentColor={
+                    selectedCharacter
+                      ?.badgeColor ||
+                    "#eab308"
+                  }
+                  isHidden={isHidden}
+                  maskedLine={maskedLine}
+                  mastery={
+                    memorizationState?.masteryByLineId[entry.element.id] ??
+                    "unmarked"
+                  }
+                  onToggleWordPeek={
+                    onToggleWordPeek
+                      ? (wordIndex) =>
+                          onToggleWordPeek(entry.element.id, wordIndex)
+                      : undefined
+                  }
+                  onSetMastery={
+                    useSharedMemorization && onSetLineMastery
+                      ? (status) =>
+                          onSetLineMastery(entry.element.id, status)
+                      : undefined
+                  }
+                  onToggleVisibility={() => {
+                    if (useSharedMemorization && onToggleLinePeek) {
+                      onToggleLinePeek(entry.element.id);
+                      return;
+                    }
+                    if (!memorizeMode) {
+                      enableMemorizeMode();
+                      return;
+                    }
+
+                    toggleLineReveal(
+                      entry.element.id
+                    );
+                  }}
+                  onReveal={() => {
+                    if (useSharedMemorization && onToggleLinePeek) {
+                      onToggleLinePeek(entry.element.id);
+                      return;
+                    }
+                    toggleLineReveal(
+                      entry.element.id
+                    );
+                  }}
+                />
+              </div>
             );
           })
         )}

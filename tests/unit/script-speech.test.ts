@@ -230,4 +230,29 @@ describe("ScriptSpeechController", () => {
     assert.equal(controller.isSpeaking, false);
     assert.equal(controller.speak("Another line"), false);
   });
+
+  it("applies optional rate, pitch, and voice settings to the created utterance", () => {
+    const synthesis = new FakeSynthesis();
+    const controller = new ScriptSpeechController(
+      synthesis,
+      (text) => new FakeUtterance(text)
+    );
+    const voice = {
+      voiceURI: "voice-alex",
+      name: "Alex",
+      lang: "en-US",
+    };
+
+    const started = controller.speak("Cue line", {
+      rate: 1.25,
+      pitch: 0.96,
+      voice,
+    });
+
+    assert.equal(started, true);
+    const utterance = synthesis.utterances[0] as ScriptSpeechUtterance;
+    assert.equal(utterance.rate, 1.25);
+    assert.equal(utterance.pitch, 0.96);
+    assert.deepEqual(utterance.voice, voice);
+  });
 });

@@ -17,6 +17,7 @@ import {
 export interface UseScriptSpeechResult {
   supported: boolean;
   speaking: boolean;
+  voices: readonly SpeechSynthesisVoice[];
   speak: (
     text: string,
     options?: ScriptSpeechSpeakOptions
@@ -51,6 +52,7 @@ function getServerSpeechSupport(): boolean {
 export function useScriptSpeech(): UseScriptSpeechResult {
   const controllerRef = useRef<ScriptSpeechController | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [voices, setVoices] = useState<readonly SpeechSynthesisVoice[]>([]);
 
   const supported = useSyncExternalStore(
     subscribeToSpeechSupport,
@@ -61,12 +63,32 @@ export function useScriptSpeech(): UseScriptSpeechResult {
   useEffect(() => {
     if (!supported) return;
 
+    const synthesis = window.speechSynthesis;
+
+    const refreshVoices = () => {
+      try {
+        const list =
+          typeof synthesis.getVoices === "function"
+            ? synthesis.getVoices()
+            : [];
+        setVoices(list);
+      } catch {
+        setVoices([]);
+      }
+    };
+
+    refreshVoices();
+
+    if (typeof synthesis.addEventListener === "function") {
+      synthesis.addEventListener("voiceschanged", refreshVoices);
+    }
+
     const synthesisAdapter: ScriptSpeechSynthesisAdapter = {
       cancel: () => {
-        window.speechSynthesis.cancel();
+        synthesis.cancel();
       },
       speak: (utterance: ScriptSpeechUtterance) => {
-        window.speechSynthesis.speak(
+        synthesis.speak(
           utterance as unknown as SpeechSynthesisUtterance
         );
       },
@@ -84,6 +106,9 @@ export function useScriptSpeech(): UseScriptSpeechResult {
     controllerRef.current = controller;
 
     return () => {
+      if (typeof synthesis.removeEventListener === "function") {
+        synthesis.removeEventListener("voiceschanged", refreshVoices);
+      }
       controller.dispose();
       if (controllerRef.current === controller) {
         controllerRef.current = null;
@@ -108,6 +133,7 @@ export function useScriptSpeech(): UseScriptSpeechResult {
   return {
     supported,
     speaking,
+    voices,
     speak,
     cancel,
   };
