@@ -8,6 +8,20 @@ jobs:
   test:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: openbackstage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d openbackstage"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     env:
       AUTH_SECRET: ${{ secrets.AUTH_SECRET || 'ci-playwright-fallback-secret-do-not-use-in-prod' }}
       NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || secrets.AUTH_SECRET || 'ci-playwright-fallback-secret-do-not-use-in-prod' }}
@@ -18,7 +32,8 @@ jobs:
       DO_SPACES_REGION: ${{ secrets.DO_SPACES_REGION || 'us-east-1' }}
       DO_SPACES_KEY: ${{ secrets.DO_SPACES_KEY || 'ci-test-key' }}
       DO_SPACES_SECRET: ${{ secrets.DO_SPACES_SECRET || 'ci-test-secret' }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/openbackstage
+      DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/openbackstage
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -29,14 +44,12 @@ jobs:
       run: npm ci
     - name: Install Playwright Chromium
       run: npx playwright install --with-deps chromium
-    # Idempotent upsert of the hidden qa tenant (qa.localhost, admin@qa.test,
-    # parent@qa.test, password test1234). Do not pass --reset: cytfred and
-    # every other tenant already in DATABASE_URL stay untouched, and a second
-    # run only updates the existing qa rows.
+    - name: Run Drizzle migrations against ephemeral CI Postgres
+      run: npm run db:migrate
     - name: Seed QA tenant fixture
       run: npm run db:seed-qa
-    - name: Run Playwright Smoke Suite
-      run: npm run test:e2e:smoke -- --reporter=list
+    - name: Run Playwright Suite against local CI Postgres
+      run: npx playwright test --project=smoke --reporter=list
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
