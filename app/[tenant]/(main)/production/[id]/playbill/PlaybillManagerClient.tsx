@@ -2,10 +2,13 @@
 
 import { useMemo, useState, useTransition } from "react";
 import {
+  BookOpen,
   Check,
   Copy,
+  Download,
   ExternalLink,
   Eye,
+  Printer,
   Save,
   Smartphone,
   Sparkles,
@@ -19,6 +22,16 @@ import {
   type DigitalPlaybillInput,
   type DigitalPlaybillVisibility,
 } from "@/app/lib/digital-playbill-helpers";
+import {
+  buildPrintPlaybillExportUrl,
+  buildPrintPlaybillLayout,
+  DEFAULT_PRINT_PLAYBILL_OPTIONS,
+  PRINT_MARGIN_PRESETS,
+  type PrintMarginPreset,
+  type PrintPaperSize,
+  type PrintPlaybillFormat,
+  type PrintPlaybillOptions,
+} from "@/app/lib/print-playbill-helpers";
 import DigitalPlaybillView from "@/app/components/playbill/DigitalPlaybillView";
 
 interface PlaybillManagerClientProps {
@@ -85,6 +98,10 @@ export default function PlaybillManagerClient({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [printOptions, setPrintOptions] = useState<PrintPlaybillOptions>(() => ({
+    ...DEFAULT_PRINT_PLAYBILL_OPTIONS,
+    includeHeadshots: initialConfig.visibility.showHeadshots,
+  }));
   const [isPending, startTransition] = useTransition();
 
   const publicPath = buildPlaybillPublicPath(productionId);
@@ -103,6 +120,21 @@ export default function PlaybillManagerClient({
   const previewPlaybill = useMemo(
     () => assembleDigitalPlaybill(input, draftConfig),
     [input, draftConfig]
+  );
+
+  const printLayout = useMemo(
+    () => buildPrintPlaybillLayout(previewPlaybill, printOptions),
+    [previewPlaybill, printOptions]
+  );
+
+  const downloadPdfUrl = useMemo(
+    () => buildPrintPlaybillExportUrl(tenant, productionId, printOptions, "attachment"),
+    [tenant, productionId, printOptions]
+  );
+
+  const previewPdfUrl = useMemo(
+    () => buildPrintPlaybillExportUrl(tenant, productionId, printOptions, "inline"),
+    [tenant, productionId, printOptions]
   );
 
   const handleToggleVisibility = (key: keyof DigitalPlaybillVisibility) => {
@@ -202,6 +234,14 @@ export default function PlaybillManagerClient({
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Open Public Playbill
+            </a>
+
+            <a
+              href={downloadPdfUrl}
+              className="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Export Print PDF
             </a>
 
             <button
@@ -452,6 +492,252 @@ export default function PlaybillManagerClient({
                   placeholder={"Local Arts Council\nMain Street Bakery\nCommunity Foundation"}
                   className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 focus:outline-none"
                 />
+              </div>
+            </section>
+
+            {/* Print-Ready PDF Export (Milestone F2) */}
+            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Printer className="w-4 h-4 text-amber-400" />
+                  <h2 className="text-sm font-semibold text-white">
+                    Print-Ready PDF Playbill Export
+                  </h2>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                  <BookOpen className="w-3 h-3 text-amber-400" />
+                  {printLayout.totalPageCount}{" "}
+                  {printLayout.totalPageCount === 1 ? "page" : "pages"}
+                  {printLayout.options.format === "saddle-stitch-booklet"
+                    ? ` · ${printLayout.sheetCount} ${
+                        printLayout.sheetCount === 1 ? "sheet" : "sheets"
+                      }`
+                    : ""}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="print-format"
+                    className="block text-xs font-medium text-zinc-300 mb-1"
+                  >
+                    Print Format
+                  </label>
+                  <select
+                    id="print-format"
+                    value={printOptions.format}
+                    onChange={(e) => {
+                      const nextFormat = e.target.value as PrintPlaybillFormat;
+                      setPrintOptions((prev) => ({
+                        ...prev,
+                        format: nextFormat,
+                        paperSize:
+                          nextFormat === "saddle-stitch-booklet"
+                            ? "half-letter"
+                            : prev.paperSize,
+                      }));
+                    }}
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+                  >
+                    <option value="saddle-stitch-booklet">
+                      Saddle-Stitch Booklet (2-up 11&quot; × 8.5&quot; folded)
+                    </option>
+                    <option value="standard">
+                      Standard Sequential Pages (5.5&quot; × 8.5&quot; / Letter)
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="print-margin-preset"
+                    className="block text-xs font-medium text-zinc-300 mb-1"
+                  >
+                    Trim &amp; Margin Preset
+                  </label>
+                  <select
+                    id="print-margin-preset"
+                    value={printOptions.marginPreset}
+                    onChange={(e) =>
+                      setPrintOptions((prev) => ({
+                        ...prev,
+                        marginPreset: e.target.value as PrintMarginPreset,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+                  >
+                    {(Object.keys(PRINT_MARGIN_PRESETS) as PrintMarginPreset[]).map(
+                      (presetKey) => (
+                        <option key={presetKey} value={presetKey}>
+                          {PRINT_MARGIN_PRESETS[presetKey].label}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                {printOptions.format === "standard" && (
+                  <div>
+                    <label
+                      htmlFor="print-paper-size"
+                      className="block text-xs font-medium text-zinc-300 mb-1"
+                    >
+                      Paper Size
+                    </label>
+                    <select
+                      id="print-paper-size"
+                      value={printOptions.paperSize}
+                      onChange={(e) =>
+                        setPrintOptions((prev) => ({
+                          ...prev,
+                          paperSize: e.target.value as PrintPaperSize,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+                    >
+                      <option value="half-letter">
+                        Half-Letter (5.5&quot; × 8.5&quot;)
+                      </option>
+                      <option value="letter">US Letter (8.5&quot; × 11&quot;)</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex items-start gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={printOptions.includeHeadshots}
+                    onChange={(e) =>
+                      setPrintOptions((prev) => ({
+                        ...prev,
+                        includeHeadshots: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-amber-500 focus:ring-amber-500"
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Include Headshots
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      Uncheck to save ink and show crisp monogram initials.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={printOptions.inkSavingBw}
+                    onChange={(e) =>
+                      setPrintOptions((prev) => ({
+                        ...prev,
+                        inkSavingBw: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-amber-500 focus:ring-amber-500"
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Ink-Saving B&amp;W Copy
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      High-contrast grayscale optimized for B&amp;W copiers.
+                    </p>
+                  </div>
+                </label>
+
+                <label className="flex items-start gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={printOptions.includeQrCode}
+                    onChange={(e) =>
+                      setPrintOptions((prev) => ({
+                        ...prev,
+                        includeQrCode: e.target.checked,
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-amber-500 focus:ring-amber-500"
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Live Mobile Playbill QR Code
+                    </p>
+                    <p className="text-[11px] text-zinc-400">
+                      Prints a scannable QR &amp; link on the back cover.
+                    </p>
+                  </div>
+                </label>
+
+                {printOptions.format === "saddle-stitch-booklet" && (
+                  <label className="flex items-start gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={printOptions.showCropMarks}
+                      onChange={(e) =>
+                        setPrintOptions((prev) => ({
+                          ...prev,
+                          showCropMarks: e.target.checked,
+                        }))
+                      }
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 text-amber-500 focus:ring-amber-500"
+                    />
+                    <div>
+                      <p className="text-xs font-semibold text-white">
+                        Fold &amp; Trim Guides
+                      </p>
+                      <p className="text-[11px] text-zinc-400">
+                        Adds subtle spine fold and corner trim tick marks.
+                      </p>
+                    </div>
+                  </label>
+                )}
+              </div>
+
+              {/* Imposition & Print Summary */}
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5 space-y-2">
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  {printLayout.printingInstructions}
+                </p>
+                {printLayout.imposition && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {printLayout.imposition.sheets.map((sheet) => (
+                      <span
+                        key={sheet.sheetIndex}
+                        className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-mono text-zinc-400"
+                      >
+                        Sheet {sheet.sheetIndex}: F[{sheet.front[0] ?? "–"},
+                        {sheet.front[1] ?? "–"}] / B[{sheet.back[0] ?? "–"},
+                        {sheet.back[1] ?? "–"}]
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p className="text-[11px] text-zinc-500">
+                  Tip: Click &ldquo;Save &amp; Publish&rdquo; before exporting so recent text or visibility edits appear in your PDF.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={downloadPdfUrl}
+                  className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-amber-400 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download Print PDF
+                </a>
+                <a
+                  href={previewPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 transition-colors"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Preview PDF in Browser
+                </a>
               </div>
             </section>
           </div>
