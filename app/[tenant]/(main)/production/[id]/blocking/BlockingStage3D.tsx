@@ -939,7 +939,7 @@ function BlockingStage3DInner({
           </div>
         ) : (
         <Canvas
-          frameloop={choreoIsPlaying ? "always" : "demand"}
+          frameloop="demand"
           shadows
           dpr={[1, 1.5]}
           gl={{
@@ -970,6 +970,7 @@ function BlockingStage3DInner({
           <StageDemandInvalidator
             isPlaying={isPlaying}
             isScrubbing={isScrubbing}
+            choreoIsPlaying={choreoIsPlaying}
             actors={safeActors}
             setPieces={safeSetPieces}
             lightingZones={safeLightingZones}

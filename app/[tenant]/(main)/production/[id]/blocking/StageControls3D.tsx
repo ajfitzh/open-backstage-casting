@@ -364,6 +364,7 @@ export function StageDemandInvalidator({
   povTargetKey,
   showTrafficHeatmap = false,
   trafficAnalysis,
+  choreoIsPlaying = false,
 }: {
   isPlaying: boolean;
   isScrubbing: boolean;
@@ -380,6 +381,7 @@ export function StageDemandInvalidator({
   povTargetKey: string;
   showTrafficHeatmap?: boolean;
   trafficAnalysis?: unknown;
+  choreoIsPlaying?: boolean;
 }) {
   const { invalidate } = useThree();
 
@@ -402,7 +404,20 @@ export function StageDemandInvalidator({
     povTargetKey,
     showTrafficHeatmap,
     trafficAnalysis,
+    choreoIsPlaying,
   ]);
+
+  // Targeted frame invalidation loop while D4 BPM choreography playback is active
+  useEffect(() => {
+    if (!choreoIsPlaying) return;
+    let rafId = 0;
+    const step = () => {
+      invalidate();
+      rafId = window.requestAnimationFrame(step);
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [choreoIsPlaying, invalidate]);
 
   return null;
 }
