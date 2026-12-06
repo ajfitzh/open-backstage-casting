@@ -61,6 +61,12 @@ export type {
   VenueStageProfile,
 };
 
+import type {
+  ChoreoDirection,
+  ChoreoMoveId,
+  ChoreoRippleOffset,
+} from "@/app/lib/choreo-motion-helpers";
+
 /**
  * Persisted stage coordinates stored in scene blocking beats and script keyframes.
  * Values span 0..100 across stage width (x) and upstage-to-downstage depth (y).
@@ -69,6 +75,9 @@ export interface StagePercentPosition {
   x: number;
   y: number;
   facingDeg?: number;
+  choreoMove?: ChoreoMoveId;
+  choreoDirection?: ChoreoDirection;
+  choreoRippleOffset?: ChoreoRippleOffset;
 }
 
 export type StagePositionsMap = Record<string, StagePercentPosition>;
@@ -285,6 +294,10 @@ export interface StageActorMarker {
   buildType: ActorBuildType;
   dimensions: ActorPhysicalDimensions;
   movement?: ActorMovementMetric | null;
+  choreoMove?: ChoreoMoveId;
+  choreoDirection?: ChoreoDirection;
+  choreoRippleOffset?: ChoreoRippleOffset;
+  isGroupSelected?: boolean;
 }
 
 export type StageDragState =
@@ -480,6 +493,10 @@ export interface BlockingStage3DProps {
   canEdit?: boolean;
   isPlaying?: boolean;
   isScrubbing?: boolean;
+  choreoBeatRef?: { current: number };
+  choreoIsPlaying?: boolean;
+  choreoBpm?: number;
+  selectedActorIds?: string[];
   onSelectActor: (personId: string) => void;
   onSelectPiece: (pieceId: string) => void;
   onClearSelection: () => void;

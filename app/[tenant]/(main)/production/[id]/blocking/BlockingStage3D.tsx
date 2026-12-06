@@ -457,6 +457,9 @@ function BlockingStage3DInner({
   canEdit = false,
   isPlaying = false,
   isScrubbing = false,
+  choreoBeatRef,
+  choreoIsPlaying = false,
+  selectedActorIds = [],
   onSelectActor,
   onSelectPiece,
   onClearSelection,
@@ -470,6 +473,10 @@ function BlockingStage3DInner({
   onFixtureFocusDragEnd,
   onSwitchTo2D,
 }: BlockingStage3DProps) {
+  const selectedActorIdSet = useMemo(
+    () => new Set(selectedActorIds),
+    [selectedActorIds]
+  );
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>("house-center");
   const [povEnabled, setPovEnabled] = useState(false);
   const [povTarget, setPovTarget] = useState<PovCameraTarget>({
@@ -932,7 +939,7 @@ function BlockingStage3DInner({
           </div>
         ) : (
         <Canvas
-          frameloop="demand"
+          frameloop={choreoIsPlaying ? "always" : "demand"}
           shadows
           dpr={[1, 1.5]}
           gl={{
@@ -1099,6 +1106,7 @@ function BlockingStage3DInner({
                 actor={actor}
                 arch={safeArch}
                 isSelected={selectedActorId === actor.personId}
+                isGroupSelected={selectedActorIdSet.has(actor.personId)}
                 canEdit={isEditable}
                 isDragging={
                   effectiveDrag?.kind === "actor-move" &&
@@ -1108,6 +1116,8 @@ function BlockingStage3DInner({
                   effectiveDrag?.kind === "actor-rotate" &&
                   effectiveDrag.personId === actor.personId
                 }
+                choreoBeatRef={choreoBeatRef}
+                choreoIsPlaying={choreoIsPlaying}
                 onSelect={onSelectActor}
                 onStartMove={handleStartActorMove}
                 onStartRotate={handleStartActorRotate}

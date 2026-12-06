@@ -35,8 +35,17 @@ import { analyzeTrafficFlow } from "@/app/lib/traffic-flow";
 import dynamic from "next/dynamic";
 import BlockingStage2D from "./BlockingStage2D";
 import BlockingTeleprompterPanel from "./BlockingTeleprompterPanel";
+import BlockingChoreoPanel from "./BlockingChoreoPanel";
 import MusicXmlSyncModal from "./MusicXmlSyncModal";
 import RigCustomizerModal from "./RigCustomizerModal";
+import {
+  assignChoreoToActorGroup,
+  clampChoreoBpm,
+  getMusicalCountNumber,
+  type ChoreoDirection,
+  type ChoreoMoveId,
+  type ChoreoRippleOffset,
+} from "@/app/lib/choreo-motion-helpers";
 import {
   BlockingCueInspector,
   BlockingInlineInspectorBar,
@@ -851,34 +860,97 @@ export default function BlockingBoardClient({
     safeBeatIndex,
   ]);
 
-  const stageActors = useMemo(
-    () =>
-      buildStageActorMarkers({
-        activePositions: displayPositions,
-        previousPositions: isContinuousTimelineActive ? null : previousPositions,
-        castById,
-        effectiveMicAssignments,
-        highlightedSet,
-        selectedActorId,
-        canEdit,
-        facingAngles: interpolatedBeatFrame?.facingAngles ?? null,
-        actorOpacities,
-        actorMovements: activeActorMovements,
-      }),
-    [
-      displayPositions,
-      isContinuousTimelineActive,
-      previousPositions,
+  // Milestone D4: Procedural Ensemble Choreography & BPM Clock
+  const [choreoIsPlaying, setChoreoIsPlaying] = useState(false);
+  const [choreoActiveCount, setChoreoActiveCount] = useState<1 | 2 | 3 | 4>(1);
+  const [selectedChoreoActorIds, setSelectedChoreoActorIds] = useState<string[]>([]);
+  const choreoBeatRef = useRef<number>(0);
+  const activeBeatBpm = clampChoreoBpm(currentBeat?.bpm);
+
+  useEffect(() => {
+    if (!choreoIsPlaying) return;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let lastCount: 1 | 2 | 3 | 4 = getMusicalCountNumber(choreoBeatRef.current);
+
+    const tick = (now: number) => {
+      const dtSec = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+      choreoBeatRef.current += dtSec * (activeBeatBpm / 60);
+      const nextCount = getMusicalCountNumber(choreoBeatRef.current);
+      if (nextCount !== lastCount) {
+        lastCount = nextCount;
+        setChoreoActiveCount(nextCount);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [choreoIsPlaying, activeBeatBpm]);
+
+  const handleToggleChoreoActorId = useCallback((personId: string) => {
+    setSelectedChoreoActorIds((prev) =>
+      prev.includes(personId) ? prev.filter((id) => id !== personId) : [...prev, personId]
+    );
+  }, []);
+
+  const handleApplyBulkChoreo = useCallback(
+    (options: {
+      move: ChoreoMoveId;
+      direction: ChoreoDirection;
+      rippleStep: ChoreoRippleOffset;
+    }) => {
+      if (!currentBeat || selectedChoreoActorIds.length === 0) return;
+      const nextPositions = assignChoreoToActorGroup(
+        currentBeat.positions,
+        selectedChoreoActorIds,
+        options
+      );
+      updateCurrentBeat({ positions: nextPositions });
+    },
+    [currentBeat, selectedChoreoActorIds, updateCurrentBeat]
+  );
+
+  const stageActors = useMemo(() => {
+    const markers = buildStageActorMarkers({
+      activePositions: displayPositions,
+      previousPositions: isContinuousTimelineActive ? null : previousPositions,
       castById,
       effectiveMicAssignments,
       highlightedSet,
       selectedActorId,
       canEdit,
-      interpolatedBeatFrame,
+      facingAngles: interpolatedBeatFrame?.facingAngles ?? null,
       actorOpacities,
-      activeActorMovements,
-    ]
-  );
+      actorMovements: activeActorMovements,
+    });
+    const beatPositions = currentBeat?.positions;
+    if (!beatPositions) return markers;
+    return markers.map((marker) => {
+      const pos = beatPositions[marker.personId];
+      if (!pos) return marker;
+      return {
+        ...marker,
+        choreoMove: pos.choreoMove,
+        choreoDirection: pos.choreoDirection,
+        choreoRippleOffset: pos.choreoRippleOffset,
+      };
+    });
+  }, [
+    displayPositions,
+    isContinuousTimelineActive,
+    previousPositions,
+    castById,
+    effectiveMicAssignments,
+    highlightedSet,
+    selectedActorId,
+    canEdit,
+    interpolatedBeatFrame,
+    actorOpacities,
+    activeActorMovements,
+    currentBeat?.positions,
+  ]);
 
   if (activeScenes.length === 0 || !currentData || !currentScene || !currentBeat) {
     return (
@@ -1152,6 +1224,10 @@ export default function BlockingBoardClient({
                   canEdit={canEdit}
                   isPlaying={isPlaying}
                   isScrubbing={isContinuousTimelineActive}
+                  choreoBeatRef={choreoBeatRef}
+                  choreoIsPlaying={choreoIsPlaying}
+                  choreoBpm={activeBeatBpm}
+                  selectedActorIds={selectedChoreoActorIds}
                   onSelectActor={handleSelectActor}
                   onSelectPiece={handleSelectPiece}
                   onClearSelection={handleClearStageSelection}
@@ -1194,6 +1270,27 @@ export default function BlockingBoardClient({
                   onDropActor={handleDropActor}
                 />
               )}
+
+              <BlockingChoreoPanel
+                currentBeat={currentBeat}
+                stageActors={stageActors}
+                canEdit={canEdit}
+                choreoIsPlaying={choreoIsPlaying}
+                activeCount={choreoActiveCount}
+                selectedActorIds={selectedChoreoActorIds}
+                onToggleChoreoPlay={() => setChoreoIsPlaying((p) => !p)}
+                onChangeBeatBpm={(bpm) => updateCurrentBeat({ bpm: clampChoreoBpm(bpm) })}
+                onChangeBeatCountNotes={(countNotes) => updateCurrentBeat({ countNotes })}
+                onChangeBeatReferenceVideoUrl={(referenceVideoUrl) =>
+                  updateCurrentBeat({ referenceVideoUrl })
+                }
+                onToggleSelectActorId={handleToggleChoreoActorId}
+                onSelectAllActors={() =>
+                  setSelectedChoreoActorIds(stageActors.map((a) => a.personId))
+                }
+                onClearSelectedActors={() => setSelectedChoreoActorIds([])}
+                onApplyBulkChoreo={handleApplyBulkChoreo}
+              />
 
               <BlockingTransportBar
                 beats={beats}

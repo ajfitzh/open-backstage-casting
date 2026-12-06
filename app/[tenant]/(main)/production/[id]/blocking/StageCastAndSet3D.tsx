@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { ThreeEvent } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import type {
   NormalizedSetPiece,
@@ -16,6 +16,10 @@ import {
   safeFiniteNumber,
 } from "./blocking-math";
 import { intersectRayWithDeck } from "./StageControls3D";
+import {
+  evaluateChoreoPose,
+  type ChoreoMoveId,
+} from "@/app/lib/choreo-motion-helpers";
 
 export interface SetPiece3DProps {
   piece: NormalizedSetPiece;
@@ -205,9 +209,12 @@ export interface ActorMannequin3DProps {
   actor: StageActorMarker;
   arch: StageArchitectureMeters;
   isSelected: boolean;
+  isGroupSelected?: boolean;
   canEdit: boolean;
   isDragging: boolean;
   isRotating: boolean;
+  choreoBeatRef?: { current: number };
+  choreoIsPlaying?: boolean;
   onSelect: (personId: string) => void;
   onStartMove: (personId: string, offsetXMeters: number, offsetZMeters: number) => void;
   onStartRotate: (personId: string, centerXMeters: number, centerZMeters: number) => void;
@@ -217,9 +224,12 @@ export function ActorMannequin3D({
   actor,
   arch,
   isSelected,
+  isGroupSelected = false,
   canEdit,
   isDragging,
   isRotating,
+  choreoBeatRef,
+  choreoIsPlaying = false,
   onSelect,
   onStartMove,
   onStartRotate,
@@ -238,15 +248,67 @@ export function ActorMannequin3D({
   const torsoH = H * 0.32;
   const torsoW = S * 0.78;
   const torsoD = D * 0.9;
-  const torsoY = legH + torsoH / 2;
+  const torsoLocalY = torsoH / 2;
 
   const shoulderH = H * 0.085;
-  const shoulderY = legH + torsoH - shoulderH * 0.32;
+  const shoulderLocalY = torsoH - shoulderH * 0.32;
+
+  const armLen = H * 0.33;
+  const armR = Math.max(0.038, S * 0.1);
+  const armOffsetX = S * 0.52;
 
   const headR = H * 0.068;
-  const headY = H - headR;
-  const neckH = Math.max(0.04, headY - headR - (legH + torsoH));
-  const neckY = legH + torsoH + neckH / 2;
+  const headLocalY = H - legH - headR;
+  const neckH = Math.max(0.04, headLocalY - headR - torsoH);
+  const neckLocalY = torsoH + neckH / 2;
+
+  const choreoRootRef = useRef<THREE.Group | null>(null);
+  const torsoGroupRef = useRef<THREE.Group | null>(null);
+  const leftArmRef = useRef<THREE.Group | null>(null);
+  const rightArmRef = useRef<THREE.Group | null>(null);
+  const leftLegRef = useRef<THREE.Group | null>(null);
+  const rightLegRef = useRef<THREE.Group | null>(null);
+
+  const choreoMove: ChoreoMoveId = actor.choreoMove || "idle";
+  const choreoDirection = actor.choreoDirection || "right";
+  const choreoRippleOffset = actor.choreoRippleOffset ?? 0;
+
+  useFrame(() => {
+    const root = choreoRootRef.current;
+    const torso = torsoGroupRef.current;
+    const lArm = leftArmRef.current;
+    const rArm = rightArmRef.current;
+    const lLeg = leftLegRef.current;
+    const rLeg = rightLegRef.current;
+    if (!root || !torso || !lArm || !rArm || !lLeg || !rLeg) return;
+
+    if (!choreoIsPlaying || isDragging || isRotating) {
+      root.position.set(0, 0, 0);
+      root.rotation.y = 0;
+      torso.rotation.z = 0;
+      lArm.rotation.x = 0;
+      rArm.rotation.x = 0;
+      lLeg.rotation.x = 0;
+      rLeg.rotation.x = 0;
+      return;
+    }
+
+    const beat = choreoBeatRef?.current ?? 0;
+    const pose = evaluateChoreoPose({
+      move: choreoMove,
+      beat,
+      direction: choreoDirection,
+      rippleOffsetBeats: choreoRippleOffset,
+    });
+
+    root.position.set(pose.dx, pose.dy, pose.dz);
+    root.rotation.y = pose.yawRad;
+    torso.rotation.z = pose.torsoRollRad;
+    lArm.rotation.x = -pose.leftArmPitch;
+    rArm.rotation.x = -pose.rightArmPitch;
+    lLeg.rotation.x = -pose.leftLegPitch;
+    rLeg.rotation.x = -pose.rightLegPitch;
+  });
 
   const isTransparent = actor.opacity < 0.999;
   const castsShadow = actor.opacity > 0.15;
@@ -254,6 +316,8 @@ export function ActorMannequin3D({
     ? "#d97706"
     : actor.isHighlighted
     ? "#d97706"
+    : isGroupSelected
+    ? "#7c3aed"
     : isSelected || isDragging
     ? "#2563eb"
     : "#000000";
@@ -261,6 +325,8 @@ export function ActorMannequin3D({
     ? 0.42
     : actor.isHighlighted
     ? 0.35
+    : isGroupSelected
+    ? 0.38
     : isSelected || isDragging
     ? 0.32
     : 0;
@@ -352,8 +418,9 @@ export function ActorMannequin3D({
         </group>
       )}
 
-      {/* Draggable / Shift-Rotatable Actor Mannequin Body */}
+      {/* Draggable / Shift-Rotatable Articulated Actor Mannequin Body */}
       <group
+        ref={choreoRootRef}
         onPointerDown={handleBodyPointerDown}
         onClick={(e) => {
           e.stopPropagation();
@@ -375,6 +442,8 @@ export function ActorMannequin3D({
                 ? "#ef4444"
                 : actor.movement?.paceTier === "brisk"
                 ? "#f59e0b"
+                : isGroupSelected
+                ? "#a78bfa"
                 : actor.isHighlighted
                 ? "#fbbf24"
                 : isSelected
@@ -385,6 +454,7 @@ export function ActorMannequin3D({
             opacity={
               (actor.movement?.paceTier === "sprint" ||
               actor.movement?.paceTier === "brisk" ||
+              isGroupSelected ||
               actor.isHighlighted ||
               isSelected
                 ? 0.9
@@ -393,100 +463,139 @@ export function ActorMannequin3D({
           />
         </mesh>
 
-        {/* Left & Right Legs */}
-        <mesh position={[-legOffsetX, legH / 2, 0]} castShadow={castsShadow} receiveShadow>
-          <cylinderGeometry args={[legR * 0.95, legR * 0.85, legH, 12]} />
-          <meshStandardMaterial
-            color="#27272a"
-            roughness={0.85}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
-        <mesh position={[legOffsetX, legH / 2, 0]} castShadow={castsShadow} receiveShadow>
-          <cylinderGeometry args={[legR * 0.95, legR * 0.85, legH, 12]} />
-          <meshStandardMaterial
-            color="#27272a"
-            roughness={0.85}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
+        {/* Articulated Left Leg (pivots from hip joint at y = legH) */}
+        <group ref={leftLegRef} position={[-legOffsetX, legH, 0]}>
+          <mesh position={[0, -legH / 2, 0]} castShadow={castsShadow} receiveShadow>
+            <cylinderGeometry args={[legR * 0.95, legR * 0.85, legH, 10]} />
+            <meshStandardMaterial
+              color="#27272a"
+              roughness={0.85}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
+        </group>
 
-        {/* Stylized Torso */}
-        <mesh position={[0, torsoY, 0]} castShadow={castsShadow} receiveShadow>
-          <boxGeometry args={[torsoW, torsoH, torsoD]} />
-          <meshStandardMaterial
-            color={actor.color}
-            roughness={0.62}
-            emissive={emissiveColor}
-            emissiveIntensity={emissiveIntensity}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
+        {/* Articulated Right Leg (pivots from hip joint at y = legH) */}
+        <group ref={rightLegRef} position={[legOffsetX, legH, 0]}>
+          <mesh position={[0, -legH / 2, 0]} castShadow={castsShadow} receiveShadow>
+            <cylinderGeometry args={[legR * 0.95, legR * 0.85, legH, 10]} />
+            <meshStandardMaterial
+              color="#27272a"
+              roughness={0.85}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
+        </group>
 
-        {/* True-Scale Shoulders Capsule */}
-        <mesh
-          position={[0, shoulderY, 0]}
-          rotation={[0, 0, Math.PI / 2]}
-          castShadow={castsShadow}
-          receiveShadow
-        >
-          <capsuleGeometry
-            args={[
-              Math.max(0.06, D * 0.46),
-              Math.max(0.05, S - D * 0.92),
-              6,
-              12,
-            ]}
-          />
-          <meshStandardMaterial
-            color={actor.color}
-            roughness={0.58}
-            emissive={emissiveColor}
-            emissiveIntensity={emissiveIntensity}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
+        {/* Articulated Upper Body / Torso Group (pivots from waist at y = legH) */}
+        <group ref={torsoGroupRef} position={[0, legH, 0]}>
+          {/* Stylized Torso */}
+          <mesh position={[0, torsoLocalY, 0]} castShadow={castsShadow} receiveShadow>
+            <boxGeometry args={[torsoW, torsoH, torsoD]} />
+            <meshStandardMaterial
+              color={actor.color}
+              roughness={0.62}
+              emissive={emissiveColor}
+              emissiveIntensity={emissiveIntensity}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
 
-        {/* Neck */}
-        <mesh position={[0, neckY, 0]} castShadow={castsShadow} receiveShadow>
-          <cylinderGeometry args={[headR * 0.42, headR * 0.48, neckH, 10]} />
-          <meshStandardMaterial
-            color="#d4d4d8"
-            roughness={0.75}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
+          {/* True-Scale Shoulders Capsule */}
+          <mesh
+            position={[0, shoulderLocalY, 0]}
+            rotation={[0, 0, Math.PI / 2]}
+            castShadow={castsShadow}
+            receiveShadow
+          >
+            <capsuleGeometry
+              args={[
+                Math.max(0.06, D * 0.46),
+                Math.max(0.05, S - D * 0.92),
+                6,
+                10,
+              ]}
+            />
+            <meshStandardMaterial
+              color={actor.color}
+              roughness={0.58}
+              emissive={emissiveColor}
+              emissiveIntensity={emissiveIntensity}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
 
-        {/* Head */}
-        <mesh position={[0, headY, 0]} castShadow={castsShadow} receiveShadow>
-          <sphereGeometry args={[headR, 16, 14]} />
-          <meshStandardMaterial
-            color={actor.isHighlighted ? "#fef08a" : "#e4e4e7"}
-            roughness={0.65}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
+          {/* Articulated Left Arm (pivots from left shoulder) */}
+          <group ref={leftArmRef} position={[-armOffsetX, shoulderLocalY, 0]}>
+            <mesh position={[0, -armLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+              <capsuleGeometry args={[armR, Math.max(0.08, armLen - armR * 2), 4, 8]} />
+              <meshStandardMaterial
+                color={actor.color}
+                roughness={0.65}
+                emissive={emissiveColor}
+                emissiveIntensity={emissiveIntensity * 0.8}
+                transparent={isTransparent}
+                opacity={actor.opacity}
+              />
+            </mesh>
+          </group>
 
-        {/* Subtle Nose / Visor Facing Direction Indicator (+Z = front) */}
-        <mesh
-          position={[0, headY - headR * 0.05, headR * 0.92]}
-          rotation={[Math.PI / 2, 0, 0]}
-          castShadow={castsShadow}
-        >
-          <coneGeometry args={[headR * 0.36, headR * 0.72, 10]} />
-          <meshStandardMaterial
-            color={actor.isHighlighted ? "#f59e0b" : actor.color}
-            roughness={0.45}
-            transparent={isTransparent}
-            opacity={actor.opacity}
-          />
-        </mesh>
+          {/* Articulated Right Arm (pivots from right shoulder) */}
+          <group ref={rightArmRef} position={[armOffsetX, shoulderLocalY, 0]}>
+            <mesh position={[0, -armLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+              <capsuleGeometry args={[armR, Math.max(0.08, armLen - armR * 2), 4, 8]} />
+              <meshStandardMaterial
+                color={actor.color}
+                roughness={0.65}
+                emissive={emissiveColor}
+                emissiveIntensity={emissiveIntensity * 0.8}
+                transparent={isTransparent}
+                opacity={actor.opacity}
+              />
+            </mesh>
+          </group>
+
+          {/* Neck */}
+          <mesh position={[0, neckLocalY, 0]} castShadow={castsShadow} receiveShadow>
+            <cylinderGeometry args={[headR * 0.42, headR * 0.48, neckH, 10]} />
+            <meshStandardMaterial
+              color="#d4d4d8"
+              roughness={0.75}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
+
+          {/* Head */}
+          <mesh position={[0, headLocalY, 0]} castShadow={castsShadow} receiveShadow>
+            <sphereGeometry args={[headR, 14, 12]} />
+            <meshStandardMaterial
+              color={actor.isHighlighted ? "#fef08a" : "#e4e4e7"}
+              roughness={0.65}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
+
+          {/* Subtle Nose / Visor Facing Direction Indicator (+Z = front) */}
+          <mesh
+            position={[0, headLocalY - headR * 0.05, headR * 0.92]}
+            rotation={[Math.PI / 2, 0, 0]}
+            castShadow={castsShadow}
+          >
+            <coneGeometry args={[headR * 0.36, headR * 0.72, 10]} />
+            <meshStandardMaterial
+              color={actor.isHighlighted ? "#f59e0b" : actor.color}
+              roughness={0.45}
+              transparent={isTransparent}
+              opacity={actor.opacity}
+            />
+          </mesh>
+        </group>
       </group>
 
       {/* Floating Billboard Tag & Live Move/Rotate Readouts */}

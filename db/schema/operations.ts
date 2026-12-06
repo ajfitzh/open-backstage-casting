@@ -109,6 +109,12 @@ export interface FixtureCueOverride {
   effect?: FixtureEffectConfig;
 }
 
+import type {
+  ChoreoDirection,
+  ChoreoMoveId,
+  ChoreoRippleOffset,
+} from "../../app/lib/choreo-motion-helpers.ts";
+
 export interface BlockingBeat {
   id: string;
   order: number;
@@ -123,7 +129,23 @@ export interface BlockingBeat {
   audioUrl?: string;
   lightingZones?: Partial<Record<StageZoneKey, string>>;
   fixtureOverrides?: FixtureCueOverride[];
-  positions: Record<string, { x: number; y: number; facingDeg?: number }>;
+  /** Milestone D4: Beat-level BPM clock (defaults to 112). */
+  bpm?: number;
+  /** Milestone D4: Choreography count breakdown notes (e.g. "1-4 Step-Touch, 5-8 Jazz Sq"). */
+  countNotes?: string;
+  /** Milestone D4: Optional rehearsal reference video URL for choreography. */
+  referenceVideoUrl?: string;
+  positions: Record<
+    string,
+    {
+      x: number;
+      y: number;
+      facingDeg?: number;
+      choreoMove?: ChoreoMoveId;
+      choreoDirection?: ChoreoDirection;
+      choreoRippleOffset?: ChoreoRippleOffset;
+    }
+  >;
 }
 
 export interface SceneBlockingData {
