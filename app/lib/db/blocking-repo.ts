@@ -14,6 +14,7 @@ import {
   sanitizeFixtureCueOverrides,
   sanitizeVenueLightingRig,
 } from "@/app/lib/blocking-export";
+import { sanitizeMusicXmlSyncState } from "@/app/lib/musicxml-sync";
 import {
   normalizeScriptLineBlockingState,
   normalizeScriptLineType,
@@ -250,6 +251,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
   }
 
   const rigConfig = sanitizeVenueLightingRig(obj.rigConfig);
+  const musicXmlSync = sanitizeMusicXmlSyncState(obj.musicXmlSync);
 
   return {
     shareWithCast: Boolean(obj.shareWithCast),
@@ -258,6 +260,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
     setPieces,
     beats,
     micAssignments,
+    ...(musicXmlSync ? { musicXmlSync } : {}),
   };
 }
 

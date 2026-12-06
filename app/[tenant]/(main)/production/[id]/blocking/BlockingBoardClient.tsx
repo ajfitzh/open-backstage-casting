@@ -27,9 +27,14 @@ import {
   positionsToBlockingState,
   resolveBlockingAtLine,
 } from "@/app/lib/blocking-script";
+import {
+  type MusicXmlSyncState,
+  applyMusicXmlTimingsToBeats,
+} from "@/app/lib/musicxml-sync";
 import dynamic from "next/dynamic";
 import BlockingStage2D from "./BlockingStage2D";
 import BlockingTeleprompterPanel from "./BlockingTeleprompterPanel";
+import MusicXmlSyncModal from "./MusicXmlSyncModal";
 import RigCustomizerModal from "./RigCustomizerModal";
 import {
   BlockingCueInspector,
@@ -249,6 +254,7 @@ export default function BlockingBoardClient({
     LIGHTING_WASH_PRESETS[0].color
   );
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [musicXmlModalOpen, setMusicXmlModalOpen] = useState(false);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiModalTab, setAiModalTab] = useState<AiModalTab>("prompt");
   const [jsonImportText, setJsonImportText] = useState("");
@@ -906,6 +912,62 @@ export default function BlockingBoardClient({
   const litZonesSummary = formatLitZonesSummary(currentBeat.lightingZones);
   const scriptKeyframeCount = countScriptKeyframes(currentScriptLines);
 
+  const handleSaveMusicXmlSync = useCallback(
+    (nextSync: MusicXmlSyncState, syncBeatDurations: boolean) => {
+      updateCurrentData((prev) => ({
+        ...prev,
+        musicXmlSync: nextSync,
+        beats: syncBeatDurations
+          ? applyMusicXmlTimingsToBeats(prev.beats, nextSync, nextSync.mappings)
+          : prev.beats,
+      }));
+      setSaveToast({
+        type: "success",
+        text: syncBeatDurations
+          ? `Synced ${nextSync.measures.length} measures and beat durations from ${nextSync.title}.`
+          : `Saved MusicXML measure mappings for ${nextSync.title}.`,
+      });
+    },
+    [updateCurrentData]
+  );
+
+  const handleClearMusicXmlSync = useCallback(() => {
+    updateCurrentData((prev) => {
+      const next = { ...prev };
+      delete next.musicXmlSync;
+      return next;
+    });
+    setSaveToast({
+      type: "success",
+      text: "Cleared MusicXML score sync for this scene.",
+    });
+  }, [updateCurrentData]);
+
+  const handleJumpToMusicTimestamp = useCallback(
+    (timeSec: number) => {
+      const clamped = clamp(timeSec, 0, Math.max(0, sceneTimeline.totalDurationSec));
+      setIsPlaying(false);
+      stopAudio();
+      setIsHoldingCue(false);
+      manualStopAtSecRef.current = null;
+      setIsScrubbingTimeline(true);
+      playheadRef.current = clamped;
+      setPlayheadSec(clamped);
+      const sample = sampleTimelineAtTime(sceneTimeline, clamped);
+      selectBeatAndSyncScript(sample.beatIndex);
+    },
+    [
+      sceneTimeline,
+      stopAudio,
+      setIsPlaying,
+      setIsHoldingCue,
+      manualStopAtSecRef,
+      setIsScrubbingTimeline,
+      playheadRef,
+      setPlayheadSec,
+      selectBeatAndSyncScript,
+    ]
+  );
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-[100vw] overflow-x-hidden bg-zinc-950 text-zinc-100 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] lg:pb-4">
@@ -954,6 +1016,7 @@ export default function BlockingBoardClient({
         setAiModalTab={setAiModalTab}
         setAiModalOpen={setAiModalOpen}
         setExportModalOpen={setExportModalOpen}
+        setMusicXmlModalOpen={setMusicXmlModalOpen}
         updateCurrentData={updateCurrentData}
         currentData={currentData}
         handleSave={handleSave}
@@ -1128,6 +1191,7 @@ export default function BlockingBoardClient({
                 selectBeatAndSyncScript={selectBeatAndSyncScript}
                 sceneMovement={sceneMovement}
                 jumpToBeat={jumpToBeat}
+                musicXmlSync={currentData.musicXmlSync}
               />
             </div>
 
@@ -1252,6 +1316,19 @@ export default function BlockingBoardClient({
         jsonValidation={jsonValidation}
         applyingImport={applyingImport}
         handleApplyImportedJson={handleApplyImportedJson}
+      />
+
+      {/* MUSICXML SCORE SYNC MODAL */}
+      <MusicXmlSyncModal
+        open={musicXmlModalOpen}
+        onClose={() => setMusicXmlModalOpen(false)}
+        canEdit={canEdit}
+        sceneName={currentScene?.name ?? "Active Scene"}
+        beats={beats}
+        musicXmlSync={currentData.musicXmlSync}
+        onSaveSync={handleSaveMusicXmlSync}
+        onClearSync={handleClearMusicXmlSync}
+        onJumpToTimestampSec={handleJumpToMusicTimestamp}
       />
 
       {/* CUSTOMIZE VENUE LIGHTING RIG MODAL */}

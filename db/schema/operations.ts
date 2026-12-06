@@ -16,6 +16,7 @@ import { assignments } from "./casting.ts";
 import type { StageClockState } from "../../app/lib/stage-clock-helpers.ts";
 import type { RunTimingEntry } from "../../app/lib/run-of-show-helpers.ts";
 import type { LiveCaptionState } from "../../app/lib/captions-helpers.ts";
+import type { MusicXmlSyncState } from "../../app/lib/musicxml-sync.ts";
 
 export interface BlockingStageConfig {
   widthFt: number;
@@ -132,6 +133,7 @@ export interface SceneBlockingData {
   setPieces: BlockingSetPiece[];
   beats: BlockingBeat[];
   micAssignments?: Record<string, number>;
+  musicXmlSync?: MusicXmlSyncState;
 }
 
 export interface RunnerAlert {

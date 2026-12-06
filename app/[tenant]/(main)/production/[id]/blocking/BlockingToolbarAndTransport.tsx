@@ -35,6 +35,11 @@ import {
   X,
 } from "lucide-react";
 import ShowCallerDrawer from "@/app/components/show-week/ShowCallerDrawer";
+import {
+  type MusicXmlSyncState,
+  formatMeasureBeatBadge,
+  secondsToMeasureBeat,
+} from "@/app/lib/musicxml-sync";
 import type {
   AiModalTab,
   BlockingBeat,
@@ -105,6 +110,7 @@ export interface BlockingTopToolbarProps {
   setAiModalTab: (tab: AiModalTab) => void;
   setAiModalOpen: (open: boolean) => void;
   setExportModalOpen: (open: boolean) => void;
+  setMusicXmlModalOpen: (open: boolean) => void;
   updateCurrentData: (updater: (prev: SceneBlockingData) => SceneBlockingData) => void;
   currentData: SceneBlockingData;
   handleSave: () => Promise<void>;
@@ -151,6 +157,7 @@ export function BlockingTopToolbar({
   setAiModalTab,
   setAiModalOpen,
   setExportModalOpen,
+  setMusicXmlModalOpen,
   updateCurrentData,
   currentData,
   handleSave,
@@ -418,6 +425,24 @@ export function BlockingTopToolbar({
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" />
                   <span className="hidden sm:inline">AI / JSON</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMusicXmlModalOpen(true)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    currentData.musicXmlSync
+                      ? "bg-emerald-500/15 text-emerald-200 border-emerald-500/45 hover:bg-emerald-500/25"
+                      : "bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border-zinc-700"
+                  }`}
+                  title="Upload MusicXML score and map measures/beats to blocking cues"
+                >
+                  <Music className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="hidden md:inline">
+                    {currentData.musicXmlSync
+                      ? `MusicXML (${currentData.musicXmlSync.measures.length}m)`
+                      : "MusicXML Sync"}
+                  </span>
                 </button>
 
                 <button
@@ -902,6 +927,7 @@ export interface BlockingTransportBarProps {
   selectBeatAndSyncScript: (index: number) => void;
   sceneMovement: SceneMovementSummary;
   jumpToBeat: (index: number) => void;
+  musicXmlSync?: MusicXmlSyncState;
 }
 
 export function BlockingTransportBar({
@@ -932,7 +958,13 @@ export function BlockingTransportBar({
   selectBeatAndSyncScript,
   sceneMovement,
   jumpToBeat,
+  musicXmlSync,
 }: BlockingTransportBarProps) {
+  const liveMusicPos = useMemo(
+    () => (musicXmlSync ? secondsToMeasureBeat(musicXmlSync, clampedPlayheadSec) : null),
+    [musicXmlSync, clampedPlayheadSec]
+  );
+
   return (
     <>
               {/* REAL-TIME PLAYBACK TRANSPORT BAR */}
@@ -1071,6 +1103,20 @@ export function BlockingTransportBar({
 
                     {/* Live Scene Timer: Elapsed / Total · Beat X of N · Holding Pill */}
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-300 tabular-nums shrink-0">
+                      {liveMusicPos && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-200 border border-emerald-500/40"
+                          title={`Synced MusicXML position · ${liveMusicPos.timeSignature.beats}/${liveMusicPos.timeSignature.beatType} @ ${liveMusicPos.tempoBpm} BPM`}
+                        >
+                          <Music className="w-3 h-3 text-emerald-400" />
+                          <span>{formatMeasureBeatBadge(liveMusicPos)}</span>
+                          {liveMusicPos.activeRehearsalMark && (
+                            <span className="text-emerald-300">
+                              [{liveMusicPos.activeRehearsalMark}]
+                            </span>
+                          )}
+                        </span>
+                      )}
                       {isHoldingCue && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-sans font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 animate-pulse">
                           Holding on Cue
