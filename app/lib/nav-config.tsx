@@ -26,6 +26,7 @@ export const NAV_CONFIG = [
       { label: "Scheduler", href: "/production/active/schedule", icon: Calendar },
       { label: "Blocking Board", href: "/production/active/blocking", icon: MapPin, permission: "view_cast_list" },
       { label: "Script & Songs", href: "/production/active/script", icon: BookOpen, permission: "view_cast_list" },
+      { label: "Digital Playbill", href: "/production/active/playbill", icon: Sparkles, permission: "view_cast_list" },
       { label: "Nightly Report", href: "/production/active/report", icon: ClipboardList, permission: "manage_casting" },
       { label: "Show Calibration", href: "/production/active/analysis", icon: SlidersHorizontal, permission: "manage_casting" },
       { 

@@ -26,6 +26,7 @@ import type { ScriptRevisionSnapshot } from "../../app/lib/script-revision-helpe
 import type { ProductionTechRosterConfig } from "../../app/lib/tech-roster-helpers.ts";
 import type { RentalCustomerMeta } from "../../app/lib/rental-crm-helpers.ts";
 import type { RentalOrderBillingMeta } from "../../app/lib/rental-billing-helpers.ts";
+import type { DigitalPlaybillConfig } from "../../app/lib/digital-playbill-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -45,6 +46,7 @@ export interface OrganizationSettings {
   quickChangeByShow?: Record<string, ProductionQuickChangeConfig>;
   scriptRevisionsByShow?: Record<string, ScriptRevisionSnapshot[]>;
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
+  digitalPlaybillByShow?: Record<string, DigitalPlaybillConfig>;
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;

@@ -81,6 +81,7 @@ export default auth((req) => {
       pathname.startsWith("/tickets") ||
       pathname.startsWith("/classes") ||
       pathname.startsWith("/archive") ||
+      pathname.startsWith("/playbill") ||
       pathname.startsWith("/signup") ||
       pathname.startsWith("/forgot-password") ||
       pathname.startsWith("/reset-password");
