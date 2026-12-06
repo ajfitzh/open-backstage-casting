@@ -579,6 +579,12 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
               <ListMusic className="h-4 w-4" />
               Order of Service
             </button>
+            <a
+              href="/present/operator"
+              className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              Live Operator
+            </a>
           </div>
         </header>
 
