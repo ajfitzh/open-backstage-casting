@@ -34,6 +34,11 @@ import {
   type ScriptRevisionColor,
   type ScriptRevisionLineDiff,
 } from "@/app/lib/script-revision-helpers";
+import {
+  resolveElementMemorization,
+  type LineMasteryStatus,
+  type MemorizationSessionState,
+} from "@/app/lib/script-memorization";
 import type {
   ScriptBlockKey,
 } from "@/app/lib/script-draft-state";
@@ -65,6 +70,10 @@ interface ScriptFullViewProps {
   activeRevisionColor?: ScriptRevisionColor;
   diffsByElementKey?: ReadonlyMap<string, ScriptRevisionLineDiff>;
   cutLinesBySceneId?: ReadonlyMap<string, ScriptRevisionLineDiff[]>;
+  memorizationState?: MemorizationSessionState;
+  onToggleLinePeek?: (elementId: string) => void;
+  onToggleWordPeek?: (elementId: string, wordIndex: number) => void;
+  onSetLineMastery?: (elementId: string, status: LineMasteryStatus) => void;
   onOpenCueEditor?: (args: {
     sceneId: string;
     sceneLabel: string;
@@ -110,6 +119,10 @@ export default function ScriptFullView({
   activeRevisionColor = "Blue",
   diffsByElementKey,
   cutLinesBySceneId,
+  memorizationState,
+  onToggleLinePeek,
+  onToggleWordPeek,
+  onSetLineMastery,
   onOpenCueEditor,
   onStartEditing,
   onSaveElement,
@@ -537,6 +550,32 @@ export default function ScriptFullView({
                         visibility={visibility}
                         hiddenCharacterLabel={
                           hiddenCharacterLabel
+                        }
+                        memorization={
+                          memorizationState?.enabled &&
+                          onToggleLinePeek &&
+                          onToggleWordPeek &&
+                          onSetLineMastery
+                            ? {
+                                masked: resolveElementMemorization(
+                                  element,
+                                  memorizationState
+                                ),
+                                isLinePeeked: Boolean(
+                                  memorizationState.peekedLineIds[element.id]
+                                ),
+                                mastery:
+                                  memorizationState.masteryByLineId[
+                                    element.id
+                                  ] ?? "unmarked",
+                                onToggleLinePeek: () =>
+                                  onToggleLinePeek(element.id),
+                                onToggleWordPeek: (wordIndex) =>
+                                  onToggleWordPeek(element.id, wordIndex),
+                                onSetMastery: (status) =>
+                                  onSetLineMastery(element.id, status),
+                              }
+                            : undefined
                         }
                       />
                     )}

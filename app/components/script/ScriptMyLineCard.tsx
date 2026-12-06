@@ -2,8 +2,10 @@
 
 import React from "react";
 import {
+  CheckCircle2,
   Eye,
   EyeOff,
+  RotateCcw,
 } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
@@ -12,6 +14,10 @@ import type {
 import type {
   MyLineEntry,
 } from "@/app/lib/script-helpers";
+import type {
+  LineMasteryStatus,
+  MaskedLineResult,
+} from "@/app/lib/script-memorization";
 import CastAttributionPopover from "./CastAttributionPopover";
 import ScriptCharacterBadges from "./ScriptCharacterBadges";
 import ScriptElementBlock from "./ScriptElementBlock";
@@ -24,6 +30,10 @@ interface ScriptMyLineCardProps {
   isHidden: boolean;
   onToggleVisibility: () => void;
   onReveal: () => void;
+  maskedLine?: MaskedLineResult;
+  mastery?: LineMasteryStatus;
+  onToggleWordPeek?: (wordIndex: number) => void;
+  onSetMastery?: (status: LineMasteryStatus) => void;
 }
 
 export default function ScriptMyLineCard({
@@ -34,14 +44,25 @@ export default function ScriptMyLineCard({
   isHidden,
   onToggleVisibility,
   onReveal,
+  maskedLine,
+  mastery = "unmarked",
+  onToggleWordPeek,
+  onSetMastery,
 }: ScriptMyLineCardProps) {
   const characterIds =
     entry.element.characterIds || [];
+  const showProgressiveMask = Boolean(maskedLine && maskedLine.isConcealed);
 
   return (
     <article
       data-testid={`my-line-card-${entry.element.id}`}
-      className="bg-zinc-900 border border-white/10 rounded-3xl overflow-hidden shadow-xl"
+      className={`bg-zinc-900 border rounded-3xl overflow-hidden shadow-xl ${
+        mastery === "got_it"
+          ? "border-emerald-500/40"
+          : mastery === "needs_work"
+          ? "border-amber-500/45"
+          : "border-white/10"
+      }`}
     >
       <div className="px-4 sm:px-5 py-2.5 bg-zinc-950/80 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
@@ -96,22 +117,57 @@ export default function ScriptMyLineCard({
             />
           </CastAttributionPopover>
 
-          <button
-            type="button"
-            data-stop-popover="true"
-            onClick={onToggleVisibility}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition-colors"
-          >
-            {isHidden ? (
-              <Eye size={12} />
-            ) : (
-              <EyeOff size={12} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onSetMastery && (
+              <>
+                <button
+                  type="button"
+                  data-stop-popover="true"
+                  aria-pressed={mastery === "got_it"}
+                  onClick={() => onSetMastery("got_it")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+                    mastery === "got_it"
+                      ? "bg-emerald-500 text-zinc-950 border-emerald-400"
+                      : "bg-zinc-950 text-zinc-300 border-white/10 hover:text-emerald-300"
+                  }`}
+                >
+                  <CheckCircle2 size={12} />
+                  <span>Got it</span>
+                </button>
+                <button
+                  type="button"
+                  data-stop-popover="true"
+                  aria-pressed={mastery === "needs_work"}
+                  onClick={() => onSetMastery("needs_work")}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
+                    mastery === "needs_work"
+                      ? "bg-amber-500 text-zinc-950 border-amber-400"
+                      : "bg-zinc-950 text-zinc-300 border-white/10 hover:text-amber-300"
+                  }`}
+                >
+                  <RotateCcw size={12} />
+                  <span>Needs work</span>
+                </button>
+              </>
             )}
 
-            {isHidden
-              ? "Tap to Reveal"
-              : "Hide Line"}
-          </button>
+            <button
+              type="button"
+              data-stop-popover="true"
+              onClick={onToggleVisibility}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition-colors"
+            >
+              {isHidden || showProgressiveMask ? (
+                <Eye size={12} />
+              ) : (
+                <EyeOff size={12} />
+              )}
+
+              {isHidden || showProgressiveMask
+                ? "Tap to Reveal"
+                : "Hide Line"}
+            </button>
+          </div>
         </div>
 
         {entry.element.parenthetical && (
@@ -120,7 +176,32 @@ export default function ScriptMyLineCard({
           </p>
         )}
 
-        {isHidden ? (
+        {showProgressiveMask && maskedLine ? (
+          <div className="rounded-2xl bg-zinc-950/90 border border-dashed border-amber-500/35 px-4 py-4">
+            <p className="text-base sm:text-lg font-medium text-white leading-relaxed">
+              {maskedLine.tokens.map((token, idx) =>
+                token.kind === "whitespace" ? (
+                  <React.Fragment key={`ws-${idx}`}>
+                    {token.original}
+                  </React.Fragment>
+                ) : token.isConcealed ? (
+                  <button
+                    key={`w-${token.index}`}
+                    type="button"
+                    data-stop-popover="true"
+                    onClick={() => onToggleWordPeek?.(token.index)}
+                    className="inline rounded px-0.5 font-mono text-amber-200 bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 transition-colors cursor-pointer"
+                    title="Tap to peek this word"
+                  >
+                    {token.masked}
+                  </button>
+                ) : (
+                  <span key={`w-${token.index}`}>{token.masked}</span>
+                )
+              )}
+            </p>
+          </div>
+        ) : isHidden ? (
           <button
             type="button"
             onClick={onReveal}

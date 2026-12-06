@@ -14,6 +14,11 @@ import type {
   ScriptScene,
 } from "@/src/types/script";
 import { getMyLinesEntries } from "@/app/lib/script-helpers";
+import {
+  resolveElementMemorization,
+  type LineMasteryStatus,
+  type MemorizationSessionState,
+} from "@/app/lib/script-memorization";
 import { hapticLight } from "@/app/lib/haptics";
 import ScriptMyLineCard from "./ScriptMyLineCard";
 
@@ -26,6 +31,10 @@ interface ScriptMyLinesViewProps {
   characterById: ScriptCharacterLookupMap;
   attributionMap: CharacterCastAttributionMap;
   onCharacterChange: (characterId: string) => void;
+  memorizationState?: MemorizationSessionState;
+  onToggleLinePeek?: (elementId: string) => void;
+  onToggleWordPeek?: (elementId: string, wordIndex: number) => void;
+  onSetLineMastery?: (elementId: string, status: LineMasteryStatus) => void;
 }
 
 export default function ScriptMyLinesView({
@@ -37,6 +46,10 @@ export default function ScriptMyLinesView({
   characterById,
   attributionMap,
   onCharacterChange,
+  memorizationState,
+  onToggleLinePeek,
+  onToggleWordPeek,
+  onSetLineMastery,
 }: ScriptMyLinesViewProps) {
   const [
     rehearsalState,
@@ -245,9 +258,14 @@ export default function ScriptMyLinesView({
           </div>
         ) : (
           myLines.map((entry) => {
-            const isHidden =
-              memorizeMode &&
-              !revealedIds[entry.element.id];
+            const useSharedMemorization = Boolean(memorizationState?.enabled);
+            const maskedLine =
+              useSharedMemorization && memorizationState
+                ? resolveElementMemorization(entry.element, memorizationState)
+                : undefined;
+            const isHidden = useSharedMemorization
+              ? false
+              : memorizeMode && !revealedIds[entry.element.id];
 
             return (
               <ScriptMyLineCard
@@ -265,7 +283,28 @@ export default function ScriptMyLinesView({
                   "#eab308"
                 }
                 isHidden={isHidden}
+                maskedLine={maskedLine}
+                mastery={
+                  memorizationState?.masteryByLineId[entry.element.id] ??
+                  "unmarked"
+                }
+                onToggleWordPeek={
+                  onToggleWordPeek
+                    ? (wordIndex) =>
+                        onToggleWordPeek(entry.element.id, wordIndex)
+                    : undefined
+                }
+                onSetMastery={
+                  useSharedMemorization && onSetLineMastery
+                    ? (status) =>
+                        onSetLineMastery(entry.element.id, status)
+                    : undefined
+                }
                 onToggleVisibility={() => {
+                  if (useSharedMemorization && onToggleLinePeek) {
+                    onToggleLinePeek(entry.element.id);
+                    return;
+                  }
                   if (!memorizeMode) {
                     enableMemorizeMode();
                     return;
@@ -275,11 +314,15 @@ export default function ScriptMyLinesView({
                     entry.element.id
                   );
                 }}
-                onReveal={() =>
+                onReveal={() => {
+                  if (useSharedMemorization && onToggleLinePeek) {
+                    onToggleLinePeek(entry.element.id);
+                    return;
+                  }
                   toggleLineReveal(
                     entry.element.id
-                  )
-                }
+                  );
+                }}
               />
             );
           })

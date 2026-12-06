@@ -2,8 +2,11 @@
 
 import React from "react";
 import {
+  CheckCircle2,
+  Eye,
   EyeOff,
   Music,
+  RotateCcw,
 } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
@@ -13,6 +16,10 @@ import type {
 import type {
   ResolvedElementVisibility,
 } from "@/app/lib/script-rehearsal";
+import type {
+  LineMasteryStatus,
+  MaskedLineResult,
+} from "@/app/lib/script-memorization";
 import CastAttributionPopover from "./CastAttributionPopover";
 import MusicCuePlayer from "./MusicCuePlayer";
 import ScriptCharacterBadges from "./ScriptCharacterBadges";
@@ -20,6 +27,15 @@ import ScriptCharacterBadges from "./ScriptCharacterBadges";
 export type ScriptElementBlockVariant =
   | "full"
   | "cue_preview";
+
+export interface ElementMemorizationProps {
+  masked: MaskedLineResult;
+  isLinePeeked: boolean;
+  mastery: LineMasteryStatus;
+  onToggleLinePeek: () => void;
+  onToggleWordPeek: (wordIndex: number) => void;
+  onSetMastery: (status: LineMasteryStatus) => void;
+}
 
 interface ScriptElementBlockProps {
   element: ScriptElement;
@@ -29,6 +45,7 @@ interface ScriptElementBlockProps {
   showSlug?: string;
   visibility?: ResolvedElementVisibility;
   hiddenCharacterLabel?: string;
+  memorization?: ElementMemorizationProps;
 }
 
 function CuePreview({
@@ -108,6 +125,7 @@ function FullElement({
   showSlug,
   visibility = "normal",
   hiddenCharacterLabel = "selected character",
+  memorization,
 }: Omit<ScriptElementBlockProps, "variant">) {
   if (element.type === "musical_cue") {
     return (
@@ -204,6 +222,11 @@ function FullElement({
   ) {
     const characterIds =
       element.characterIds || [];
+    const showMemorizeControls = Boolean(
+      memorization &&
+        memorization.masked.isTargetLine &&
+        visibility !== "hidden"
+    );
 
     return (
       <CastAttributionPopover
@@ -213,7 +236,11 @@ function FullElement({
         <div
           data-testid={`script-line-${element.id}`}
           className={`rounded-2xl p-4 border transition-colors ${
-            element.type === "lyric"
+            showMemorizeControls && memorization?.mastery === "got_it"
+              ? "bg-emerald-950/20 border-emerald-500/35"
+              : showMemorizeControls && memorization?.mastery === "needs_work"
+              ? "bg-amber-950/25 border-amber-500/40"
+              : element.type === "lyric"
               ? "bg-indigo-950/35 border-indigo-500/25 hover:border-indigo-400/50"
               : "bg-zinc-950/60 border-white/5 hover:border-white/20"
           }`}
@@ -224,12 +251,82 @@ function FullElement({
               characterById={characterById}
             />
 
-            {element.type === "lyric" && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-300">
-                <Music size={11} />
-                Lyric
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {element.type === "lyric" && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-indigo-300">
+                  <Music size={11} />
+                  Lyric
+                </span>
+              )}
+
+              {showMemorizeControls && memorization && (
+                <>
+                  <button
+                    type="button"
+                    data-stop-popover="true"
+                    data-testid={`script-peek-line-${element.id}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      memorization.onToggleLinePeek();
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors ${
+                      memorization.masked.isConcealed
+                        ? "bg-amber-500/15 text-amber-200 border-amber-400/40 hover:bg-amber-500/25"
+                        : "bg-zinc-900 text-zinc-300 border-white/10 hover:text-white"
+                    }`}
+                  >
+                    {memorization.masked.isConcealed ? (
+                      <Eye size={11} />
+                    ) : (
+                      <EyeOff size={11} />
+                    )}
+                    <span>
+                      {memorization.masked.isConcealed ? "Peek" : "Hide"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-stop-popover="true"
+                    data-testid={`script-mastery-got-it-${element.id}`}
+                    aria-pressed={memorization.mastery === "got_it"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      memorization.onSetMastery("got_it");
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors ${
+                      memorization.mastery === "got_it"
+                        ? "bg-emerald-500 text-zinc-950 border-emerald-400"
+                        : "bg-zinc-900 text-zinc-400 border-white/10 hover:text-emerald-300"
+                    }`}
+                    title="Mark line as memorized (Got it)"
+                  >
+                    <CheckCircle2 size={11} />
+                    <span>Got it</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-stop-popover="true"
+                    data-testid={`script-mastery-needs-work-${element.id}`}
+                    aria-pressed={memorization.mastery === "needs_work"}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      memorization.onSetMastery("needs_work");
+                    }}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors ${
+                      memorization.mastery === "needs_work"
+                        ? "bg-amber-500 text-zinc-950 border-amber-400"
+                        : "bg-zinc-900 text-zinc-400 border-white/10 hover:text-amber-300"
+                    }`}
+                    title="Flag line for extra practice (Needs work)"
+                  >
+                    <RotateCcw size={11} />
+                    <span>Needs work</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
           {element.parenthetical &&
@@ -253,6 +350,53 @@ function FullElement({
                 Line hidden for {hiddenCharacterLabel}
               </p>
             </div>
+          ) : showMemorizeControls &&
+            memorization &&
+            memorization.masked.isConcealed ? (
+            <p
+              data-testid={`script-masked-line-${element.id}`}
+              className={`text-sm sm:text-base leading-relaxed ${
+                element.type === "lyric"
+                  ? "italic text-indigo-100"
+                  : "text-zinc-100"
+              }`}
+            >
+              {element.type === "lyric" &&
+                !/^[♪♫]/.test(
+                  element.text.trim()
+                ) && (
+                  <span
+                    aria-hidden="true"
+                    className="mr-1 text-indigo-300"
+                  >
+                    ♪
+                  </span>
+                )}
+
+              {memorization.masked.tokens.map((token, idx) =>
+                token.kind === "whitespace" ? (
+                  <React.Fragment key={`ws-${idx}`}>
+                    {token.original}
+                  </React.Fragment>
+                ) : token.isConcealed ? (
+                  <button
+                    key={`w-${token.index}`}
+                    type="button"
+                    data-stop-popover="true"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      memorization.onToggleWordPeek(token.index);
+                    }}
+                    className="inline rounded px-0.5 font-mono text-amber-200 bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 transition-colors cursor-pointer"
+                    title="Tap to peek this word"
+                  >
+                    {token.masked}
+                  </button>
+                ) : (
+                  <span key={`w-${token.index}`}>{token.masked}</span>
+                )
+              )}
+            </p>
           ) : (
             <p
               className={`text-sm sm:text-base leading-relaxed ${
@@ -307,6 +451,7 @@ export default function ScriptElementBlock(
       hiddenCharacterLabel={
         props.hiddenCharacterLabel
       }
+      memorization={props.memorization}
     />
   );
 }
