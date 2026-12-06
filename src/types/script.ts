@@ -44,6 +44,7 @@ export interface ScriptMusicAttachment {
   minTranspose?: number;
   maxTranspose?: number;
   parts?: ScriptMusicPart[];
+  audioUrl?: string;
 }
 
 export interface ScriptElementPresentation {

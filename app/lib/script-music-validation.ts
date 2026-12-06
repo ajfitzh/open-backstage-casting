@@ -97,6 +97,12 @@ export function normalizeScriptMusicAttachment(
     errors
   );
 
+  const audioUrl = optionalText(
+    source.audioUrl,
+    `${path}.audioUrl`,
+    errors
+  );
+
   return {
     ...source,
     assetId: requireText(
@@ -126,5 +132,8 @@ export function normalizeScriptMusicAttachment(
     ...(parts === undefined
       ? {}
       : { parts }),
+    ...(audioUrl === undefined
+      ? {}
+      : { audioUrl }),
   } as ScriptMusicAttachment;
 }

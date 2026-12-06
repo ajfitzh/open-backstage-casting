@@ -61,8 +61,10 @@ import ScriptOscBridgePopover, {
 import ScriptRevisionDrawer from "./ScriptRevisionDrawer";
 import ScriptMemorizeToolbar from "./ScriptMemorizeToolbar";
 import ScriptColdReadToolbar from "./ScriptColdReadToolbar";
+import ScriptVocalPracticePlayer from "./ScriptVocalPracticePlayer";
 import { exportScriptDocument } from "./downloadScriptDocument";
 import { isNativeCapacitor } from "@/app/lib/capacitor-native";
+import { extractVocalPracticeTracks } from "@/app/lib/script-vocal-practice";
 import {
   createInitialMemorizationState,
   setConcealmentLevel,
@@ -756,6 +758,12 @@ export default function ScriptViewerClient({
     cancelSpeech,
     handleColdReadReplayCue,
   ]);
+
+  // --- E3: Vocal Practice Player (A-B Measure Looping & Playback Speed) ---
+  const vocalPracticeTracks = useMemo(
+    () => extractVocalPracticeTracks(visibleScenes),
+    [visibleScenes]
+  );
 
   const isPendingLicense =
     !activeScript ||
@@ -1652,6 +1660,12 @@ export default function ScriptViewerClient({
               }
               onSpeechRateChange={handleColdReadSpeechRateChange}
               onPacingMultiplierChange={handleColdReadPacingMultiplierChange}
+            />
+          }
+          vocalPracticeToolbar={
+            <ScriptVocalPracticePlayer
+              showSlug={resolvedShowSlug}
+              tracks={vocalPracticeTracks}
             />
           }
           rehearsalStepper={
