@@ -22,7 +22,10 @@ export default function MainProjectorLivePage() {
   });
 
   const effectiveMode = resolveEffectiveOutputMode(liveState.panic);
-  const bgPreset = getBackgroundPresetById(liveState.backgroundId);
+  const bgPreset = getBackgroundPresetById(
+    currentFrame?.resolvedBackgroundId || liveState.backgroundId
+  );
+  const effectiveTheme = currentFrame?.resolvedTheme || pack?.theme;
   const orgName = pack?.organizationName || tenant.toUpperCase();
   const isMotion = bgPreset.kind === "motion" && effectiveMode !== "black";
 
@@ -31,8 +34,8 @@ export default function MainProjectorLivePage() {
       className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden select-none transition-colors duration-500"
       style={{
         background: effectiveMode === "black" ? "#000000" : bgPreset.cssBackground,
-        color: pack?.theme.textColor || "#fafafa",
-        fontFamily: pack?.theme.fontFamily || "Inter, system-ui, sans-serif",
+        color: effectiveTheme?.textColor || "#fafafa",
+        fontFamily: effectiveTheme?.fontFamily || "Inter, system-ui, sans-serif",
       }}
     >
       {/* Subtle motion overlay when motion background is selected */}
@@ -50,14 +53,14 @@ export default function MainProjectorLivePage() {
       {/* Main 16:9 Content Stage with Smooth Crossfade */}
       <div
         key={`${effectiveMode}:${currentFrame?.frameId || "empty"}`}
-        className="relative z-10 flex w-full max-w-6xl flex-col items-center justify-center px-12 text-center transition-opacity duration-300"
+        className="relative z-10 flex h-full w-full max-w-6xl flex-col items-center justify-center px-12 text-center transition-opacity duration-300"
       >
         {effectiveMode === "black" ? null : effectiveMode === "logo" ? (
           <div className="space-y-4">
-            {pack?.theme.logoUrl ? (
+            {effectiveTheme?.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={pack.theme.logoUrl}
+                src={effectiveTheme.logoUrl}
                 alt={orgName}
                 className="mx-auto max-h-48 object-contain drop-shadow-2xl"
               />
@@ -76,11 +79,18 @@ export default function MainProjectorLivePage() {
                 {orgName}
               </div>
             </div>
+          ) : currentFrame.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={currentFrame.imageUrl}
+              alt={currentFrame.blockLabel || currentFrame.itemTitle}
+              className="max-h-[92vh] max-w-[96vw] rounded-lg object-contain shadow-2xl"
+            />
           ) : (
             <div
               className="space-y-3 font-bold leading-snug tracking-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]"
               style={{
-                fontSize: `${pack?.theme.fontSizePx || 48}px`,
+                fontSize: `${effectiveTheme?.fontSizePx || 48}px`,
               }}
             >
               {currentFrame.lines.map((line, i) => (
@@ -103,7 +113,7 @@ export default function MainProjectorLivePage() {
       {/* CCLI / Copyright Footer */}
       {effectiveMode === "live" &&
         currentFrame?.footer &&
-        pack?.theme.showCopyrightFooter !== false && (
+        effectiveTheme?.showCopyrightFooter !== false && (
           <footer className="pointer-events-none absolute bottom-5 inset-x-10 z-10 text-center text-sm font-medium text-white/65 drop-shadow">
             {currentFrame.footer}
           </footer>

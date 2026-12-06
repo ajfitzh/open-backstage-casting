@@ -65,6 +65,10 @@ export interface SlideDeckFrameInput {
   title?: string;
   bodyLines: string[];
   footer?: string;
+  /** Uploaded image URL (PNG/JPG/WebP) in DigitalOcean Spaces for sermon slides. */
+  imageUrl?: string;
+  themeOverride?: Partial<PresenterTheme>;
+  backgroundId?: string;
 }
 
 export interface ServiceQueueItem {
@@ -84,6 +88,10 @@ export interface ServiceQueueItem {
   slides?: SlideDeckFrameInput[];
   /** Hold screen label when kind === "blank_logo". */
   logoLabel?: string;
+  /** Optional VideoPsalm-style cascading theme override at item level. */
+  themeOverride?: Partial<PresenterTheme>;
+  /** Optional background preset override at item level. */
+  backgroundId?: string;
 }
 
 export interface ServicePlan {
@@ -92,6 +100,10 @@ export interface ServicePlan {
   serviceDate: string;
   campusOrRoom?: string;
   items: ServiceQueueItem[];
+  /** Optional VideoPsalm-style cascading theme override at service level. */
+  themeOverride?: Partial<PresenterTheme>;
+  /** Optional background preset override at service level. */
+  backgroundId?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -126,6 +138,12 @@ export interface PresentationSlideFrame {
   /** Optional chord-annotated lines for stage confidence monitor. */
   chordLines?: string[];
   footer?: string;
+  /** Optional full-bleed slide image URL for sermon slide decks. */
+  imageUrl?: string;
+  /** Optional resolved cascading theme (defaultTheme -> service -> item -> slide). */
+  resolvedTheme?: PresenterTheme;
+  /** Optional resolved cascading background preset ID. */
+  resolvedBackgroundId?: string;
   slideIndex: number;
   totalSlidesInItem: number;
 }
@@ -759,9 +777,48 @@ export function expandSongArrangementToSlides(
   }));
 }
 
+export interface ResolvedSlideStyle {
+  theme: PresenterTheme;
+  backgroundId?: string;
+}
+
+/**
+ * Resolves VideoPsalm-style hierarchical theme & background overrides in strict
+ * precedence order: defaultTheme -> service -> item -> slide.
+ */
+export function resolveEffectiveSlideStyle(params: {
+  defaultTheme: PresenterTheme;
+  serviceTheme?: Partial<PresenterTheme>;
+  itemTheme?: Partial<PresenterTheme>;
+  slideTheme?: Partial<PresenterTheme>;
+  defaultBackgroundId?: string;
+  serviceBackgroundId?: string;
+  itemBackgroundId?: string;
+  slideBackgroundId?: string;
+}): ResolvedSlideStyle {
+  const merged = normalizePresenterTheme({
+    ...params.defaultTheme,
+    ...(params.serviceTheme || {}),
+    ...(params.itemTheme || {}),
+    ...(params.slideTheme || {}),
+  });
+
+  const backgroundId =
+    params.slideBackgroundId ||
+    params.itemBackgroundId ||
+    params.serviceBackgroundId ||
+    params.defaultBackgroundId;
+
+  return {
+    theme: merged,
+    ...(backgroundId ? { backgroundId } : {}),
+  };
+}
+
 /**
  * Expands an entire ServicePlan's mixed queue (songs, announcements, scripture,
- * slide decks, and blank/logo holds) into an ordered flat list of slide frames.
+ * slide decks, and blank/logo holds) into an ordered flat list of slide frames
+ * with hierarchical theme/background overrides resolved.
  */
 export function expandServicePlanToFrames(
   service: ServicePlan,
@@ -770,29 +827,56 @@ export function expandServicePlanToFrames(
     includeChords?: boolean;
     maxLinesPerSlide?: number;
     showCopyrightFooter?: boolean;
+    defaultTheme?: PresenterTheme;
+    defaultBackgroundId?: string;
   }
 ): PresentationSlideFrame[] {
   const frames: PresentationSlideFrame[] = [];
+  const baseTheme = options?.defaultTheme || DEFAULT_PRESENTER_THEME;
 
   for (const item of service.items) {
+    const itemStyle = resolveEffectiveSlideStyle({
+      defaultTheme: baseTheme,
+      serviceTheme: service.themeOverride,
+      itemTheme: item.themeOverride,
+      defaultBackgroundId: options?.defaultBackgroundId,
+      serviceBackgroundId: service.backgroundId,
+      itemBackgroundId: item.backgroundId,
+    });
+
     if (item.kind === "song") {
       const song = item.songId ? songsById[item.songId] : undefined;
       if (!song) continue;
-      frames.push(
-        ...expandSongArrangementToSlides(song, {
-          arrangementOverride: item.arrangementOverride,
-          includeChords: options?.includeChords,
-          maxLinesPerSlide: options?.maxLinesPerSlide,
-          queueItemId: item.id,
-          showCopyrightFooter: options?.showCopyrightFooter,
-        })
-      );
+      const songFrames = expandSongArrangementToSlides(song, {
+        arrangementOverride: item.arrangementOverride,
+        includeChords: options?.includeChords,
+        maxLinesPerSlide: options?.maxLinesPerSlide,
+        queueItemId: item.id,
+        showCopyrightFooter:
+          options?.showCopyrightFooter ?? itemStyle.theme.showCopyrightFooter,
+      }).map((frame) => ({
+        ...frame,
+        resolvedTheme: itemStyle.theme,
+        ...(itemStyle.backgroundId ? { resolvedBackgroundId: itemStyle.backgroundId } : {}),
+      }));
+      frames.push(...songFrames);
       continue;
     }
 
     if (item.kind === "slide_deck") {
       const deckSlides = item.slides && item.slides.length > 0 ? item.slides : [];
       deckSlides.forEach((slide, idx) => {
+        const slideStyle = resolveEffectiveSlideStyle({
+          defaultTheme: baseTheme,
+          serviceTheme: service.themeOverride,
+          itemTheme: item.themeOverride,
+          slideTheme: slide.themeOverride,
+          defaultBackgroundId: options?.defaultBackgroundId,
+          serviceBackgroundId: service.backgroundId,
+          itemBackgroundId: item.backgroundId,
+          slideBackgroundId: slide.backgroundId,
+        });
+
         frames.push({
           frameId: `${item.id}:slide:${slide.id || idx}`,
           queueItemId: item.id,
@@ -801,6 +885,9 @@ export function expandServicePlanToFrames(
           blockLabel: slide.title || `Slide ${idx + 1}`,
           lines: slide.bodyLines,
           ...(slide.footer ? { footer: slide.footer } : {}),
+          ...(slide.imageUrl ? { imageUrl: slide.imageUrl } : {}),
+          resolvedTheme: slideStyle.theme,
+          ...(slideStyle.backgroundId ? { resolvedBackgroundId: slideStyle.backgroundId } : {}),
           slideIndex: idx,
           totalSlidesInItem: deckSlides.length,
         });
@@ -816,6 +903,8 @@ export function expandServicePlanToFrames(
         itemTitle: item.title,
         blockLabel: item.logoLabel || "Logo Hold",
         lines: [],
+        resolvedTheme: itemStyle.theme,
+        ...(itemStyle.backgroundId ? { resolvedBackgroundId: itemStyle.backgroundId } : {}),
         slideIndex: 0,
         totalSlidesInItem: 1,
       });
@@ -832,6 +921,8 @@ export function expandServicePlanToFrames(
       blockLabel: item.kind === "scripture" ? item.scriptureRef || "Scripture" : "Announcement",
       lines,
       ...(item.kind === "scripture" && item.scriptureRef ? { footer: item.scriptureRef } : {}),
+      resolvedTheme: itemStyle.theme,
+      ...(itemStyle.backgroundId ? { resolvedBackgroundId: itemStyle.backgroundId } : {}),
       slideIndex: 0,
       totalSlidesInItem: 1,
     });
@@ -903,6 +994,7 @@ export function buildPortableServicePack(params: {
   const frames = expandServicePlanToFrames(params.service, songsById, {
     includeChords: params.includeChords ?? true,
     showCopyrightFooter: params.theme.showCopyrightFooter,
+    defaultTheme: params.theme,
   });
 
   return {
@@ -1042,5 +1134,344 @@ export function deleteServiceFromState(
     ...state,
     services: state.services.filter((sv) => sv.id !== serviceId),
     updatedAt: new Date().toISOString(),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// VideoPsalm Drop-In Parity: Relaxed JSON Sanitizer & Batch Songbook Parser
+// ---------------------------------------------------------------------------
+
+/**
+ * Sanitizes VideoPsalm's relaxed JSON syntax into strict RFC 8259 JSON:
+ * - Strips UTF-8 BOM
+ * - Escapes raw newlines/CR/tabs inside double-quoted strings
+ * - Quotes unquoted object keys (e.g. `{ Text: "Hello", ID: 1 }`)
+ * - Inserts missing commas between adjacent objects/arrays/properties
+ * - Removes trailing commas before `}` or `]`
+ */
+export function sanitizeVideoPsalmJson(raw: string): string {
+  const withoutBom = raw.replace(/^\uFEFF/, "");
+
+  // Pass 1: Walk character-by-character to escape unescaped control characters
+  // inside string literals and quote unquoted identifier keys outside strings.
+  let pass1 = "";
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < withoutBom.length; i++) {
+    const ch = withoutBom[i];
+
+    if (inString) {
+      if (escaped) {
+        pass1 += ch;
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        pass1 += ch;
+        escaped = true;
+        continue;
+      }
+      if (ch === '"') {
+        pass1 += ch;
+        inString = false;
+        continue;
+      }
+      if (ch === "\n") {
+        pass1 += "\\n";
+        continue;
+      }
+      if (ch === "\r") {
+        continue;
+      }
+      if (ch === "\t") {
+        pass1 += "\\t";
+        continue;
+      }
+      pass1 += ch;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      pass1 += ch;
+      continue;
+    }
+
+    // Outside strings: check for unquoted object key like `Text:` or `ID:`
+    if (/[A-Za-z_$]/.test(ch)) {
+      let j = i;
+      while (j < withoutBom.length && /[A-Za-z0-9_$-]/.test(withoutBom[j])) {
+        j++;
+      }
+      const ident = withoutBom.slice(i, j);
+      let k = j;
+      while (k < withoutBom.length && /[ \t\r\n]/.test(withoutBom[k])) {
+        k++;
+      }
+      if (withoutBom[k] === ":") {
+        pass1 += `"${ident}"`;
+        i = j - 1;
+        continue;
+      }
+      pass1 += ident;
+      i = j - 1;
+      continue;
+    }
+
+    pass1 += ch;
+  }
+
+  // Pass 2: Token-aware insertion of missing commas & removal of trailing commas
+  // outside of string literals.
+  const tokens: Array<{ kind: "str" | "other"; text: string }> = [];
+  let idx = 0;
+  while (idx < pass1.length) {
+    if (pass1[idx] === '"') {
+      let end = idx + 1;
+      let esc = false;
+      while (end < pass1.length) {
+        if (esc) {
+          esc = false;
+        } else if (pass1[end] === "\\") {
+          esc = true;
+        } else if (pass1[end] === '"') {
+          end++;
+          break;
+        }
+        end++;
+      }
+      tokens.push({ kind: "str", text: pass1.slice(idx, end) });
+      idx = end;
+    } else {
+      let end = idx;
+      while (end < pass1.length && pass1[end] !== '"') end++;
+      tokens.push({ kind: "other", text: pass1.slice(idx, end) });
+      idx = end;
+    }
+  }
+
+  // Normalize missing commas inside "other" chunks (e.g. `}{`, `]{`, `}[`, `][`)
+  // and between a value token and the next key/object token.
+  const fixedChunks = tokens.map((tok) => {
+    if (tok.kind === "str") return tok;
+    let t = tok.text;
+    // Missing comma between closing and opening braces/brackets
+    t = t.replace(/([}\]])(\s*)([{\[])/g, "$1,$2$3");
+    // Missing comma between primitive value (number/true/false/null) and opening brace/bracket
+    t = t.replace(/(\b(?:true|false|null)|-?\d+(?:\.\d+)?)(\s+)([{\[])/g, "$1,$2$3");
+    return { kind: "other" as const, text: t };
+  });
+
+  // Insert missing commas across token boundaries (e.g. `"val" "nextKey":` or `123 "nextKey":` or `} "nextKey":`)
+  let out = "";
+  for (let i = 0; i < fixedChunks.length; i++) {
+    const cur = fixedChunks[i];
+    const next = fixedChunks[i + 1];
+
+    if (cur.kind === "str") {
+      out += cur.text;
+      // If followed by whitespace-only "other" and then another string token,
+      // check whether the next string is a key (followed by `:`) or array element
+      if (next && next.kind === "other" && /^\s+$/.test(next.text) && fixedChunks[i + 2]?.kind === "str") {
+        // Only insert comma if current string was NOT a key itself (i.e. next is not `:`)
+        out += ",";
+      }
+    } else {
+      let text = cur.text;
+      // Value ending right before a string key/element without comma (e.g. `}\n` or `123\n` or `true\n`)
+      if (next && next.kind === "str") {
+        if (/(?:[}\]]|\b(?:true|false|null)|-?\d+(?:\.\d+)?)\s+$/.test(text)) {
+          text = text.replace(/(\s+)$/, ",$1");
+        }
+      }
+      out += text;
+    }
+  }
+
+  // Finally strip any trailing commas before `}` or `]` outside strings
+  let finalOut = "";
+  inString = false;
+  escaped = false;
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (inString) {
+      finalOut += ch;
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      finalOut += ch;
+      continue;
+    }
+    if (ch === ",") {
+      let k = i + 1;
+      while (k < out.length && /[ \t\r\n]/.test(out[k])) k++;
+      if (out[k] === "}" || out[k] === "]") {
+        continue;
+      }
+    }
+    finalOut += ch;
+  }
+
+  return finalOut.trim();
+}
+
+export interface VideoPsalmSongbookImportResult {
+  songbookName: string;
+  songs: WorshipSong[];
+  warnings: string[];
+}
+
+function mapVideoPsalmVerseTag(
+  rawTag: unknown,
+  verseIndex: number
+): { type: SongBlockType; label: string; shortCode: string } {
+  if (typeof rawTag === "number") {
+    switch (rawTag) {
+      case 2:
+        return { type: "Chorus", label: "Chorus", shortCode: "C1" };
+      case 3:
+        return { type: "Bridge", label: "Bridge", shortCode: "B1" };
+      case 4:
+        return { type: "Pre-Chorus", label: "Pre-Chorus", shortCode: "P1" };
+      case 5:
+        return { type: "Intro", label: "Intro", shortCode: "I1" };
+      case 6:
+        return { type: "Tag", label: "Tag", shortCode: "T1" };
+      case 7:
+        return { type: "Outro", label: "Outro", shortCode: "O1" };
+      default: {
+        const n = verseIndex + 1;
+        return {
+          type: normalizeSongBlockType(`Verse ${n}`),
+          label: `Verse ${n}`,
+          shortCode: `V${n}`,
+        };
+      }
+    }
+  }
+
+  const tagStr = String(rawTag || "").trim();
+  if (!tagStr) {
+    const n = verseIndex + 1;
+    return {
+      type: normalizeSongBlockType(`Verse ${n}`),
+      label: `Verse ${n}`,
+      shortCode: `V${n}`,
+    };
+  }
+
+  const formatted = formatBlockLabelFromOpenLyricsName(tagStr);
+  return {
+    type: formatted.type,
+    label: formatted.label,
+    shortCode: tagStr.toUpperCase(),
+  };
+}
+
+/**
+ * Batch-parses a VideoPsalm `.json` songbook into an array of Staged `WorshipSong`s,
+ * preserving verses/blocks, authors, copyright, CCLI, key, tempo, and arrangement Sequence.
+ */
+export function parseVideoPsalmSongbookJson(raw: string): VideoPsalmSongbookImportResult {
+  const warnings: string[] = [];
+  const sanitized = sanitizeVideoPsalmJson(raw);
+  const parsed = JSON.parse(sanitized) as Record<string, unknown>;
+
+  const songbookName = String(parsed.Text || parsed.Name || "VideoPsalm Songbook").trim();
+  const rawSongs = Array.isArray(parsed.Songs) ? parsed.Songs : [];
+  const now = new Date().toISOString();
+  const songs: WorshipSong[] = [];
+
+  for (const rawSong of rawSongs) {
+    if (!rawSong || typeof rawSong !== "object") continue;
+    const s = rawSong as Record<string, unknown>;
+    const title = String(s.Text || s.Title || "").trim();
+    if (!title) {
+      warnings.push("Skipped an untitled VideoPsalm song entry.");
+      continue;
+    }
+
+    const author = String(s.Author || s.Composer || "").trim();
+    const copyright = String(s.Copyright || "").trim();
+    const ccliNumber = String(s.CCLI || s.CCLINo || "").replace(/[^0-9]/g, "");
+    const songKey = String(s.Key || "").trim();
+    const tempoParsed = Number.parseInt(String(s.Tempo || ""), 10);
+    const tempoBpm = Number.isFinite(tempoParsed) && tempoParsed > 0 ? tempoParsed : null;
+
+    const rawVerses = Array.isArray(s.Verses) ? s.Verses : [];
+    const blocks: SongBlock[] = [];
+    const blockIdByCode = new Map<string, string>();
+    let verseNumCounter = 0;
+
+    for (const rawVerse of rawVerses) {
+      if (!rawVerse || typeof rawVerse !== "object") continue;
+      const v = rawVerse as Record<string, unknown>;
+      const rawText = String(v.Text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      const rawLines = rawText
+        .split("\n")
+        .map((l) => l.trimEnd())
+        .filter((l) => l.trim().length > 0);
+      if (rawLines.length === 0) continue;
+
+      const isNumericVerse = v.Tag === undefined || v.Tag === 1 || v.Tag === "1";
+      const mapped = mapVideoPsalmVerseTag(v.Tag, isNumericVerse ? verseNumCounter : blocks.length);
+      if (isNumericVerse || /^V\d*/i.test(mapped.shortCode)) {
+        verseNumCounter += 1;
+      }
+
+      const block = finalizeBlock(mapped.label, rawLines, blocks.length);
+      if (!block) continue;
+      blocks.push(block);
+      blockIdByCode.set(mapped.shortCode.toLowerCase(), block.id);
+      blockIdByCode.set(mapped.label.toLowerCase(), block.id);
+    }
+
+    let defaultArrangement = blocks.map((b) => b.id);
+    const sequenceRaw = String(s.Sequence || "").trim();
+    if (sequenceRaw) {
+      const seqTokens = sequenceRaw
+        .split(/[\s,]+/)
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
+      const mappedSeq = seqTokens
+        .map((token) => {
+          const direct = blockIdByCode.get(token);
+          if (direct) return direct;
+          // Allow "c" to match "c1", "b" to match "b1", etc.
+          return blockIdByCode.get(`${token}1`);
+        })
+        .filter((id): id is string => Boolean(id));
+      if (mappedSeq.length > 0) {
+        defaultArrangement = mappedSeq;
+      }
+    }
+
+    songs.push({
+      id: generateWorshipId("song"),
+      title,
+      author,
+      copyright,
+      ccliNumber,
+      songKey,
+      tempoBpm,
+      timeSignature: "4/4",
+      tags: songbookName ? [songbookName] : [],
+      blocks,
+      defaultArrangement,
+      sourceFormat: "manual",
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  return {
+    songbookName,
+    songs,
+    warnings,
   };
 }

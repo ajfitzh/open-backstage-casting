@@ -78,7 +78,14 @@ export default function StageConfidenceMonitorPage() {
           <div className="mb-4 text-sm font-bold uppercase tracking-widest text-indigo-400">
             Current • {currentFrame?.blockLabel || currentFrame?.itemTitle || "Standby"}
           </div>
-          {currentDisplayLines.length > 0 ? (
+          {currentFrame?.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={currentFrame.imageUrl}
+              alt={currentFrame.blockLabel || currentFrame.itemTitle}
+              className="max-h-[55vh] w-full rounded-xl object-contain"
+            />
+          ) : currentDisplayLines.length > 0 ? (
             <div className="space-y-3 text-4xl font-bold leading-snug text-white md:text-5xl">
               {currentDisplayLines.map((line, i) => (
                 <p key={i}>{line}</p>
@@ -99,7 +106,14 @@ export default function StageConfidenceMonitorPage() {
             <div className="mb-3 text-xs font-bold uppercase tracking-widest text-amber-400">
               Next • {nextFrame?.blockLabel || nextFrame?.itemTitle || "End of Service"}
             </div>
-            {nextDisplayLines.length > 0 ? (
+            {nextFrame?.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={nextFrame.imageUrl}
+                alt={nextFrame.blockLabel || nextFrame.itemTitle}
+                className="max-h-48 w-full rounded-lg border border-zinc-800 object-contain"
+              />
+            ) : nextDisplayLines.length > 0 ? (
               <div className="space-y-2 text-2xl font-medium leading-snug text-zinc-300">
                 {nextDisplayLines.map((line, i) => (
                   <p key={i}>{line}</p>

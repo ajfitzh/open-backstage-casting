@@ -54,11 +54,26 @@ const deleteSongSchema = z.object({
   songId: z.string().trim().min(1).max(80),
 });
 
+const themeOverrideSchema = z
+  .object({
+    backgroundColor: z.string().max(32).optional(),
+    textColor: z.string().max(32).optional(),
+    accentColor: z.string().max(32).optional(),
+    fontFamily: z.string().max(120).optional(),
+    fontSizePx: z.number().int().min(20).max(96).optional(),
+    showCopyrightFooter: z.boolean().optional(),
+    logoUrl: z.string().max(500).optional(),
+  })
+  .optional();
+
 const slideDeckFrameSchema = z.object({
   id: z.string().trim().min(1).max(80),
   title: z.string().max(160).optional(),
   bodyLines: z.array(z.string().max(400)).max(40),
   footer: z.string().max(200).optional(),
+  imageUrl: z.string().url().max(1000).optional(),
+  themeOverride: themeOverrideSchema,
+  backgroundId: z.string().max(64).optional(),
 });
 
 const serviceQueueItemSchema = z.object({
@@ -72,6 +87,8 @@ const serviceQueueItemSchema = z.object({
   scriptureRef: z.string().max(120).optional(),
   slides: z.array(slideDeckFrameSchema).max(60).optional(),
   logoLabel: z.string().max(120).optional(),
+  themeOverride: themeOverrideSchema,
+  backgroundId: z.string().max(64).optional(),
 });
 
 const saveServiceSchema = z.object({
@@ -81,6 +98,8 @@ const saveServiceSchema = z.object({
   serviceDate: z.string().trim().min(4).max(32),
   campusOrRoom: z.string().max(120).optional(),
   items: z.array(serviceQueueItemSchema).max(120),
+  themeOverride: themeOverrideSchema,
+  backgroundId: z.string().max(64).optional(),
 });
 
 const deleteServiceSchema = z.object({

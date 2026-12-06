@@ -28,6 +28,7 @@ import type { WorshipPresenterDashboardBundle } from "@/app/lib/db/worship-prese
 import {
   buildPortableServicePack,
   type PortableServicePack,
+  type PresentationSlideFrame,
   type ServicePlan,
 } from "@/app/lib/worship-presenter-helpers";
 import {
@@ -45,8 +46,10 @@ import {
 } from "@/app/lib/present-sync-helpers";
 import {
   loadServicePackOffline,
+  precacheSlideDeckImages,
   saveServicePackOffline,
 } from "@/app/lib/present-offline-cache";
+import QuickScriptureAndAudioPanel from "./QuickScriptureAndAudioPanel";
 
 interface Props {
   initialDashboard: WorshipPresenterDashboardBundle;
@@ -281,6 +284,7 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
   const handleLoadServiceForBooth = async () => {
     if (!activePack) return;
     const res = await saveServicePackOffline(activePack);
+    await precacheSlideDeckImages(activePack);
     setOfflinePackOverride(activePack);
     setBoothCacheStatus({
       cached: res.ok,
@@ -300,6 +304,69 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
         state: latestStateRef.current,
       } satisfies PresentChannelMessage);
     }
+  };
+
+  const handlePushScriptureLive = (
+    scriptureFrames: PresentationSlideFrame[],
+    label: string
+  ) => {
+    if (scriptureFrames.length === 0) return;
+    const basePack: PortableServicePack = activePack || {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      tenantSlug,
+      organizationName: initialDashboard.organizationName,
+      service: {
+        id: selectedServiceId || "default",
+        title: "Quick Live Session",
+        serviceDate: new Date().toISOString().slice(0, 10),
+        items: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+      theme,
+      songsById: {},
+      frames: [],
+    };
+
+    const startIndex = basePack.frames.length;
+    const updatedFrames = [...basePack.frames, ...scriptureFrames];
+    const updatedPack: PortableServicePack = {
+      ...basePack,
+      exportedAt: new Date().toISOString(),
+      service: {
+        ...basePack.service,
+        items: [
+          ...basePack.service.items,
+          {
+            id: scriptureFrames[0].queueItemId,
+            kind: "scripture",
+            title: label,
+            scriptureRef: label,
+            bodyLines: scriptureFrames.flatMap((f) => f.lines),
+          },
+        ],
+      },
+      frames: updatedFrames,
+    };
+
+    setOfflinePackOverride(updatedPack);
+    latestPackRef.current = updatedPack;
+    void saveServicePackOffline(updatedPack);
+
+    if (channelRef.current) {
+      channelRef.current.postMessage({
+        type: "PACK_SYNC",
+        sender: "operator",
+        pack: updatedPack,
+      } satisfies PresentChannelMessage);
+    }
+
+    dispatchAndSync({
+      type: "GO_TO_FRAME",
+      frameIndex: startIndex,
+      frames: updatedFrames,
+    });
   };
 
   const openOutputWindow = (path: string) => {
@@ -829,6 +896,12 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
             </div>
           </aside>
         </div>
+
+        {/* Milestone H3: Quick Scripture Lookup & Pre-Decoded Web Audio Cues */}
+        <QuickScriptureAndAudioPanel
+          tenantSlug={tenantSlug}
+          onPushScriptureLive={handlePushScriptureLive}
+        />
       </div>
     </main>
   );

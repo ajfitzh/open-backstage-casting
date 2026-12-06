@@ -35,11 +35,13 @@ import {
   filterWorshipSongs,
   generateWorshipId,
   moveServiceItemById,
+  parseVideoPsalmSongbookJson,
   serializePortableServicePackJson,
   type OrganizationWorshipPresenterState,
   type ServiceItemKind,
   type ServicePlan,
   type ServiceQueueItem,
+  type SlideDeckFrameInput,
   type SongBlock,
   type SongBlockType,
   type SongSourceFormat,
@@ -534,6 +536,95 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
     notify("ok", `Exported offline Service Pack (${pack.frames.length} slides).`);
   };
 
+  const handleImportVideoPsalmSongbook = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const result = parseVideoPsalmSongbookJson(raw);
+      if (result.songs.length === 0) {
+        notify("err", "No songs found in VideoPsalm JSON file.");
+        return;
+      }
+      startTransition(async () => {
+        let latestState = state;
+        let savedCount = 0;
+        for (const song of result.songs) {
+          const res = await saveWorshipSongAction({
+            tenant: initialDashboard.tenantSlug,
+            title: song.title,
+            author: song.author,
+            copyright: song.copyright,
+            ccliNumber: song.ccliNumber,
+            songKey: song.songKey,
+            tempoBpm: song.tempoBpm,
+            timeSignature: song.timeSignature,
+            tags: song.tags,
+            blocks: song.blocks,
+            defaultArrangement: song.defaultArrangement,
+            sourceFormat: song.sourceFormat,
+          });
+          if (res.success) {
+            latestState = res.state;
+            savedCount += 1;
+          }
+        }
+        setState(latestState);
+        notify("ok", `Imported ${savedCount} song(s) from VideoPsalm songbook "${result.songbookName}".`);
+      });
+    } catch (err) {
+      notify("err", err instanceof Error ? err.message : "Failed to parse VideoPsalm songbook JSON.");
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleUploadSermonSlides = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const uploadedSlides: SlideDeckFrameInput[] = [];
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const formData = new FormData();
+      formData.append("tenant", initialDashboard.tenantSlug);
+      formData.append("file", file);
+
+      const resp = await fetch("/api/worship-presenter/slides/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok || !data?.url) {
+        notify("err", data?.error || `Failed to upload ${file.name}`);
+        e.target.value = "";
+        return;
+      }
+
+      uploadedSlides.push({
+        id: generateWorshipId("sld"),
+        title: file.name.replace(/\.[^.]+$/, ""),
+        bodyLines: [],
+        imageUrl: data.url,
+      });
+    }
+
+    const deckItem: ServiceQueueItem = {
+      id: generateWorshipId("item"),
+      kind: "slide_deck",
+      title: newItemTitle.trim() || `Sermon Slides (${uploadedSlides.length})`,
+      slides: uploadedSlides,
+    };
+
+    setServiceDraft((prev) => ({
+      ...prev,
+      items: [...prev.items, deckItem],
+    }));
+    setNewItemTitle("");
+    notify("ok", `Uploaded ${uploadedSlides.length} sermon slide(s) to DigitalOcean Spaces.`);
+    e.target.value = "";
+  };
+
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 p-4 md:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
@@ -615,16 +706,28 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
             {/* Left Sidebar: Song Search & List */}
             <aside className="space-y-4 lg:col-span-4">
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-zinc-200">Songs</h2>
-                  <button
-                    type="button"
-                    onClick={handleNewSong}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    New Song
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 hover:border-indigo-500">
+                      <Upload className="h-3 w-3 text-indigo-400" />
+                      VideoPsalm .json
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleImportVideoPsalmSongbook}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleNewSong}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New Song
+                    </button>
+                  </div>
                 </div>
 
                 <div className="relative">
@@ -1218,7 +1321,18 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
                       className="w-full rounded-lg border border-zinc-800 bg-zinc-900 p-2.5 text-xs text-white"
                     />
                   )}
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:border-indigo-500">
+                      <Upload className="h-3.5 w-3.5 text-indigo-400" />
+                      Upload Sermon Slides (PNG/JPG/WebP/PDF)
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/png,image/jpeg,image/webp,application/pdf"
+                        onChange={handleUploadSermonSlides}
+                        className="hidden"
+                      />
+                    </label>
                     <button
                       type="button"
                       onClick={handleAddCustomQueueItem}
