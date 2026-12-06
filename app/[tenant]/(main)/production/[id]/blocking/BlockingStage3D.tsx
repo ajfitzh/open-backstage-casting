@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas } from "@react-three/fiber";
-import { Camera, Lightbulb } from "lucide-react";
+import { Camera, Eye, Lightbulb, X } from "lucide-react";
 import type {
   BlockingStage3DProps,
   CameraPresetId,
@@ -26,6 +26,14 @@ import {
   sanitizeVenueLightingRigFor3D,
 } from "./blocking-math";
 import {
+  type PovCameraTarget,
+  POV_SEAT_PRESETS,
+  formatEyeHeightFeetInches,
+  parsePovTargetValue,
+  resolvePovCameraPose,
+  serializePovTargetValue,
+} from "./pov-camera-math";
+import {
   type ActiveDrag3D,
   type OrbitControlsInstance,
   BlockingStage3DErrorBoundary,
@@ -33,7 +41,6 @@ import {
   CameraRig,
   StageDemandInvalidator,
   StageDragController3D,
-  getCameraPoseForPreset,
 } from "./StageControls3D";
 import {
   CycloramaBackdrop3D,
@@ -355,6 +362,11 @@ function BlockingStage3DInner({
   onSwitchTo2D,
 }: BlockingStage3DProps) {
   const [cameraPreset, setCameraPreset] = useState<CameraPresetId>("house-center");
+  const [povEnabled, setPovEnabled] = useState(false);
+  const [povTarget, setPovTarget] = useState<PovCameraTarget>({
+    kind: "seat",
+    seatId: "front-row-center",
+  });
   const [transitionNonce, setTransitionNonce] = useState(0);
   const [showLightBeams, setShowLightBeams] = useState(false);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag3D>(null);
@@ -402,9 +414,28 @@ function BlockingStage3DInner({
     [actors]
   );
 
-  const isEditable = Boolean(canEdit && !isPlaying && !isScrubbing);
+  const povResolution = useMemo(
+    () =>
+      resolvePovCameraPose({
+        povEnabled,
+        povTarget,
+        orbitPreset: cameraPreset,
+        actors: safeActors,
+        arch: safeArch,
+      }),
+    [povEnabled, povTarget, cameraPreset, safeActors, safeArch]
+  );
+
+  const activePose = povResolution.pose;
+  const isPovActive = povResolution.isPovActive;
+  const povTargetKey = useMemo(
+    () => (isPovActive ? serializePovTargetValue(povTarget) : `orbit:${cameraPreset}`),
+    [isPovActive, povTarget, cameraPreset]
+  );
+
+  const isEditable = Boolean(canEdit && !isPlaying && !isScrubbing && !isPovActive);
   const effectiveDrag: ActiveDrag3D = isEditable ? activeDrag : null;
-  const orbitEnabled = effectiveDrag === null;
+  const orbitEnabled = effectiveDrag === null && !isPovActive;
 
   const activeRig = useMemo(
     () => sanitizeVenueLightingRigFor3D(venueRig),
@@ -414,11 +445,6 @@ function BlockingStage3DInner({
   const rigHudSummary = useMemo(
     () => formatRigHudSummary(activeRig),
     [activeRig]
-  );
-
-  const activePose = useMemo(
-    () => getCameraPoseForPreset(cameraPreset, safeArch),
-    [cameraPreset, safeArch]
   );
 
   const maxOrbitDistance = useMemo(() => {
@@ -450,10 +476,66 @@ function BlockingStage3DInner({
   const hasActiveLightingCues = spotFixtures.length > 0;
   const isExplicitBlackout = cycPalette.isBlackout;
 
+  const handleExitPov = useCallback(() => {
+    setPovEnabled(false);
+    setTransitionNonce((n) => n + 1);
+  }, []);
+
+  const handleTogglePov = useCallback(() => {
+    if (povEnabled) {
+      handleExitPov();
+      return;
+    }
+
+    if (
+      selectedActorId &&
+      safeActors.some((actor) => actor.personId === selectedActorId)
+    ) {
+      setPovTarget({ kind: "actor", personId: selectedActorId });
+    } else if (
+      povTarget.kind === "actor" &&
+      !safeActors.some((actor) => actor.personId === povTarget.personId)
+    ) {
+      if (safeActors.length > 0) {
+        setPovTarget({ kind: "actor", personId: safeActors[0].personId });
+      } else {
+        setPovTarget({ kind: "seat", seatId: "front-row-center" });
+      }
+    }
+
+    setActiveDrag(null);
+    setPovEnabled(true);
+    setTransitionNonce((n) => n + 1);
+  }, [povEnabled, handleExitPov, selectedActorId, safeActors, povTarget]);
+
+  const handleSelectPovTarget = useCallback(
+    (event: React.ChangeEvent<HTMLSelectElement>) => {
+      const parsed = parsePovTargetValue(event.target.value);
+      if (!parsed) return;
+      setActiveDrag(null);
+      setPovTarget(parsed);
+      setPovEnabled(true);
+      setTransitionNonce((n) => n + 1);
+    },
+    []
+  );
+
   const handleSelectCameraPreset = (presetId: CameraPresetId) => {
+    setPovEnabled(false);
     setCameraPreset(presetId);
     setTransitionNonce((n) => n + 1);
   };
+
+  useEffect(() => {
+    if (!povEnabled) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        handleExitPov();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [povEnabled, handleExitPov]);
 
   const beginDrag = useCallback((nextDrag: NonNullable<ActiveDrag3D>) => {
     // Synchronously lock OrbitControls before the browser dispatches pointermove
@@ -496,7 +578,7 @@ function BlockingStage3DInner({
       lastDragEndAtRef.current = performance.now();
       setActiveDrag(null);
       if (orbitControlsRef.current) {
-        orbitControlsRef.current.enabled = true;
+        orbitControlsRef.current.enabled = !isPovActive;
       }
 
       if (finishedDrag.kind === "actor-move") {
@@ -509,7 +591,13 @@ function BlockingStage3DInner({
         onFixtureFocusDragEnd?.(finishedDrag.fixtureId);
       }
     },
-    [onActorDragEnd, onActorRotateEnd, onPieceDragEnd, onFixtureFocusDragEnd]
+    [
+      isPovActive,
+      onActorDragEnd,
+      onActorRotateEnd,
+      onPieceDragEnd,
+      onFixtureFocusDragEnd,
+    ]
   );
 
   const handleClearSelectionSafe = useCallback(() => {
@@ -520,10 +608,11 @@ function BlockingStage3DInner({
   const ambientFill = activeRig.ambientFill;
   const ambientColor = resolveColorTempOrHex(activeRig.ambientColor);
   const hasHighSpill = ambientFill >= 0.22;
+  const serializedPovValue = serializePovTargetValue(povTarget);
 
   return (
     <div className="relative w-full bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
-      {/* 3D HUD Strip: Camera Presets & Light Beam Toggle */}
+      {/* 3D HUD Strip: Camera Presets, POV Sightline Selector & Light Beam Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800/90 bg-zinc-900/90">
         <div className="flex flex-wrap items-center gap-1">
           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
@@ -531,7 +620,7 @@ function BlockingStage3DInner({
             Camera
           </span>
           {CAMERA_PRESET_BUTTONS.map((preset) => {
-            const isActive = cameraPreset === preset.id;
+            const isActive = !isPovActive && cameraPreset === preset.id;
             return (
               <button
                 key={preset.id}
@@ -547,6 +636,63 @@ function BlockingStage3DInner({
               </button>
             );
           })}
+
+          <span className="mx-1 h-4 w-px bg-zinc-800 hidden sm:inline-block" />
+
+          <button
+            type="button"
+            onClick={handleTogglePov}
+            aria-pressed={isPovActive}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition ${
+              isPovActive
+                ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/50"
+                : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-zinc-100 hover:border-zinc-700"
+            }`}
+            title="Toggle first-person Actor or Auditorium Seat POV sightline camera (Esc to exit)"
+          >
+            <Eye className="w-3 h-3" />
+            POV
+          </button>
+
+          <select
+            aria-label="POV actor or auditorium seat"
+            value={serializedPovValue}
+            onChange={handleSelectPovTarget}
+            className={`max-w-[190px] px-2 py-1 rounded-md text-[11px] font-semibold border transition focus:outline-none focus:ring-1 focus:ring-emerald-500/60 ${
+              isPovActive
+                ? "bg-emerald-950/60 text-emerald-100 border-emerald-500/45"
+                : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700"
+            }`}
+          >
+            {safeActors.length > 0 && (
+              <optgroup label="Actor POV (On Stage)">
+                {safeActors.map((actor) => (
+                  <option
+                    key={actor.personId}
+                    value={serializePovTargetValue({
+                      kind: "actor",
+                      personId: actor.personId,
+                    })}
+                  >
+                    {actor.roleName ? `${actor.roleName} · ${actor.name}` : actor.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Auditorium & Booth Seats">
+              {POV_SEAT_PRESETS.map((seat) => (
+                <option
+                  key={seat.id}
+                  value={serializePovTargetValue({
+                    kind: "seat",
+                    seatId: seat.id,
+                  })}
+                >
+                  {seat.label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -602,13 +748,48 @@ function BlockingStage3DInner({
           </span>
         </div>
 
-        {isEditable && (
+        {/* Active POV Status Pill & Quick Exit */}
+        {isPovActive && (
+          <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border shadow-lg backdrop-blur-sm ${
+                povResolution.isActorOffstageFallback
+                  ? "bg-amber-950/90 border-amber-500/50 text-amber-100"
+                  : "bg-emerald-950/90 border-emerald-500/50 text-emerald-100"
+              }`}
+            >
+              <Eye className="w-3 h-3 shrink-0" />
+              <span>
+                POV: {povResolution.label}
+                {povResolution.eyeHeightMeters !== null &&
+                povResolution.activeActorId !== null
+                  ? ` · Eye ${formatEyeHeightFeetInches(povResolution.eyeHeightMeters)}`
+                  : ""}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={handleExitPov}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-semibold bg-zinc-950/90 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/90 shadow-lg backdrop-blur-sm transition"
+              title="Exit POV mode and restore orbit camera (Esc)"
+            >
+              <X className="w-3 h-3" />
+              Exit POV
+            </button>
+          </div>
+        )}
+
+        {isPovActive ? (
+          <div className="pointer-events-none absolute bottom-2.5 left-3 z-20 px-2 py-0.5 rounded-md bg-zinc-950/75 border border-emerald-800/70 text-[10px] text-emerald-200/90 backdrop-blur-sm">
+            POV sightline active · Switch actors/seats above or press Esc to return to Director Orbit
+          </div>
+        ) : isEditable ? (
           <div className="pointer-events-none absolute bottom-2.5 left-3 z-20 px-2 py-0.5 rounded-md bg-zinc-950/75 border border-zinc-800/80 text-[10px] text-zinc-400 backdrop-blur-sm">
             {showLightBeams
               ? "Drag floor focus pucks to aim lights · Drag actors/pieces · Shift+Drag or ring to rotate"
               : "Drag actors or set pieces to stage · Use ring or Shift+Drag on actor to rotate"}
           </div>
-        )}
+        ) : null}
 
         {contextLost ? (
           <div
@@ -665,7 +846,7 @@ function BlockingStage3DInner({
           }}
           camera={{
             position: activePose.position,
-            fov: 45,
+            fov: activePose.fov,
             near: 0.1,
             far: 160,
           }}
@@ -682,6 +863,8 @@ function BlockingStage3DInner({
             selectedActorId={selectedActorId}
             selectedPieceId={selectedPieceId}
             stageArchitecture={safeArch}
+            isPovActive={isPovActive}
+            povTargetKey={povTargetKey}
           />
           <color attach="background" args={["#09090d"]} />
           <fog attach="fog" args={["#09090d", 28, 76]} />
@@ -741,6 +924,8 @@ function BlockingStage3DInner({
             transitionNonce={transitionNonce}
             maxDistance={maxOrbitDistance}
             orbitEnabled={orbitEnabled}
+            isPovActive={isPovActive}
+            followLive={isPlaying || isScrubbing}
             controlsRef={orbitControlsRef}
           />
 
@@ -788,26 +973,28 @@ function BlockingStage3DInner({
             />
           ))}
 
-          {safeActors.map((actor) => (
-            <ActorMannequin3D
-              key={actor.personId}
-              actor={actor}
-              arch={safeArch}
-              isSelected={selectedActorId === actor.personId}
-              canEdit={isEditable}
-              isDragging={
-                effectiveDrag?.kind === "actor-move" &&
-                effectiveDrag.personId === actor.personId
-              }
-              isRotating={
-                effectiveDrag?.kind === "actor-rotate" &&
-                effectiveDrag.personId === actor.personId
-              }
-              onSelect={onSelectActor}
-              onStartMove={handleStartActorMove}
-              onStartRotate={handleStartActorRotate}
-            />
-          ))}
+          {safeActors
+            .filter((actor) => actor.personId !== povResolution.activeActorId)
+            .map((actor) => (
+              <ActorMannequin3D
+                key={actor.personId}
+                actor={actor}
+                arch={safeArch}
+                isSelected={selectedActorId === actor.personId}
+                canEdit={isEditable}
+                isDragging={
+                  effectiveDrag?.kind === "actor-move" &&
+                  effectiveDrag.personId === actor.personId
+                }
+                isRotating={
+                  effectiveDrag?.kind === "actor-rotate" &&
+                  effectiveDrag.personId === actor.personId
+                }
+                onSelect={onSelectActor}
+                onStartMove={handleStartActorMove}
+                onStartRotate={handleStartActorRotate}
+              />
+            ))}
         </Canvas>
         )}
       </div>

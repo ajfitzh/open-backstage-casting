@@ -13,6 +13,10 @@ import {
   computeFacingAngleFromWorldDelta,
   worldMetersToNormalized,
 } from "./blocking-math";
+import {
+  type PovCameraPose,
+  computeOrbitPresetPose,
+} from "./pov-camera-math";
 
 export const DECK_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -56,10 +60,7 @@ export function intersectRayWithDeck(
   return { x: fallbackPoint.x, z: fallbackPoint.z };
 }
 
-interface CameraPose {
-  position: [number, number, number];
-  target: [number, number, number];
-}
+export type CameraPose = PovCameraPose;
 
 export const CAMERA_PRESET_BUTTONS: ReadonlyArray<{
   id: CameraPresetId;
@@ -76,46 +77,7 @@ export function getCameraPoseForPreset(
   preset: CameraPresetId,
   arch: StageArchitectureMeters
 ): CameraPose {
-  const {
-    widthMeters: W,
-    depthMeters: D,
-    apronDepthMeters: apron,
-    wingWidthMeters: wingW,
-    prosceniumHeightMeters: prosH,
-    deckElevationMeters: deckElev,
-  } = arch;
-
-  const midZ = -D * 0.44;
-  // Audience standing/mid-house eye height (~1.65m above house floor) relative to stage deck (y=0)
-  const houseEyeY = Math.max(0.55, 1.65 - deckElev);
-
-  switch (preset) {
-    case "house-center":
-      return {
-        position: [0, houseEyeY, apron + Math.max(9.5, D * 1.05)],
-        target: [0, 1.45, midZ],
-      };
-    case "balcony":
-      return {
-        position: [0, prosH * 0.95 + 1.4, apron + Math.max(12.5, D * 1.45)],
-        target: [0, 0.85, midZ],
-      };
-    case "directors-table":
-      return {
-        position: [W * 0.12, 2.65, apron + Math.max(6.5, D * 0.78)],
-        target: [0, 1.15, midZ],
-      };
-    case "stage-left-wing":
-      return {
-        position: [-(W / 2 + Math.max(1.8, wingW * 0.58)), 2.35, -D * 0.34],
-        target: [W * 0.14, 1.25, -D * 0.48],
-      };
-    case "top-down":
-      return {
-        position: [0, Math.max(W, D) * 1.25 + 3.5, midZ + 0.02],
-        target: [0, 0, midZ],
-      };
-  }
+  return computeOrbitPresetPose(preset, arch);
 }
 
 export interface CameraRigProps {
@@ -123,6 +85,8 @@ export interface CameraRigProps {
   transitionNonce: number;
   maxDistance: number;
   orbitEnabled: boolean;
+  isPovActive: boolean;
+  followLive?: boolean;
   controlsRef: React.MutableRefObject<OrbitControlsInstance | null>;
 }
 
@@ -131,29 +95,50 @@ export function CameraRig({
   transitionNonce,
   maxDistance,
   orbitEnabled,
+  isPovActive,
+  followLive = false,
   controlsRef,
 }: CameraRigProps) {
   const { camera, invalidate } = useThree();
   const desiredPosRef = useRef(new THREE.Vector3(...pose.position));
   const desiredTargetRef = useRef(new THREE.Vector3(...pose.target));
+  const desiredFovRef = useRef(pose.fov);
+  const currentLookAtRef = useRef(new THREE.Vector3(...pose.target));
   const isTransitioningRef = useRef(true);
+  const wasPovActiveRef = useRef(isPovActive);
+
+  const effectiveOrbitEnabled = orbitEnabled && !isPovActive;
 
   useEffect(() => {
+    const controls = controlsRef.current;
+    // When exiting POV mode, seed OrbitControls target from the current POV lookAt vector
+    // so the return transition back to the default orbit/director view is seamless.
+    if (wasPovActiveRef.current && !isPovActive && controls) {
+      controls.target.copy(currentLookAtRef.current);
+      controls.update();
+    } else if (!wasPovActiveRef.current && isPovActive && controls) {
+      currentLookAtRef.current.copy(controls.target);
+    }
+    wasPovActiveRef.current = isPovActive;
+
     desiredPosRef.current.set(...pose.position);
     desiredTargetRef.current.set(...pose.target);
+    desiredFovRef.current = pose.fov;
     isTransitioningRef.current = true;
     invalidate();
-  }, [pose, transitionNonce, invalidate]);
+  }, [pose, transitionNonce, isPovActive, controlsRef, invalidate]);
 
   useEffect(() => {
     if (controlsRef.current) {
-      controlsRef.current.enabled = orbitEnabled;
+      controlsRef.current.enabled = effectiveOrbitEnabled;
     }
-  }, [controlsRef, orbitEnabled]);
+  }, [controlsRef, effectiveOrbitEnabled]);
 
   const handleOrbitStart = useCallback(() => {
-    isTransitioningRef.current = false;
-  }, []);
+    if (!isPovActive) {
+      isTransitioningRef.current = false;
+    }
+  }, [isPovActive]);
 
   const handleOrbitChange = useCallback(() => {
     invalidate();
@@ -162,21 +147,56 @@ export function CameraRig({
   useFrame((_, delta) => {
     if (!isTransitioningRef.current) return;
     const controls = controlsRef.current;
-    const alpha = Math.min(1, delta * 6.5);
+    const lerpSpeed = isPovActive && followLive ? 14 : 6.5;
+    const alpha = Math.min(1, delta * lerpSpeed);
 
     camera.position.lerp(desiredPosRef.current, alpha);
-    if (controls) {
+
+    let fovDone = true;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const nextFov = THREE.MathUtils.lerp(
+        camera.fov,
+        desiredFovRef.current,
+        alpha
+      );
+      if (Math.abs(nextFov - camera.fov) > 0.001) {
+        camera.fov = nextFov;
+        camera.updateProjectionMatrix();
+      }
+      fovDone = Math.abs(camera.fov - desiredFovRef.current) < 0.2;
+    }
+
+    if (isPovActive) {
+      currentLookAtRef.current.lerp(desiredTargetRef.current, alpha);
+      camera.lookAt(currentLookAtRef.current);
+    } else if (controls) {
       controls.target.lerp(desiredTargetRef.current, alpha);
+      currentLookAtRef.current.copy(controls.target);
       controls.update();
+    } else {
+      currentLookAtRef.current.lerp(desiredTargetRef.current, alpha);
+      camera.lookAt(currentLookAtRef.current);
     }
 
     const posDone = camera.position.distanceTo(desiredPosRef.current) < 0.04;
-    const targetDone =
-      !controls || controls.target.distanceTo(desiredTargetRef.current) < 0.04;
-    if (posDone && targetDone) {
+    const targetDone = isPovActive
+      ? currentLookAtRef.current.distanceTo(desiredTargetRef.current) < 0.04
+      : !controls || controls.target.distanceTo(desiredTargetRef.current) < 0.04;
+
+    if (posDone && targetDone && fovDone) {
       camera.position.copy(desiredPosRef.current);
-      if (controls) {
+      if (camera instanceof THREE.PerspectiveCamera) {
+        if (camera.fov !== desiredFovRef.current) {
+          camera.fov = desiredFovRef.current;
+          camera.updateProjectionMatrix();
+        }
+      }
+      if (isPovActive) {
+        currentLookAtRef.current.copy(desiredTargetRef.current);
+        camera.lookAt(currentLookAtRef.current);
+      } else if (controls) {
         controls.target.copy(desiredTargetRef.current);
+        currentLookAtRef.current.copy(desiredTargetRef.current);
         controls.update();
       }
       isTransitioningRef.current = false;
@@ -189,7 +209,7 @@ export function CameraRig({
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      enabled={orbitEnabled}
+      enabled={effectiveOrbitEnabled}
       enableDamping
       dampingFactor={0.08}
       minDistance={2.5}
@@ -340,6 +360,8 @@ export function StageDemandInvalidator({
   selectedActorId,
   selectedPieceId,
   stageArchitecture,
+  isPovActive,
+  povTargetKey,
 }: {
   isPlaying: boolean;
   isScrubbing: boolean;
@@ -352,6 +374,8 @@ export function StageDemandInvalidator({
   selectedActorId: string | null;
   selectedPieceId: string | null;
   stageArchitecture: unknown;
+  isPovActive: boolean;
+  povTargetKey: string;
 }) {
   const { invalidate } = useThree();
 
@@ -370,6 +394,8 @@ export function StageDemandInvalidator({
     selectedActorId,
     selectedPieceId,
     stageArchitecture,
+    isPovActive,
+    povTargetKey,
   ]);
 
   return null;
