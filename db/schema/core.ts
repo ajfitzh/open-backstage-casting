@@ -32,6 +32,7 @@ import type {
   ProductionVolunteerShiftsState,
   VolunteerClearanceRecord,
 } from "../../app/lib/volunteer-shifts-helpers.ts";
+import type { OrganizationLedgersState } from "../../app/lib/family-ledger-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -55,6 +56,7 @@ export interface OrganizationSettings {
   fohLobbyByShow?: Record<string, FohLobbyConfig>;
   volunteerShiftsByShow?: Record<string, ProductionVolunteerShiftsState>;
   volunteerClearancesByPerson?: Record<string, VolunteerClearanceRecord>;
+  familyLedgersState?: OrganizationLedgersState;
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;

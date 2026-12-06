@@ -3,7 +3,7 @@ import {
   Users, Calendar, UserSquare2, AlertOctagon, BarChart3, VenetianMask, 
   Mic2, Megaphone, LayoutGrid, GraduationCap, Theater, Banknote, 
   SlidersHorizontal, Sparkles, FilePlus, Home, Mail,
-  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera, Tv, ShieldCheck
+  UserCircle, ClipboardList, BookOpen, Mic, UserCheck, Scissors, Wrench, Ticket, MapPin, Video, Camera, Tv, ShieldCheck, Wallet
 } from 'lucide-react';
 
 export const NAV_CONFIG = [
@@ -115,6 +115,7 @@ export const NAV_CONFIG = [
     permission: "view_financials",
     items: [
       { label: "Reports & Fees", href: "/reports", icon: BarChart3 },
+      { label: "Family Ledgers", href: "/reports/ledgers", icon: Wallet },
       { label: "Playbill Exporter", href: "/reports/playbill", icon: BookOpen },
       { label: "Show Analytics", href: "/analytics", icon: Banknote },
     ]

@@ -93,6 +93,11 @@ const guardedPages: Array<{ file: string; permission: string; reads: string[] }>
     reads: ["getProductionFinancialReportPg(tenant"],
   },
   {
+    file: "../../app/[tenant]/(main)/(staff)/reports/ledgers/page.tsx",
+    permission: "view_financials",
+    reads: ["getFamilyLedgersDashboardPg(tenant"],
+  },
+  {
     file: "../../app/[tenant]/(main)/(staff)/reports/playbill/page.tsx",
     permission: "view_financials",
     reads: ["await getPlaybillData(tenant"],
