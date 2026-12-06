@@ -113,6 +113,11 @@ const guardedPages: Array<{ file: string; permission: string; reads: string[] }>
     reads: ["getBoxOfficeDashboardPg(tenant"],
   },
   {
+    file: "../../app/[tenant]/(main)/production/[id]/foh/page.tsx",
+    permission: "view_checkin",
+    reads: ["getFohCheckInDashboardPg(tenant"],
+  },
+  {
     file: "../../app/[tenant]/(main)/education/page.tsx",
     permission: "edit_compliance",
     reads: ["getAllClasses(tenant", "getAcademyAdminOptionsPg(tenant"],

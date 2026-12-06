@@ -27,6 +27,7 @@ import type { ProductionTechRosterConfig } from "../../app/lib/tech-roster-helpe
 import type { RentalCustomerMeta } from "../../app/lib/rental-crm-helpers.ts";
 import type { RentalOrderBillingMeta } from "../../app/lib/rental-billing-helpers.ts";
 import type { DigitalPlaybillConfig } from "../../app/lib/digital-playbill-helpers.ts";
+import type { FohLobbyConfig } from "../../app/lib/foh-lobby-helpers.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -47,6 +48,7 @@ export interface OrganizationSettings {
   scriptRevisionsByShow?: Record<string, ScriptRevisionSnapshot[]>;
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
   digitalPlaybillByShow?: Record<string, DigitalPlaybillConfig>;
+  fohLobbyByShow?: Record<string, FohLobbyConfig>;
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;
