@@ -77,17 +77,19 @@ export default function ScriptVocalPracticePlayer({
   const [audioDurationSec, setAudioDurationSec] = useState(0);
   const [audioError, setAudioError] = useState<string | null>(null);
 
-  const [musicXmlScore, setMusicXmlScore] = useState<MusicXmlParsedScore | null>(
-    null
-  );
-  const [musicXmlLoading, setMusicXmlLoading] = useState(false);
+  const [musicXmlFetchState, setMusicXmlFetchState] = useState<{
+    key: string;
+    score: MusicXmlParsedScore | null;
+  } | null>(null);
   const [measureAInput, setMeasureAInput] = useState<string>("1");
   const [measureBInput, setMeasureBInput] = useState<string>("4");
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const stateRef = useRef(state);
-  stateRef.current = state;
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const activeTrack: VocalPracticeTrack | null = useMemo(() => {
     if (tracks.length === 0) return null;
@@ -99,6 +101,30 @@ export default function ScriptVocalPracticePlayer({
   }, [tracks, state.selectedTrackId]);
 
   const activeAudioSrc = localAudioUrl || activeTrack?.audioUrl || null;
+  const [trackedAudioSrc, setTrackedAudioSrc] = useState<string | null>(
+    activeAudioSrc
+  );
+  if (trackedAudioSrc !== activeAudioSrc) {
+    setTrackedAudioSrc(activeAudioSrc);
+    setIsPlaying(false);
+    setCurrentTimeSec(0);
+    setAudioDurationSec(0);
+    setAudioError(null);
+  }
+
+  const activeMusicXmlKey =
+    state.enabled && activeTrack?.assetId && showSlug
+      ? `${showSlug}:${activeTrack.assetId}:${activeTrack.defaultBpm ?? ""}`
+      : null;
+
+  const musicXmlScore =
+    activeMusicXmlKey && musicXmlFetchState?.key === activeMusicXmlKey
+      ? musicXmlFetchState.score
+      : null;
+  const musicXmlLoading =
+    activeMusicXmlKey !== null &&
+    musicXmlFetchState?.key !== activeMusicXmlKey;
+
   const effectiveDurationSec =
     audioDurationSec > 0
       ? audioDurationSec
@@ -115,14 +141,12 @@ export default function ScriptVocalPracticePlayer({
 
   // Load MusicXML score when panel is enabled and selected track has a MusicXML asset
   useEffect(() => {
-    if (!state.enabled || !activeTrack?.assetId || !showSlug) {
-      setMusicXmlScore(null);
-      setMusicXmlLoading(false);
+    if (!activeMusicXmlKey || !activeTrack?.assetId || !showSlug) {
       return;
     }
 
     let cancelled = false;
-    setMusicXmlLoading(true);
+    const requestKey = activeMusicXmlKey;
 
     fetch(
       `/api/shows/${encodeURIComponent(showSlug)}/music/${encodeURIComponent(
@@ -137,14 +161,14 @@ export default function ScriptVocalPracticePlayer({
       .then((xmlText) => {
         if (cancelled) return;
         if (!xmlText) {
-          setMusicXmlScore(null);
+          setMusicXmlFetchState({ key: requestKey, score: null });
           return;
         }
         const parsed = parseMusicXml(xmlText, {
           fallbackTempoBpm: activeTrack.defaultBpm ?? undefined,
         });
         if (parsed.ok) {
-          setMusicXmlScore(parsed.score);
+          setMusicXmlFetchState({ key: requestKey, score: parsed.score });
           const firstNum = parsed.score.measures[0]?.number ?? 1;
           const lastNum =
             parsed.score.measures[parsed.score.measures.length - 1]?.number ??
@@ -152,24 +176,19 @@ export default function ScriptVocalPracticePlayer({
           setMeasureAInput(String(firstNum));
           setMeasureBInput(String(lastNum));
         } else {
-          setMusicXmlScore(null);
+          setMusicXmlFetchState({ key: requestKey, score: null });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setMusicXmlScore(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setMusicXmlLoading(false);
+          setMusicXmlFetchState({ key: requestKey, score: null });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [state.enabled, activeTrack?.assetId, activeTrack?.defaultBpm, showSlug]);
+  }, [activeMusicXmlKey, activeTrack?.assetId, activeTrack?.defaultBpm, showSlug]);
 
   // Keep audio playbackRate & pitch preservation synchronized
   useEffect(() => {
@@ -178,17 +197,13 @@ export default function ScriptVocalPracticePlayer({
     applyPitchPreservingPlaybackRate(audio, state.playbackSpeed);
   }, [state.playbackSpeed, activeAudioSrc]);
 
-  // Pause & reset playback when switching audio sources
+  // Pause & reset DOM audio element when switching audio sources
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
       audio.currentTime = 0;
     }
-    setIsPlaying(false);
-    setCurrentTimeSec(0);
-    setAudioDurationSec(0);
-    setAudioError(null);
   }, [activeAudioSrc]);
 
   const seekTo = useCallback(

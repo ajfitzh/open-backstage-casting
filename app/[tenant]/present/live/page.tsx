@@ -24,13 +24,11 @@ export default function MainProjectorLivePage() {
     role: "live",
   });
 
-  const [motionBgFailed, setMotionBgFailed] = useState(false);
+  const [failedMotionUrl, setFailedMotionUrl] = useState<string | null>(null);
+  const motionBgFailed =
+    Boolean(liveState.motionBackgroundUrl) &&
+    failedMotionUrl === liveState.motionBackgroundUrl;
   const clipVideoRef = useRef<HTMLVideoElement | null>(null);
-
-  // Reset fallback flag whenever operator picks a new motion background URL
-  useEffect(() => {
-    setMotionBgFailed(false);
-  }, [liveState.motionBackgroundUrl]);
 
   // Synchronize standalone video clip transport (play / pause / mute / volume / seek)
   useEffect(() => {
@@ -103,7 +101,7 @@ export default function MainProjectorLivePage() {
           loop
           muted
           playsInline
-          onError={() => setMotionBgFailed(true)}
+          onError={() => setFailedMotionUrl(liveState.motionBackgroundUrl)}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
         />
       )}

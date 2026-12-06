@@ -99,7 +99,7 @@ export function CameraRig({
   followLive = false,
   controlsRef,
 }: CameraRigProps) {
-  const { camera, invalidate } = useThree();
+  const { invalidate } = useThree();
   const desiredPosRef = useRef(new THREE.Vector3(...pose.position));
   const desiredTargetRef = useRef(new THREE.Vector3(...pose.target));
   const desiredFovRef = useRef(pose.fov);
@@ -144,56 +144,57 @@ export function CameraRig({
     invalidate();
   }, [invalidate]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (!isTransitioningRef.current) return;
+    const frameCamera = state.camera;
     const controls = controlsRef.current;
     const lerpSpeed = isPovActive && followLive ? 14 : 6.5;
     const alpha = Math.min(1, delta * lerpSpeed);
 
-    camera.position.lerp(desiredPosRef.current, alpha);
+    frameCamera.position.lerp(desiredPosRef.current, alpha);
 
     let fovDone = true;
-    if (camera instanceof THREE.PerspectiveCamera) {
+    if (frameCamera instanceof THREE.PerspectiveCamera) {
       const nextFov = THREE.MathUtils.lerp(
-        camera.fov,
+        frameCamera.fov,
         desiredFovRef.current,
         alpha
       );
-      if (Math.abs(nextFov - camera.fov) > 0.001) {
-        camera.fov = nextFov;
-        camera.updateProjectionMatrix();
+      if (Math.abs(nextFov - frameCamera.fov) > 0.001) {
+        frameCamera.fov = nextFov;
+        frameCamera.updateProjectionMatrix();
       }
-      fovDone = Math.abs(camera.fov - desiredFovRef.current) < 0.2;
+      fovDone = Math.abs(frameCamera.fov - desiredFovRef.current) < 0.2;
     }
 
     if (isPovActive) {
       currentLookAtRef.current.lerp(desiredTargetRef.current, alpha);
-      camera.lookAt(currentLookAtRef.current);
+      frameCamera.lookAt(currentLookAtRef.current);
     } else if (controls) {
       controls.target.lerp(desiredTargetRef.current, alpha);
       currentLookAtRef.current.copy(controls.target);
       controls.update();
     } else {
       currentLookAtRef.current.lerp(desiredTargetRef.current, alpha);
-      camera.lookAt(currentLookAtRef.current);
+      frameCamera.lookAt(currentLookAtRef.current);
     }
 
-    const posDone = camera.position.distanceTo(desiredPosRef.current) < 0.04;
+    const posDone = frameCamera.position.distanceTo(desiredPosRef.current) < 0.04;
     const targetDone = isPovActive
       ? currentLookAtRef.current.distanceTo(desiredTargetRef.current) < 0.04
       : !controls || controls.target.distanceTo(desiredTargetRef.current) < 0.04;
 
     if (posDone && targetDone && fovDone) {
-      camera.position.copy(desiredPosRef.current);
-      if (camera instanceof THREE.PerspectiveCamera) {
-        if (camera.fov !== desiredFovRef.current) {
-          camera.fov = desiredFovRef.current;
-          camera.updateProjectionMatrix();
+      frameCamera.position.copy(desiredPosRef.current);
+      if (frameCamera instanceof THREE.PerspectiveCamera) {
+        if (frameCamera.fov !== desiredFovRef.current) {
+          frameCamera.fov = desiredFovRef.current;
+          frameCamera.updateProjectionMatrix();
         }
       }
       if (isPovActive) {
         currentLookAtRef.current.copy(desiredTargetRef.current);
-        camera.lookAt(currentLookAtRef.current);
+        frameCamera.lookAt(currentLookAtRef.current);
       } else if (controls) {
         controls.target.copy(desiredTargetRef.current);
         currentLookAtRef.current.copy(desiredTargetRef.current);

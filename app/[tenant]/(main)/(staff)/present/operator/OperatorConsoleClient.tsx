@@ -122,9 +122,15 @@ export default function OperatorConsoleClient({ initialDashboard }: Props) {
 
   const channelRef = useRef<BroadcastChannel | null>(null);
   const latestStateRef = useRef(liveState);
-  latestStateRef.current = liveState;
   const latestPackRef = useRef(activePack);
-  latestPackRef.current = activePack;
+
+  useEffect(() => {
+    latestStateRef.current = liveState;
+  }, [liveState]);
+
+  useEffect(() => {
+    latestPackRef.current = activePack;
+  }, [activePack]);
 
   // Broadcast helper (<16ms local-first sync)
   const broadcastState = useCallback((stateToSend: typeof liveState) => {

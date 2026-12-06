@@ -47,15 +47,9 @@ export default function LobbyTvDisplayClient({
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
-  const [playbillFullUrl, setPlaybillFullUrl] = useState<string>(
-    initialBundle.playbillPublicPath
-  );
-
-  // Resolve full absolute URL for scannable Playbill QR code once mounted in browser
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const resolved = new URL(bundle.playbillPublicPath, window.location.origin).toString();
-    setPlaybillFullUrl(resolved);
+  const playbillFullUrl = useMemo(() => {
+    if (typeof window === "undefined") return bundle.playbillPublicPath;
+    return new URL(bundle.playbillPublicPath, window.location.origin).toString();
   }, [bundle.playbillPublicPath]);
 
   // Generate high-contrast scannable QR code for the F1 Mobile Digital Playbill

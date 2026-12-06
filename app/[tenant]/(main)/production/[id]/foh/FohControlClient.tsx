@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState, useTransition } from "react";
+import React, { useEffect, useMemo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   Camera,
@@ -111,17 +111,26 @@ export default function FohControlClient({ initialDashboard }: FohControlClientP
     return matched;
   }, [performanceTickets, searchQuery, filterMode]);
 
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const lobbyPreviewState = useMemo(
     () =>
       computeLobbyDisplayState({
         performanceDate: activePerformance?.performanceDate ?? null,
         doorsOpenAt: activePerformance?.doorsOpenAt ?? null,
-        nowMs: Date.now(),
+        nowMs,
         statusOverride: lobbyConfig.statusOverride,
         intermissionMinutes: lobbyConfig.intermissionMinutes,
         intermissionEndsAt: lobbyConfig.intermissionEndsAt,
       }),
-    [activePerformance, lobbyConfig]
+    [activePerformance, lobbyConfig, nowMs]
   );
 
   const lobbyPublicPath = useMemo(

@@ -27,7 +27,9 @@ export function usePresentReceiver(params: {
       nowMs: 0,
     })
   );
-  const [connected, setConnected] = useState(false);
+  const [connected, setConnected] = useState(
+    () => typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+  );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // Tick every second so clock and alert expiration stay accurate offline
@@ -69,11 +71,11 @@ export function usePresentReceiver(params: {
 
     const channelName = getPresentChannelName(tenant, serviceId || "default");
     const channel = new BroadcastChannel(channelName);
-    setConnected(true);
 
     channel.onmessage = (event: MessageEvent<PresentChannelMessage>) => {
       const msg = event.data;
       if (!msg || typeof msg !== "object") return;
+      setConnected(true);
 
       if (msg.type === "PACK_SYNC" && msg.pack) {
         setPack(msg.pack);

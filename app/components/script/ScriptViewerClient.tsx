@@ -142,11 +142,24 @@ export default function ScriptViewerClient({
   const [callerModeEnabled, setCallerModeEnabled] = useState(false);
   const [captionSyncEnabled, setCaptionSyncEnabled] = useState(false);
   const [captionBlackout, setCaptionBlackout] = useState(false);
-  const [oscSettings, setOscSettings] = useState<OscBridgeSettings>(
-    DEFAULT_OSC_BRIDGE_SETTINGS
-  );
-  const [oscStatus, setOscStatus] =
-    useState<OscBridgeConnectionStatus>("disconnected");
+  const [oscSettings, setOscSettings] = useState<OscBridgeSettings>(() => {
+    if (!isStaff || typeof window === "undefined") {
+      return DEFAULT_OSC_BRIDGE_SETTINGS;
+    }
+    try {
+      const raw = window.localStorage.getItem(OSC_BRIDGE_STORAGE_KEY);
+      if (raw) {
+        return normalizeOscBridgeSettings(JSON.parse(raw));
+      }
+    } catch {
+      // Ignore malformed localStorage
+    }
+    return DEFAULT_OSC_BRIDGE_SETTINGS;
+  });
+  const [oscWsState, setOscWsState] = useState<{
+    url: string;
+    status: OscBridgeConnectionStatus;
+  } | null>(null);
   const [oscPopoverOpen, setOscPopoverOpen] = useState(false);
   const [oscLastAck, setOscLastAck] = useState<string | null>(null);
   const oscWsRef = useRef<WebSocket | null>(null);
@@ -398,7 +411,9 @@ export default function ScriptViewerClient({
   );
 
   const coldReadQueueRef = useRef(coldReadQueue);
-  coldReadQueueRef.current = coldReadQueue;
+  useEffect(() => {
+    coldReadQueueRef.current = coldReadQueue;
+  }, [coldReadQueue]);
 
   const coldReadVoiceMap = useMemo(
     () =>
@@ -1036,44 +1051,42 @@ export default function ScriptViewerClient({
   );
 
   // --- A6: Local OSC Companion Relay Bridge ---
-  useEffect(() => {
-    if (!isStaff || typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(OSC_BRIDGE_STORAGE_KEY);
-      if (raw) {
-        setOscSettings(normalizeOscBridgeSettings(JSON.parse(raw)));
-      }
-    } catch {
-      // Ignore malformed localStorage
-    }
-  }, [isStaff]);
+  const oscBridgeActive = isStaff && callerModeEnabled && oscSettings.enabled;
+  const oscUrlCheck = useMemo(
+    () => validateLocalBridgeWsUrl(oscSettings.wsUrl),
+    [oscSettings.wsUrl]
+  );
+
+  const oscStatus: OscBridgeConnectionStatus = !oscBridgeActive
+    ? "disconnected"
+    : !oscUrlCheck.valid || !oscUrlCheck.normalizedUrl
+      ? "error"
+      : oscWsState?.url === oscUrlCheck.normalizedUrl
+        ? oscWsState.status
+        : "connecting";
 
   useEffect(() => {
-    if (!isStaff || !callerModeEnabled || !oscSettings.enabled) {
+    if (!oscBridgeActive) {
       if (oscWsRef.current) {
         oscWsRef.current.close();
         oscWsRef.current = null;
       }
-      setOscStatus("disconnected");
       return;
     }
 
-    const check = validateLocalBridgeWsUrl(oscSettings.wsUrl);
-    if (!check.valid || !check.normalizedUrl) {
-      setOscStatus("error");
-      setOscLastAck(check.error || "Invalid local bridge URL.");
+    if (!oscUrlCheck.valid || !oscUrlCheck.normalizedUrl) {
       return;
     }
 
+    const normalizedUrl = oscUrlCheck.normalizedUrl;
     let cancelled = false;
-    setOscStatus("connecting");
-    const ws = new WebSocket(check.normalizedUrl);
+    const ws = new WebSocket(normalizedUrl);
     oscWsRef.current = ws;
 
     ws.onopen = () => {
       if (cancelled) return;
-      setOscStatus("connected");
-      setOscLastAck(`Connected to ${check.normalizedUrl}`);
+      setOscWsState({ url: normalizedUrl, status: "connected" });
+      setOscLastAck(`Connected to ${normalizedUrl}`);
     };
 
     ws.onmessage = (event) => {
@@ -1098,8 +1111,8 @@ export default function ScriptViewerClient({
 
     ws.onerror = () => {
       if (cancelled) return;
-      setOscStatus("error");
-      setOscLastAck(`Unable to reach ${check.normalizedUrl} (is npm run booth:osc-bridge running?)`);
+      setOscWsState({ url: normalizedUrl, status: "error" });
+      setOscLastAck(`Unable to reach ${normalizedUrl} (is npm run booth:osc-bridge running?)`);
     };
 
     ws.onclose = () => {
@@ -1107,7 +1120,10 @@ export default function ScriptViewerClient({
       if (oscWsRef.current === ws) {
         oscWsRef.current = null;
       }
-      setOscStatus((prev) => (prev === "error" ? "error" : "disconnected"));
+      setOscWsState((prev) => ({
+        url: normalizedUrl,
+        status: prev?.url === normalizedUrl && prev.status === "error" ? "error" : "disconnected",
+      }));
     };
 
     return () => {
@@ -1117,7 +1133,7 @@ export default function ScriptViewerClient({
         oscWsRef.current = null;
       }
     };
-  }, [isStaff, callerModeEnabled, oscSettings.enabled, oscSettings.wsUrl]);
+  }, [oscBridgeActive, oscUrlCheck.valid, oscUrlCheck.normalizedUrl]);
 
   const handleSaveOscSettings = useCallback((next: OscBridgeSettings) => {
     setOscSettings(next);
