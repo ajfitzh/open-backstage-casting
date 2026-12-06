@@ -93,6 +93,11 @@ const guardedPages: Array<{ file: string; permission: string; reads: string[] }>
     reads: ["getShowArchiveVaultDashboardPg(tenant"],
   },
   {
+    file: "../../app/[tenant]/(main)/(staff)/present/plan/page.tsx",
+    permission: "manage_casting",
+    reads: ["getWorshipPresenterDashboardPg(tenant"],
+  },
+  {
     file: "../../app/[tenant]/(main)/(staff)/reports/page.tsx",
     permission: "view_financials",
     reads: ["getProductionFinancialReportPg(tenant"],
