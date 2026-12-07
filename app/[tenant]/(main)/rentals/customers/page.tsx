@@ -1,5 +1,6 @@
 import { enforcePagePermission } from "@/app/lib/page-access";
 import { listRentalCustomersPg } from "@/app/lib/db/rentals-repo";
+import InventoryHubTabs from "@/app/components/inventory/InventoryHubTabs";
 import RentalCustomersClient from "./RentalCustomersClient";
 
 export const dynamic = "force-dynamic";
@@ -19,5 +20,12 @@ export default async function RentalCustomersPage({
 
   const customers = await listRentalCustomersPg(tenant);
 
-  return <RentalCustomersClient tenant={tenant} initialCustomers={customers} />;
+  return (
+    <div className="min-h-screen bg-zinc-950">
+      <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
+        <InventoryHubTabs activeTab="customers" />
+      </div>
+      <RentalCustomersClient tenant={tenant} initialCustomers={customers} />
+    </div>
+  );
 }

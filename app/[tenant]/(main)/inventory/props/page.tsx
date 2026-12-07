@@ -1,5 +1,6 @@
 import { enforcePagePermission } from "@/app/lib/page-access";
 import { listPropInventoryPg } from "@/app/lib/db/rentals-repo";
+import InventoryHubTabs from "@/app/components/inventory/InventoryHubTabs";
 import PropInventoryClient from "./PropInventoryClient";
 
 export const dynamic = "force-dynamic";
@@ -24,12 +25,17 @@ export default async function PropInventoryPage({
   const items = await listPropInventoryPg(tenant);
 
   return (
-    <PropInventoryClient
-      tenant={tenant}
-      initialItems={items}
-      initialHighlightId={
-        highlightItemId && Number.isFinite(highlightItemId) ? highlightItemId : null
-      }
-    />
+    <div className="min-h-screen bg-zinc-950">
+      <div className="px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
+        <InventoryHubTabs activeTab="props" />
+      </div>
+      <PropInventoryClient
+        tenant={tenant}
+        initialItems={items}
+        initialHighlightId={
+          highlightItemId && Number.isFinite(highlightItemId) ? highlightItemId : null
+        }
+      />
+    </div>
   );
 }

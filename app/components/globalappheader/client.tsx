@@ -6,8 +6,17 @@ import Link from 'next/link';
 import { usePathname, useParams, useRouter } from 'next/navigation';
 import { switchProductionDirect } from '@/app/actions';
 import { useSimulation } from '@/app/context/SimulationContext';
-import { canPublishLiveFeed, getAllowedWatchFeeds, hasPermission } from '@/app/lib/permissions';
-import { NAV_CONFIG } from '@/app/lib/nav-config';
+import { isAdminRole, isPlatformAdminRole } from '@/app/lib/permissions';
+import {
+  getItemDisplayLabel,
+  getNavIcon,
+  getVisibleNavSections,
+  isNavItemActive,
+  openQuickJumpPalette,
+  resolveNavHref,
+  type NavZone,
+  type ResolvedNavSection,
+} from '@/app/lib/nav-config';
 import {
   classifyShowBucket,
   filterShowsByQuery,
@@ -17,6 +26,7 @@ import {
 import {
   Menu,
   X,
+  ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   Calendar,
@@ -41,8 +51,9 @@ export default function GlobalHeaderClient({
   activeId,
   defaultActiveShowId,
   user,
-  userGroups = [],
   isOnShowTeam = false,
+  unreadMailboxCount = 0,
+  allowParentStageFeed = false,
 }: {
   tenant?: string;
   shows: SwitcherShow[];
@@ -51,6 +62,8 @@ export default function GlobalHeaderClient({
   user?: any;
   userGroups?: string[];
   isOnShowTeam?: boolean;
+  unreadMailboxCount?: number;
+  allowParentStageFeed?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -63,6 +76,7 @@ export default function GlobalHeaderClient({
   const [searchQuery, setSearchQuery] = useState('');
   const [showDebug, setShowDebug] = useState(false);
   const [switchingToId, setSwitchingToId] = useState<number | null>(null);
+  const [mobileSectionOverrides, setMobileSectionOverrides] = useState<Record<string, boolean>>({});
   const [isPending, startTransition] = useTransition();
 
   const { role: effectiveRole, productionRole, isSimulating, reset } = useSimulation();
@@ -76,14 +90,48 @@ export default function GlobalHeaderClient({
   const profileRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const cleanPathname = pathname.replace(/^\/[^/]+/, '') || '/';
-
   // URL param takes precedence over cookie so header always matches the current route
   const urlId = params?.id ? parseInt(String(params.id), 10) : NaN;
   const resolvedShowId =
     Number.isInteger(urlId) && urlId > 0 && shows.some((s) => s.id === urlId)
       ? urlId
       : activeId || shows[0]?.id || 0;
+
+  const navContext = useMemo(
+    () => ({
+      globalRole: effectiveRole,
+      productionRole,
+      isOnShowTeam,
+      isSimulating,
+      productionSettings: { allowParentStageFeed },
+    }),
+    [effectiveRole, productionRole, isOnShowTeam, isSimulating, allowParentStageFeed]
+  );
+
+  const visibleNavSections = useMemo(
+    () => getVisibleNavSections(navContext),
+    [navContext]
+  );
+
+  const mobileZoneGroups = useMemo(() => {
+    const order: NavZone[] = ['home', 'production', 'live', 'organization', 'public'];
+    return order
+      .map((zone) => ({
+        zone,
+        sections: visibleNavSections.filter((s) => s.zone === zone),
+      }))
+      .filter((group) => group.sections.length > 0);
+  }, [visibleNavSections]);
+
+  const isAdmin = isAdminRole(effectiveRole) || isPlatformAdminRole(effectiveRole);
+
+  const toggleMobileSection = (section: ResolvedNavSection, currentlyOpen: boolean) => {
+    if (!section.collapsible) return;
+    setMobileSectionOverrides((prev) => ({
+      ...prev,
+      [section.id]: !currentlyOpen,
+    }));
+  };
 
   const activeShow =
     shows.find((s) => s.id === resolvedShowId) ||
@@ -202,14 +250,6 @@ export default function GlobalHeaderClient({
         setSwitchingToId(null);
       }
     });
-  };
-
-  const resolveMobileHref = (href: string) => {
-    if (!href) return '/';
-    if (href.includes('/active/')) {
-      return resolvedShowId > 0 ? href.replace('/active/', `/${resolvedShowId}/`) : '/production';
-    }
-    return href;
   };
 
   const userInitials = user?.name
@@ -525,6 +565,19 @@ export default function GlobalHeaderClient({
           )}
 
           <button
+            type="button"
+            onClick={openQuickJumpPalette}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-50 hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-white transition-colors"
+            aria-label="Open Quick Jump"
+          >
+            <Search size={14} />
+            <span className="hidden sm:inline text-xs font-semibold">Jump</span>
+            <kbd className="hidden sm:inline px-1 py-0.5 text-[9px] font-mono font-bold rounded bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 text-slate-500 dark:text-zinc-500">
+              ⌘K
+            </kbd>
+          </button>
+
+          <button
             onClick={() => setShowDebug(!showDebug)}
             className={`hidden md:block p-2 rounded-full transition-all ${
               showDebug
@@ -586,7 +639,7 @@ export default function GlobalHeaderClient({
                   onClick={() => setIsProfileOpen(false)}
                   className="flex items-center gap-2 w-full p-2 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white rounded-lg transition-colors"
                 >
-                  <Settings size={14} /> Settings
+                  <Settings size={14} /> {isAdmin ? 'System Settings' : 'Account Settings'}
                 </Link>
                 <button
                   type="button"
@@ -622,105 +675,147 @@ export default function GlobalHeaderClient({
                 <X size={18} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto overscroll-y-contain p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-6">
-              {NAV_CONFIG.map((section) => {
-                const effectiveShowTeam = isSimulating ? false : isOnShowTeam;
-                const canSeeMobileEntity = (entity: any) => {
-                  if (entity.requiresLiveMonitors) {
-                    return (
-                      getAllowedWatchFeeds(effectiveRole, null, productionRole, effectiveShowTeam).length > 0 ||
-                      (!isSimulating && userGroups.includes('Check In Team'))
-                    );
-                  }
-                  if (entity.requiresLiveBroadcast) {
-                    return canPublishLiveFeed(effectiveRole, productionRole, effectiveShowTeam);
-                  }
-                  if (!entity.permission && !entity.group) return true;
-                  if (entity.permission && hasPermission(effectiveRole, productionRole, entity.permission as any)) {
-                    return true;
-                  }
-                  if (entity.group && userGroups.includes(entity.group)) return true;
-                  return false;
-                };
 
-                if (!canSeeMobileEntity(section)) return null;
-                if (section.title === 'Dashboard') return null;
-
-                const visibleItems = section.items.filter((item: any) => {
-                  if (!canSeeMobileEntity(item)) return false;
-                  if (item.isCollapsible && item.children) {
-                    return item.children.some((child: any) => canSeeMobileEntity(child));
-                  }
-                  return true;
-                });
-                if (visibleItems.length === 0) return null;
-
-                return (
-                  <div key={section.title}>
-                    <div
-                      className={`px-3 mb-2 text-[10px] font-black uppercase tracking-widest mt-2 ${
-                        section.color || 'text-slate-500 dark:text-zinc-600'
-                      }`}
-                    >
-                      {section.title}
-                    </div>
-                    <div className="space-y-1">
-                      {visibleItems.map((item: any) => {
-
-                        if (item.isCollapsible && item.children) {
-                          return (
-                            <div
-                              key={item.label}
-                              className="pl-2 border-l border-slate-200 dark:border-zinc-800 ml-2 mt-2 mb-2 space-y-1"
-                            >
-                              <div className="text-[9px] font-bold text-slate-500 dark:text-zinc-500 uppercase px-3 py-1">
-                                {item.label}
-                              </div>
-                              {item.children.map((child: any) => {
-                                if (
-                                  child.permission &&
-                                  !hasPermission(effectiveRole, productionRole, child.permission as any)
-                                )
-                                  return null;
-                                const resolvedChildHref = resolveMobileHref(child.href);
-                                return (
-                                  <MenuLink
-                                    key={child.href}
-                                    onClick={() => setIsNavOpen(false)}
-                                    href={resolvedChildHref}
-                                    icon={<child.icon size={16} />}
-                                    label={child.label}
-                                    active={cleanPathname === resolvedChildHref}
-                                  />
-                                );
-                              })}
-                            </div>
-                          );
-                        }
-
-                        const resolvedItemHref = resolveMobileHref(item.href);
-                        return (
-                          <MenuLink
-                            key={item.href}
-                            onClick={() => setIsNavOpen(false)}
-                            href={resolvedItemHref}
-                            icon={<item.icon size={18} />}
-                            label={item.label}
-                            active={cleanPathname === resolvedItemHref}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+            {/* Quick Jump trigger inside mobile drawer */}
+            <div className="px-4 pt-3 pb-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsNavOpen(false);
+                  openQuickJumpPalette();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-950/70 border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-600 dark:text-zinc-400 hover:text-slate-950 dark:hover:text-white transition-colors"
+              >
+                <Search size={15} className="shrink-0" />
+                <span className="truncate">Quick Jump to any page...</span>
+              </button>
             </div>
 
-            <div className="p-4 safe-bottom border-t border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-zinc-950/50">
+            <div className="flex-1 overflow-y-auto overscroll-y-contain p-4 space-y-5">
+              {mobileZoneGroups.map(({ zone, sections }, zoneIdx) => (
+                <div
+                  key={zone}
+                  className={
+                    zoneIdx > 0
+                      ? 'pt-4 border-t border-slate-200 dark:border-white/5 space-y-3'
+                      : 'space-y-3'
+                  }
+                >
+                  {zone === 'production' && (
+                    <div className="px-2 flex items-center justify-between gap-2">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 shrink-0">
+                        Active Production
+                      </span>
+                      {activeShow?.title && (
+                        <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/20 px-1.5 py-0.5 rounded truncate max-w-[125px]">
+                          {activeShow.title}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {zone === 'live' && (
+                    <div className="px-2 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="text-[9px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+                        Live &amp; Show-Week
+                      </span>
+                    </div>
+                  )}
+                  {zone === 'organization' && (
+                    <div className="px-2">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+                        Organization
+                      </span>
+                    </div>
+                  )}
+
+                  {sections.map((section) => {
+                    const containsActive = section.items.some((item) =>
+                      isNavItemActive(item, pathname, resolvedShowId, tenant)
+                    );
+                    const isOpen =
+                      !section.collapsible ||
+                      containsActive ||
+                      (mobileSectionOverrides[section.id] ?? section.defaultOpen);
+
+                    return (
+                      <div key={section.id} className="space-y-1">
+                        {section.collapsible ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleMobileSection(section, isOpen)}
+                            aria-expanded={isOpen}
+                            className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+                          >
+                            <span className={`truncate ${section.accent}`}>{section.title}</span>
+                            <span className="text-slate-400 dark:text-zinc-500 shrink-0">
+                              {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </span>
+                          </button>
+                        ) : (
+                          section.zone !== 'home' && (
+                            <div
+                              className={`px-2 py-1 text-[10px] font-black uppercase tracking-widest ${section.accent}`}
+                            >
+                              {section.title}
+                            </div>
+                          )
+                        )}
+
+                        {isOpen && (
+                          <div className="space-y-1">
+                            {section.items.map((item) => {
+                              const Icon = getNavIcon(item.icon);
+                              const resolvedItemHref = resolveNavHref(item.href, resolvedShowId);
+                              const label = getItemDisplayLabel(item, navContext);
+                              const active = isNavItemActive(
+                                item,
+                                pathname,
+                                resolvedShowId,
+                                tenant
+                              );
+                              return (
+                                <MenuLink
+                                  key={item.id}
+                                  onClick={() => setIsNavOpen(false)}
+                                  href={resolvedItemHref}
+                                  icon={<Icon size={18} />}
+                                  label={label}
+                                  active={active}
+                                  badge={
+                                    item.showUnreadBadge && unreadMailboxCount > 0
+                                      ? unreadMailboxCount
+                                      : undefined
+                                  }
+                                />
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3 safe-bottom border-t border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-zinc-950/50 space-y-1">
+              <MenuLink
+                onClick={() => setIsNavOpen(false)}
+                href="/settings"
+                icon={<Settings size={17} />}
+                label={isAdmin ? 'System Settings' : 'Account Settings'}
+                active={isNavItemActive(
+                  { href: '/settings', exact: true },
+                  pathname,
+                  resolvedShowId,
+                  tenant
+                )}
+              />
               <button
                 type="button"
                 onClick={() => handleLogout()}
-                className="flex items-center gap-3 w-full p-2 text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-white transition-colors"
+                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-200/60 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white transition-colors"
               >
                 <LogOut size={16} /> <span className="text-xs font-bold uppercase">Sign Out</span>
               </button>
@@ -755,13 +850,27 @@ export default function GlobalHeaderClient({
 
 // --- SUB COMPONENTS ---
 
-function MenuLink({ href, icon, label, active, onClick }: any) {
+function MenuLink({
+  href,
+  icon,
+  label,
+  active,
+  onClick,
+  badge,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  badge?: number;
+}) {
   return (
     <Link
       href={href}
       prefetch
       onClick={onClick}
-      className={`flex items-center gap-4 px-3 py-3 rounded-xl transition-all min-w-0 select-none [-webkit-touch-callout:none] ${
+      className={`flex items-center gap-3.5 px-3 py-2.5 rounded-xl transition-all min-w-0 select-none [-webkit-touch-callout:none] ${
         active
           ? 'bg-blue-600 text-white shadow-sm dark:bg-emerald-600'
           : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'
@@ -769,6 +878,17 @@ function MenuLink({ href, icon, label, active, onClick }: any) {
     >
       <span className="shrink-0">{icon}</span>
       <span className="font-bold text-sm min-w-0 flex-1 truncate">{label}</span>
+      {badge ? (
+        <span
+          className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none shrink-0 ${
+            active
+              ? 'bg-white/20 text-white'
+              : 'bg-blue-600 dark:bg-blue-500 text-white'
+          }`}
+        >
+          {badge > 99 ? '99+' : badge}
+        </span>
+      ) : null}
       {active && <ChevronRight size={14} className="ml-auto opacity-70 shrink-0" />}
     </Link>
   );

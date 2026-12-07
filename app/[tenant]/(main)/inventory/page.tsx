@@ -5,6 +5,7 @@ import {
 } from "@/app/actions/equipment";
 import { enforcePagePermission, resolveProductionIdForGuard } from "@/app/lib/page-access";
 import EquipmentInventoryClient from "@/app/components/inventory/EquipmentInventoryClient";
+import InventoryHubTabs from "@/app/components/inventory/InventoryHubTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function InventoryPage({
 
   return (
     <div className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8 pb-20 space-y-4">
+      <InventoryHubTabs activeTab="equipment" />
       <div className="flex justify-end">
         <a
           href={`/api/inventory/labels/pdf?tenant=${encodeURIComponent(tenant)}&type=equipment`}

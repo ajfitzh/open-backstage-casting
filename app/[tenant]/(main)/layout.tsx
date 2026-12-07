@@ -11,6 +11,7 @@ import {
 import { getSelectedProduction } from "@/app/lib/production-context";
 import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { canAccessIntercom, canPageDownstairs, isStaffRole } from "@/app/lib/permissions";
 import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
@@ -22,6 +23,7 @@ import ThemeSurfaceWrapper from '@/app/components/ThemeSurfaceWrapper';
 import GlobalHeader from '@/app/components/globalappheader/globalappheader';
 import StaffSidebar from '@/app/components/StaffSidebar';
 import SidebarShell from '@/app/components/SidebarShell';
+import QuickJumpPalette from '@/app/components/QuickJumpPalette';
 import IntercomMiniBar from '@/app/components/intercom/IntercomMiniBar';
 import LiveShowBanner from '@/app/components/show-week/LiveShowBanner';
 import KioskChromeGate from '@/app/components/KioskChromeGate';
@@ -126,8 +128,20 @@ export default async function MainLayout({
     }
   }
 
+  let allowParentStageFeed = false;
+  if (activeId && Number(activeId) > 0) {
+    const prodRow = await resolveOrgRowByPkThenBaserowId(
+      getDb(),
+      schema.productions,
+      org.id,
+      Number(activeId)
+    ).catch(() => null);
+    allowParentStageFeed = Boolean(prodRow?.allowParentStageFeed);
+  }
+
   const showIntercomBar =
     Boolean(email) && canAccessIntercom(globalRole, productionRole, isOnShowTeam);
+  const activeProductionTitle = selectedProduction?.title || null;
   
   return (
     <TenantProvider tenant={currentTenant}>
@@ -145,9 +159,11 @@ export default async function MainLayout({
               <SidebarShell>
                 <StaffSidebar 
                   activeProductionId={activeId} 
+                  activeProductionTitle={activeProductionTitle}
                   userGroups={userGroups} 
                   unreadMailboxCount={unreadMailboxCount}
                   isOnShowTeam={isOnShowTeam}
+                  allowParentStageFeed={allowParentStageFeed}
                 />
               </SidebarShell>
             </KioskChromeGate>
@@ -159,6 +175,8 @@ export default async function MainLayout({
                     tenant={currentTenant}
                     userGroups={userGroups}
                     isOnShowTeam={isOnShowTeam}
+                    unreadMailboxCount={unreadMailboxCount}
+                    allowParentStageFeed={allowParentStageFeed}
                   />
                 </div>
                 {Boolean(email) && activeId && Number(activeId) > 0 && (
@@ -175,6 +193,15 @@ export default async function MainLayout({
               </main>
               {modal}
             </div>
+
+            <KioskChromeGate>
+              <QuickJumpPalette
+                activeProductionId={activeId}
+                activeProductionTitle={activeProductionTitle}
+                isOnShowTeam={isOnShowTeam}
+                allowParentStageFeed={allowParentStageFeed}
+              />
+            </KioskChromeGate>
 
             {showIntercomBar && (
               <KioskChromeGate>

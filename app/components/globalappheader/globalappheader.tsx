@@ -7,10 +7,14 @@ export default async function GlobalHeader({
   tenant,
   userGroups = [],
   isOnShowTeam = false,
+  unreadMailboxCount = 0,
+  allowParentStageFeed = false,
 }: {
   tenant: string;
   userGroups?: string[];
   isOnShowTeam?: boolean;
+  unreadMailboxCount?: number;
+  allowParentStageFeed?: boolean;
 }) {
   const [session, cookieStore, shows, activeProduction] = await Promise.all([
     auth(),
@@ -35,6 +39,8 @@ export default async function GlobalHeader({
       user={session?.user}
       userGroups={userGroups}
       isOnShowTeam={isOnShowTeam}
+      unreadMailboxCount={unreadMailboxCount}
+      allowParentStageFeed={allowParentStageFeed}
     />
   );
 }

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { enforcePagePermission } from "@/app/lib/page-access";
 import { getPresetDeckBundlePg } from "@/app/lib/db/show-week-repo";
+import BackstageDeckTabs from "@/app/components/production/BackstageDeckTabs";
 import PresetDeckClient from "./PresetDeckClient";
 
 export const dynamic = "force-dynamic";
@@ -28,13 +29,16 @@ export default async function PresetDeckPage({
   }
 
   return (
-    <PresetDeckClient
-      tenant={tenant}
-      productionId={bundle.productionId}
-      productionTitle={bundle.productionTitle}
-      scenes={bundle.scenes}
-      studentPlots={bundle.studentPlots}
-      initialDeckState={bundle.deckState}
-    />
+    <div className="min-h-screen bg-zinc-950">
+      <BackstageDeckTabs productionId={bundle.productionId} activeTab="presets" />
+      <PresetDeckClient
+        tenant={tenant}
+        productionId={bundle.productionId}
+        productionTitle={bundle.productionTitle}
+        scenes={bundle.scenes}
+        studentPlots={bundle.studentPlots}
+        initialDeckState={bundle.deckState}
+      />
+    </div>
   );
 }

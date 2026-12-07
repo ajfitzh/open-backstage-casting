@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { enforcePagePermission } from "@/app/lib/page-access";
 import { getQuickChangeBundlePg } from "@/app/lib/db/show-week-repo";
+import BackstageDeckTabs from "@/app/components/production/BackstageDeckTabs";
 import QuickChangeClient from "./QuickChangeClient";
 
 export const dynamic = "force-dynamic";
@@ -28,14 +29,17 @@ export default async function QuickChangesPage({
   }
 
   return (
-    <QuickChangeClient
-      tenant={tenant}
-      productionId={bundle.productionId}
-      productionTitle={bundle.productionTitle}
-      scenes={bundle.scenes}
-      cast={bundle.cast}
-      avgDurationBySceneId={bundle.avgDurationBySceneId}
-      initialConfig={bundle.config}
-    />
+    <div className="min-h-screen bg-zinc-950">
+      <BackstageDeckTabs productionId={bundle.productionId} activeTab="quick-changes" />
+      <QuickChangeClient
+        tenant={tenant}
+        productionId={bundle.productionId}
+        productionTitle={bundle.productionTitle}
+        scenes={bundle.scenes}
+        cast={bundle.cast}
+        avgDurationBySceneId={bundle.avgDurationBySceneId}
+        initialConfig={bundle.config}
+      />
+    </div>
   );
 }
