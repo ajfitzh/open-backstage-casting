@@ -1,6 +1,6 @@
 // scripts/seed-three-jolly-pigeons-choreo.ts
-// Idempotent PostgreSQL seed script that attaches the 8-measure 3D choreography
-// demo for "The Three Jolly Pigeons" (120 BPM, 4/4) to Act I, Scene 2 of
+// Idempotent PostgreSQL seed script that attaches the full-song 3D choreography
+// demo for "The Three Jolly Pigeons" (120 BPM, 4/4, one beat per lyric line) to Act I, Scene 2 of
 // "She Stoops to Conquer", ensures Tony Lumpkin + 4 Tavern Fellows are cast,
 // syncs the MusicXML cue, and prints the exact clickable 3D Blocking URL.
 //
@@ -60,7 +60,7 @@ async function main() {
   const tenantSlug = parseTenantArg();
   const db = getDb();
 
-  console.log(`\n🎭 Seeding 8-measure 3D choreography demo for "The Three Jolly Pigeons" (tenant: "${tenantSlug}")`);
+  console.log(`\n🎭 Seeding full-song 3D choreography demo for "The Three Jolly Pigeons" (tenant: "${tenantSlug}")`);
 
   // 1. Find organization
   const [org] = await db
@@ -412,7 +412,7 @@ async function main() {
   const directUrl = `${origin}/production/${prod.id}/blocking?scene=${targetScene.id}&view=3d&beat=a1s2-m1`;
   const activeAliasUrl = `${origin}/production/active/blocking?scene=three-pigeons&view=3d&beat=a1s2-m1`;
 
-  console.log(`✅ Seeded 8-measure 3D choreography for "${THREE_JOLLY_PIGEONS_TITLE}" (120 BPM, 4/4)`);
+  console.log(`✅ Seeded full-song 3D choreography for "${THREE_JOLLY_PIGEONS_TITLE}" (120 BPM, 4/4)`);
   console.log(`   Production: ${prod.title} (id=${prod.id})`);
   console.log(`   Scene:      ${targetScene.sceneName} (id=${targetScene.id})`);
   console.log(`   Cast (5):   Tony=${personIdByKey.get("TONY")}, F1=${personIdByKey.get("FIRST_FELLOW")}, F2=${personIdByKey.get("SECOND_FELLOW")}, F3=${personIdByKey.get("THIRD_FELLOW")}, F4=${personIdByKey.get("FOURTH_FELLOW")}`);
