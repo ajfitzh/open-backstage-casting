@@ -118,6 +118,12 @@ export interface ChoreoPoseOutput {
   leftLegRoll: number;
   /** Right hip lateral abduction in radians (positive steps leg outward sideways). */
   rightLegRoll: number;
+  /** Left knee flexion in radians (0 = straight, positive bends shin backward/up). */
+  leftKneeBend: number;
+  /** Right knee flexion in radians (0 = straight, positive bends shin backward/up). */
+  rightKneeBend: number;
+  /** Foot weight distribution: -1 = full weight on Left foot, 0 = centered, +1 = full weight on Right foot. */
+  weightBalance: number;
   /** Wrapped beat phase in [0, 4). */
   phraseBeat: number;
   /** Current 1-indexed musical count (1, 2, 3, or 4). */
@@ -157,6 +163,54 @@ function clampFinite(value: number, min: number, max: number): number {
 }
 
 /**
+ * Evaluates a grounded walking stride pose driven by distance-based phase
+ * (`walkPhaseRad`) so actors step naturally when crossing between blocking marks
+ * instead of sliding/floating across the stage deck.
+ */
+export function evaluateWalkCyclePose(
+  walkPhaseRad: number,
+  intensity = 1
+): Pick<
+  ChoreoPoseOutput,
+  | "dy"
+  | "torsoRollRad"
+  | "torsoPitchRad"
+  | "leftArmPitch"
+  | "rightArmPitch"
+  | "leftArmRoll"
+  | "rightArmRoll"
+  | "leftElbowBend"
+  | "rightElbowBend"
+  | "leftLegPitch"
+  | "rightLegPitch"
+  | "leftKneeBend"
+  | "rightKneeBend"
+  | "weightBalance"
+> {
+  const k = clampFinite(intensity, 0, 1);
+  const s = Math.sin(walkPhaseRad);
+  const leftLift = Math.max(0, Math.cos(walkPhaseRad));
+  const rightLift = Math.max(0, -Math.cos(walkPhaseRad));
+
+  return {
+    dy: Math.abs(Math.sin(walkPhaseRad)) * 0.035 * k,
+    torsoRollRad: -s * 0.055 * k,
+    torsoPitchRad: 0.06 * k,
+    leftArmPitch: -s * 0.45 * k + 0.08 * k,
+    rightArmPitch: s * 0.45 * k + 0.08 * k,
+    leftArmRoll: 0.1 + 0.06 * k,
+    rightArmRoll: 0.1 + 0.06 * k,
+    leftElbowBend: 0.22 + Math.max(0, -s) * 0.32 * k,
+    rightElbowBend: 0.22 + Math.max(0, s) * 0.32 * k,
+    leftLegPitch: s * 0.56 * k,
+    rightLegPitch: -s * 0.56 * k,
+    leftKneeBend: leftLift * 0.72 * k,
+    rightKneeBend: rightLift * 0.72 * k,
+    weightBalance: clampFinite(-s * k, -1, 1),
+  };
+}
+
+/**
  * Evaluates a canonical "right"-leading pose on a 4-count phrase [0, 4),
  * then mirrors cleanly if direction === "left".
  */
@@ -186,6 +240,9 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
   let rightLegPitch = 0;
   let leftLegRoll = 0;
   let rightLegRoll = 0;
+  let leftKneeBend = 0;
+  let rightKneeBend = 0;
+  let weightBalance = 0;
 
   switch (move) {
     case "idle": {
@@ -201,8 +258,8 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
     }
 
     case "step_touch": {
-      // Counts 1-2: bold lateral step out (+X) with open swinging arms -> touch & CLAP on count 2
-      // Counts 3-4: return step back (0) with open swinging arms -> touch & CLAP on count 4
+      // Chorus Step-Touch with clear weight transfer, overhead waving hands on counts 1 & 3,
+      // and crisp chest-height CLAP + toe-touch on counts 2 & 4!
       const stepOut = Math.sin(phaseRad / 2); // 0 -> 1 -> 0 over 4 counts
       const bounce = Math.abs(Math.sin(phraseBeat * Math.PI));
       const swing = Math.sin(phraseBeat * Math.PI);
@@ -210,33 +267,41 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
         Math.exp(-Math.pow(phraseBeat - 1.25, 2) * 16) +
         Math.exp(-Math.pow(phraseBeat - 3.25, 2) * 16);
       const openPulse = Math.max(0, 1 - clapPulse);
+      const waveSweep = Math.sin(phraseBeat * Math.PI); // side-to-side overhead hand wave
 
       dx = stepOut * 0.56;
-      dy = bounce * 0.085;
-      torsoRollRad = -Math.sin(phaseRad) * 0.14;
+      dy = bounce * 0.06;
+      torsoRollRad = -Math.sin(phaseRad) * 0.15;
       torsoPitchRad = clapPulse * 0.06;
 
-      // Arms swing wide open on the step, then snap forward & inward to CLAP on the touch
-      leftArmPitch = lerp(0.55 + swing * 0.45, 1.25, clapPulse);
-      rightArmPitch = lerp(0.55 - swing * 0.45, 1.25, clapPulse);
-      leftArmRoll = openPulse * (0.78 + Math.max(0, swing) * 0.25) - clapPulse * 0.28;
-      rightArmRoll = openPulse * (0.78 + Math.max(0, -swing) * 0.25) - clapPulse * 0.28;
-      leftElbowBend = 0.35 + clapPulse * 1.05;
-      rightElbowBend = 0.35 + clapPulse * 1.05;
-      leftForearmInward = clapPulse * 0.68;
-      rightForearmInward = clapPulse * 0.68;
+      // Overhead waving hands on step counts (1 & 3) -> crisp chest clap on touch counts (2 & 4)
+      leftArmPitch = lerp(2.25 + waveSweep * 0.25, 1.25, clapPulse);
+      rightArmPitch = lerp(2.25 - waveSweep * 0.25, 1.25, clapPulse);
+      leftArmRoll = openPulse * (0.62 - waveSweep * 0.35) - clapPulse * 0.28;
+      rightArmRoll = openPulse * (0.62 + waveSweep * 0.35) - clapPulse * 0.28;
+      leftElbowBend = 0.26 + clapPulse * 1.1;
+      rightElbowBend = 0.26 + clapPulse * 1.1;
+      leftForearmInward = clapPulse * 0.72;
+      rightForearmInward = clapPulse * 0.72;
 
-      // Visible lateral step-out with outside leg + crisp step stride
+      // Clear foot stepping & weight transfer:
+      // Counts 1-2: weight shifts onto Right foot (+1), Left foot lifts & touches
+      // Counts 3-4: weight shifts onto Left foot (-1), Right foot lifts & touches
       const sideStepOut = Math.abs(Math.sin(phraseBeat * Math.PI));
-      leftLegPitch = -swing * 0.42;
-      rightLegPitch = swing * 0.42;
-      leftLegRoll = phraseBeat >= 2 ? sideStepOut * 0.42 : 0.06;
-      rightLegRoll = phraseBeat < 2 ? sideStepOut * 0.42 : 0.06;
+      const rightWeightPhase = phraseBeat < 2 ? 1 : -1;
+      weightBalance = rightWeightPhase * (0.65 + 0.35 * bounce);
+      leftLegPitch = -swing * 0.44;
+      rightLegPitch = swing * 0.44;
+      leftLegRoll = phraseBeat >= 2 ? sideStepOut * 0.44 : 0.05;
+      rightLegRoll = phraseBeat < 2 ? sideStepOut * 0.44 : 0.05;
+      // Non-weight (touching) knee bends visibly while planted leg absorbs subtle plie
+      leftKneeBend = phraseBeat < 2 ? 0.22 + clapPulse * 0.55 : 0.12 + bounce * 0.22;
+      rightKneeBend = phraseBeat >= 2 ? 0.22 + clapPulse * 0.55 : 0.12 + bounce * 0.22;
       break;
     }
 
     case "jazz_square": {
-      // Classic 4-corner box step with theatrical alternating Jazz Arms (high diagonal V & hip snap)
+      // Classic 4-corner box step with alternating weight transfer R -> L -> R -> L and Jazz Arms
       const seg = Math.floor(phraseBeat);
       const frac = smoothstep(phraseBeat - seg);
       const corners: Array<[number, number]> = [
@@ -250,36 +315,41 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
       const [x1, z1] = corners[seg + 1];
       dx = lerp(x0, x1, frac);
       dz = lerp(z0, z1, frac);
-      dy = Math.sin(frac * Math.PI) * 0.09;
+      dy = Math.sin(frac * Math.PI) * 0.065;
       yawRad = Math.sin(phaseRad) * 0.28;
       torsoRollRad = Math.cos(phaseRad) * 0.14;
       torsoPitchRad = -0.05;
 
       const stride = Math.sin(phraseBeat * Math.PI);
       const jazzWave = Math.sin(phaseRad);
-      // Alternating high jazz-hand sweep & wide open jazz-square arms
-      leftArmPitch = 1.45 + jazzWave * 0.85;
-      rightArmPitch = 1.45 - jazzWave * 0.85;
+      leftArmPitch = 1.55 + jazzWave * 0.85;
+      rightArmPitch = 1.55 - jazzWave * 0.85;
       leftArmRoll = 0.72 + Math.abs(jazzWave) * 0.35;
       rightArmRoll = 0.72 + Math.abs(jazzWave) * 0.35;
       leftElbowBend = 0.35 + Math.max(0, -jazzWave) * 0.75;
       rightElbowBend = 0.35 + Math.max(0, jazzWave) * 0.75;
-      leftLegPitch = -stride * 0.56;
-      rightLegPitch = stride * 0.56;
-      leftLegRoll = Math.max(0, -stride) * 0.24;
-      rightLegRoll = Math.max(0, stride) * 0.24;
+
+      const stepLift = Math.sin(frac * Math.PI);
+      const isRightStep = seg === 0 || seg === 2;
+      weightBalance = isRightStep ? 0.85 : -0.85;
+      leftLegPitch = -stride * 0.58;
+      rightLegPitch = stride * 0.58;
+      leftLegRoll = Math.max(0, -stride) * 0.26;
+      rightLegRoll = Math.max(0, stride) * 0.26;
+      leftKneeBend = isRightStep ? stepLift * 0.65 : 0.14;
+      rightKneeBend = isRightStep ? 0.14 : stepLift * 0.65;
       break;
     }
 
     case "jump": {
-      // Athletic crouch prep -> explosive Star Jump with arms thrust straight UP in a wide V
+      // Deep bent-knee crouch prep -> explosive Star Jump with arms straight UP in a wide V
       const halfPhrase = phraseBeat % 2; // [0, 2)
       const inAir = halfPhrase < 1.0 ? Math.sin(halfPhrase * Math.PI) : 0;
       const prepCrouch = halfPhrase >= 1.0 ? Math.sin((halfPhrase - 1) * Math.PI) : 0;
 
       dy = Math.max(0, inAir * 0.44);
       torsoRollRad = Math.sin(phaseRad) * 0.05;
-      torsoPitchRad = prepCrouch * 0.18 - inAir * 0.1;
+      torsoPitchRad = prepCrouch * 0.22 - inAir * 0.1;
 
       leftArmPitch = inAir * 2.75 - prepCrouch * 0.55;
       rightArmPitch = inAir * 2.75 - prepCrouch * 0.55;
@@ -287,48 +357,56 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
       rightArmRoll = 0.2 + inAir * 0.62 + prepCrouch * 0.15;
       leftElbowBend = 0.18 + prepCrouch * 0.65;
       rightElbowBend = 0.18 + prepCrouch * 0.65;
-      leftLegPitch = inAir * 0.36 - prepCrouch * 0.24;
-      rightLegPitch = inAir * 0.36 - prepCrouch * 0.24;
+
+      leftLegPitch = inAir * 0.36 - prepCrouch * 0.38;
+      rightLegPitch = inAir * 0.36 - prepCrouch * 0.38;
       leftLegRoll = inAir * 0.3;
       rightLegRoll = inAir * 0.3;
+      leftKneeBend = prepCrouch * 0.85 + inAir * 0.45;
+      rightKneeBend = prepCrouch * 0.85 + inAir * 0.45;
+      weightBalance = 0; // Two-foot takeoff & landing
       break;
     }
 
     case "grapevine": {
-      // Bold lateral weave with wide pumping show-choir arms and side-behind-side leg crossings
+      // Bold lateral weave with alternating weight transfer, visible stepping knees, & waving arms
       const travel = Math.sin(phaseRad / 2); // 0 -> 1 -> 0
       const crossWave = Math.sin(phraseBeat * Math.PI);
       const clapEnd = Math.exp(-Math.pow(phraseBeat - 3.3, 2) * 14);
 
       dx = travel * 0.72;
       dz = -Math.abs(Math.sin(phaseRad)) * 0.16;
-      dy = Math.abs(crossWave) * 0.075;
+      dy = Math.abs(crossWave) * 0.06;
       yawRad = Math.cos(phaseRad) * 0.22;
       torsoRollRad = -Math.sin(phaseRad) * 0.15;
 
-      leftArmPitch = lerp(0.85 + crossWave * 0.65, 1.25, clapEnd);
-      rightArmPitch = lerp(0.85 - crossWave * 0.65, 1.25, clapEnd);
+      leftArmPitch = lerp(0.95 + crossWave * 0.75, 1.25, clapEnd);
+      rightArmPitch = lerp(0.95 - crossWave * 0.75, 1.25, clapEnd);
       leftArmRoll = lerp(0.95 + Math.abs(crossWave) * 0.25, -0.25, clapEnd);
       rightArmRoll = lerp(0.95 + Math.abs(crossWave) * 0.25, -0.25, clapEnd);
       leftElbowBend = 0.45 + clapEnd * 0.9;
       rightElbowBend = 0.45 + clapEnd * 0.9;
-      leftForearmInward = clapEnd * 0.65;
-      rightForearmInward = clapEnd * 0.65;
+      leftForearmInward = clapEnd * 0.68;
+      rightForearmInward = clapEnd * 0.68;
 
-      leftLegPitch = crossWave * 0.56;
-      rightLegPitch = -crossWave * 0.56;
-      leftLegRoll = Math.abs(crossWave) * 0.36;
-      rightLegRoll = Math.abs(crossWave) * 0.36;
+      leftLegPitch = crossWave * 0.6;
+      rightLegPitch = -crossWave * 0.6;
+      leftLegRoll = Math.abs(crossWave) * 0.38;
+      rightLegRoll = Math.abs(crossWave) * 0.38;
+      leftKneeBend = Math.max(0, crossWave) * 0.68 + 0.12;
+      rightKneeBend = Math.max(0, -crossWave) * 0.68 + 0.12;
+      weightBalance = clampFinite(-crossWave * 0.95, -1, 1);
       break;
     }
 
     case "sway_clap": {
-      // Celebratory Arm Raise / Toast on counts 1-2 + rhythmic double chest CLAP on counts 2 & 4
+      // Celebratory Overhead Waving Hands / Toast on counts 1-2 + rhythmic double CLAP on counts 3-4
       const sway = Math.sin(phaseRad);
       const toastRaise =
         phraseBeat < 1.9
           ? Math.sin((phraseBeat / 1.9) * Math.PI)
           : 0;
+      const handWave = Math.sin(phraseBeat * Math.PI * 2); // lively left-right wave while arms are up
       const clapPulse =
         Math.exp(-Math.pow(phraseBeat - 1.5, 2) * 18) +
         Math.exp(-Math.pow(phraseBeat - 2.6, 2) * 20) +
@@ -336,50 +414,55 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
       const clampedClap = Math.min(1, clapPulse);
 
       dx = sway * 0.24;
-      dy = toastRaise * 0.06 + clampedClap * 0.04;
+      dy = toastRaise * 0.05 + clampedClap * 0.035;
       torsoRollRad = sway * 0.18;
       torsoPitchRad = -toastRaise * 0.1 + clampedClap * 0.06;
 
-      // High overhead celebratory toast V on counts 1-2, crisp chest clap on counts 3-4
+      // High overhead waving toast V on counts 1-2, crisp chest clap on counts 3-4
       leftArmPitch = Math.max(0.4 + toastRaise * 2.35, 1.25 * clampedClap);
       rightArmPitch = Math.max(0.4 + toastRaise * 2.35, 1.25 * clampedClap);
-      leftArmRoll = toastRaise * 0.58 - clampedClap * 0.34 + 0.14;
-      rightArmRoll = toastRaise * 0.58 - clampedClap * 0.34 + 0.14;
+      leftArmRoll = toastRaise * (0.52 - handWave * 0.32) - clampedClap * 0.34 + 0.14;
+      rightArmRoll = toastRaise * (0.52 + handWave * 0.32) - clampedClap * 0.34 + 0.14;
       leftElbowBend = 0.25 + clampedClap * 1.15;
       rightElbowBend = 0.25 + clampedClap * 1.15;
       leftForearmInward = clampedClap * 0.72;
       rightForearmInward = clampedClap * 0.72;
 
-      leftLegPitch = sway * 0.2;
-      rightLegPitch = -sway * 0.2;
-      leftLegRoll = Math.max(0, -sway) * 0.18;
-      rightLegRoll = Math.max(0, sway) * 0.18;
+      leftLegPitch = sway * 0.24;
+      rightLegPitch = -sway * 0.24;
+      leftLegRoll = Math.max(0, -sway) * 0.22;
+      rightLegRoll = Math.max(0, sway) * 0.22;
+      leftKneeBend = Math.max(0, sway) * 0.45 + 0.1;
+      rightKneeBend = Math.max(0, -sway) * 0.45 + 0.1;
+      weightBalance = clampFinite(sway * 0.95, -1, 1);
       break;
     }
 
     case "pivot_turn": {
-      // Counts 1-2: step forward & pivot 180 deg; Counts 3-4: step forward & pivot to 360 deg
-      // High celebratory lead arm + wide extended spotting arm
+      // Counts 1-2: step onto front foot & pivot 180 deg; Counts 3-4: repeat to 360 deg
       const half = Math.floor(phraseBeat / 2); // 0 or 1
       const localT = (phraseBeat % 2) / 2; // [0, 1)
       const turnEase = smoothstep(localT);
       yawRad = (half + turnEase) * Math.PI;
       dz = Math.sin(localT * Math.PI) * 0.3 * (half === 0 ? 1 : -1);
-      dy = Math.sin(localT * Math.PI) * 0.08;
+      dy = Math.sin(localT * Math.PI) * 0.06;
       torsoRollRad = Math.sin(phaseRad) * 0.1;
       torsoPitchRad = -0.06;
 
       const swing = Math.sin(phraseBeat * Math.PI);
-      leftArmPitch = 2.35 + swing * 0.25;
+      leftArmPitch = 2.4 + swing * 0.25;
       rightArmPitch = 0.95 - swing * 0.35;
       leftArmRoll = 0.55;
       rightArmRoll = 1.18;
       leftElbowBend = 0.22;
       rightElbowBend = 0.32;
-      leftLegPitch = swing * 0.52;
-      rightLegPitch = -swing * 0.52;
+      leftLegPitch = swing * 0.56;
+      rightLegPitch = -swing * 0.56;
       leftLegRoll = 0.14;
       rightLegRoll = 0.14;
+      leftKneeBend = Math.max(0, swing) * 0.55 + 0.12;
+      rightKneeBend = Math.max(0, -swing) * 0.55 + 0.12;
+      weightBalance = half === 0 ? 0.85 : -0.85;
       break;
     }
   }
@@ -389,6 +472,7 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
     dx = -dx;
     yawRad = -yawRad;
     torsoRollRad = -torsoRollRad;
+    weightBalance = -weightBalance;
     const tmpArmPitch = leftArmPitch;
     leftArmPitch = rightArmPitch;
     rightArmPitch = tmpArmPitch;
@@ -407,6 +491,9 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
     const tmpLegRoll = leftLegRoll;
     leftLegRoll = rightLegRoll;
     rightLegRoll = tmpLegRoll;
+    const tmpKnee = leftKneeBend;
+    leftKneeBend = rightKneeBend;
+    rightKneeBend = tmpKnee;
   }
 
   return {
@@ -428,6 +515,9 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
     rightLegPitch: clampFinite(rightLegPitch, -1.4, 1.4),
     leftLegRoll: clampFinite(leftLegRoll, -0.5, 1.0),
     rightLegRoll: clampFinite(rightLegRoll, -0.5, 1.0),
+    leftKneeBend: clampFinite(leftKneeBend, 0, 1.4),
+    rightKneeBend: clampFinite(rightKneeBend, 0, 1.4),
+    weightBalance: clampFinite(weightBalance, -1, 1),
     phraseBeat,
     countNumber,
   };

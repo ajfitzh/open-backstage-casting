@@ -18,6 +18,7 @@ import {
 import { intersectRayWithDeck } from "./StageControls3D";
 import {
   evaluateChoreoPose,
+  evaluateWalkCyclePose,
   type ChoreoMoveId,
 } from "@/app/lib/choreo-motion-helpers";
 
@@ -242,8 +243,13 @@ export function ActorMannequin3D({
   const D = actor.dimensions.depthMeters;
 
   const legH = H * 0.46;
-  const legR = Math.max(0.052, S * 0.135);
-  const legOffsetX = S * 0.2;
+  const thighLen = legH * 0.52;
+  const shinLen = legH * 0.44;
+  const footH = Math.max(0.055, legH * 0.11);
+  const footLen = Math.max(0.22, H * 0.145);
+  const footW = Math.max(0.1, S * 0.25);
+  const legR = Math.max(0.055, S * 0.14);
+  const legOffsetX = S * 0.22;
 
   const torsoH = H * 0.32;
   const torsoW = S * 0.78;
@@ -265,6 +271,7 @@ export function ActorMannequin3D({
   const neckH = Math.max(0.04, headLocalY - headR - torsoH);
   const neckLocalY = torsoH + neckH / 2;
 
+  const floorAnchorRef = useRef<THREE.Group | null>(null);
   const choreoRootRef = useRef<THREE.Group | null>(null);
   const torsoGroupRef = useRef<THREE.Group | null>(null);
   const leftArmRef = useRef<THREE.Group | null>(null);
@@ -273,12 +280,23 @@ export function ActorMannequin3D({
   const rightForearmRef = useRef<THREE.Group | null>(null);
   const leftLegRef = useRef<THREE.Group | null>(null);
   const rightLegRef = useRef<THREE.Group | null>(null);
+  const leftShinRef = useRef<THREE.Group | null>(null);
+  const rightShinRef = useRef<THREE.Group | null>(null);
+  const leftWeightMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const rightWeightMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const leftShoeMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const rightShoeMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+
+  const prevWorldPosRef = useRef<{ x: number; z: number } | null>(null);
+  const walkPhaseRef = useRef<number>(0);
+  const walkIntensityRef = useRef<number>(0);
 
   const choreoMove: ChoreoMoveId = actor.choreoMove || "idle";
   const choreoDirection = actor.choreoDirection || "right";
   const choreoRippleOffset = actor.choreoRippleOffset ?? 0;
 
-  useFrame(() => {
+  useFrame((_state, delta) => {
+    const floorAnchor = floorAnchorRef.current;
     const root = choreoRootRef.current;
     const torso = torsoGroupRef.current;
     const lArm = leftArmRef.current;
@@ -287,9 +305,69 @@ export function ActorMannequin3D({
     const rForearm = rightForearmRef.current;
     const lLeg = leftLegRef.current;
     const rLeg = rightLegRef.current;
-    if (!root || !torso || !lArm || !rArm || !lForearm || !rForearm || !lLeg || !rLeg) return;
+    const lShin = leftShinRef.current;
+    const rShin = rightShinRef.current;
+    if (
+      !root ||
+      !torso ||
+      !lArm ||
+      !rArm ||
+      !lForearm ||
+      !rForearm ||
+      !lLeg ||
+      !rLeg ||
+      !lShin ||
+      !rShin
+    ) {
+      return;
+    }
+
+    // Track horizontal stage travel so moving actors step naturally instead of floating
+    const prevPos = prevWorldPosRef.current;
+    let stepDist = 0;
+    if (prevPos) {
+      stepDist = Math.hypot(xMeters - prevPos.x, zMeters - prevPos.z);
+    }
+    prevWorldPosRef.current = { x: xMeters, z: zMeters };
+
+    const safeDt = Math.min(0.1, Math.max(0.001, delta || 0.016));
+    const speedMps = stepDist / safeDt;
+    if (stepDist > 0.0005 && stepDist < 2.0) {
+      walkPhaseRef.current += (stepDist / 0.5) * Math.PI;
+    }
+    const targetWalkIntensity =
+      choreoIsPlaying && !isDragging && !isRotating && speedMps > 0.12 && stepDist < 2.0
+        ? Math.min(1, speedMps / 0.85)
+        : 0;
+    walkIntensityRef.current +=
+      (targetWalkIntensity - walkIntensityRef.current) * Math.min(1, safeDt * 12);
+
+    const updateWeightIndicators = (weightBalance: number, active: boolean) => {
+      const leftWeight = active ? Math.max(0, Math.min(1, 0.5 - weightBalance * 0.5)) : 0.35;
+      const rightWeight = active ? Math.max(0, Math.min(1, 0.5 + weightBalance * 0.5)) : 0.35;
+      if (leftWeightMatRef.current) {
+        leftWeightMatRef.current.opacity = active ? (0.14 + leftWeight * 0.72) * actor.opacity : 0.2 * actor.opacity;
+        leftWeightMatRef.current.color.set(leftWeight > 0.62 ? "#34d399" : "#71717a");
+      }
+      if (rightWeightMatRef.current) {
+        rightWeightMatRef.current.opacity = active ? (0.14 + rightWeight * 0.72) * actor.opacity : 0.2 * actor.opacity;
+        rightWeightMatRef.current.color.set(rightWeight > 0.62 ? "#34d399" : "#71717a");
+      }
+      if (leftShoeMatRef.current) {
+        leftShoeMatRef.current.emissive.set(active && leftWeight > 0.62 ? "#10b981" : "#000000");
+        leftShoeMatRef.current.emissiveIntensity = active && leftWeight > 0.62 ? 0.45 : 0;
+      }
+      if (rightShoeMatRef.current) {
+        rightShoeMatRef.current.emissive.set(active && rightWeight > 0.62 ? "#10b981" : "#000000");
+        rightShoeMatRef.current.emissiveIntensity = active && rightWeight > 0.62 ? 0.45 : 0;
+      }
+    };
 
     if (!choreoIsPlaying || isDragging || isRotating) {
+      if (floorAnchor) {
+        floorAnchor.position.set(0, 0, 0);
+        floorAnchor.rotation.y = 0;
+      }
       root.position.set(0, 0, 0);
       root.rotation.y = 0;
       torso.rotation.set(0, 0, 0);
@@ -299,6 +377,9 @@ export function ActorMannequin3D({
       rForearm.rotation.set(-0.14, 0, 0);
       lLeg.rotation.set(0, 0, 0);
       rLeg.rotation.set(0, 0, 0);
+      lShin.rotation.set(0, 0, 0);
+      rShin.rotation.set(0, 0, 0);
+      updateWeightIndicators(0, false);
       return;
     }
 
@@ -310,7 +391,38 @@ export function ActorMannequin3D({
       rippleOffsetBeats: choreoRippleOffset,
     });
 
-    root.position.set(pose.dx, pose.dy, pose.dz);
+    // When on an idle/blocking beat and walking across stage, blend in grounded walking steps
+    if (choreoMove === "idle" && walkIntensityRef.current > 0.05) {
+      const walk = evaluateWalkCyclePose(walkPhaseRef.current, walkIntensityRef.current);
+      if (floorAnchor) {
+        floorAnchor.position.set(0, 0, 0);
+        floorAnchor.rotation.y = 0;
+      }
+      root.position.set(0, walk.dy, 0);
+      root.rotation.y = 0;
+      torso.rotation.set(walk.torsoPitchRad, 0, walk.torsoRollRad);
+      lArm.rotation.set(-walk.leftArmPitch, 0, -walk.leftArmRoll);
+      rArm.rotation.set(-walk.rightArmPitch, 0, walk.rightArmRoll);
+      lForearm.rotation.set(-walk.leftElbowBend, 0, 0);
+      rForearm.rotation.set(-walk.rightElbowBend, 0, 0);
+      lLeg.rotation.set(-walk.leftLegPitch, 0, 0);
+      rLeg.rotation.set(-walk.rightLegPitch, 0, 0);
+      lShin.rotation.set(walk.leftKneeBend, 0, 0);
+      rShin.rotation.set(walk.rightKneeBend, 0, 0);
+      updateWeightIndicators(walk.weightBalance, true);
+      return;
+    }
+
+    // Keep floor ring + weight pads firmly on the deck while body jumps or dips into plie
+    if (floorAnchor) {
+      floorAnchor.position.set(pose.dx, 0, pose.dz);
+      floorAnchor.rotation.y = pose.yawRad;
+    }
+    const crouchDip =
+      pose.dy < 0.02
+        ? Math.min(pose.leftKneeBend, pose.rightKneeBend) * thighLen * 0.28
+        : 0;
+    root.position.set(pose.dx, Math.max(-0.16, pose.dy - crouchDip), pose.dz);
     root.rotation.y = pose.yawRad;
     torso.rotation.set(pose.torsoPitchRad, 0, pose.torsoRollRad);
 
@@ -322,9 +434,13 @@ export function ActorMannequin3D({
     lForearm.rotation.set(-pose.leftElbowBend, 0, pose.leftForearmInward);
     rForearm.rotation.set(-pose.rightElbowBend, 0, -pose.rightForearmInward);
 
-    // Hip stride (X) + lateral side-step abduction (Z)
+    // Hip stride (X) + lateral side-step abduction (Z) + natural knee flexion (+X bends shin back)
     lLeg.rotation.set(-pose.leftLegPitch, 0, -pose.leftLegRoll);
     rLeg.rotation.set(-pose.rightLegPitch, 0, pose.rightLegRoll);
+    lShin.rotation.set(pose.leftKneeBend, 0, 0);
+    rShin.rotation.set(pose.rightKneeBend, 0, 0);
+
+    updateWeightIndicators(pose.weightBalance, true);
   });
 
   const isTransparent = actor.opacity < 0.999;
@@ -435,21 +551,13 @@ export function ActorMannequin3D({
         </group>
       )}
 
-      {/* Draggable / Shift-Rotatable Articulated Actor Mannequin Body */}
-      <group
-        ref={choreoRootRef}
-        onPointerDown={handleBodyPointerDown}
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect(actor.personId);
-        }}
-      >
-        {/* Ground Footprint / Selection Ring */}
-        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Grounded Floor Anchor (stays flat on deck during jumps — shows footprint ring + live weight-bearing foot) */}
+      <group ref={floorAnchorRef}>
+        <mesh position={[0, 0.014, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry
             args={[
-              Math.max(0.22, S * 0.56),
-              Math.max(0.3, S * 0.72),
+              Math.max(0.24, S * 0.6),
+              Math.max(0.32, S * 0.74),
               28,
             ]}
           />
@@ -474,36 +582,122 @@ export function ActorMannequin3D({
               isGroupSelected ||
               actor.isHighlighted ||
               isSelected
-                ? 0.9
-                : 0.35) * actor.opacity
+                ? 0.85
+                : 0.32) * actor.opacity
             }
           />
         </mesh>
 
-        {/* Articulated Left Leg (pivots from hip joint at y = legH) */}
+        {/* Left Foot Weight-Transfer Pad (glows emerald when weight is planted on Left foot) */}
+        <mesh position={[-legOffsetX, 0.018, footLen * 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[Math.max(0.08, footW * 0.82), 16]} />
+          <meshBasicMaterial
+            ref={leftWeightMatRef}
+            color="#71717a"
+            transparent
+            opacity={0.2 * actor.opacity}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* Right Foot Weight-Transfer Pad (glows emerald when weight is planted on Right foot) */}
+        <mesh position={[legOffsetX, 0.018, footLen * 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[Math.max(0.08, footW * 0.82), 16]} />
+          <meshBasicMaterial
+            ref={rightWeightMatRef}
+            color="#71717a"
+            transparent
+            opacity={0.2 * actor.opacity}
+            depthWrite={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Draggable / Shift-Rotatable Articulated Actor Mannequin Body */}
+      <group
+        ref={choreoRootRef}
+        onPointerDown={handleBodyPointerDown}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect(actor.personId);
+        }}
+      >
+        {/* Articulated Left Leg (hip -> thigh -> knee -> shin -> forward-pointing shoe) */}
         <group ref={leftLegRef} position={[-legOffsetX, legH, 0]}>
-          <mesh position={[0, -legH / 2, 0]} castShadow={castsShadow} receiveShadow>
-            <cylinderGeometry args={[legR * 0.95, legR * 0.85, legH, 10]} />
+          <mesh position={[0, -thighLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+            <capsuleGeometry args={[legR * 0.92, Math.max(0.05, thighLen - legR * 1.4), 4, 8]} />
             <meshStandardMaterial
-              color="#27272a"
-              roughness={0.85}
+              color="#52525b"
+              roughness={0.78}
               transparent={isTransparent}
               opacity={actor.opacity}
             />
           </mesh>
+          <group ref={leftShinRef} position={[0, -thighLen, 0]}>
+            <mesh position={[0, -shinLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+              <capsuleGeometry args={[legR * 0.78, Math.max(0.05, shinLen - legR * 1.2), 4, 8]} />
+              <meshStandardMaterial
+                color="#71717a"
+                roughness={0.75}
+                transparent={isTransparent}
+                opacity={actor.opacity}
+              />
+            </mesh>
+            {/* Distinct Forward-Pointing Left Shoe (+Z toe) */}
+            <mesh
+              position={[0, -shinLen - footH * 0.25, footLen * 0.22]}
+              castShadow={castsShadow}
+              receiveShadow
+            >
+              <boxGeometry args={[footW, footH, footLen]} />
+              <meshStandardMaterial
+                ref={leftShoeMatRef}
+                color="#e4e4e7"
+                roughness={0.5}
+                transparent={isTransparent}
+                opacity={actor.opacity}
+              />
+            </mesh>
+          </group>
         </group>
 
-        {/* Articulated Right Leg (pivots from hip joint at y = legH) */}
+        {/* Articulated Right Leg (hip -> thigh -> knee -> shin -> forward-pointing shoe) */}
         <group ref={rightLegRef} position={[legOffsetX, legH, 0]}>
-          <mesh position={[0, -legH / 2, 0]} castShadow={castsShadow} receiveShadow>
-            <cylinderGeometry args={[legR * 0.95, legR * 0.85, legH, 10]} />
+          <mesh position={[0, -thighLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+            <capsuleGeometry args={[legR * 0.92, Math.max(0.05, thighLen - legR * 1.4), 4, 8]} />
             <meshStandardMaterial
-              color="#27272a"
-              roughness={0.85}
+              color="#52525b"
+              roughness={0.78}
               transparent={isTransparent}
               opacity={actor.opacity}
             />
           </mesh>
+          <group ref={rightShinRef} position={[0, -thighLen, 0]}>
+            <mesh position={[0, -shinLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+              <capsuleGeometry args={[legR * 0.78, Math.max(0.05, shinLen - legR * 1.2), 4, 8]} />
+              <meshStandardMaterial
+                color="#71717a"
+                roughness={0.75}
+                transparent={isTransparent}
+                opacity={actor.opacity}
+              />
+            </mesh>
+            {/* Distinct Forward-Pointing Right Shoe (+Z toe) */}
+            <mesh
+              position={[0, -shinLen - footH * 0.25, footLen * 0.22]}
+              castShadow={castsShadow}
+              receiveShadow
+            >
+              <boxGeometry args={[footW, footH, footLen]} />
+              <meshStandardMaterial
+                ref={rightShoeMatRef}
+                color="#e4e4e7"
+                roughness={0.5}
+                transparent={isTransparent}
+                opacity={actor.opacity}
+              />
+            </mesh>
+          </group>
         </group>
 
         {/* Articulated Upper Body / Torso Group (pivots from waist at y = legH) */}

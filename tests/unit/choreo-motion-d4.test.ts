@@ -8,6 +8,7 @@ import {
   assignChoreoToActorGroup,
   clampChoreoBpm,
   evaluateChoreoPose,
+  evaluateWalkCyclePose,
   getMusicalCountNumber,
   wrapPhraseBeat,
 } from "../../app/lib/choreo-motion-helpers.ts";
@@ -56,6 +57,9 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
             pose.rightLegPitch,
             pose.leftLegRoll,
             pose.rightLegRoll,
+            pose.leftKneeBend,
+            pose.rightKneeBend,
+            pose.weightBalance,
             pose.phraseBeat,
           ];
           for (const v of values) {
@@ -64,6 +68,7 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
           assert.ok(pose.dy >= 0 && pose.dy <= 1.0, `dy out of bounds for ${move}: ${pose.dy}`);
           assert.ok(pose.dx >= -1.5 && pose.dx <= 1.5, `dx out of bounds for ${move}: ${pose.dx}`);
           assert.ok(pose.dz >= -1.5 && pose.dz <= 1.5, `dz out of bounds for ${move}: ${pose.dz}`);
+          assert.ok(pose.weightBalance >= -1 && pose.weightBalance <= 1, `weightBalance out of bounds for ${move}`);
           assert.ok(pose.phraseBeat >= 0 && pose.phraseBeat < 4);
           assert.ok([1, 2, 3, 4].includes(pose.countNumber));
         }
@@ -83,8 +88,18 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
 
     const stepTouchOpen = evaluateChoreoPose({ move: "step_touch", beat: 0.5 });
     assert.ok(stepTouchOpen.rightLegRoll > 0.3, "step_touch should visibly step leg outward sideways");
+    assert.ok(stepTouchOpen.leftArmPitch > 2.0, "step_touch should lift waving hands overhead on step counts");
+    assert.ok(stepTouchOpen.weightBalance > 0.5, "step_touch should shift weight onto stepping foot");
     const stepTouchClap = evaluateChoreoPose({ move: "step_touch", beat: 1.25 });
     assert.ok(stepTouchClap.leftForearmInward > 0.5, "step_touch should clap on count 2");
+    assert.ok(stepTouchClap.leftKneeBend > 0.5, "step_touch should bend touching knee on count 2");
+
+    // Verify grounded walking cycle produces alternating stride, knee lift, and weight transfer
+    const walkStepA = evaluateWalkCyclePose(Math.PI / 2, 1);
+    const walkStepB = evaluateWalkCyclePose((3 * Math.PI) / 2, 1);
+    assert.ok(walkStepA.leftLegPitch > 0.4 && walkStepA.rightLegPitch < -0.4);
+    assert.ok(walkStepB.rightLegPitch > 0.4 && walkStepB.leftLegPitch < -0.4);
+    assert.ok(walkStepA.weightBalance < -0.5 && walkStepB.weightBalance > 0.5);
 
     const jazzStep = evaluateChoreoPose({ move: "jazz_square", beat: 1.0 });
     assert.ok(Math.abs(jazzStep.dx) > 0.1 && Math.abs(jazzStep.dz) > 0.1, "jazz_square should step in both X and Z");
@@ -110,6 +125,10 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
         assert.ok(
           Math.abs(left.torsoPitchRad - right.torsoPitchRad) < 1e-9,
           `torsoPitch mirror mismatch on ${move}`
+        );
+        assert.ok(
+          Math.abs(left.weightBalance + right.weightBalance) < 1e-9,
+          `weightBalance mirror mismatch on ${move}`
         );
         assert.ok(
           Math.abs(left.leftArmPitch - right.rightArmPitch) < 1e-9,
@@ -146,6 +165,10 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
         assert.ok(
           Math.abs(left.leftLegRoll - right.rightLegRoll) < 1e-9,
           `legRoll mirror mismatch on ${move}`
+        );
+        assert.ok(
+          Math.abs(left.leftKneeBend - right.rightKneeBend) < 1e-9,
+          `kneeBend mirror mismatch on ${move}`
         );
       }
     }
