@@ -1,0 +1,10 @@
+{
+  "move": "step_touch",
+  "bpm": 120,
+  "direction": "right",
+  "lateralWeightShift": 0.14,
+  "verticalDip": 0.055,
+  "stepWidth": 0.34,
+  "stepArcHeight": 0.095,
+  "stanceFootLock": true
+}

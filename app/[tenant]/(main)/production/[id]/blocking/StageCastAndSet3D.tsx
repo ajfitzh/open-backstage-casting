@@ -19,6 +19,7 @@ import { intersectRayWithDeck } from "./StageControls3D";
 import {
   evaluateChoreoPose,
   evaluateWalkCyclePose,
+  solveGroundedLegIk,
   type ChoreoMoveId,
 } from "@/app/lib/choreo-motion-helpers";
 
@@ -272,6 +273,8 @@ export function ActorMannequin3D({
   const neckLocalY = torsoH + neckH / 2;
 
   const floorAnchorRef = useRef<THREE.Group | null>(null);
+  const leftWeightPadMeshRef = useRef<THREE.Mesh | null>(null);
+  const rightWeightPadMeshRef = useRef<THREE.Mesh | null>(null);
   const choreoRootRef = useRef<THREE.Group | null>(null);
   const torsoGroupRef = useRef<THREE.Group | null>(null);
   const leftArmRef = useRef<THREE.Group | null>(null);
@@ -282,6 +285,8 @@ export function ActorMannequin3D({
   const rightLegRef = useRef<THREE.Group | null>(null);
   const leftShinRef = useRef<THREE.Group | null>(null);
   const rightShinRef = useRef<THREE.Group | null>(null);
+  const leftShoeMeshRef = useRef<THREE.Mesh | null>(null);
+  const rightShoeMeshRef = useRef<THREE.Mesh | null>(null);
   const leftWeightMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const rightWeightMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
   const leftShoeMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
@@ -297,6 +302,8 @@ export function ActorMannequin3D({
 
   useFrame((_state, delta) => {
     const floorAnchor = floorAnchorRef.current;
+    const lPad = leftWeightPadMeshRef.current;
+    const rPad = rightWeightPadMeshRef.current;
     const root = choreoRootRef.current;
     const torso = torsoGroupRef.current;
     const lArm = leftArmRef.current;
@@ -307,6 +314,8 @@ export function ActorMannequin3D({
     const rLeg = rightLegRef.current;
     const lShin = leftShinRef.current;
     const rShin = rightShinRef.current;
+    const lShoe = leftShoeMeshRef.current;
+    const rShoe = rightShoeMeshRef.current;
     if (
       !root ||
       !torso ||
@@ -342,6 +351,13 @@ export function ActorMannequin3D({
     walkIntensityRef.current +=
       (targetWalkIntensity - walkIntensityRef.current) * Math.min(1, safeDt * 12);
 
+    const resetWeightPadOffsets = () => {
+      if (lPad) lPad.position.set(-legOffsetX, 0.018, footLen * 0.12);
+      if (rPad) rPad.position.set(legOffsetX, 0.018, footLen * 0.12);
+      if (lShoe) lShoe.rotation.set(0, 0, 0);
+      if (rShoe) rShoe.rotation.set(0, 0, 0);
+    };
+
     const updateWeightIndicators = (weightBalance: number, active: boolean) => {
       const leftWeight = active ? Math.max(0, Math.min(1, 0.5 - weightBalance * 0.5)) : 0.35;
       const rightWeight = active ? Math.max(0, Math.min(1, 0.5 + weightBalance * 0.5)) : 0.35;
@@ -368,6 +384,7 @@ export function ActorMannequin3D({
         floorAnchor.position.set(0, 0, 0);
         floorAnchor.rotation.y = 0;
       }
+      resetWeightPadOffsets();
       root.position.set(0, 0, 0);
       root.rotation.y = 0;
       torso.rotation.set(0, 0, 0);
@@ -389,27 +406,214 @@ export function ActorMannequin3D({
       beat,
       direction: choreoDirection,
       rippleOffsetBeats: choreoRippleOffset,
+      stepTouchTuning: actor.stepTouchTuning,
     });
 
-    // When on an idle/blocking beat and walking across stage, blend in grounded walking steps
-    if (choreoMove === "idle" && walkIntensityRef.current > 0.05) {
-      const walk = evaluateWalkCyclePose(walkPhaseRef.current, walkIntensityRef.current);
+    const applyGroundedFootTargetsIk = (params: {
+      pelvisDx: number;
+      pelvisDy: number;
+      pelvisDz: number;
+      yawRad: number;
+      torsoPitchRad: number;
+      torsoRollRad: number;
+      leftArmPitch: number;
+      rightArmPitch: number;
+      leftArmRoll: number;
+      rightArmRoll: number;
+      leftElbowBend: number;
+      rightElbowBend: number;
+      leftForearmInward: number;
+      rightForearmInward: number;
+      weightBalance: number;
+      ft: NonNullable<typeof pose.footTargets>;
+    }) => {
+      const {
+        pelvisDx,
+        pelvisDy,
+        pelvisDz,
+        yawRad,
+        torsoPitchRad,
+        torsoRollRad,
+        leftArmPitch,
+        rightArmPitch,
+        leftArmRoll,
+        rightArmRoll,
+        leftElbowBend,
+        rightElbowBend,
+        leftForearmInward,
+        rightForearmInward,
+        weightBalance,
+        ft,
+      } = params;
+
+      const pelvisY = Math.max(-0.2, pelvisDy);
+      const cosNegYaw = Math.cos(-yawRad);
+      const sinNegYaw = Math.sin(-yawRad);
+      const toBodyFrame = (wx: number, wz: number) => ({
+        x: wx * cosNegYaw - wz * sinNegYaw,
+        z: wx * sinNegYaw + wz * cosNegYaw,
+      });
+
       if (floorAnchor) {
-        floorAnchor.position.set(0, 0, 0);
+        floorAnchor.position.set(pelvisDx, 0, pelvisDz);
+        floorAnchor.rotation.y = yawRad;
+      }
+
+      // Transform world-locked foot offsets into yaw-rotated floorAnchor / choreoRoot coordinates
+      const lDeltaBody = toBodyFrame(ft.leftFootLocalX - pelvisDx, ft.leftFootLocalZ - pelvisDz);
+      const rDeltaBody = toBodyFrame(ft.rightFootLocalX - pelvisDx, ft.rightFootLocalZ - pelvisDz);
+
+      if (lPad) {
+        lPad.position.set(
+          -legOffsetX + lDeltaBody.x,
+          0.018,
+          footLen * 0.12 + lDeltaBody.z
+        );
+      }
+      if (rPad) {
+        rPad.position.set(
+          legOffsetX + rDeltaBody.x,
+          0.018,
+          footLen * 0.12 + rDeltaBody.z
+        );
+      }
+
+      const leftIk = solveGroundedLegIk({
+        side: "left",
+        pelvisDx: 0,
+        pelvisDy: pelvisY,
+        pelvisDz: 0,
+        footLocalX: lDeltaBody.x,
+        footLiftY: ft.leftFootLiftY,
+        footLocalZ: lDeltaBody.z,
+        thighLen,
+        shinLen,
+      });
+      const rightIk = solveGroundedLegIk({
+        side: "right",
+        pelvisDx: 0,
+        pelvisDy: pelvisY,
+        pelvisDz: 0,
+        footLocalX: rDeltaBody.x,
+        footLiftY: ft.rightFootLiftY,
+        footLocalZ: rDeltaBody.z,
+        thighLen,
+        shinLen,
+      });
+
+      root.position.set(pelvisDx, pelvisY, pelvisDz);
+      root.rotation.y = yawRad;
+      torso.rotation.set(torsoPitchRad, 0, torsoRollRad);
+
+      lArm.rotation.set(-leftArmPitch, 0, -leftArmRoll);
+      rArm.rotation.set(-rightArmPitch, 0, rightArmRoll);
+      lForearm.rotation.set(-leftElbowBend, 0, leftForearmInward);
+      rForearm.rotation.set(-rightElbowBend, 0, -rightForearmInward);
+
+      lLeg.rotation.set(-leftIk.legPitch, 0, -leftIk.legRoll);
+      rLeg.rotation.set(-rightIk.legPitch, 0, rightIk.legRoll);
+      lShin.rotation.set(leftIk.kneeBend, 0, 0);
+      rShin.rotation.set(rightIk.kneeBend, 0, 0);
+
+      if (lShoe) {
+        const lPitchDelta =
+          typeof ft.leftShoePitchRad === "number"
+            ? ft.leftShoePitchRad
+            : ft.leftFootLiftY > 0.005
+            ? 0.16
+            : 0;
+        lShoe.rotation.set(leftIk.legPitch - leftIk.kneeBend + lPitchDelta, 0, leftIk.legRoll);
+      }
+      if (rShoe) {
+        const rPitchDelta =
+          typeof ft.rightShoePitchRad === "number"
+            ? ft.rightShoePitchRad
+            : ft.rightFootLiftY > 0.005
+            ? 0.16
+            : 0;
+        rShoe.rotation.set(rightIk.legPitch - rightIk.kneeBend + rPitchDelta, 0, -rightIk.legRoll);
+      }
+
+      updateWeightIndicators(weightBalance, true);
+    };
+
+    // When on an idle/blocking beat and walking across stage (or previewing walk in the move harness),
+    // render grounded walking strides with alternating planted stance feet and heel-toe pitch
+    if (
+      actor.forceWalkCyclePreview ||
+      (choreoMove === "idle" && walkIntensityRef.current > 0.05)
+    ) {
+      const effectivePhase = actor.forceWalkCyclePreview
+        ? beat * Math.PI
+        : walkPhaseRef.current;
+      const effectiveIntensity = actor.forceWalkCyclePreview ? 1 : walkIntensityRef.current;
+      const walk = evaluateWalkCyclePose(
+        effectivePhase,
+        effectiveIntensity,
+        actor.stepTouchTuning
+      );
+
+      if (walk.footTargets) {
+        applyGroundedFootTargetsIk({
+          pelvisDx: walk.dx,
+          pelvisDy: walk.dy,
+          pelvisDz: 0,
+          yawRad: 0,
+          torsoPitchRad: walk.torsoPitchRad,
+          torsoRollRad: walk.torsoRollRad,
+          leftArmPitch: walk.leftArmPitch,
+          rightArmPitch: walk.rightArmPitch,
+          leftArmRoll: walk.leftArmRoll,
+          rightArmRoll: walk.rightArmRoll,
+          leftElbowBend: walk.leftElbowBend,
+          rightElbowBend: walk.rightElbowBend,
+          leftForearmInward: 0,
+          rightForearmInward: 0,
+          weightBalance: walk.weightBalance,
+          ft: walk.footTargets,
+        });
+        return;
+      }
+
+      if (floorAnchor) {
+        floorAnchor.position.set(walk.dx, 0, 0);
         floorAnchor.rotation.y = 0;
       }
-      root.position.set(0, walk.dy, 0);
+      resetWeightPadOffsets();
+      root.position.set(walk.dx, walk.dy, 0);
       root.rotation.y = 0;
       torso.rotation.set(walk.torsoPitchRad, 0, walk.torsoRollRad);
       lArm.rotation.set(-walk.leftArmPitch, 0, -walk.leftArmRoll);
       rArm.rotation.set(-walk.rightArmPitch, 0, walk.rightArmRoll);
       lForearm.rotation.set(-walk.leftElbowBend, 0, 0);
       rForearm.rotation.set(-walk.rightElbowBend, 0, 0);
-      lLeg.rotation.set(-walk.leftLegPitch, 0, 0);
-      rLeg.rotation.set(-walk.rightLegPitch, 0, 0);
+      lLeg.rotation.set(-walk.leftLegPitch, 0, -walk.leftLegRoll);
+      rLeg.rotation.set(-walk.rightLegPitch, 0, walk.rightLegRoll);
       lShin.rotation.set(walk.leftKneeBend, 0, 0);
       rShin.rotation.set(walk.rightKneeBend, 0, 0);
       updateWeightIndicators(walk.weightBalance, true);
+      return;
+    }
+
+    if (pose.footTargets) {
+      applyGroundedFootTargetsIk({
+        pelvisDx: pose.dx,
+        pelvisDy: pose.dy,
+        pelvisDz: pose.dz,
+        yawRad: pose.yawRad,
+        torsoPitchRad: pose.torsoPitchRad,
+        torsoRollRad: pose.torsoRollRad,
+        leftArmPitch: pose.leftArmPitch,
+        rightArmPitch: pose.rightArmPitch,
+        leftArmRoll: pose.leftArmRoll,
+        rightArmRoll: pose.rightArmRoll,
+        leftElbowBend: pose.leftElbowBend,
+        rightElbowBend: pose.rightElbowBend,
+        leftForearmInward: pose.leftForearmInward,
+        rightForearmInward: pose.rightForearmInward,
+        weightBalance: pose.weightBalance,
+        ft: pose.footTargets,
+      });
       return;
     }
 
@@ -418,6 +622,7 @@ export function ActorMannequin3D({
       floorAnchor.position.set(pose.dx, 0, pose.dz);
       floorAnchor.rotation.y = pose.yawRad;
     }
+    resetWeightPadOffsets();
     const crouchDip =
       pose.dy < 0.02
         ? Math.min(pose.leftKneeBend, pose.rightKneeBend) * thighLen * 0.28
@@ -589,7 +794,11 @@ export function ActorMannequin3D({
         </mesh>
 
         {/* Left Foot Weight-Transfer Pad (glows emerald when weight is planted on Left foot) */}
-        <mesh position={[-legOffsetX, 0.018, footLen * 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh
+          ref={leftWeightPadMeshRef}
+          position={[-legOffsetX, 0.018, footLen * 0.12]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
           <circleGeometry args={[Math.max(0.08, footW * 0.82), 16]} />
           <meshBasicMaterial
             ref={leftWeightMatRef}
@@ -601,7 +810,11 @@ export function ActorMannequin3D({
         </mesh>
 
         {/* Right Foot Weight-Transfer Pad (glows emerald when weight is planted on Right foot) */}
-        <mesh position={[legOffsetX, 0.018, footLen * 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh
+          ref={rightWeightPadMeshRef}
+          position={[legOffsetX, 0.018, footLen * 0.12]}
+          rotation={[-Math.PI / 2, 0, 0]}
+        >
           <circleGeometry args={[Math.max(0.08, footW * 0.82), 16]} />
           <meshBasicMaterial
             ref={rightWeightMatRef}
@@ -645,6 +858,7 @@ export function ActorMannequin3D({
             </mesh>
             {/* Distinct Forward-Pointing Left Shoe (+Z toe) */}
             <mesh
+              ref={leftShoeMeshRef}
               position={[0, -shinLen - footH * 0.25, footLen * 0.22]}
               castShadow={castsShadow}
               receiveShadow
@@ -684,6 +898,7 @@ export function ActorMannequin3D({
             </mesh>
             {/* Distinct Forward-Pointing Right Shoe (+Z toe) */}
             <mesh
+              ref={rightShoeMeshRef}
               position={[0, -shinLen - footH * 0.25, footLen * 0.22]}
               castShadow={castsShadow}
               receiveShadow

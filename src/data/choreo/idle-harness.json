@@ -1,0 +1,10 @@
+{
+  "move": "idle",
+  "bpm": 100,
+  "direction": "right",
+  "lateralWeightShift": 0.04,
+  "verticalDip": 0.015,
+  "stepWidth": 0.0,
+  "stepArcHeight": 0.0,
+  "stanceFootLock": true
+}

@@ -1,0 +1,10 @@
+{
+  "move": "jump",
+  "bpm": 120,
+  "direction": "right",
+  "lateralWeightShift": 0.14,
+  "verticalDip": 0.11,
+  "stepWidth": 0.16,
+  "stepArcHeight": 0.34,
+  "stanceFootLock": true
+}

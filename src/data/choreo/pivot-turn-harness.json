@@ -1,0 +1,10 @@
+{
+  "move": "pivot_turn",
+  "bpm": 116,
+  "direction": "right",
+  "lateralWeightShift": 0.08,
+  "verticalDip": 0.05,
+  "stepWidth": 0.28,
+  "stepArcHeight": 0.09,
+  "stanceFootLock": true
+}

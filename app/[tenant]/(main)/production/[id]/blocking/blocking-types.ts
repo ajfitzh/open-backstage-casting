@@ -65,6 +65,7 @@ import type {
   ChoreoDirection,
   ChoreoMoveId,
   ChoreoRippleOffset,
+  StepTouchTuningConfig,
 } from "@/app/lib/choreo-motion-helpers";
 
 /**
@@ -297,6 +298,8 @@ export interface StageActorMarker {
   choreoMove?: ChoreoMoveId;
   choreoDirection?: ChoreoDirection;
   choreoRippleOffset?: ChoreoRippleOffset;
+  stepTouchTuning?: Partial<StepTouchTuningConfig>;
+  forceWalkCyclePreview?: boolean;
   isGroupSelected?: boolean;
 }
 

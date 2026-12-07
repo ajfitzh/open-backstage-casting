@@ -19,6 +19,7 @@ import { buildShowSlug, extractShowMusicalCues } from "@/app/lib/script-loader";
 import { resolveProductionScriptWithDb } from "@/app/lib/script-page-loader";
 import { resolveInitialBlockingSelection } from "./blocking-math";
 import BlockingBoardClient from "./BlockingBoardClient";
+import ChoreoHarnessClient from "@/app/demo/choreo-harness/ChoreoHarnessClient";
 
 export const dynamic = "force-dynamic";
 
@@ -39,12 +40,14 @@ export default async function BlockingBoardPage({
         scene?: QueryParamValue;
         view?: QueryParamValue;
         beat?: QueryParamValue;
+        harness?: QueryParamValue;
       }>
     | {
         studentId?: QueryParamValue;
         scene?: QueryParamValue;
         view?: QueryParamValue;
         beat?: QueryParamValue;
+        harness?: QueryParamValue;
       };
 }) {
   const resolvedParams = await params;
@@ -53,9 +56,14 @@ export default async function BlockingBoardPage({
   const rawSceneParam = firstQueryParam(resolvedSearchParams.scene);
   const rawViewParam = firstQueryParam(resolvedSearchParams.view);
   const rawBeatParam = firstQueryParam(resolvedSearchParams.beat);
+  const rawHarnessParam = firstQueryParam(resolvedSearchParams.harness);
   const tenant = resolvedParams.tenant;
   const signedIn = await requireAuthenticatedUser();
   if (!signedIn.ok) redirect("/login");
+
+  if (rawHarnessParam === "choreo") {
+    return <ChoreoHarnessClient />;
+  }
 
   const cookieStore = await cookies();
 

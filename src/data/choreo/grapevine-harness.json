@@ -1,0 +1,10 @@
+{
+  "move": "grapevine",
+  "bpm": 120,
+  "direction": "right",
+  "lateralWeightShift": 0.09,
+  "verticalDip": 0.05,
+  "stepWidth": 0.34,
+  "stepArcHeight": 0.095,
+  "stanceFootLock": true
+}

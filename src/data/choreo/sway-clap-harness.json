@@ -1,0 +1,10 @@
+{
+  "move": "sway_clap",
+  "bpm": 120,
+  "direction": "right",
+  "lateralWeightShift": 0.22,
+  "verticalDip": 0.045,
+  "stepWidth": 0.06,
+  "stepArcHeight": 0.0,
+  "stanceFootLock": true
+}

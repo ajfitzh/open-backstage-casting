@@ -1,0 +1,10 @@
+{
+  "move": "walk",
+  "bpm": 120,
+  "direction": "right",
+  "lateralWeightShift": 0.055,
+  "verticalDip": 0.042,
+  "stepWidth": 0.34,
+  "stepArcHeight": 0.085,
+  "stanceFootLock": true
+}
