@@ -9,6 +9,7 @@ import {
 } from "../../app/lib/script-loader.ts";
 import {
   parseMusicXml,
+  computeSyncedCueTimings,
   resolveMusicXmlAssetIdFromSync,
   resolveMusicXmlPlaybackOffsetSec,
 } from "../../app/lib/musicxml-sync.ts";
@@ -25,6 +26,8 @@ import {
   THREE_JOLLY_PIGEONS_ASSET_ID,
   THREE_JOLLY_PIGEONS_BEAT_IDS,
 } from "../../scripts/she-stoops-qa-seed.ts";
+import { THREE_JOLLY_PIGEONS_MUSICXML } from "../../src/data/scripts/music/three-jolly-pigeons-score.ts";
+import { CHOREO_MOVE_IDS } from "../../app/lib/choreo-motion-helpers.ts";
 import { createSheStoopsDemoFixture } from "../../app/[tenant]/(main)/production/[id]/blocking/demo-she-stoops.ts";
 import {
   buildSceneTimeline,
@@ -40,7 +43,7 @@ test("parses all five acts into 8 scenes and 551 script lines", () => {
   assert.equal(data.scenes.length, 8);
   assert.equal(lines.length, 551);
   assert.equal(lines.filter((l) => l.lineType === "lyric").length, 27);
-  assert.equal(lines.filter((l) => l.blockingState).length, 59);
+  assert.equal(lines.filter((l) => l.blockingState).length, 78);
 });
 
 test("includes explicit empty-stage keyframes", () => {
@@ -131,7 +134,79 @@ test("builds a public-domain interactive script with Three Jolly Pigeons MusicXM
   assert.equal(elements.some((element) => !element.text.trim()), false);
 });
 
-test("seeds 8-measure 120 BPM 3D choreography sequence & MusicXML sync in Act I Scene 2", () => {
+function act1SongLines(): string[] {
+  const md = readFileSync("scripts/fixtures/she-stoops/act1.md", "utf8");
+  const marker = "*(Sings)*";
+  const start = md.indexOf(marker);
+  assert.ok(start >= 0, "act1.md is missing *(Sings)*");
+  const lines: string[] = [];
+  for (const raw of md.slice(start + marker.length).split("\n")) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("**")) break;
+    lines.push(trimmed);
+  }
+  return lines;
+}
+
+/** Join MusicXML lyric syllables the way a singer reads them: begin/middle/end concatenate, singles stay words. */
+function joinMusicXmlLyrics(xml: string): string {
+  const words: string[] = [];
+  let current = "";
+  const noteRe = /<note\b[^>]*>([\s\S]*?)<\/note>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = noteRe.exec(xml)) !== null) {
+    const body = match[1];
+    if (/<rest\b/i.test(body)) continue;
+    const text = body.match(/<text>([\s\S]*?)<\/text>/i)?.[1];
+    if (!text) continue;
+    const syllabic = body.match(/<syllabic>([\s\S]*?)<\/syllabic>/i)?.[1]?.trim() ?? "single";
+    if (syllabic === "single" || syllabic === "begin") {
+      if (current) words.push(current);
+      current = syllabic === "single" ? "" : text;
+      if (syllabic === "single") words.push(text);
+      continue;
+    }
+    current += text;
+    if (syllabic === "end") {
+      words.push(current);
+      current = "";
+    }
+  }
+  if (current) words.push(current);
+  return words.join(" ");
+}
+
+function assertMeasureDurations(xml: string): void {
+  const part = xml.match(/<part\b[^>]*>([\s\S]*?)<\/part>/i)?.[1] ?? "";
+  const measures = [...part.matchAll(/<measure\b([^>]*)>([\s\S]*?)<\/measure>/gi)];
+  assert.equal(measures.length, 55);
+  let divisions = 1;
+  for (const [index, measure] of measures.entries()) {
+    const attrs = measure[1];
+    const body = measure[2];
+    const divText = body.match(/<divisions>\s*([\d.]+)\s*<\/divisions>/i)?.[1];
+    if (divText) divisions = Number(divText);
+    const beats = Number(body.match(/<beats>\s*(\d+)\s*<\/beats>/)?.[1] ?? (index === 0 ? 1 : 4));
+    const beatType = Number(body.match(/<beat-type>\s*(\d+)\s*<\/beat-type>/)?.[1] ?? 4);
+    let cursor = 0;
+    const tokenRe = /<(note|backup|forward)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+    let token: RegExpExecArray | null;
+    while ((token = tokenRe.exec(body)) !== null) {
+      const kind = token[1].toLowerCase();
+      const inner = token[2];
+      if (/<chord\b/i.test(inner) || /<grace\b/i.test(inner)) continue;
+      const dur = Number(inner.match(/<duration>\s*([\d.]+)\s*<\/duration>/i)?.[1] ?? "NaN");
+      assert.ok(Number.isFinite(dur) && dur > 0, `bad duration in measure ${index}`);
+      if (kind === "backup") cursor = Math.max(0, cursor - dur);
+      else cursor += dur;
+    }
+    const expected = beats * (divisions * 4 / beatType);
+    assert.equal(cursor, expected, `measure ${attrs} sums to ${cursor}, expected ${expected}`);
+  }
+}
+
+test("seeds the full Three Jolly Pigeons song: one 120 BPM beat per lyric line", () => {
   const act1Sc2 = data.scenes.find((scene) => scene.key === "act1-sc2");
   assert.ok(act1Sc2);
 
@@ -141,6 +216,7 @@ test("seeds 8-measure 120 BPM 3D choreography sequence & MusicXML sync in Act I 
   const f3Id = String(ids.get("THIRD_FELLOW"));
   const f4Id = String(ids.get("FOURTH_FELLOW"));
   const ensembleIds = [tonyId, f1Id, f2Id, f3Id, f4Id];
+  const songText = act1SongLines();
 
   const songBeats = THREE_JOLLY_PIGEONS_BEAT_IDS.map((beatId) => {
     const found = act1Sc2.blockingData.beats.find((b) => b.id === beatId);
@@ -148,16 +224,23 @@ test("seeds 8-measure 120 BPM 3D choreography sequence & MusicXML sync in Act I 
     return found;
   });
 
-  assert.equal(songBeats.length, 8);
-  for (const beat of songBeats) {
+  assert.equal(songBeats.length, songText.length);
+  assert.equal(songBeats.length, 27);
+  assert.deepEqual(songBeats.map((beat) => beat.cueLine), songText);
+  for (const [index, beat] of songBeats.entries()) {
     assert.equal(beat.bpm, 120);
-    assert.equal(beat.durationSec, 2.0);
+    assert.equal(beat.durationSec, index === songBeats.length - 1 ? 4.5 : 4);
     for (const pid of ensembleIds) {
-      assert.ok(beat.positions[pid], `Beat ${beat.id} missing actor ${pid}`);
+      const position = beat.positions[pid];
+      assert.ok(position, `Beat ${beat.id} missing actor ${pid}`);
+      assert.ok(
+        position.choreoMove && (CHOREO_MOVE_IDS as readonly string[]).includes(position.choreoMove),
+        `Beat ${beat.id} actor ${pid} has unknown move ${position.choreoMove}`
+      );
     }
   }
 
-  // Verify exact procedural moves across M1..M8
+  // Verse figure on the opening eight lines, then refrain / reprise.
   assert.equal(songBeats[0].positions[tonyId].choreoMove, "step_touch");
   assert.equal(songBeats[0].positions[f1Id].choreoMove, "step_touch");
   assert.equal(songBeats[1].positions[tonyId].choreoMove, "step_touch");
@@ -173,32 +256,51 @@ test("seeds 8-measure 120 BPM 3D choreography sequence & MusicXML sync in Act I 
   assert.equal(songBeats[5].positions[f4Id].choreoMove, "jump");
   assert.equal(songBeats[6].positions[tonyId].choreoMove, "jazz_square");
   assert.equal(songBeats[6].positions[f2Id].choreoMove, "jazz_square");
+  assert.equal(songBeats[7].cueLine, "They're all but a parcel of pigeons.");
   assert.equal(songBeats[7].positions[tonyId].choreoMove, "jump");
   assert.equal(songBeats[7].positions[f3Id].choreoMove, "jump");
+  assert.equal(songBeats[8].cueLine, "Toroddle, toroddle, toroll.");
+  assert.equal(songBeats[8].positions[tonyId].choreoMove, "sway_clap");
+  assert.equal(songBeats[9].positions[tonyId].choreoMove, "step_touch");
+  assert.equal(songBeats[17].cueLine, "Toroddle, toroddle, toroll.");
+  assert.equal(songBeats[17].positions[f4Id].choreoMove, "sway_clap");
+  assert.equal(songBeats[26].cueLine, "Toroddle, toroddle, toroll.");
+  assert.equal(songBeats[26].positions[tonyId].choreoMove, "jump");
 
-  // Verify M7 & M8 Chorus Line order left-to-right: F3 - F1 - Tony - F2 - F4
-  for (const lineBeat of [songBeats[6], songBeats[7]]) {
+  for (const lineBeat of [songBeats[6], songBeats[7], songBeats[26]]) {
     assert.ok(lineBeat.positions[f3Id].x < lineBeat.positions[f1Id].x);
     assert.ok(lineBeat.positions[f1Id].x < lineBeat.positions[tonyId].x);
     assert.ok(lineBeat.positions[tonyId].x < lineBeat.positions[f2Id].x);
     assert.ok(lineBeat.positions[f2Id].x < lineBeat.positions[f4Id].x);
   }
 
-  // Verify MusicXML sync maps all 8 measures 1-to-1
   const sync = act1Sc2.blockingData.musicXmlSync;
   assert.ok(sync);
   assert.equal(sync.fileName, "three-jolly-pigeons.musicxml");
   assert.equal(sync.defaultTempoBpm, 120);
-  assert.equal(sync.measures.length, 8);
-  assert.deepEqual(sync.measures[0].timeSignature, { beats: 4, beatType: 4 });
-  assert.equal(sync.totalDurationSec, 16);
-  assert.equal(sync.mappings.length, 8);
+  assert.equal(sync.measures.length, 55);
+  assert.equal(sync.measures[0].isPickup, true);
+  assert.equal(sync.measures[0].number, 0);
+  assert.deepEqual(sync.measures[0].timeSignature, { beats: 1, beatType: 4 });
+  assert.equal(sync.measures[0].durationSec, 0.5);
+  assert.deepEqual(sync.measures[1].timeSignature, { beats: 4, beatType: 4 });
+  assert.equal(sync.totalDurationSec, 108.5);
+  assert.equal(sync.mappings.length, songText.length);
+  assert.equal(sync.mappings[0]?.beatId, "a1s2-m1");
+  assert.equal(sync.mappings[0]?.measureNumber, 0);
+  assert.equal(sync.mappings[0]?.beat, 1);
   THREE_JOLLY_PIGEONS_BEAT_IDS.forEach((beatId, idx) => {
     assert.equal(sync.mappings[idx]?.beatId, beatId);
-    assert.equal(sync.mappings[idx]?.measureNumber, idx + 1);
+    if (idx === 0) return;
+    assert.equal(sync.mappings[idx]?.measureNumber, idx * 2);
+    assert.equal(sync.mappings[idx]?.beat, 4);
+  });
+  const timings = computeSyncedCueTimings(sync, sync.mappings);
+  assert.equal(timings.length, songBeats.length);
+  timings.forEach((timing, idx) => {
+    assert.equal(timing.durationSec, songBeats[idx].durationSec);
   });
 
-  // Verify idempotency: merging twice produces identical beat list with zero duplicates
   const mergedOnce = mergeThreeJollyPigeonsBeats(act1Sc2.blockingData.beats, songBeats);
   const mergedTwice = mergeThreeJollyPigeonsBeats(mergedOnce, songBeats);
   assert.equal(mergedOnce.length, act1Sc2.blockingData.beats.length);
@@ -209,17 +311,35 @@ test("seeds 8-measure 120 BPM 3D choreography sequence & MusicXML sync in Act I 
   );
 });
 
-test("in-browser She Stoops demo fixture includes 8-measure choreography and deep-link resolver works", () => {
+test("score lyrics match act1.md and the song beat count matches the line count", () => {
+  const songText = act1SongLines();
+  const act1Sc2 = data.scenes.find((scene) => scene.key === "act1-sc2");
+  assert.ok(act1Sc2);
+  const lyricLines = act1Sc2.scriptLines.filter((line) => line.lineType === "lyric").map((line) => line.lineText);
+  assert.deepEqual(lyricLines, songText);
+  assert.equal(THREE_JOLLY_PIGEONS_BEAT_IDS.length, songText.length);
+
+  const templatePath = "src/data/scripts/music/three-jolly-pigeons.template.musicxml";
+  const templateXml = readFileSync(templatePath, "utf8");
+  assert.equal(templateXml, THREE_JOLLY_PIGEONS_MUSICXML);
+  assert.equal(joinMusicXmlLyrics(templateXml), songText.join(" "));
+  assertMeasureDurations(templateXml);
+});
+
+test("in-browser She Stoops demo fixture includes the full-song choreography and deep-link resolver works", () => {
   const fixture = createSheStoopsDemoFixture();
   const alehouse = fixture.scenes.find((s) => s.id === 9102);
   assert.ok(alehouse);
-  assert.equal(alehouse.blockingData?.musicXmlSync?.mappings.length, 8);
+  assert.equal(alehouse.blockingData?.musicXmlSync?.mappings.length, THREE_JOLLY_PIGEONS_BEAT_IDS.length);
   assert.deepEqual(
-    alehouse.blockingData?.beats.slice(0, 8).map((b) => b.id),
+    alehouse.blockingData?.beats.slice(0, THREE_JOLLY_PIGEONS_BEAT_IDS.length).map((b) => b.id),
     [...THREE_JOLLY_PIGEONS_BEAT_IDS]
   );
+  assert.deepEqual(
+    alehouse.scriptLines.filter((line) => line.lineType === "lyric").map((line) => line.lineText),
+    act1SongLines().map((line) => `♪ ${line}`)
+  );
 
-  // Slug + 3D + beat deep-link resolution
   const bySlug = resolveInitialBlockingSelection(fixture.scenes, {
     scene: "three-pigeons",
     view: "3d",
@@ -231,7 +351,6 @@ test("in-browser She Stoops demo fixture includes 8-measure choreography and dee
   assert.equal(bySlug.beatId, "a1s2-m1");
   assert.equal(bySlug.activeLineIndex, 0);
 
-  // Numeric scene ID + beat deep-link resolution
   const byNumeric = resolveInitialBlockingSelection(fixture.scenes, {
     scene: "9102",
     view: "3d",
@@ -241,9 +360,8 @@ test("in-browser She Stoops demo fixture includes 8-measure choreography and dee
   assert.equal(byNumeric.viewMode, "3d");
   assert.equal(byNumeric.beatIndex, 4);
   assert.equal(byNumeric.beatId, "a1s2-m5");
-  assert.equal(byNumeric.playheadSec, 8);
+  assert.equal(byNumeric.playheadSec, 16);
 
-  // Compact act/scene key ("act1-sc2") resolution on seeded scene names
   const seededLikeScenes = data.scenes.map((s, idx) => ({
     id: 500 + idx,
     name: s.sceneName,
@@ -270,15 +388,15 @@ test("three-jolly-pigeons MusicXML resolves and loads cleanly in MusicXML sync &
   });
   assert.ok(resolved);
   assert.ok(resolved.source === "local" || resolved.source === "template");
+  assert.equal(resolved.xml, THREE_JOLLY_PIGEONS_MUSICXML);
 
-  // Also verify standalone/Docker bundled fallback when neither disk nor Spaces has the file
   const bundledFallback = await resolveMusicXmlAsset(THREE_JOLLY_PIGEONS_ASSET_ID, {
     readLocalFile: async () => null,
     readSpacesFile: async () => null,
   });
   assert.ok(bundledFallback);
   assert.equal(bundledFallback.source, "template");
-  assert.ok(bundledFallback.xml.includes("The Three Jolly Pigeons"));
+  assert.equal(bundledFallback.xml, THREE_JOLLY_PIGEONS_MUSICXML);
 
   const parsed = parseMusicXml(resolved.xml);
   assert.equal(parsed.ok, true);
@@ -286,12 +404,13 @@ test("three-jolly-pigeons MusicXML resolves and loads cleanly in MusicXML sync &
   assert.equal(parsed.score.title, "The Three Jolly Pigeons (Toroddle, Toroddle, Toroll!)");
   assert.equal(parsed.score.partName, "Tony Lumpkin");
   assert.equal(parsed.score.defaultTempoBpm, 120);
-  assert.equal(parsed.score.measures.length, 8);
-  assert.deepEqual(parsed.score.measures[0].timeSignature, { beats: 4, beatType: 4 });
-  assert.equal(parsed.score.totalDurationSec, 16);
+  assert.equal(parsed.score.measures.length, 55);
+  assert.equal(parsed.score.measures[0].isPickup, true);
+  assert.deepEqual(parsed.score.measures[0].timeSignature, { beats: 1, beatType: 4 });
+  assert.deepEqual(parsed.score.measures[1].timeSignature, { beats: 4, beatType: 4 });
+  assert.equal(parsed.score.totalDurationSec, 108.5);
   assert.deepEqual(parsed.score.warnings, []);
 
-  // Verify Verovio WASM engraving & MIDI playback decoding
   const [{ default: createVerovioModule }, { VerovioToolkit }] = await Promise.all([
     import("verovio/wasm"),
     import("verovio/esm"),
@@ -299,34 +418,31 @@ test("three-jolly-pigeons MusicXML resolves and loads cleanly in MusicXML sync &
   const mod = await createVerovioModule();
   const toolkit = new VerovioToolkit(mod);
   assert.ok(toolkit.loadData(resolved.xml));
-  assert.equal(toolkit.getPageCount(), 1);
+  assert.ok(toolkit.getPageCount() >= 1);
   assert.ok(toolkit.renderToSVG(1).includes("<svg"));
   const midi = parseMidiBase64(toolkit.renderToMIDI());
-  assert.equal(midi.notes.length, 30);
-  assert.equal(Math.round(midi.durationSec), 16);
-
-  // Verify zero-WASM direct MusicXML -> WebAudioMidiPlayer parser matches Verovio note count & duration
   const directScore = parseMusicXmlToMidiScore(resolved.xml);
-  assert.equal(directScore.notes.length, 30);
-  assert.equal(directScore.durationSec, 16);
-  assert.equal(directScore.notes[0]?.note, 67); // G4 ("Let")
+  assert.equal(directScore.durationSec, 108.5);
+  assert.equal(directScore.notes[0]?.note, 62); // D4 pickup "Let"
   assert.equal(directScore.notes[0]?.startSec, 0);
-  assert.equal(directScore.notes[28]?.note, 66); // F#4 ("to-" in M8)
-  assert.equal(directScore.notes[28]?.startSec, 14);
-  assert.equal(directScore.notes[29]?.note, 67); // G4 ("roll!" in M8)
-  assert.equal(directScore.notes[29]?.startSec, 14.5);
+  assert.equal(directScore.notes[1]?.note, 67); // G4 downbeat "school"
+  assert.equal(directScore.notes[1]?.startSec, 0.5);
+  const last = directScore.notes[directScore.notes.length - 1];
+  assert.equal(last?.note, 67); // G4 final "roll."
+  assert.equal(last?.startSec, 106.5);
+  assert.equal(midi.notes.length, directScore.notes.length);
+  assert.equal(Math.round(midi.durationSec * 2) / 2, 108.5);
 
-  // Verify scene playhead -> MusicXML score offset mapping on Act I Scene 2
   const act1Sc2 = data.scenes.find((s) => s.key === "act1-sc2");
   assert.ok(act1Sc2);
   const timeline = buildSceneTimeline(act1Sc2.blockingData.beats);
   const sync = act1Sc2.blockingData.musicXmlSync;
   assert.equal(resolveMusicXmlAssetIdFromSync(sync), THREE_JOLLY_PIGEONS_ASSET_ID);
-  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 2.0), null); // dialogue beat a1s2-b1 (0..5s)
-  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 5.0), 0); // M1 start -> 0.0s
-  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 13.0), 8); // M5 start -> 8.0s
-  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 20.5), 15.5); // M8 tail -> 15.5s
-  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 22.0), null); // post-song beat a1s2-b3
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 2.0), null);
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 5.0), 0);
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 21.0), 16);
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 113.0), 108);
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 113.5), null);
 });
 
 test("Show Hub, Family Hub, and Script page loader agree on unlocked DB-backed scripts", () => {

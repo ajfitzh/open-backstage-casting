@@ -20,6 +20,9 @@ import {
   venueStageProfileToArchitectureMeters,
 } from "@/app/[tenant]/(main)/production/[id]/blocking/blocking-math";
 import {
+  THREE_JOLLY_PIGEONS_BEAT_IDS,
+} from "@/app/lib/three-jolly-pigeons-song";
+import {
   clampChoreoBpm,
   getMusicalCountNumber,
 } from "@/app/lib/choreo-motion-helpers";
@@ -45,7 +48,8 @@ export default function ThreeJollyPigeonsDemoClient() {
   const demo = useMemo(() => {
     const fixture = createSheStoopsDemoFixture();
     const alehouse = fixture.scenes.find((s) => s.id === 9102) ?? fixture.scenes[0];
-    const songBeats = (alehouse.blockingData?.beats ?? []).slice(0, 8);
+    const songIds = new Set<string>(THREE_JOLLY_PIGEONS_BEAT_IDS);
+    const songBeats = (alehouse.blockingData?.beats ?? []).filter((beat) => songIds.has(beat.id));
     const setPieces = (alehouse.blockingData?.setPieces ?? []).map(setPieceToNormalized);
     const stageConfig = alehouse.blockingData?.stageConfig ?? DEFAULT_STAGE_CONFIG;
     const venueProfile = resolveVenueStageProfile(null);
@@ -256,7 +260,7 @@ export default function ThreeJollyPigeonsDemoClient() {
               The Three Jolly Pigeons — She Stoops to Conquer
             </h1>
             <p className="text-xs text-zinc-400">
-              Act I, Scene 2 · 8-measure 120 BPM sequence · Drag the stage to orbit, pinch to zoom, or tap Play below.
+              Act I, Scene 2 · full song, 27 lines at 120 BPM · Drag the stage to orbit, pinch to zoom, or tap Play below.
             </p>
           </div>
 
@@ -333,7 +337,7 @@ export default function ThreeJollyPigeonsDemoClient() {
           hasSyncedMusic
         />
 
-        {/* Active Lyric + 8-Measure Tap-to-Jump Grid */}
+        {/* Active lyric + tap-to-jump grid, one cell per script line */}
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-3.5 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-amber-300">
@@ -345,7 +349,7 @@ export default function ThreeJollyPigeonsDemoClient() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
             {demo.songBeats.map((beat, idx) => {
               const isActive = idx === sample.beatIndex;
               return (

@@ -45,23 +45,18 @@ import type {
   ChoreoMoveId,
   ChoreoRippleOffset,
 } from "../app/lib/choreo-motion-helpers.ts";
+import {
+  THREE_JOLLY_PIGEONS_BEAT_IDS,
+  THREE_JOLLY_PIGEONS_SONG_BEATS,
+} from "../app/lib/three-jolly-pigeons-song.ts";
+
+export { THREE_JOLLY_PIGEONS_BEAT_IDS };
 
 export const QA_ACTIVE_SHOW_TITLE = "She Stoops to Conquer";
 export const QA_OLD_PRETEND_SHOW_TITLE = "QA Test Show: Active";
 export const THREE_JOLLY_PIGEONS_ASSET_ID = "three-jolly-pigeons";
 export const THREE_JOLLY_PIGEONS_TITLE =
   "The Three Jolly Pigeons (Toroddle, Toroddle, Toroll!)";
-
-export const THREE_JOLLY_PIGEONS_BEAT_IDS = [
-  "a1s2-m1",
-  "a1s2-m2",
-  "a1s2-m3",
-  "a1s2-m4",
-  "a1s2-m5",
-  "a1s2-m6",
-  "a1s2-m7",
-  "a1s2-m8",
-] as const;
 
 export function buildThreeJollyPigeonsSyncState(
   beatIds: readonly string[] = THREE_JOLLY_PIGEONS_BEAT_IDS
@@ -82,11 +77,15 @@ export function buildThreeJollyPigeonsSyncState(
   if (!parsed.ok) {
     throw new Error(`Failed to parse Three Jolly Pigeons MusicXML: ${parsed.error}`);
   }
-  const mappings: MusicXmlCueMapping[] = beatIds.map((beatId, idx) => ({
-    beatId,
-    measureNumber: parsed.score.measures[idx]?.number ?? idx + 1,
-    beat: 1,
-  }));
+  const cueById = new Map(THREE_JOLLY_PIGEONS_SONG_BEATS.map((beat) => [beat.id, beat]));
+  const mappings: MusicXmlCueMapping[] = beatIds.map((beatId, idx) => {
+    const cue = cueById.get(beatId);
+    return {
+      beatId,
+      measureNumber: cue?.measureNumber ?? parsed.score.measures[idx]?.number ?? idx + 1,
+      beat: cue?.beat ?? 1,
+    };
+  });
   return {
     title: parsed.score.title,
     fileName: `${THREE_JOLLY_PIGEONS_ASSET_ID}.musicxml`,
@@ -106,8 +105,8 @@ const LEGACY_PIGEONS_BEAT_IDS = new Set<string>([
 
 /**
  * Idempotently replaces any prior "Three Jolly Pigeons" song beat(s) (`a1s2-b2`,
- * `s2-b1`, or `a1s2-m1`..`a1s2-m8`) with the canonical 8-measure choreography
- * sequence, preserving any surrounding non-song beats and renumbering `order`.
+ * `s2-b1`, or `a1s2-m*`) with the full-song choreography sequence, preserving
+ * any surrounding non-song beats and renumbering `order`.
  */
 export function mergeThreeJollyPigeonsBeats(
   existingBeats: readonly BlockingBeat[],
@@ -698,7 +697,12 @@ interface BeatTemplate {
   fixtureOverrides?: FixtureCueOverride[];
   positions: CharacterPositions;
   /** Matches the parsed script line where this blocking keyframe is attached. */
-  matchLine: (line: ParsedScriptLineInput, index: number, total: number) => boolean;
+  matchLine: (
+    line: ParsedScriptLineInput,
+    index: number,
+    total: number,
+    lines?: readonly ParsedScriptLineInput[]
+  ) => boolean;
 }
 
 interface SceneTemplate {
@@ -737,6 +741,52 @@ function pos(
 
 function includesCI(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.toLowerCase());
+}
+
+/** Exact lyric match, counting identical lines (the refrain is sung three times). */
+function matchSongLyric(expected: string, occurrence: number) {
+  const target = expected.trim().toLowerCase();
+  return (
+    line: ParsedScriptLineInput,
+    index: number,
+    _total: number,
+    lines?: readonly ParsedScriptLineInput[]
+  ) => {
+    if (!lines) return false;
+    if (line.lineType !== "lyric" || line.lineText.trim().toLowerCase() !== target) return false;
+    let seen = 0;
+    for (let i = 0; i <= index; i += 1) {
+      const candidate = lines[i];
+      if (candidate?.lineType === "lyric" && candidate.lineText.trim().toLowerCase() === target) {
+        seen += 1;
+      }
+    }
+    return seen === occurrence;
+  };
+}
+
+function threeJollyPigeonsBeatTemplates(): BeatTemplate[] {
+  return THREE_JOLLY_PIGEONS_SONG_BEATS.map((spec, index) => ({
+    id: spec.id,
+    label: spec.label,
+    durationSec: spec.durationSec,
+    bpm: 120,
+    countNotes: spec.countNotes,
+    pageRef: "p. 14",
+    cueLine: spec.cueLine,
+    notes: spec.notes,
+    lightingCue: "LX 201 — Tavern Candlelight",
+    ...(index === 0
+      ? {
+          soundCueNumber: "SQ-03",
+          soundCueTitle: THREE_JOLLY_PIGEONS_TITLE,
+        }
+      : {}),
+    lightingZones: TAVERN_WASH,
+    fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
+    positions: spec.positions,
+    matchLine: matchSongLyric(spec.cueLine, spec.lyricOccurrence),
+  }));
 }
 
 const SCENE_TEMPLATES: readonly SceneTemplate[] = [
@@ -915,176 +965,7 @@ const SCENE_TEMPLATES: readonly SceneTemplate[] = [
         },
         matchLine: (_line, idx) => idx === 0,
       },
-      {
-        id: "a1s2-m1",
-        label: "M1: Tavern Semicircle — Step-Touch",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M1 (120 BPM, 4/4): 1-4 Step-Touch in Tavern Semicircle (Tony DSC, Fellows MSL/MSR/USL/USR).",
-        pageRef: "p. 14",
-        cueLine: "Let schoolmasters puzzle their brain,",
-        notes: "Tony moves to DSC; F1/F2 at MSL/MSR and F3/F4 at USL/USR in a tavern semicircle. All 5 Step-Touch.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        soundCueNumber: "SQ-03",
-        soundCueTitle: "The Three Jolly Pigeons (Toroddle, Toroddle, Toroll!)",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          TONY: pos(50, 76, 0, "step_touch", "right", 0),
-          FIRST_FELLOW: pos(22, 54, 340, "step_touch", "right", 0),
-          SECOND_FELLOW: pos(78, 54, 20, "step_touch", "left", 0),
-          THIRD_FELLOW: pos(28, 34, 345, "step_touch", "right", 0),
-          FOURTH_FELLOW: pos(72, 34, 15, "step_touch", "left", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Let schoolmasters puzzle"),
-      },
-      {
-        id: "a1s2-m2",
-        label: "M2: Converge Tight V — Step-Touch",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M2 (120 BPM, 4/4): 1-4 Fellows converge 2 steps inward toward Tony into tight V-formation, Step-Touch.",
-        pageRef: "p. 14",
-        cueLine: "With grammar, and nonsense, and learning,",
-        notes: "Fellows converge inward 2 steps toward Tony into a tight V-formation. All 5 Step-Touch.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          TONY: pos(50, 76, 0, "step_touch", "right", 0),
-          FIRST_FELLOW: pos(36, 62, 345, "step_touch", "right", 0),
-          SECOND_FELLOW: pos(64, 62, 15, "step_touch", "left", 0),
-          THIRD_FELLOW: pos(30, 48, 350, "step_touch", "right", 0),
-          FOURTH_FELLOW: pos(70, 48, 10, "step_touch", "left", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "With grammar, and nonsense"),
-      },
-      {
-        id: "a1s2-m3",
-        label: "M3: Hold Tight V — Jazz Square",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M3 (120 BPM, 4/4): 1-4 Unison Jazz Square facing downstage in tight V-formation.",
-        pageRef: "p. 14",
-        cueLine: "Good liquor, I stoutly maintain,",
-        notes: "Hold tight V-formation facing downstage. All 5 perform Jazz Square in unison.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          TONY: pos(50, 76, 0, "jazz_square", "right", 0),
-          FIRST_FELLOW: pos(36, 62, 0, "jazz_square", "right", 0),
-          SECOND_FELLOW: pos(64, 62, 0, "jazz_square", "right", 0),
-          THIRD_FELLOW: pos(30, 48, 0, "jazz_square", "right", 0),
-          FOURTH_FELLOW: pos(70, 48, 0, "jazz_square", "right", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Good liquor, I stoutly"),
-      },
-      {
-        id: "a1s2-m4",
-        label: "M4: Tony Pop Forward — Toast & Hold",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M4 (120 BPM, 4/4): Beat 1 Tony pops 1 step forward; 1-2 Arm Raise / Toast (Sway & Clap), 3-4 Hold.",
-        pageRef: "p. 14",
-        cueLine: "Gives genius a better discerning.",
-        notes: "Tony pops 1 step forward DSC on beat 1 with Arm Raise / Toast (counts 1-2) into Hold (3-4); Fellows hold V.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          TONY: pos(50, 84, 0, "sway_clap", "right", 0),
-          FIRST_FELLOW: pos(36, 62, 0, "idle", "right", 0),
-          SECOND_FELLOW: pos(64, 62, 0, "idle", "left", 0),
-          THIRD_FELLOW: pos(30, 48, 0, "idle", "right", 0),
-          FOURTH_FELLOW: pos(70, 48, 0, "idle", "left", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Gives genius a better"),
-      },
-      {
-        id: "a1s2-m5",
-        label: "M5: Cross-Stage Swap — Pivot & Grapevine",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M5 (120 BPM, 4/4): Tony Pivot Turn DSC; F1 & F3 cross SL→SR, F2 & F4 cross SR→SL behind Tony (Grapevine).",
-        pageRef: "p. 14",
-        cueLine: "Let them brag of their heathenish gods,",
-        notes: "Cross-Stage Swap passing behind Tony: F1 & F3 cross to SR, F2 & F4 cross to SL (Grapevine/Chassé); Tony Pivot Turn DSC.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          TONY: pos(50, 82, 0, "pivot_turn", "right", 0),
-          FIRST_FELLOW: pos(64, 58, 90, "grapevine", "right", 0),
-          SECOND_FELLOW: pos(36, 58, 270, "grapevine", "left", 0),
-          THIRD_FELLOW: pos(74, 44, 90, "grapevine", "right", 0),
-          FOURTH_FELLOW: pos(26, 44, 270, "grapevine", "left", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Let them brag of their heathenish"),
-      },
-      {
-        id: "a1s2-m6",
-        label: "M6: Wide Opposite Crescent — Jump & Hold",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M6 (120 BPM, 4/4): Land in wide opposite-side crescent; Beat 2 Ensemble Jump, 3-4 Hold.",
-        pageRef: "p. 14",
-        cueLine: "Their Lethes, their Styxes, and Stygians,",
-        notes: "Fellows land on opposite sides in a wide crescent (F4/F2 SL, F1/F3 SR); all 5 Jump on beat 2 + Hold (3-4).",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          TONY: pos(50, 82, 0, "jump", "right", 0),
-          FIRST_FELLOW: pos(70, 66, 10, "jump", "right", 0),
-          SECOND_FELLOW: pos(30, 66, 350, "jump", "left", 0),
-          THIRD_FELLOW: pos(84, 52, 20, "jump", "right", 0),
-          FOURTH_FELLOW: pos(16, 52, 340, "jump", "left", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Their Lethes, their Styxes"),
-      },
-      {
-        id: "a1s2-m7",
-        label: "M7: Downstage Chorus Line — Jazz Square",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M7 (120 BPM, 4/4): Straight Downstage Chorus Line (F3–F1–Tony–F2–F4), unison Jazz Square.",
-        pageRef: "p. 14",
-        cueLine: "Their quis, and their quaes, and their quods,",
-        notes: "Fellows pull forward into a straight Downstage Chorus Line (F3 – F1 – Tony – F2 – F4). All 5 Jazz Square in unison.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          THIRD_FELLOW: pos(18, 82, 0, "jazz_square", "right", 0),
-          FIRST_FELLOW: pos(34, 82, 0, "jazz_square", "right", 0),
-          TONY: pos(50, 82, 0, "jazz_square", "right", 0),
-          SECOND_FELLOW: pos(66, 82, 0, "jazz_square", "right", 0),
-          FOURTH_FELLOW: pos(82, 82, 0, "jazz_square", "right", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Their quis, and their quaes"),
-      },
-      {
-        id: "a1s2-m8",
-        label: "M8: Full-Width Line — Jump to Final Freeze",
-        durationSec: 2.0,
-        bpm: 120,
-        countNotes: "M8 (120 BPM, 4/4): Hold full-width Downstage Line — Beat 2 Jump into Final Freeze / Hold!",
-        pageRef: "p. 14",
-        cueLine: "Toroddle, toroddle, toroll.",
-        notes: "Hold full-width Downstage Chorus Line (F3 – F1 – Tony – F2 – F4). Ensemble Jump on beat 2 into Final Freeze / Hold.",
-        lightingCue: "LX 201 — Tavern Candlelight",
-        lightingZones: TAVERN_WASH,
-        fixtureOverrides: TAVERN_CANDLE_OVERRIDES,
-        positions: {
-          THIRD_FELLOW: pos(16, 84, 0, "jump", "right", 0),
-          FIRST_FELLOW: pos(33, 84, 0, "jump", "right", 0),
-          TONY: pos(50, 84, 0, "jump", "right", 0),
-          SECOND_FELLOW: pos(67, 84, 0, "jump", "left", 0),
-          FOURTH_FELLOW: pos(84, 84, 0, "jump", "left", 0),
-        },
-        matchLine: (line) => line.lineType === "lyric" && includesCI(line.lineText, "Toroddle, toroddle, toroll"),
-      },
+      ...threeJollyPigeonsBeatTemplates(),
       {
         id: "a1s2-b3",
         label: "Beat 3: Landlord Announces Two Gentlemen",
@@ -2083,7 +1964,7 @@ export function buildSheStoopsSeedData(
       });
 
       const lineIndex = parsedLines.findIndex((line, idx) =>
-        b.matchLine(line, idx, parsedLines.length)
+        b.matchLine(line, idx, parsedLines.length, parsedLines)
       );
       if (lineIndex < 0) {
         throw new Error(
