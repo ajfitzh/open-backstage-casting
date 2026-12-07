@@ -34,6 +34,7 @@ export default function CueScrubberBar({
   onSelectLine,
   onClearKeyframe,
 }: CueScrubberBarProps) {
+  const stripRef = useRef<HTMLDivElement | null>(null);
   const pillRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeLine = lines[activeLineIndex] ?? null;
   const nextMoveIndex = findNextKeyframeIndex(lines, activeLineIndex);
@@ -46,14 +47,17 @@ export default function CueScrubberBar({
   };
 
   useEffect(() => {
+    const container = stripRef.current;
     const el = pillRefs.current[activeLineIndex];
-    if (el) {
-      el.scrollIntoView({
-        behavior: "smooth",
-        inline: "center",
-        block: "nearest",
-      });
-    }
+    if (!container || !el || container.clientWidth === 0) return;
+    // Scroll ONLY the horizontal strip container — never call scrollIntoView(),
+    // which hijacks the outer page scroll on iOS Safari and pulls users off the 3D stage.
+    const targetLeft =
+      el.offsetLeft - container.clientWidth / 2 + el.clientWidth / 2;
+    container.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: "smooth",
+    });
   }, [activeLineIndex]);
 
   if (!activeLine) return null;
@@ -175,6 +179,7 @@ export default function CueScrubberBar({
 
       {/* Horizontal iOS-style swipe/scroll cue scrubber */}
       <div
+        ref={stripRef}
         className="flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory pb-1.5 -mx-1 px-1 select-none [-webkit-touch-callout:none]"
         style={{ WebkitOverflowScrolling: "touch" }}
         aria-label="Script Cue Scrubber"

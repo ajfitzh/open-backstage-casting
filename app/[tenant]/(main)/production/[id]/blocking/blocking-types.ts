@@ -526,6 +526,13 @@ export interface BlockingStage3DProps {
   onPieceDragEnd?: (pieceId: string) => void;
   onFixtureFocusDragEnd?: (fixtureId: string) => void;
   onSwitchTo2D?: () => void;
+  onTogglePlayPause?: () => void;
+  onRestart?: () => void;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
+  activeBeatLabel?: string;
+  activeBeatCount?: 1 | 2 | 3 | 4;
+  hasSyncedMusic?: boolean;
 }
 
 export interface BlockingTeleprompterPanelProps {

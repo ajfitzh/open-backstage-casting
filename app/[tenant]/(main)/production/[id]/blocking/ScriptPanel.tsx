@@ -50,6 +50,7 @@ export default function ScriptPanel({
   onUpdateLine,
   onDeleteLine,
 }: ScriptPanelProps) {
+  const listRef = useRef<HTMLDivElement | null>(null);
   const activeRowRef = useRef<HTMLDivElement | null>(null);
   const [addingOpen, setAddingOpen] = useState(false);
   const [newLineType, setNewLineType] = useState<ScriptLineType>("dialogue");
@@ -63,10 +64,22 @@ export default function ScriptPanel({
   const [editLineText, setEditLineText] = useState("");
 
   useEffect(() => {
-    activeRowRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-    });
+    const container = listRef.current;
+    const row = activeRowRef.current;
+    if (!container || !row || container.clientHeight === 0) return;
+    // Scroll ONLY the internal script list so iOS Safari never steals viewport focus from the 3D stage.
+    const rowTop = row.offsetTop;
+    const rowBottom = rowTop + row.clientHeight;
+    const viewTop = container.scrollTop;
+    const viewBottom = viewTop + container.clientHeight;
+    if (rowTop < viewTop) {
+      container.scrollTo({ top: Math.max(0, rowTop - 12), behavior: "smooth" });
+    } else if (rowBottom > viewBottom) {
+      container.scrollTo({
+        top: Math.max(0, rowBottom - container.clientHeight + 12),
+        behavior: "smooth",
+      });
+    }
   }, [activeLineIndex]);
 
   const keyframeCount = lines.filter((l) => l.blockingState !== null).length;
@@ -216,7 +229,7 @@ export default function ScriptPanel({
       )}
 
       {/* Script Lines List */}
-      <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60">
+      <div ref={listRef} className="relative flex-1 overflow-y-auto divide-y divide-zinc-800/60">
         {lines.length === 0 ? (
           <div className="p-6 text-center flex flex-col items-center justify-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-amber-400">

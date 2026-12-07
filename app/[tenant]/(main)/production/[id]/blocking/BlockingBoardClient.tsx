@@ -1457,6 +1457,13 @@ export default function BlockingBoardClient({
                   onPieceDragEnd={handlePieceDragEnd}
                   onFixtureFocusDragEnd={handleFixtureFocusDragEnd}
                   onSwitchTo2D={() => setStageViewMode("2d")}
+                  onTogglePlayPause={handleTogglePlayPause}
+                  onRestart={() => jumpToBeat(initialBeatIndex)}
+                  isMuted={isMuted}
+                  onToggleMute={() => setIsMuted((m) => !m)}
+                  activeBeatLabel={activePlaybackBeat?.label || currentBeat.label}
+                  activeBeatCount={choreoActiveCount}
+                  hasSyncedMusic={Boolean(activeMusicXmlSync)}
                 />
               ) : (
                 <BlockingStage2D

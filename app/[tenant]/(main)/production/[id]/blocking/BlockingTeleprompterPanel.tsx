@@ -33,14 +33,18 @@ export default function BlockingTeleprompterPanel({
   const [autoScrollPaused, setAutoScrollPaused] = useState(false);
   const [mobileCollapsed, setMobileCollapsed] = useState(false);
 
+  const listRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const programmaticScrollUntilRef = useRef(0);
 
   const scrollActiveCardIntoView = useCallback((targetIndex: number) => {
+    const container = listRef.current;
     const el = cardRefs.current[targetIndex];
-    if (!el) return;
+    if (!container || !el || container.clientHeight === 0) return;
     programmaticScrollUntilRef.current = performance.now() + 750;
-    el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    const targetTop =
+      el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
   }, []);
 
   useEffect(() => {
@@ -154,12 +158,13 @@ export default function BlockingTeleprompterPanel({
 
       {/* Scrollable Beat Cue Cards */}
       <div
+        ref={listRef}
         onWheel={handleManualScrollIntent}
         onTouchMove={handleManualScrollIntent}
         onScroll={handleManualScrollIntent}
         className={`${
           mobileCollapsed ? "hidden lg:flex" : "flex"
-        } flex-1 flex-col gap-2.5 p-3 overflow-y-auto max-h-[380px] lg:max-h-none scroll-smooth`}
+        } relative flex-1 flex-col gap-2.5 p-3 overflow-y-auto max-h-[380px] lg:max-h-none scroll-smooth`}
       >
         {beats.length === 0 ? (
           <div className="py-10 text-center text-xs text-zinc-500">

@@ -24,9 +24,13 @@ export default auth((req) => {
   }
 
   // ==========================================
-  // 2. TOP-LEVEL ROUTES (Sandbox, Legal)
+  // 2. TOP-LEVEL ROUTES (Sandbox, Legal, Public Demos)
   // ==========================================
-  if (pathname.startsWith("/privacy") || pathname.startsWith("/terms")) {
+  if (
+    pathname.startsWith("/privacy") ||
+    pathname.startsWith("/terms") ||
+    pathname.startsWith("/demo")
+  ) {
     return NextResponse.next();
   }
 
