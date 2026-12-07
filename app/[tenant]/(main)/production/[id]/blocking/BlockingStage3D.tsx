@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import {
   Camera,
   Eye,
   Lightbulb,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
+  Tag,
   Volume2,
   VolumeX,
   X,
@@ -45,6 +48,7 @@ import {
   POV_SEAT_PRESETS,
   formatEyeHeightFeetInches,
   parsePovTargetValue,
+  cameraDistanceIsClose,
   resolvePovCameraPose,
   serializePovTargetValue,
 } from "./pov-camera-math";
@@ -449,6 +453,46 @@ function TrafficHeatmapAndCollisions3D({
   );
 }
 
+function CameraLabelProximity({
+  onChange,
+}: {
+  onChange: (close: boolean) => void;
+}) {
+  const camera = useThree((state) => state.camera);
+  const controls = useThree((state) => state.controls);
+  const closeRef = useRef(false);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useFrame(() => {
+    const target = (controls as { target?: THREE.Vector3 } | null)?.target;
+    const distance = target
+      ? camera.position.distanceTo(target)
+      : Math.hypot(camera.position.x, camera.position.y, camera.position.z);
+    const next = cameraDistanceIsClose(distance, closeRef.current);
+    if (next === closeRef.current) return;
+    closeRef.current = next;
+    onChangeRef.current(next);
+  });
+
+  return null;
+}
+
+function StageCanvasResize({ layoutKey }: { layoutKey: string }) {
+  const invalidate = useThree((state) => state.invalidate);
+  const width = useThree((state) => state.size.width);
+  const height = useThree((state) => state.size.height);
+
+  useEffect(() => {
+    invalidate();
+  }, [layoutKey, width, height, invalidate]);
+
+  return null;
+}
+
 function BlockingStage3DInner({
   stageConfig,
   stageArchitecture,
@@ -502,6 +546,9 @@ function BlockingStage3DInner({
   });
   const [transitionNonce, setTransitionNonce] = useState(0);
   const [showLightBeams, setShowLightBeams] = useState(false);
+  const [showActorNames, setShowActorNames] = useState(false);
+  const [cameraIsClose, setCameraIsClose] = useState(false);
+  const [stageExpanded, setStageExpanded] = useState(false);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag3D>(null);
   const [contextLost, setContextLost] = useState(false);
 
@@ -580,16 +627,6 @@ function BlockingStage3DInner({
     [activeRig]
   );
 
-  const maxOrbitDistance = useMemo(() => {
-    const baseDist =
-      Math.max(safeArch.widthMeters, safeArch.depthMeters) * 2.6;
-    const farthestMountZ = activeRig.fixtures.reduce(
-      (maxZ, f) => Math.max(maxZ, Math.abs(f.mountPositionMeters.z)),
-      0
-    );
-    return Math.max(baseDist, farthestMountZ * 2.4);
-  }, [safeArch, activeRig]);
-
   const spotFixtures = useMemo(
     () =>
       resolveVenueRigFixtures({
@@ -660,7 +697,7 @@ function BlockingStage3DInner({
   };
 
   useEffect(() => {
-    if (!povEnabled) return;
+    if (!povEnabled || stageExpanded) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         handleExitPov();
@@ -668,7 +705,54 @@ function BlockingStage3DInner({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [povEnabled, handleExitPov]);
+  }, [povEnabled, stageExpanded, handleExitPov]);
+
+  useEffect(() => {
+    if (!stageExpanded) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setStageExpanded(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [stageExpanded]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const scrollRoot = document.querySelector<HTMLElement>("[data-app-scroll-root]");
+    if (!stageExpanded) {
+      delete root.dataset.stageExpanded;
+      return;
+    }
+
+    const previousHtmlOverflow = root.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousScrollOverflow = scrollRoot?.style.overflow ?? "";
+    root.dataset.stageExpanded = "true";
+    root.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    if (scrollRoot) scrollRoot.style.overflow = "hidden";
+
+    return () => {
+      delete root.dataset.stageExpanded;
+      root.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      if (scrollRoot) scrollRoot.style.overflow = previousScrollOverflow;
+    };
+  }, [stageExpanded]);
+
+  useEffect(() => {
+    let frame = 0;
+    let id = 0;
+    const pump = () => {
+      window.dispatchEvent(new Event("resize"));
+      frame += 1;
+      if (frame < 3) id = window.requestAnimationFrame(pump);
+    };
+    id = window.requestAnimationFrame(pump);
+    return () => window.cancelAnimationFrame(id);
+  }, [stageExpanded]);
 
   const beginDrag = useCallback((nextDrag: NonNullable<ActiveDrag3D>) => {
     // Synchronously lock OrbitControls before the browser dispatches pointermove
@@ -744,10 +828,20 @@ function BlockingStage3DInner({
   const serializedPovValue = serializePovTargetValue(povTarget);
 
   return (
-    <div className="relative w-full bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
-      {/* 3D HUD Strip: Camera Presets, POV Sightline Selector & Light Beam Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-zinc-800/90 bg-zinc-900/90">
-        <div className="flex flex-wrap items-center gap-1">
+    <div
+      data-stage-shell=""
+      data-stage-expanded={stageExpanded ? "true" : "false"}
+      className={
+        stageExpanded
+          ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-zinc-950 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+          : "relative w-full bg-zinc-950 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl"
+      }
+    >
+      {/* 3D HUD Strip: Camera Presets, POV Sightline Selector & Light Beam Toggle.
+          Below md this is one horizontal scroll row instead of a wrapped stack. */}
+      {!stageExpanded && (
+      <div className="flex flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain px-2 py-1.5 border-b border-zinc-800/90 bg-zinc-900/90 md:flex-wrap md:justify-between md:gap-2 md:overflow-visible md:px-3 md:py-2">
+        <div className="flex flex-nowrap items-center gap-1 shrink-0 md:flex-wrap">
           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
             <Camera className="w-3 h-3 text-blue-400" />
             Camera
@@ -759,7 +853,7 @@ function BlockingStage3DInner({
                 key={preset.id}
                 type="button"
                 onClick={() => handleSelectCameraPreset(preset.id)}
-                className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition ${
+                className={`shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold border transition whitespace-nowrap ${
                   isActive
                     ? "bg-blue-500/20 text-blue-200 border-blue-500/45"
                     : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
@@ -776,7 +870,7 @@ function BlockingStage3DInner({
             type="button"
             onClick={handleTogglePov}
             aria-pressed={isPovActive}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition ${
+            className={`inline-flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition whitespace-nowrap ${
               isPovActive
                 ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/50"
                 : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:text-zinc-100 hover:border-zinc-700"
@@ -791,7 +885,7 @@ function BlockingStage3DInner({
             aria-label="POV actor or auditorium seat"
             value={serializedPovValue}
             onChange={handleSelectPovTarget}
-            className={`max-w-[190px] px-2 py-1 rounded-md text-[11px] font-semibold border transition focus:outline-none focus:ring-1 focus:ring-emerald-500/60 ${
+            className={`max-w-[9.5rem] shrink-0 px-2 py-1 rounded-md text-[11px] font-semibold border transition focus:outline-none focus:ring-1 focus:ring-emerald-500/60 md:max-w-[190px] ${
               isPovActive
                 ? "bg-emerald-950/60 text-emerald-100 border-emerald-500/45"
                 : "bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-700"
@@ -828,12 +922,31 @@ function BlockingStage3DInner({
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-1 shrink-0 md:flex-wrap md:gap-2">
+          <button
+            type="button"
+            onClick={() => setShowActorNames((prev) => !prev)}
+            aria-pressed={showActorNames}
+            className={`inline-flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition whitespace-nowrap ${
+              showActorNames
+                ? "bg-violet-500/20 text-violet-100 border-violet-500/45"
+                : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
+            }`}
+            title={
+              showActorNames
+                ? "Showing names up close. Zoomed out tags stay initials. Full names also appear on the selected actor."
+                : "Show actor names when the camera is close. Zoomed-out tags stay initials."
+            }
+          >
+            <Tag className="w-3 h-3" />
+            Labels
+          </button>
+
           <button
             type="button"
             onClick={() => setShowLightBeams((prev) => !prev)}
             aria-pressed={showLightBeams}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition ${
+            className={`inline-flex shrink-0 items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition whitespace-nowrap ${
               showLightBeams
                 ? "bg-amber-500/20 text-amber-200 border-amber-500/45"
                 : "bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700"
@@ -844,18 +957,37 @@ function BlockingStage3DInner({
             Show Light Beams
           </button>
 
-          <span className="text-[10px] font-mono text-zinc-500">
+          <span className="hidden md:inline text-[10px] font-mono text-zinc-500 whitespace-nowrap">
             {stagePresetLabel ? `${stagePresetLabel} · ` : ""}
             {safeArch.widthMeters.toFixed(1)}m ×{" "}
             {safeArch.depthMeters.toFixed(1)}m
           </span>
         </div>
       </div>
+      )}
 
-      {/* Interactive 3D Stage Canvas */}
       <div
-        className="relative w-full aspect-[100/65] min-h-[320px] bg-zinc-950"
+        data-lighting-readout=""
+        className={`flex items-center gap-1.5 border-b border-zinc-800/80 bg-zinc-950 px-3 py-1 text-[10px] font-semibold ${
+          hasHighSpill ? "text-sky-100" : "text-zinc-300"
+        }`}
+      >
+        <Lightbulb
+          className={`w-3 h-3 shrink-0 ${hasHighSpill ? "text-sky-300" : "text-amber-400"}`}
+        />
+        <span className="truncate">{rigHudSummary}</span>
+      </div>
+
+      {/* Interactive 3D Stage Canvas. touch-action is only here so the page still scrolls. */}
+      <div
+        data-stage-canvas=""
+        className={
+          stageExpanded
+            ? "relative min-h-0 w-full flex-1 bg-zinc-950"
+            : "relative w-full min-h-[58vh] bg-zinc-950 md:aspect-[100/65] md:min-h-[320px] md:h-auto h-[58vh]"
+        }
         style={{
+          touchAction: "none",
           cursor: effectiveDrag
             ? effectiveDrag.kind === "actor-rotate"
               ? "ew-resize"
@@ -863,27 +995,23 @@ function BlockingStage3DInner({
             : undefined,
         }}
       >
-        {/* Compact 3D HUD Pill: Active Rig, Fixture Count & Spill Level */}
-        <div className="pointer-events-none absolute top-2.5 left-3 z-20 flex flex-wrap items-center gap-1.5">
-          <span
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border shadow-lg backdrop-blur-sm ${
-              hasHighSpill
-                ? "bg-sky-950/85 border-sky-500/45 text-sky-100"
-                : "bg-zinc-950/85 border-zinc-700/80 text-zinc-200"
-            }`}
-          >
-            <Lightbulb
-              className={`w-3 h-3 shrink-0 ${
-                hasHighSpill ? "text-sky-300" : "text-amber-400"
-              }`}
-            />
-            <span>{rigHudSummary}</span>
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={() => setStageExpanded((expanded) => !expanded)}
+          aria-label={stageExpanded ? "Exit Fullscreen" : "Expand Stage"}
+          title={stageExpanded ? "Exit Fullscreen" : "Expand Stage"}
+          className="absolute top-2 right-2 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-zinc-950/90 text-zinc-100 shadow-lg backdrop-blur-sm touch-manipulation"
+        >
+          {stageExpanded ? (
+            <Minimize2 className="w-4 h-4" />
+          ) : (
+            <Maximize2 className="w-4 h-4" />
+          )}
+        </button>
 
         {/* Active POV Status Pill & Quick Exit */}
         {isPovActive && (
-          <div className="absolute top-2.5 right-3 z-20 flex items-center gap-1.5">
+          <div className="absolute top-2.5 left-3 z-20 flex max-w-[calc(100%-3.5rem)] items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border shadow-lg backdrop-blur-sm ${
                 povResolution.isActorOffstageFallback
@@ -912,11 +1040,11 @@ function BlockingStage3DInner({
           </div>
         )}
 
-        {isPovActive ? (
+        {isPovActive && !stageExpanded ? (
           <div className="pointer-events-none hidden sm:block absolute bottom-2.5 left-3 z-20 px-2 py-0.5 rounded-md bg-zinc-950/75 border border-emerald-800/70 text-[10px] text-emerald-200/90 backdrop-blur-sm">
             POV sightline active · Switch actors/seats above or press Esc to return to Director Orbit
           </div>
-        ) : isEditable ? (
+        ) : isEditable && !stageExpanded ? (
           <div className="pointer-events-none hidden md:block absolute bottom-2.5 left-3 z-20 px-2 py-0.5 rounded-md bg-zinc-950/75 border border-zinc-800/80 text-[10px] text-zinc-400 backdrop-blur-sm">
             {showLightBeams
               ? "Drag floor focus pucks to aim lights · Drag actors/pieces · Shift+Drag or ring to rotate"
@@ -924,8 +1052,35 @@ function BlockingStage3DInner({
           </div>
         ) : null}
 
+        {stageExpanded && onTogglePlayPause && !contextLost && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-1.5">
+            {activeBeatLabel && (
+              <div className="max-w-[80%] truncate rounded-full border border-zinc-700/80 bg-zinc-950/85 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-100 shadow-lg backdrop-blur-md">
+                {activeBeatLabel}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onTogglePlayPause}
+              aria-label={isPlaying ? "Pause" : "Play"}
+              title={isPlaying ? "Pause" : "Play"}
+              className={`pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full shadow-lg touch-manipulation ${
+                isPlaying
+                  ? "bg-amber-400 text-zinc-950"
+                  : "bg-emerald-500 text-zinc-950"
+              }`}
+            >
+              {isPlaying ? (
+                <Pause className="w-4 h-4 fill-current" />
+              ) : (
+                <Play className="w-4 h-4 fill-current" />
+              )}
+            </button>
+          </div>
+        )}
+
         {/* Prominent On-Stage Playback Overlay (Mobile-First & First-Time-User Friendly) */}
-        {onTogglePlayPause && !contextLost && (
+        {!stageExpanded && onTogglePlayPause && !contextLost && (
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 max-w-[94%] pointer-events-none">
             {activeBeatLabel && (
               <div className="px-3 py-0.5 rounded-full bg-zinc-950/85 border border-zinc-700/80 text-[11px] font-semibold text-zinc-100 shadow-lg backdrop-blur-md truncate max-w-[88vw] sm:max-w-md">
@@ -1038,6 +1193,7 @@ function BlockingStage3DInner({
         <Canvas
           frameloop="demand"
           shadows="percentage"
+          style={{ display: "block", touchAction: "none" }}
           dpr={[1, 1.5]}
           gl={{
             antialias: true,
@@ -1064,6 +1220,8 @@ function BlockingStage3DInner({
             far: 160,
           }}
         >
+          <StageCanvasResize layoutKey={stageExpanded ? "expanded" : "docked"} />
+          <CameraLabelProximity onChange={setCameraIsClose} />
           <StageDemandInvalidator
             isPlaying={isPlaying}
             isScrubbing={isScrubbing}
@@ -1138,7 +1296,6 @@ function BlockingStage3DInner({
           <CameraRig
             pose={activePose}
             transitionNonce={transitionNonce}
-            maxDistance={maxOrbitDistance}
             orbitEnabled={orbitEnabled}
             isPovActive={isPovActive}
             followLive={isPlaying || isScrubbing}
@@ -1216,6 +1373,8 @@ function BlockingStage3DInner({
                 }
                 choreoBeatRef={choreoBeatRef}
                 choreoIsPlaying={choreoIsPlaying}
+                showActorNames={showActorNames}
+                cameraIsClose={cameraIsClose}
                 onSelect={onSelectActor}
                 onStartMove={handleStartActorMove}
                 onStartRotate={handleStartActorRotate}

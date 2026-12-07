@@ -446,6 +446,67 @@ export function isCameraPoseSettled(
   return posDist < posEpsilon && targetDist < targetEpsilon && fovDiff < fovEpsilon;
 }
 
+/**
+ * Director-orbit dolly limits. Pinch zoom on the 3D stage is clamped to this
+ * range so a phone gesture cannot fly the camera through the deck or out to
+ * the horizon. Built-in venue presets already land inside it.
+ */
+export const ORBIT_MIN_DISTANCE_METERS = 2.5;
+export const ORBIT_MAX_DISTANCE_METERS = 32;
+
+/**
+ * Pulls a camera pose along its view ray so the camera-to-target distance sits
+ * inside the orbit dolly limits. POV sightlines are not passed through this:
+ * those controls are disabled, and their look distance is independent of dolly.
+ */
+export function clampPoseToOrbitDistance(
+  pose: PovCameraPose,
+  minDistance = ORBIT_MIN_DISTANCE_METERS,
+  maxDistance = ORBIT_MAX_DISTANCE_METERS
+): PovCameraPose {
+  const dx = pose.position[0] - pose.target[0];
+  const dy = pose.position[1] - pose.target[1];
+  const dz = pose.position[2] - pose.target[2];
+  const distance = Math.hypot(dx, dy, dz);
+  if (!Number.isFinite(distance) || distance < 1e-4) return pose;
+  const clamped = Math.min(maxDistance, Math.max(minDistance, distance));
+  if (Math.abs(clamped - distance) < 0.001) return pose;
+  const scale = clamped / distance;
+  return {
+    position: [
+      roundCoord(pose.target[0] + dx * scale),
+      roundCoord(pose.target[1] + dy * scale),
+      roundCoord(pose.target[2] + dz * scale),
+    ],
+    target: pose.target,
+    fov: pose.fov,
+  };
+}
+
+/** Hysteresis so actor name tags don't flicker while the camera settles. */
+export function cameraDistanceIsClose(
+  distanceMeters: number,
+  currentlyClose: boolean
+): boolean {
+  if (!Number.isFinite(distanceMeters)) return currentlyClose;
+  return currentlyClose ? distanceMeters < 14 : distanceMeters < 11.5;
+}
+
+/**
+ * Initials by default. The short name shows when the actor is selected or
+ * being dragged, or when the Labels toggle is on and the camera is close.
+ */
+export function resolveActorLabelDetail(options: {
+  showNames: boolean;
+  cameraIsClose: boolean;
+  isSelected: boolean;
+  isDragging: boolean;
+}): "name" | "initials" {
+  if (options.isSelected || options.isDragging) return "name";
+  if (options.showNames && options.cameraIsClose) return "name";
+  return "initials";
+}
+
 export function serializePovTargetValue(target: PovCameraTarget): string {
   return target.kind === "actor"
     ? `actor:${target.personId}`

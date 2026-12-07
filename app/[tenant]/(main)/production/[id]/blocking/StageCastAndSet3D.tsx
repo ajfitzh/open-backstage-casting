@@ -16,6 +16,7 @@ import {
   safeFiniteNumber,
 } from "./blocking-math";
 import { intersectRayWithDeck } from "./StageControls3D";
+import { resolveActorLabelDetail } from "./pov-camera-math";
 import {
   evaluateChoreoPose,
   evaluateWalkCyclePose,
@@ -217,6 +218,8 @@ export interface ActorMannequin3DProps {
   isRotating: boolean;
   choreoBeatRef?: { current: number };
   choreoIsPlaying?: boolean;
+  showActorNames?: boolean;
+  cameraIsClose?: boolean;
   onSelect: (personId: string) => void;
   onStartMove: (personId: string, offsetXMeters: number, offsetZMeters: number) => void;
   onStartRotate: (personId: string, centerXMeters: number, centerZMeters: number) => void;
@@ -232,6 +235,8 @@ export function ActorMannequin3D({
   isRotating,
   choreoBeatRef,
   choreoIsPlaying = false,
+  showActorNames = false,
+  cameraIsClose = false,
   onSelect,
   onStartMove,
   onStartRotate,
@@ -1066,16 +1071,60 @@ export function ActorMannequin3D({
             />
           </mesh>
         </group>
-      </group>
 
-      {/* Floating Billboard Tag & Live Move/Rotate Readouts */}
+      {/* Name tag follows the body (including jumps) and hangs above the crown. */}
       <Html
-        position={[0, H + 0.28, 0]}
-        center
+        position={[0, H + 0.04, 0]}
+        center={false}
         zIndexRange={[10, 0]}
         style={{ pointerEvents: "none" }}
       >
-        <div className="flex flex-col items-center gap-1" style={{ opacity: actor.opacity }}>
+        <ActorNameTag
+          actor={actor}
+          arch={arch}
+          isSelected={isSelected}
+          isDragging={isDragging}
+          isRotating={isRotating}
+          showActorNames={showActorNames}
+          cameraIsClose={cameraIsClose}
+        />
+      </Html>
+      </group>
+
+    </group>
+  );
+}
+
+function ActorNameTag({
+  actor,
+  arch,
+  isSelected,
+  isDragging,
+  isRotating,
+  showActorNames,
+  cameraIsClose,
+}: {
+  actor: StageActorMarker;
+  arch: StageArchitectureMeters;
+  isSelected: boolean;
+  isDragging: boolean;
+  isRotating: boolean;
+  showActorNames: boolean;
+  cameraIsClose: boolean;
+}) {
+  const detail = resolveActorLabelDetail({
+    showNames: showActorNames,
+    cameraIsClose,
+    isSelected,
+    isDragging,
+  });
+  const fullName = actor.roleName ? `${actor.roleName} · ${actor.name}` : actor.name;
+
+  return (
+        <div
+          className="flex flex-col items-center gap-0.5"
+          style={{ opacity: actor.opacity, transform: "translate(-50%, -100%)" }}
+        >
           {actor.movement &&
             (actor.movement.paceTier === "sprint" ||
               actor.movement.paceTier === "brisk") && (
@@ -1101,7 +1150,12 @@ export function ActorMannequin3D({
             </div>
           )}
           <div
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap shadow-lg backdrop-blur-sm ${
+            title={fullName}
+            aria-label={fullName}
+            style={{ pointerEvents: "auto" }}
+            className={`inline-flex items-center gap-1 rounded-full border font-bold whitespace-nowrap shadow-lg backdrop-blur-sm ${
+              detail === "name" ? "px-1.5 py-0.5 text-[10px]" : "h-5 min-w-5 justify-center px-1 text-[9px] leading-none"
+            } ${
               isRotating
                 ? "bg-amber-600/95 text-amber-50 border-amber-300"
                 : actor.movement?.paceTier === "sprint"
@@ -1116,19 +1170,16 @@ export function ActorMannequin3D({
             }`}
           >
             <span
-              className="w-2 h-2 rounded-full shrink-0"
+              className="w-1.5 h-1.5 rounded-full shrink-0"
               style={{ backgroundColor: actor.color }}
             />
-            <span>{actor.initials}</span>
-            <span className="opacity-85 font-semibold">{actor.shortLabel}</span>
-            {actor.micChannel && (
+            <span>{detail === "name" ? actor.shortLabel : actor.initials}</span>
+            {detail === "name" && actor.micChannel ? (
               <span className="px-1 rounded bg-emerald-500/25 text-emerald-300 font-mono text-[9px]">
                 M{actor.micChannel}
               </span>
-            )}
+            ) : null}
           </div>
         </div>
-      </Html>
-    </group>
   );
 }

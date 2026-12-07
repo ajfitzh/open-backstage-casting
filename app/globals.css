@@ -85,6 +85,25 @@ body {
   min-height: calc(4rem + env(safe-area-inset-top));
 }
 
+/* Expanded 3D stage: hide workspace chrome and lock the scroll container. */
+html[data-stage-expanded="true"] [data-production-header],
+html[data-stage-expanded="true"] [data-crew-intercom] {
+  display: none !important;
+}
+
+html[data-stage-expanded="true"],
+html[data-stage-expanded="true"] body,
+html[data-stage-expanded="true"] [data-app-scroll-root] {
+  overflow: hidden !important;
+}
+
+/* OrbitControls writes an inline touch-action on the canvas (including "auto"
+   when it disconnects). !important keeps Safari from scrolling during a pinch. */
+[data-stage-canvas],
+[data-stage-canvas] canvas {
+  touch-action: none !important;
+}
+
 /* WCAG 2.4.7 keyboard focus visibility */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid #2563eb;

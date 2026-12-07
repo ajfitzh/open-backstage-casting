@@ -15,6 +15,9 @@ import {
 } from "./blocking-math";
 import {
   type PovCameraPose,
+  ORBIT_MAX_DISTANCE_METERS,
+  ORBIT_MIN_DISTANCE_METERS,
+  clampPoseToOrbitDistance,
   computeOrbitPresetPose,
 } from "./pov-camera-math";
 
@@ -83,7 +86,6 @@ export function getCameraPoseForPreset(
 export interface CameraRigProps {
   pose: CameraPose;
   transitionNonce: number;
-  maxDistance: number;
   orbitEnabled: boolean;
   isPovActive: boolean;
   followLive?: boolean;
@@ -93,13 +95,13 @@ export interface CameraRigProps {
 export function CameraRig({
   pose,
   transitionNonce,
-  maxDistance,
   orbitEnabled,
   isPovActive,
   followLive = false,
   controlsRef,
 }: CameraRigProps) {
-  const { invalidate } = useThree();
+  const invalidate = useThree((state) => state.invalidate);
+  const gl = useThree((state) => state.gl);
   const desiredPosRef = useRef(new THREE.Vector3(...pose.position));
   const desiredTargetRef = useRef(new THREE.Vector3(...pose.target));
   const desiredFovRef = useRef(pose.fov);
@@ -121,9 +123,13 @@ export function CameraRig({
     }
     wasPovActiveRef.current = isPovActive;
 
-    desiredPosRef.current.set(...pose.position);
-    desiredTargetRef.current.set(...pose.target);
-    desiredFovRef.current = pose.fov;
+    // POV keeps its own sightline and disables OrbitControls, so dolly limits
+    // do not apply. Orbit presets are pulled onto the 2.5–32m ray so the
+    // transition target and controls.update() agree and don't snap at the end.
+    const orbitPose = isPovActive ? pose : clampPoseToOrbitDistance(pose);
+    desiredPosRef.current.set(...orbitPose.position);
+    desiredTargetRef.current.set(...orbitPose.target);
+    desiredFovRef.current = orbitPose.fov;
     isTransitioningRef.current = true;
     invalidate();
   }, [pose, transitionNonce, isPovActive, controlsRef, invalidate]);
@@ -209,14 +215,21 @@ export function CameraRig({
   return (
     <OrbitControls
       ref={controlsRef}
+      domElement={gl.domElement}
       makeDefault
       enabled={effectiveOrbitEnabled}
       enableDamping
       dampingFactor={0.08}
-      minDistance={2.5}
-      maxDistance={maxDistance}
+      enableZoom
+      enablePan
+      minDistance={ORBIT_MIN_DISTANCE_METERS}
+      maxDistance={ORBIT_MAX_DISTANCE_METERS}
       minPolarAngle={0.04}
       maxPolarAngle={Math.PI / 2 - 0.03}
+      touches={{
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: THREE.TOUCH.DOLLY_PAN,
+      }}
       onStart={handleOrbitStart}
       onChange={handleOrbitChange}
     />
@@ -459,7 +472,7 @@ export class BlockingStage3DErrorBoundary extends React.Component<
       return (
         <div
           role="alert"
-          className="relative w-full aspect-[100/65] min-h-[320px] bg-zinc-950 border border-zinc-800 rounded-2xl p-6 flex flex-col items-center justify-center text-center gap-3 shadow-xl"
+          className="relative w-full min-h-[58vh] md:aspect-[100/65] md:min-h-[320px] bg-zinc-950 border border-zinc-800 rounded-2xl p-6 flex flex-col items-center justify-center text-center gap-3 shadow-xl"
         >
           <p className="text-sm font-bold text-zinc-100">
             3D Stage View Unavailable
