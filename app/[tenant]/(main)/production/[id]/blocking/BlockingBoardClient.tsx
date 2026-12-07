@@ -142,7 +142,7 @@ import {
 const BlockingStage3D = dynamic(() => import("./BlockingStage3D"), {
   ssr: false,
   loading: () => (
-    <div className="relative w-full aspect-[100/65] min-h-[320px] bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-center text-xs text-zinc-400 shadow-xl">
+    <div className="relative w-full min-h-[58vh] h-[58vh] md:h-auto md:aspect-[100/65] md:min-h-[320px] bg-zinc-950 border border-zinc-800 rounded-2xl flex items-center justify-center text-xs text-zinc-400 shadow-xl">
       Loading 3D Stage...
     </div>
   ),

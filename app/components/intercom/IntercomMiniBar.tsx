@@ -818,7 +818,7 @@ export default function IntercomMiniBar({
       {/* Hidden container for LiveKit remote audio elements */}
       <div ref={audioContainerRef} className="hidden" aria-hidden="true" />
 
-      <div className="fixed bottom-0 inset-x-0 z-40 pointer-events-none max-w-[100vw] overflow-x-hidden px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div data-crew-intercom="" className="fixed bottom-0 inset-x-0 z-40 pointer-events-none max-w-[100vw] overflow-x-hidden px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-2xl flex flex-col items-end md:items-center relative">
           {/* Channel Roster Popover */}
           {rosterOpen && (connState === "connected" || connState === "reconnecting") && (

@@ -263,7 +263,7 @@ export default function GlobalHeaderClient({
 
   return (
     <>
-      <header className="safe-header w-full max-w-[100vw] bg-white dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 px-4 shrink-0 relative z-50">
+      <header data-production-header="" className="safe-header w-full max-w-[100vw] bg-white dark:bg-zinc-950 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2 px-4 shrink-0 relative z-50">
         {/* LEFT: NAV & CONTEXT */}
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
           <button
