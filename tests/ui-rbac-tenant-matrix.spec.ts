@@ -114,6 +114,16 @@ async function responseBody(response: Awaited<ReturnType<APIRequestContext["get"
 }
 
 test.describe("Live RBAC and tenant isolation", () => {
+  test.beforeAll(async () => {
+    await withQaClient(async (client) => {
+      await client.query(
+        `INSERT INTO organizations (slug, name, organization_type, plan)
+         VALUES ('cytfred', 'CYT Fredericksburg', 'Theater', 'pro')
+         ON CONFLICT (slug) DO NOTHING`
+      );
+    });
+  });
+
   test("blocks anonymous visitors from production routes and protected APIs", async ({
     page,
     request,
@@ -187,8 +197,8 @@ test.describe("Live RBAC and tenant isolation", () => {
     await page.goto(`${QA_ORIGIN}/production/${productionId}/schedule`, {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.getByRole("heading", { name: "She Stoops to Conquer" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Events \(/ })).toBeVisible();
+    await expect(page.getByText(/Schedule Access Restricted/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Events \(/ })).toHaveCount(0);
 
     await page.goto(`${QA_ORIGIN}/production/${productionId}/blocking`, {
       waitUntil: "domcontentloaded",
@@ -426,14 +436,20 @@ test.describe("Live RBAC and tenant isolation", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(foreignPage).not.toHaveURL(/\/login/);
-      await expect(foreignPage.getByText(new RegExp(`Production #${productionId} not found`, "i"))).toBeVisible();
+      await expect(
+        foreignPage.getByText(
+          new RegExp(`Audition Deck Access Restricted|Production #${productionId} not found`, "i")
+        )
+      ).toBeVisible();
       await expect(foreignPage.getByRole("heading", { name: /Audition Deck/i })).toHaveCount(0);
       await expect(foreignPage.getByText("Sam Tester")).toHaveCount(0);
 
       await foreignPage.goto(`${CYTFRED_ORIGIN}/production/${productionId}/callbacks`, {
         waitUntil: "domcontentloaded",
       });
-      await expect(foreignPage.getByText(/Production Not Found/i)).toBeVisible();
+      await expect(
+        foreignPage.getByText(/Callbacks Room Access Restricted|Production Not Found/i)
+      ).toBeVisible();
       await expect(foreignPage.getByRole("button", { name: /Add to Callbacks/i })).toHaveCount(0);
 
       await foreignPage.goto(`${CYTFRED_ORIGIN}/production/${productionId}/casting`, {

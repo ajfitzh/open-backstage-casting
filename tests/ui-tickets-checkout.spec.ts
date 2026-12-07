@@ -514,9 +514,10 @@ test.describe("Ticket and class purchase flow", () => {
     });
 
     if (!secret) {
-      expect(missing.status()).toBe(500);
-      expect(invalid.status()).toBe(500);
-      expect(await missing.json()).toMatchObject({ error: "Webhook secret not configured." });
+      expect(missing.status()).toBe(400);
+      expect(await missing.json()).toMatchObject({ error: "Missing stripe-signature header." });
+      expect(invalid.status()).toBe(401);
+      expect(await invalid.json()).toMatchObject({ error: "Invalid Stripe signature." });
       return;
     }
 

@@ -32,6 +32,8 @@ jobs:
       DO_SPACES_REGION: ${{ secrets.DO_SPACES_REGION || 'us-east-1' }}
       DO_SPACES_KEY: ${{ secrets.DO_SPACES_KEY || 'ci-test-key' }}
       DO_SPACES_SECRET: ${{ secrets.DO_SPACES_SECRET || 'ci-test-secret' }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY || 'sk_test_ci_playwright_dummy_key' }}
+      STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET || 'whsec_ci_playwright_dummy_secret' }}
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/openbackstage
       DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/openbackstage
     steps:

@@ -137,10 +137,10 @@ test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests",
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    await loginAsDevAdmin(page);
+    await loginAsQaAdmin(page);
 
     // 1. Check /stage-feed at 393px
-    await page.goto(`${TENANT_ORIGIN}/stage-feed`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${QA_ORIGIN}/stage-feed`, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(300);
     const stageFeedOverflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
@@ -151,8 +151,8 @@ test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests",
       `/stage-feed overflowed horizontally (${stageFeedOverflow.scrollWidth}px > ${stageFeedOverflow.innerWidth}px)`
     ).toBeLessThanOrEqual(stageFeedOverflow.innerWidth);
 
-    // 2. Discover an active production's Blocking Board route via mobile nav drawer (fallback to 115)
-    let blockingHref = "/production/115/blocking";
+    // 2. Discover an active production's Blocking Board route via mobile nav drawer
+    let blockingHref = "/production/1/blocking";
     await page.getByRole("button", { name: /Toggle navigation/i }).click();
     const blockingLink = page.getByRole("link", { name: /Blocking Board/i }).first();
     if (await blockingLink.isVisible().catch(() => false)) {
@@ -162,7 +162,7 @@ test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests",
       }
     }
 
-    await page.goto(`${TENANT_ORIGIN}${blockingHref}`, {
+    await page.goto(`${QA_ORIGIN}${blockingHref}`, {
       waitUntil: "domcontentloaded",
     });
     await page.waitForTimeout(400);

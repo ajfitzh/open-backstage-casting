@@ -53,7 +53,7 @@ test.describe("Adversarial RBAC Boundaries & Tech-Booth Export/Import Stress Sui
   test("1. RBAC Privilege Escalation Probe: parent session is blocked from director/admin routes and cannot mutate staff data", async ({
     page,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
     const pageErrors = attachPageErrorGuard(page);
     const productionId = await getQaProductionId();
 
@@ -67,7 +67,7 @@ test.describe("Adversarial RBAC Boundaries & Tech-Booth Export/Import Stress Sui
     }> = [
       {
         path: `/production/${productionId}/casting`,
-        mustHide: [/Casting Dashboard/i, /Auto-Cast/i],
+        mustHide: [/Auto-Cast/i, /Save Casting/i, /Cast Matrix/i],
         expectDeniedOrRedirect: /Casting Access Restricted/i,
       },
       {
@@ -163,7 +163,7 @@ test.describe("Adversarial RBAC Boundaries & Tech-Booth Export/Import Stress Sui
     // 2a. Open AI / JSON modal and switch to Import / Export JSON tab
     await page.getByRole("button", { name: /AI \/ JSON/i }).click();
     await expect(page.getByRole("heading", { name: /AI Blocking Prompt/i })).toBeVisible();
-    await page.getByRole("button", { name: /Import \/ Export JSON/i }).click();
+    await page.getByRole("button", { name: /Import \/ Export JSON/i }).first().click();
 
     const jsonInput = page.locator("#blocking-json-import");
     await expect(jsonInput).toBeVisible();

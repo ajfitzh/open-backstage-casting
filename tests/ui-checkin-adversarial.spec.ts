@@ -388,9 +388,13 @@ test.describe("Adversarial Check-In Kiosk & Cast Tracking Stress Suite", () => {
 
         // Edit conflict immediately
         await conflictCard.getByRole("button", { name: /^Edit$/i }).click();
-        await conflictCard.locator("select").selectOption("Early Dismissal");
-        await conflictCard.locator("textarea").fill(editedNote);
-        await conflictCard.getByRole("button", { name: /Save/i }).click();
+        const editingCard = page.locator("div.rounded-2xl").filter({
+          has: page.getByRole("button", { name: /Save Changes/i }),
+        }).first();
+        await expect(editingCard).toBeVisible();
+        await editingCard.locator("select").selectOption("Early Dismissal");
+        await editingCard.locator("textarea").fill(editedNote);
+        await editingCard.getByRole("button", { name: /Save Changes/i }).click();
 
         await expect(
           page.getByRole("status").filter({ hasText: /Rehearsal conflict updated/i })

@@ -61,13 +61,13 @@ test.describe("Adversarial Core Parent & Director Workflows Stress Suite", () =>
     const originalRows = await withDb(async (client) => {
       const res = await client.query<{
         id: number;
-        bio: string | null;
-        congrats_ad: string | null;
+        program_bio: string | null;
+        congrats_ad_text: string | null;
       }>(
-        `SELECT a.id, a.bio, a.congrats_ad
+        `SELECT a.id, a.program_bio, a.congrats_ad_text
          FROM auditions a
          INNER JOIN organizations o ON o.id = a.organization_id
-         INNER JOIN people p ON p.id = a.person_id
+         INNER JOIN people p ON p.id = a.performer_id
          WHERE o.slug = 'qa' AND p.full_name IN ('Sam Tester', 'Maya Tester')`
       );
       return res.rows;
@@ -94,8 +94,8 @@ test.describe("Adversarial Core Parent & Director Workflows Stress Suite", () =>
       await bioTextarea.fill(tooManyWords);
       await expect(saveBioBtn).toBeDisabled();
 
-      // 1b. Single-word >2500-char payload bypasses client word count and triggers server Zod max(2500) error
-      const oversizedSingleToken = "A".repeat(2600);
+      // 1b. Single-word >5000-char payload bypasses client word count and triggers server Zod max(5000) error
+      const oversizedSingleToken = "A".repeat(5200);
       await bioTextarea.fill(oversizedSingleToken);
       await expect(saveBioBtn).toBeEnabled();
       await saveBioBtn.click();
@@ -125,7 +125,7 @@ test.describe("Adversarial Core Parent & Director Workflows Stress Suite", () =>
       await page.unroute("**/*");
       expect(bioPostCount).toBe(1);
 
-      // 1d. Congrats Ad oversized payload triggers server Zod max(1000) validation feedback
+      // 1d. Congrats Ad oversized payload triggers server Zod max(5000) validation feedback
       const openAdBtn = page
         .getByRole("button", { name: /^(Write Ad|Edit Ad)$/i })
         .first();
@@ -136,7 +136,7 @@ test.describe("Adversarial Core Parent & Director Workflows Stress Suite", () =>
       await expect(adTextarea).toBeVisible();
       const saveAdBtn = page.getByRole("button", { name: /^Save Ad$/i }).first();
 
-      await adTextarea.fill("B".repeat(1200));
+      await adTextarea.fill("B".repeat(5200));
       await saveAdBtn.click();
       await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 15_000 });
       await expect(adTextarea).toBeVisible();
@@ -160,8 +160,8 @@ test.describe("Adversarial Core Parent & Director Workflows Stress Suite", () =>
       await withDb(async (client) => {
         for (const row of originalRows) {
           await client.query(
-            `UPDATE auditions SET bio = $1, congrats_ad = $2 WHERE id = $3`,
-            [row.bio, row.congrats_ad, row.id]
+            `UPDATE auditions SET program_bio = $1, congrats_ad_text = $2 WHERE id = $3`,
+            [row.program_bio, row.congrats_ad_text, row.id]
           );
         }
       }).catch(() => {});
@@ -279,7 +279,7 @@ test.describe("Adversarial Core Parent & Director Workflows Stress Suite", () =>
         `SELECT s.id, s.blocking_data
          FROM scenes s
          INNER JOIN organizations o ON o.id = s.organization_id
-         WHERE o.slug = 'qa' AND s.name ILIKE '%Hardcastle''s Chamber%'
+         WHERE o.slug = 'qa' AND s.scene_name ILIKE '%Hardcastle''s Chamber%'
          LIMIT 1`
       );
       return res.rows[0] ?? null;
