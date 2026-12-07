@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  experimental: {
+    instrumentationHook: true,
+  },
   typescript: {
     tsconfigPath:
       process.env.NEXT_TSCONFIG_PATH || 'tsconfig.json',

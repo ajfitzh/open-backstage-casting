@@ -31,11 +31,28 @@ PG_USER="${PGUSER:-openbackstage}"
 PG_DB="${PGDATABASE:-openbackstage}"
 TIMESTAMP_UTC="$(date -u +%Y-%m-%d-%H%M)"
 TMP_FILE="/tmp/staged-pg-${TIMESTAMP_UTC}.sql.gz"
+BACKUP_SUCCEEDED=false
+
+ping_heartbeat() {
+  local suffix="${1:-}"
+  if [[ -z "${BACKUP_HEARTBEAT_URL:-}" ]]; then
+    return 0
+  fi
+  local base_url="${BACKUP_HEARTBEAT_URL%/}"
+  curl -fsS -m 10 --retry 3 "${base_url}${suffix}" >/dev/null 2>&1 || true
+}
 
 cleanup() {
+  local exit_code=$?
   rm -f "${TMP_FILE}"
+  if [[ "${exit_code}" -ne 0 || "${BACKUP_SUCCEEDED}" != "true" ]]; then
+    ping_heartbeat "/fail"
+  fi
 }
 trap cleanup EXIT
+trap 'exit 1' INT TERM
+
+ping_heartbeat "/start"
 
 echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Starting PostgreSQL backup from container '${CONTAINER_NAME}'..."
 
@@ -49,5 +66,8 @@ if [[ ! -s "${TMP_FILE}" ]]; then
 fi
 
 npx tsx "${REPO_ROOT}/scripts/ops/upload-backup.ts" --file "${TMP_FILE}" "$@"
+
+BACKUP_SUCCEEDED=true
+ping_heartbeat ""
 
 echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Backup complete."
