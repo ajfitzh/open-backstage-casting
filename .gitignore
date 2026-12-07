@@ -68,3 +68,4 @@ omr-test/
 /playwright-merged-results.json
 /.tsconfig-playwright-*-shard-*.json
 /PLAYWRIGHT_PARALLEL_PASTE_BACK.txt
+/.last-known-good-release
