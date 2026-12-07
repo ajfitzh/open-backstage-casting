@@ -43,10 +43,19 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
             pose.dz,
             pose.yawRad,
             pose.torsoRollRad,
+            pose.torsoPitchRad,
             pose.leftArmPitch,
             pose.rightArmPitch,
+            pose.leftArmRoll,
+            pose.rightArmRoll,
+            pose.leftElbowBend,
+            pose.rightElbowBend,
+            pose.leftForearmInward,
+            pose.rightForearmInward,
             pose.leftLegPitch,
             pose.rightLegPitch,
+            pose.leftLegRoll,
+            pose.rightLegRoll,
             pose.phraseBeat,
           ];
           for (const v of values) {
@@ -61,10 +70,21 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
       }
     }
 
-    // Spot-check that dynamic moves actually produce visible motion
+    // Spot-check that dynamic moves actually produce visible motion, arm raises, claps, & step-touches
     const jumpPeak = evaluateChoreoPose({ move: "jump", beat: 0.5 });
     assert.ok(jumpPeak.dy > 0.2, "jump should lift actor off the stage deck at beat 0.5");
-    assert.ok(jumpPeak.leftArmPitch > 1.0, "jump should raise arms overhead");
+    assert.ok(jumpPeak.leftArmPitch > 2.0, "jump should raise arms high overhead");
+    assert.ok(jumpPeak.leftArmRoll > 0.4, "jump should flare arms into a wide overhead V");
+
+    const toastPeak = evaluateChoreoPose({ move: "sway_clap", beat: 0.95 });
+    assert.ok(toastPeak.leftArmPitch > 2.0, "sway_clap should raise arms overhead on counts 1-2");
+    const clapPeak = evaluateChoreoPose({ move: "sway_clap", beat: 2.6 });
+    assert.ok(clapPeak.leftElbowBend > 1.0 && clapPeak.leftForearmInward > 0.5, "sway_clap should bend elbows inward to clap");
+
+    const stepTouchOpen = evaluateChoreoPose({ move: "step_touch", beat: 0.5 });
+    assert.ok(stepTouchOpen.rightLegRoll > 0.3, "step_touch should visibly step leg outward sideways");
+    const stepTouchClap = evaluateChoreoPose({ move: "step_touch", beat: 1.25 });
+    assert.ok(stepTouchClap.leftForearmInward > 0.5, "step_touch should clap on count 2");
 
     const jazzStep = evaluateChoreoPose({ move: "jazz_square", beat: 1.0 });
     assert.ok(Math.abs(jazzStep.dx) > 0.1 && Math.abs(jazzStep.dz) > 0.1, "jazz_square should step in both X and Z");
@@ -88,6 +108,10 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
           `torsoRoll mirror mismatch on ${move}`
         );
         assert.ok(
+          Math.abs(left.torsoPitchRad - right.torsoPitchRad) < 1e-9,
+          `torsoPitch mirror mismatch on ${move}`
+        );
+        assert.ok(
           Math.abs(left.leftArmPitch - right.rightArmPitch) < 1e-9,
           `arm mirror mismatch on ${move}`
         );
@@ -96,12 +120,32 @@ describe("Milestone D4 — Procedural Ensemble Choreography Engine", () => {
           `arm mirror mismatch on ${move}`
         );
         assert.ok(
+          Math.abs(left.leftArmRoll - right.rightArmRoll) < 1e-9,
+          `armRoll mirror mismatch on ${move}`
+        );
+        assert.ok(
+          Math.abs(left.rightArmRoll - right.leftArmRoll) < 1e-9,
+          `armRoll mirror mismatch on ${move}`
+        );
+        assert.ok(
+          Math.abs(left.leftElbowBend - right.rightElbowBend) < 1e-9,
+          `elbowBend mirror mismatch on ${move}`
+        );
+        assert.ok(
+          Math.abs(left.leftForearmInward - right.rightForearmInward) < 1e-9,
+          `forearmInward mirror mismatch on ${move}`
+        );
+        assert.ok(
           Math.abs(left.leftLegPitch - right.rightLegPitch) < 1e-9,
           `leg mirror mismatch on ${move}`
         );
         assert.ok(
           Math.abs(left.rightLegPitch - right.leftLegPitch) < 1e-9,
           `leg mirror mismatch on ${move}`
+        );
+        assert.ok(
+          Math.abs(left.leftLegRoll - right.rightLegRoll) < 1e-9,
+          `legRoll mirror mismatch on ${move}`
         );
       }
     }

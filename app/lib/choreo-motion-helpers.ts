@@ -92,14 +92,32 @@ export interface ChoreoPoseOutput {
   yawRad: number;
   /** Upper torso lateral roll in radians. */
   torsoRollRad: number;
-  /** Left shoulder pitch in radians (positive lifts forward/up). */
+  /** Upper torso forward/back pitch in radians (positive leans forward, negative lifts chest). */
+  torsoPitchRad: number;
+  /** Left shoulder pitch in radians (positive lifts forward/up; ~PI is straight overhead). */
   leftArmPitch: number;
-  /** Right shoulder pitch in radians (positive lifts forward/up). */
+  /** Right shoulder pitch in radians (positive lifts forward/up; ~PI is straight overhead). */
   rightArmPitch: number;
+  /** Left shoulder lateral roll in radians (positive flares outward away from torso, negative sweeps inward). */
+  leftArmRoll: number;
+  /** Right shoulder lateral roll in radians (positive flares outward away from torso, negative sweeps inward). */
+  rightArmRoll: number;
+  /** Left elbow flexion in radians (0 = straight, ~1.5 = bent 90 deg forward). */
+  leftElbowBend: number;
+  /** Right elbow flexion in radians (0 = straight, ~1.5 = bent 90 deg forward). */
+  rightElbowBend: number;
+  /** Left forearm inward clap angle in radians (positive brings hand to center chest). */
+  leftForearmInward: number;
+  /** Right forearm inward clap angle in radians (positive brings hand to center chest). */
+  rightForearmInward: number;
   /** Left hip pitch in radians (positive swings leg forward). */
   leftLegPitch: number;
   /** Right hip pitch in radians (positive swings leg forward). */
   rightLegPitch: number;
+  /** Left hip lateral abduction in radians (positive steps leg outward sideways). */
+  leftLegRoll: number;
+  /** Right hip lateral abduction in radians (positive steps leg outward sideways). */
+  rightLegRoll: number;
   /** Wrapped beat phase in [0, 4). */
   phraseBeat: number;
   /** Current 1-indexed musical count (1, 2, 3, or 4). */
@@ -155,125 +173,213 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
   let dz = 0;
   let yawRad = 0;
   let torsoRollRad = 0;
+  let torsoPitchRad = 0;
   let leftArmPitch = 0;
   let rightArmPitch = 0;
+  let leftArmRoll = 0.08;
+  let rightArmRoll = 0.08;
+  let leftElbowBend = 0.14;
+  let rightElbowBend = 0.14;
+  let leftForearmInward = 0;
+  let rightForearmInward = 0;
   let leftLegPitch = 0;
   let rightLegPitch = 0;
+  let leftLegRoll = 0;
+  let rightLegRoll = 0;
 
   switch (move) {
     case "idle": {
       const breath = Math.sin(phaseRad);
-      torsoRollRad = breath * 0.025;
-      leftArmPitch = breath * 0.05;
-      rightArmPitch = -breath * 0.05;
+      torsoRollRad = breath * 0.03;
+      leftArmPitch = 0.08 + breath * 0.06;
+      rightArmPitch = 0.08 - breath * 0.06;
+      leftArmRoll = 0.1 + breath * 0.03;
+      rightArmRoll = 0.1 - breath * 0.03;
+      leftElbowBend = 0.18;
+      rightElbowBend = 0.18;
       break;
     }
 
     case "step_touch": {
-      // Counts 1-2: step out to +X; Counts 3-4: return to 0
+      // Counts 1-2: bold lateral step out (+X) with open swinging arms -> touch & CLAP on count 2
+      // Counts 3-4: return step back (0) with open swinging arms -> touch & CLAP on count 4
       const stepOut = Math.sin(phaseRad / 2); // 0 -> 1 -> 0 over 4 counts
       const bounce = Math.abs(Math.sin(phraseBeat * Math.PI));
       const swing = Math.sin(phraseBeat * Math.PI);
-      dx = stepOut * 0.42;
-      dy = bounce * 0.06;
-      torsoRollRad = -Math.sin(phaseRad) * 0.1;
-      leftArmPitch = swing * 0.48 + 0.15;
-      rightArmPitch = -swing * 0.48 + 0.15;
-      leftLegPitch = -swing * 0.36;
-      rightLegPitch = swing * 0.36;
+      const clapPulse =
+        Math.exp(-Math.pow(phraseBeat - 1.25, 2) * 16) +
+        Math.exp(-Math.pow(phraseBeat - 3.25, 2) * 16);
+      const openPulse = Math.max(0, 1 - clapPulse);
+
+      dx = stepOut * 0.56;
+      dy = bounce * 0.085;
+      torsoRollRad = -Math.sin(phaseRad) * 0.14;
+      torsoPitchRad = clapPulse * 0.06;
+
+      // Arms swing wide open on the step, then snap forward & inward to CLAP on the touch
+      leftArmPitch = lerp(0.55 + swing * 0.45, 1.25, clapPulse);
+      rightArmPitch = lerp(0.55 - swing * 0.45, 1.25, clapPulse);
+      leftArmRoll = openPulse * (0.78 + Math.max(0, swing) * 0.25) - clapPulse * 0.28;
+      rightArmRoll = openPulse * (0.78 + Math.max(0, -swing) * 0.25) - clapPulse * 0.28;
+      leftElbowBend = 0.35 + clapPulse * 1.05;
+      rightElbowBend = 0.35 + clapPulse * 1.05;
+      leftForearmInward = clapPulse * 0.68;
+      rightForearmInward = clapPulse * 0.68;
+
+      // Visible lateral step-out with outside leg + crisp step stride
+      const sideStepOut = Math.abs(Math.sin(phraseBeat * Math.PI));
+      leftLegPitch = -swing * 0.42;
+      rightLegPitch = swing * 0.42;
+      leftLegRoll = phraseBeat >= 2 ? sideStepOut * 0.42 : 0.06;
+      rightLegRoll = phraseBeat < 2 ? sideStepOut * 0.42 : 0.06;
       break;
     }
 
     case "jazz_square": {
-      // 4 corners on counts 1, 2, 3, 4:
-      // 0->1: cross front (+0.24, +0.26)
-      // 1->2: step back   (+0.28, -0.18)
-      // 2->3: step side   (-0.22, -0.18)
-      // 3->4: close front (0, 0)
+      // Classic 4-corner box step with theatrical alternating Jazz Arms (high diagonal V & hip snap)
       const seg = Math.floor(phraseBeat);
       const frac = smoothstep(phraseBeat - seg);
       const corners: Array<[number, number]> = [
         [0, 0],
-        [0.24, 0.26],
-        [0.28, -0.18],
-        [-0.22, -0.18],
+        [0.32, 0.32],
+        [0.36, -0.22],
+        [-0.28, -0.22],
         [0, 0],
       ];
       const [x0, z0] = corners[seg];
       const [x1, z1] = corners[seg + 1];
       dx = lerp(x0, x1, frac);
       dz = lerp(z0, z1, frac);
-      dy = Math.sin(frac * Math.PI) * 0.07;
-      yawRad = Math.sin(phaseRad) * 0.22;
-      torsoRollRad = Math.cos(phaseRad) * 0.09;
+      dy = Math.sin(frac * Math.PI) * 0.09;
+      yawRad = Math.sin(phaseRad) * 0.28;
+      torsoRollRad = Math.cos(phaseRad) * 0.14;
+      torsoPitchRad = -0.05;
+
       const stride = Math.sin(phraseBeat * Math.PI);
-      leftArmPitch = 0.55 + stride * 0.38;
-      rightArmPitch = 0.55 - stride * 0.38;
-      leftLegPitch = -stride * 0.45;
-      rightLegPitch = stride * 0.45;
+      const jazzWave = Math.sin(phaseRad);
+      // Alternating high jazz-hand sweep & wide open jazz-square arms
+      leftArmPitch = 1.45 + jazzWave * 0.85;
+      rightArmPitch = 1.45 - jazzWave * 0.85;
+      leftArmRoll = 0.72 + Math.abs(jazzWave) * 0.35;
+      rightArmRoll = 0.72 + Math.abs(jazzWave) * 0.35;
+      leftElbowBend = 0.35 + Math.max(0, -jazzWave) * 0.75;
+      rightElbowBend = 0.35 + Math.max(0, jazzWave) * 0.75;
+      leftLegPitch = -stride * 0.56;
+      rightLegPitch = stride * 0.56;
+      leftLegRoll = Math.max(0, -stride) * 0.24;
+      rightLegRoll = Math.max(0, stride) * 0.24;
       break;
     }
 
     case "jump": {
-      // Jumps peak on beats 0.5 (count 1) and 2.5 (count 3)
+      // Athletic crouch prep -> explosive Star Jump with arms thrust straight UP in a wide V
       const halfPhrase = phraseBeat % 2; // [0, 2)
       const inAir = halfPhrase < 1.0 ? Math.sin(halfPhrase * Math.PI) : 0;
       const prepCrouch = halfPhrase >= 1.0 ? Math.sin((halfPhrase - 1) * Math.PI) : 0;
-      dy = Math.max(0, inAir * 0.34);
-      torsoRollRad = Math.sin(phaseRad) * 0.04;
-      leftArmPitch = inAir * 1.95 - prepCrouch * 0.35;
-      rightArmPitch = inAir * 1.95 - prepCrouch * 0.35;
-      leftLegPitch = inAir * 0.32 - prepCrouch * 0.18;
-      rightLegPitch = inAir * 0.32 - prepCrouch * 0.18;
+
+      dy = Math.max(0, inAir * 0.44);
+      torsoRollRad = Math.sin(phaseRad) * 0.05;
+      torsoPitchRad = prepCrouch * 0.18 - inAir * 0.1;
+
+      leftArmPitch = inAir * 2.75 - prepCrouch * 0.55;
+      rightArmPitch = inAir * 2.75 - prepCrouch * 0.55;
+      leftArmRoll = 0.2 + inAir * 0.62 + prepCrouch * 0.15;
+      rightArmRoll = 0.2 + inAir * 0.62 + prepCrouch * 0.15;
+      leftElbowBend = 0.18 + prepCrouch * 0.65;
+      rightElbowBend = 0.18 + prepCrouch * 0.65;
+      leftLegPitch = inAir * 0.36 - prepCrouch * 0.24;
+      rightLegPitch = inAir * 0.36 - prepCrouch * 0.24;
+      leftLegRoll = inAir * 0.3;
+      rightLegRoll = inAir * 0.3;
       break;
     }
 
     case "grapevine": {
-      // Smooth 4-count lateral weave out (+0.65m) and back with behind-cross depth
+      // Bold lateral weave with wide pumping show-choir arms and side-behind-side leg crossings
       const travel = Math.sin(phaseRad / 2); // 0 -> 1 -> 0
       const crossWave = Math.sin(phraseBeat * Math.PI);
-      dx = travel * 0.65;
-      dz = -Math.abs(Math.sin(phaseRad)) * 0.14;
-      dy = Math.abs(crossWave) * 0.055;
-      yawRad = Math.cos(phaseRad) * 0.18;
-      torsoRollRad = -Math.sin(phaseRad) * 0.11;
-      leftArmPitch = 0.35 + crossWave * 0.42;
-      rightArmPitch = 0.35 - crossWave * 0.42;
-      leftLegPitch = crossWave * 0.48;
-      rightLegPitch = -crossWave * 0.48;
+      const clapEnd = Math.exp(-Math.pow(phraseBeat - 3.3, 2) * 14);
+
+      dx = travel * 0.72;
+      dz = -Math.abs(Math.sin(phaseRad)) * 0.16;
+      dy = Math.abs(crossWave) * 0.075;
+      yawRad = Math.cos(phaseRad) * 0.22;
+      torsoRollRad = -Math.sin(phaseRad) * 0.15;
+
+      leftArmPitch = lerp(0.85 + crossWave * 0.65, 1.25, clapEnd);
+      rightArmPitch = lerp(0.85 - crossWave * 0.65, 1.25, clapEnd);
+      leftArmRoll = lerp(0.95 + Math.abs(crossWave) * 0.25, -0.25, clapEnd);
+      rightArmRoll = lerp(0.95 + Math.abs(crossWave) * 0.25, -0.25, clapEnd);
+      leftElbowBend = 0.45 + clapEnd * 0.9;
+      rightElbowBend = 0.45 + clapEnd * 0.9;
+      leftForearmInward = clapEnd * 0.65;
+      rightForearmInward = clapEnd * 0.65;
+
+      leftLegPitch = crossWave * 0.56;
+      rightLegPitch = -crossWave * 0.56;
+      leftLegRoll = Math.abs(crossWave) * 0.36;
+      rightLegRoll = Math.abs(crossWave) * 0.36;
       break;
     }
 
     case "sway_clap": {
-      // Smooth sway across 4 counts + clap lift on counts 2 (beat ~1.2) and 4 (beat ~3.2)
+      // Celebratory Arm Raise / Toast on counts 1-2 + rhythmic double chest CLAP on counts 2 & 4
       const sway = Math.sin(phaseRad);
+      const toastRaise =
+        phraseBeat < 1.9
+          ? Math.sin((phraseBeat / 1.9) * Math.PI)
+          : 0;
       const clapPulse =
-        Math.exp(-Math.pow(phraseBeat - 1.2, 2) * 14) +
-        Math.exp(-Math.pow(phraseBeat - 3.2, 2) * 14);
-      dx = sway * 0.2;
-      dy = clapPulse * 0.04;
-      torsoRollRad = sway * 0.16;
-      leftArmPitch = 0.25 + clapPulse * 1.15;
-      rightArmPitch = 0.25 + clapPulse * 1.15;
-      leftLegPitch = sway * 0.14;
-      rightLegPitch = -sway * 0.14;
+        Math.exp(-Math.pow(phraseBeat - 1.5, 2) * 18) +
+        Math.exp(-Math.pow(phraseBeat - 2.6, 2) * 20) +
+        Math.exp(-Math.pow(phraseBeat - 3.4, 2) * 20);
+      const clampedClap = Math.min(1, clapPulse);
+
+      dx = sway * 0.24;
+      dy = toastRaise * 0.06 + clampedClap * 0.04;
+      torsoRollRad = sway * 0.18;
+      torsoPitchRad = -toastRaise * 0.1 + clampedClap * 0.06;
+
+      // High overhead celebratory toast V on counts 1-2, crisp chest clap on counts 3-4
+      leftArmPitch = Math.max(0.4 + toastRaise * 2.35, 1.25 * clampedClap);
+      rightArmPitch = Math.max(0.4 + toastRaise * 2.35, 1.25 * clampedClap);
+      leftArmRoll = toastRaise * 0.58 - clampedClap * 0.34 + 0.14;
+      rightArmRoll = toastRaise * 0.58 - clampedClap * 0.34 + 0.14;
+      leftElbowBend = 0.25 + clampedClap * 1.15;
+      rightElbowBend = 0.25 + clampedClap * 1.15;
+      leftForearmInward = clampedClap * 0.72;
+      rightForearmInward = clampedClap * 0.72;
+
+      leftLegPitch = sway * 0.2;
+      rightLegPitch = -sway * 0.2;
+      leftLegRoll = Math.max(0, -sway) * 0.18;
+      rightLegRoll = Math.max(0, sway) * 0.18;
       break;
     }
 
     case "pivot_turn": {
-      // Counts 1-2: step forward & pivot 180°; Counts 3-4: step forward & pivot back to 360°
+      // Counts 1-2: step forward & pivot 180 deg; Counts 3-4: step forward & pivot to 360 deg
+      // High celebratory lead arm + wide extended spotting arm
       const half = Math.floor(phraseBeat / 2); // 0 or 1
       const localT = (phraseBeat % 2) / 2; // [0, 1)
       const turnEase = smoothstep(localT);
       yawRad = (half + turnEase) * Math.PI;
-      dz = Math.sin(localT * Math.PI) * 0.26 * (half === 0 ? 1 : -1);
-      dy = Math.sin(localT * Math.PI) * 0.05;
-      torsoRollRad = Math.sin(phaseRad) * 0.08;
+      dz = Math.sin(localT * Math.PI) * 0.3 * (half === 0 ? 1 : -1);
+      dy = Math.sin(localT * Math.PI) * 0.08;
+      torsoRollRad = Math.sin(phaseRad) * 0.1;
+      torsoPitchRad = -0.06;
+
       const swing = Math.sin(phraseBeat * Math.PI);
-      leftArmPitch = 0.3 + swing * 0.5;
-      rightArmPitch = 0.3 - swing * 0.5;
-      leftLegPitch = swing * 0.44;
-      rightLegPitch = -swing * 0.44;
+      leftArmPitch = 2.35 + swing * 0.25;
+      rightArmPitch = 0.95 - swing * 0.35;
+      leftArmRoll = 0.55;
+      rightArmRoll = 1.18;
+      leftElbowBend = 0.22;
+      rightElbowBend = 0.32;
+      leftLegPitch = swing * 0.52;
+      rightLegPitch = -swing * 0.52;
+      leftLegRoll = 0.14;
+      rightLegRoll = 0.14;
       break;
     }
   }
@@ -283,12 +389,24 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
     dx = -dx;
     yawRad = -yawRad;
     torsoRollRad = -torsoRollRad;
-    const tmpArm = leftArmPitch;
+    const tmpArmPitch = leftArmPitch;
     leftArmPitch = rightArmPitch;
-    rightArmPitch = tmpArm;
-    const tmpLeg = leftLegPitch;
+    rightArmPitch = tmpArmPitch;
+    const tmpArmRoll = leftArmRoll;
+    leftArmRoll = rightArmRoll;
+    rightArmRoll = tmpArmRoll;
+    const tmpElbow = leftElbowBend;
+    leftElbowBend = rightElbowBend;
+    rightElbowBend = tmpElbow;
+    const tmpInward = leftForearmInward;
+    leftForearmInward = rightForearmInward;
+    rightForearmInward = tmpInward;
+    const tmpLegPitch = leftLegPitch;
     leftLegPitch = rightLegPitch;
-    rightLegPitch = tmpLeg;
+    rightLegPitch = tmpLegPitch;
+    const tmpLegRoll = leftLegRoll;
+    leftLegRoll = rightLegRoll;
+    rightLegRoll = tmpLegRoll;
   }
 
   return {
@@ -297,10 +415,19 @@ export function evaluateChoreoPose(input: ChoreoPoseInput): ChoreoPoseOutput {
     dz: clampFinite(dz, -1.5, 1.5),
     yawRad: clampFinite(yawRad, -Math.PI * 2, Math.PI * 2),
     torsoRollRad: clampFinite(torsoRollRad, -0.6, 0.6),
+    torsoPitchRad: clampFinite(torsoPitchRad, -0.45, 0.45),
     leftArmPitch: clampFinite(leftArmPitch, -Math.PI, Math.PI),
     rightArmPitch: clampFinite(rightArmPitch, -Math.PI, Math.PI),
+    leftArmRoll: clampFinite(leftArmRoll, -1.2, Math.PI),
+    rightArmRoll: clampFinite(rightArmRoll, -1.2, Math.PI),
+    leftElbowBend: clampFinite(leftElbowBend, 0, 2.2),
+    rightElbowBend: clampFinite(rightElbowBend, 0, 2.2),
+    leftForearmInward: clampFinite(leftForearmInward, -0.6, 1.2),
+    rightForearmInward: clampFinite(rightForearmInward, -0.6, 1.2),
     leftLegPitch: clampFinite(leftLegPitch, -1.4, 1.4),
     rightLegPitch: clampFinite(rightLegPitch, -1.4, 1.4),
+    leftLegRoll: clampFinite(leftLegRoll, -0.5, 1.0),
+    rightLegRoll: clampFinite(rightLegRoll, -0.5, 1.0),
     phraseBeat,
     countNumber,
   };

@@ -271,6 +271,15 @@ test("three-jolly-pigeons MusicXML resolves and loads cleanly in MusicXML sync &
   assert.ok(resolved);
   assert.ok(resolved.source === "local" || resolved.source === "template");
 
+  // Also verify standalone/Docker bundled fallback when neither disk nor Spaces has the file
+  const bundledFallback = await resolveMusicXmlAsset(THREE_JOLLY_PIGEONS_ASSET_ID, {
+    readLocalFile: async () => null,
+    readSpacesFile: async () => null,
+  });
+  assert.ok(bundledFallback);
+  assert.equal(bundledFallback.source, "template");
+  assert.ok(bundledFallback.xml.includes("The Three Jolly Pigeons"));
+
   const parsed = parseMusicXml(resolved.xml);
   assert.equal(parsed.ok, true);
   if (!parsed.ok) return;

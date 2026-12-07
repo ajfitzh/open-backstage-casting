@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { ShowScriptDocument } from "../../src/types/script.ts";
+import { PUBLIC_DOMAIN_MUSICXML_ASSETS } from "../../src/data/scripts/music/public-domain-musicxml.ts";
 import {
   validateAndNormalizeScriptDocument,
 } from "./script-document-validation.ts";
@@ -301,10 +302,16 @@ export async function resolveMusicXmlAsset(
     return { xml: spacesXml, source: "spaces" };
   }
 
-  // 3. Template fallback
+  // 3. Template fallback (filesystem)
   const templateXml = await readLocal(path.join(musicDir, `${cleanAssetId}.template.musicxml`));
   if (templateXml !== null) {
     return { xml: templateXml, source: "template" };
+  }
+
+  // 4. Bundled public-domain fallback (always present in standalone/Docker builds)
+  const bundledXml = PUBLIC_DOMAIN_MUSICXML_ASSETS[cleanAssetId];
+  if (bundledXml) {
+    return { xml: bundledXml, source: "template" };
   }
 
   return null;

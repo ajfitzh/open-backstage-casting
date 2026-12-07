@@ -940,7 +940,7 @@ function BlockingStage3DInner({
         ) : (
         <Canvas
           frameloop="demand"
-          shadows
+          shadows="percentage"
           dpr={[1, 1.5]}
           gl={{
             antialias: true,

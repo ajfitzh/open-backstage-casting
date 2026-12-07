@@ -253,8 +253,11 @@ export function ActorMannequin3D({
   const shoulderH = H * 0.085;
   const shoulderLocalY = torsoH - shoulderH * 0.32;
 
-  const armLen = H * 0.33;
-  const armR = Math.max(0.038, S * 0.1);
+  const armLen = H * 0.36;
+  const upperArmLen = armLen * 0.52;
+  const forearmLen = armLen * 0.48;
+  const armR = Math.max(0.04, S * 0.105);
+  const handR = armR * 1.18;
   const armOffsetX = S * 0.52;
 
   const headR = H * 0.068;
@@ -266,6 +269,8 @@ export function ActorMannequin3D({
   const torsoGroupRef = useRef<THREE.Group | null>(null);
   const leftArmRef = useRef<THREE.Group | null>(null);
   const rightArmRef = useRef<THREE.Group | null>(null);
+  const leftForearmRef = useRef<THREE.Group | null>(null);
+  const rightForearmRef = useRef<THREE.Group | null>(null);
   const leftLegRef = useRef<THREE.Group | null>(null);
   const rightLegRef = useRef<THREE.Group | null>(null);
 
@@ -278,18 +283,22 @@ export function ActorMannequin3D({
     const torso = torsoGroupRef.current;
     const lArm = leftArmRef.current;
     const rArm = rightArmRef.current;
+    const lForearm = leftForearmRef.current;
+    const rForearm = rightForearmRef.current;
     const lLeg = leftLegRef.current;
     const rLeg = rightLegRef.current;
-    if (!root || !torso || !lArm || !rArm || !lLeg || !rLeg) return;
+    if (!root || !torso || !lArm || !rArm || !lForearm || !rForearm || !lLeg || !rLeg) return;
 
     if (!choreoIsPlaying || isDragging || isRotating) {
       root.position.set(0, 0, 0);
       root.rotation.y = 0;
-      torso.rotation.z = 0;
-      lArm.rotation.x = 0;
-      rArm.rotation.x = 0;
-      lLeg.rotation.x = 0;
-      rLeg.rotation.x = 0;
+      torso.rotation.set(0, 0, 0);
+      lArm.rotation.set(0, 0, -0.08);
+      rArm.rotation.set(0, 0, 0.08);
+      lForearm.rotation.set(-0.14, 0, 0);
+      rForearm.rotation.set(-0.14, 0, 0);
+      lLeg.rotation.set(0, 0, 0);
+      rLeg.rotation.set(0, 0, 0);
       return;
     }
 
@@ -303,11 +312,19 @@ export function ActorMannequin3D({
 
     root.position.set(pose.dx, pose.dy, pose.dz);
     root.rotation.y = pose.yawRad;
-    torso.rotation.z = pose.torsoRollRad;
-    lArm.rotation.x = -pose.leftArmPitch;
-    rArm.rotation.x = -pose.rightArmPitch;
-    lLeg.rotation.x = -pose.leftLegPitch;
-    rLeg.rotation.x = -pose.rightLegPitch;
+    torso.rotation.set(pose.torsoPitchRad, 0, pose.torsoRollRad);
+
+    // Shoulder pitch (X) + outward/inward flare (Z)
+    lArm.rotation.set(-pose.leftArmPitch, 0, -pose.leftArmRoll);
+    rArm.rotation.set(-pose.rightArmPitch, 0, pose.rightArmRoll);
+
+    // Elbow flexion (X) + inward clap convergence (Z)
+    lForearm.rotation.set(-pose.leftElbowBend, 0, pose.leftForearmInward);
+    rForearm.rotation.set(-pose.rightElbowBend, 0, -pose.rightForearmInward);
+
+    // Hip stride (X) + lateral side-step abduction (Z)
+    lLeg.rotation.set(-pose.leftLegPitch, 0, -pose.leftLegRoll);
+    rLeg.rotation.set(-pose.rightLegPitch, 0, pose.rightLegRoll);
   });
 
   const isTransparent = actor.opacity < 0.999;
@@ -529,34 +546,78 @@ export function ActorMannequin3D({
             />
           </mesh>
 
-          {/* Articulated Left Arm (pivots from left shoulder) */}
+          {/* Articulated Left Arm (shoulder -> upper arm -> elbow -> forearm -> hand) */}
           <group ref={leftArmRef} position={[-armOffsetX, shoulderLocalY, 0]}>
-            <mesh position={[0, -armLen / 2, 0]} castShadow={castsShadow} receiveShadow>
-              <capsuleGeometry args={[armR, Math.max(0.08, armLen - armR * 2), 4, 8]} />
+            <mesh position={[0, -upperArmLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+              <capsuleGeometry args={[armR, Math.max(0.04, upperArmLen - armR * 1.4), 4, 8]} />
               <meshStandardMaterial
                 color={actor.color}
-                roughness={0.65}
+                roughness={0.62}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity * 0.8}
                 transparent={isTransparent}
                 opacity={actor.opacity}
               />
             </mesh>
+            <group ref={leftForearmRef} position={[0, -upperArmLen, 0]}>
+              <mesh position={[0, -forearmLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+                <capsuleGeometry args={[armR * 0.88, Math.max(0.04, forearmLen - armR * 1.4), 4, 8]} />
+                <meshStandardMaterial
+                  color={actor.color}
+                  roughness={0.65}
+                  emissive={emissiveColor}
+                  emissiveIntensity={emissiveIntensity * 0.8}
+                  transparent={isTransparent}
+                  opacity={actor.opacity}
+                />
+              </mesh>
+              <mesh position={[0, -forearmLen, 0]} castShadow={castsShadow}>
+                <sphereGeometry args={[handR, 10, 8]} />
+                <meshStandardMaterial
+                  color={actor.isHighlighted ? "#fef08a" : "#f4f4f5"}
+                  roughness={0.55}
+                  transparent={isTransparent}
+                  opacity={actor.opacity}
+                />
+              </mesh>
+            </group>
           </group>
 
-          {/* Articulated Right Arm (pivots from right shoulder) */}
+          {/* Articulated Right Arm (shoulder -> upper arm -> elbow -> forearm -> hand) */}
           <group ref={rightArmRef} position={[armOffsetX, shoulderLocalY, 0]}>
-            <mesh position={[0, -armLen / 2, 0]} castShadow={castsShadow} receiveShadow>
-              <capsuleGeometry args={[armR, Math.max(0.08, armLen - armR * 2), 4, 8]} />
+            <mesh position={[0, -upperArmLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+              <capsuleGeometry args={[armR, Math.max(0.04, upperArmLen - armR * 1.4), 4, 8]} />
               <meshStandardMaterial
                 color={actor.color}
-                roughness={0.65}
+                roughness={0.62}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity * 0.8}
                 transparent={isTransparent}
                 opacity={actor.opacity}
               />
             </mesh>
+            <group ref={rightForearmRef} position={[0, -upperArmLen, 0]}>
+              <mesh position={[0, -forearmLen / 2, 0]} castShadow={castsShadow} receiveShadow>
+                <capsuleGeometry args={[armR * 0.88, Math.max(0.04, forearmLen - armR * 1.4), 4, 8]} />
+                <meshStandardMaterial
+                  color={actor.color}
+                  roughness={0.65}
+                  emissive={emissiveColor}
+                  emissiveIntensity={emissiveIntensity * 0.8}
+                  transparent={isTransparent}
+                  opacity={actor.opacity}
+                />
+              </mesh>
+              <mesh position={[0, -forearmLen, 0]} castShadow={castsShadow}>
+                <sphereGeometry args={[handR, 10, 8]} />
+                <meshStandardMaterial
+                  color={actor.isHighlighted ? "#fef08a" : "#f4f4f5"}
+                  roughness={0.55}
+                  transparent={isTransparent}
+                  opacity={actor.opacity}
+                />
+              </mesh>
+            </group>
           </group>
 
           {/* Neck */}
