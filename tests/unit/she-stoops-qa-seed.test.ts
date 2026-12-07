@@ -7,8 +7,15 @@ import {
   isResolvedScriptUnlocked,
   resolveMusicXmlAsset,
 } from "../../app/lib/script-loader.ts";
-import { parseMusicXml } from "../../app/lib/musicxml-sync.ts";
-import { parseMidiBase64 } from "../../app/lib/midi-player.ts";
+import {
+  parseMusicXml,
+  resolveMusicXmlAssetIdFromSync,
+  resolveMusicXmlPlaybackOffsetSec,
+} from "../../app/lib/musicxml-sync.ts";
+import {
+  parseMidiBase64,
+  parseMusicXmlToMidiScore,
+} from "../../app/lib/midi-player.ts";
 import {
   buildSheStoopsLicensedScriptDocument,
   buildSheStoopsSeedData,
@@ -19,7 +26,10 @@ import {
   THREE_JOLLY_PIGEONS_BEAT_IDS,
 } from "../../scripts/she-stoops-qa-seed.ts";
 import { createSheStoopsDemoFixture } from "../../app/[tenant]/(main)/production/[id]/blocking/demo-she-stoops.ts";
-import { resolveInitialBlockingSelection } from "../../app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts";
+import {
+  buildSceneTimeline,
+  resolveInitialBlockingSelection,
+} from "../../app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts";
 
 const ids = new Map(SHE_STOOPS_CAST_SPECS.map((spec, i) => [spec.key, i + 1]));
 const data = buildSheStoopsSeedData(ids);
@@ -285,6 +295,29 @@ test("three-jolly-pigeons MusicXML resolves and loads cleanly in MusicXML sync &
   const midi = parseMidiBase64(toolkit.renderToMIDI());
   assert.equal(midi.notes.length, 30);
   assert.equal(Math.round(midi.durationSec), 16);
+
+  // Verify zero-WASM direct MusicXML -> WebAudioMidiPlayer parser matches Verovio note count & duration
+  const directScore = parseMusicXmlToMidiScore(resolved.xml);
+  assert.equal(directScore.notes.length, 30);
+  assert.equal(directScore.durationSec, 16);
+  assert.equal(directScore.notes[0]?.note, 67); // G4 ("Let")
+  assert.equal(directScore.notes[0]?.startSec, 0);
+  assert.equal(directScore.notes[28]?.note, 66); // F#4 ("to-" in M8)
+  assert.equal(directScore.notes[28]?.startSec, 14);
+  assert.equal(directScore.notes[29]?.note, 67); // G4 ("roll!" in M8)
+  assert.equal(directScore.notes[29]?.startSec, 14.5);
+
+  // Verify scene playhead -> MusicXML score offset mapping on Act I Scene 2
+  const act1Sc2 = data.scenes.find((s) => s.key === "act1-sc2");
+  assert.ok(act1Sc2);
+  const timeline = buildSceneTimeline(act1Sc2.blockingData.beats);
+  const sync = act1Sc2.blockingData.musicXmlSync;
+  assert.equal(resolveMusicXmlAssetIdFromSync(sync), THREE_JOLLY_PIGEONS_ASSET_ID);
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 2.0), null); // dialogue beat a1s2-b1 (0..5s)
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 5.0), 0); // M1 start -> 0.0s
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 13.0), 8); // M5 start -> 8.0s
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 20.5), 15.5); // M8 tail -> 15.5s
+  assert.equal(resolveMusicXmlPlaybackOffsetSec(timeline.beats, sync, 22.0), null); // post-song beat a1s2-b3
 });
 
 test("Show Hub, Family Hub, and Script page loader agree on unlocked DB-backed scripts", () => {

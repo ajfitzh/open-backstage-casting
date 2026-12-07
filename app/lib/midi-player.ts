@@ -239,6 +239,173 @@ function midiNoteToFrequency(midiNote: number): number {
   return 440 * Math.pow(2, (midiNote - 69) / 12);
 }
 
+const STEP_TO_SEMITONE: Readonly<Record<string, number>> = {
+  C: 0,
+  D: 2,
+  E: 4,
+  F: 5,
+  G: 7,
+  A: 9,
+  B: 11,
+};
+
+/**
+ * Lightweight pure-JS MusicXML partwise parser that converts `<note>` pitch &
+ * duration events directly into a `ParsedMidiScore` for `WebAudioMidiPlayer`
+ * without requiring Verovio WASM initialization.
+ */
+export function parseMusicXmlToMidiScore(xmlText: string): ParsedMidiScore {
+  const empty: ParsedMidiScore = { notes: [], durationSec: 0, ticksPerBeat: 480 };
+  if (!xmlText || !xmlText.trim()) return empty;
+
+  const stripped = xmlText
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<\?[\s\S]*?\?>/g, "")
+    .replace(/<!DOCTYPE[\s\S]*?>/gi, "");
+
+  const notes: MidiNoteEvent[] = [];
+  const partMatches = [...stripped.matchAll(/<part\b[^>]*>([\s\S]*?)<\/part>/gi)];
+  const partsToParse = partMatches.length > 0 ? partMatches.map((m) => m[1]) : [stripped];
+
+  partsToParse.forEach((partBody, partIdx) => {
+    const channel = partIdx % 16;
+    let divisions = 1;
+    let tempoBpm = 120;
+    let cursorSec = 0;
+    let lastNoteStartSec = 0;
+
+    // Track open tied notes by pitch so tie-stop extends previous note duration
+    const openTies = new Map<number, MidiNoteEvent>();
+
+    const measureMatches = [...partBody.matchAll(/<measure\b[^>]*>([\s\S]*?)<\/measure>/gi)];
+    for (const measureMatch of measureMatches) {
+      const measureBody = measureMatch[1];
+
+      const divMatch = measureBody.match(/<divisions>\s*([\d.]+)\s*<\/divisions>/i);
+      if (divMatch) {
+        const parsedDiv = Number(divMatch[1]);
+        if (Number.isFinite(parsedDiv) && parsedDiv > 0) {
+          divisions = parsedDiv;
+        }
+      }
+
+      const soundTempoMatch = measureBody.match(/<sound\b[^>]*\btempo=["']([\d.]+)["']/i);
+      if (soundTempoMatch) {
+        const parsedTempo = Number(soundTempoMatch[1]);
+        if (Number.isFinite(parsedTempo) && parsedTempo >= 20 && parsedTempo <= 400) {
+          tempoBpm = parsedTempo;
+        }
+      } else {
+        const metronomeMatch = measureBody.match(
+          /<per-minute>\s*([\d.]+)\s*<\/per-minute>/i
+        );
+        if (metronomeMatch) {
+          const parsedTempo = Number(metronomeMatch[1]);
+          if (Number.isFinite(parsedTempo) && parsedTempo >= 20 && parsedTempo <= 400) {
+            tempoBpm = parsedTempo;
+          }
+        }
+      }
+
+      const secPerDivision = 60 / tempoBpm / divisions;
+
+      // Walk sequential measure children (<note>, <backup>, <forward>, <sound>) in order
+      const tokenRegex =
+        /<(note|backup|forward)\b[^>]*>[\s\S]*?<\/\1>|<sound\b[^>]*\btempo=["']([\d.]+)["'][^>]*\/?>/gi;
+      let tokenMatch: RegExpExecArray | null;
+      while ((tokenMatch = tokenRegex.exec(measureBody)) !== null) {
+        const rawToken = tokenMatch[0];
+        const tag = tokenMatch[1]?.toLowerCase();
+
+        if (!tag && tokenMatch[2]) {
+          const t = Number(tokenMatch[2]);
+          if (Number.isFinite(t) && t >= 20 && t <= 400) {
+            tempoBpm = t;
+          }
+          continue;
+        }
+
+        const durMatch = rawToken.match(/<duration>\s*([\d.]+)\s*<\/duration>/i);
+        const durDivs = durMatch ? Number(durMatch[1]) : 0;
+        const durSec =
+          Number.isFinite(durDivs) && durDivs > 0
+            ? durDivs * (60 / tempoBpm / divisions)
+            : 0;
+
+        if (tag === "backup") {
+          cursorSec = Math.max(0, cursorSec - durSec);
+          continue;
+        }
+        if (tag === "forward") {
+          cursorSec += durSec;
+          continue;
+        }
+
+        // <note>
+        if (/<grace\b/i.test(rawToken)) {
+          continue;
+        }
+        const isChord = /<chord\b/i.test(rawToken);
+        const isRest = /<rest\b/i.test(rawToken);
+        const noteStartSec = isChord ? lastNoteStartSec : cursorSec;
+
+        if (!isRest) {
+          const stepMatch = rawToken.match(/<step>\s*([A-G])\s*<\/step>/i);
+          const octMatch = rawToken.match(/<octave>\s*(-?\d+)\s*<\/octave>/i);
+          if (stepMatch && octMatch) {
+            const step = stepMatch[1].toUpperCase();
+            const octave = Number(octMatch[1]);
+            const alterMatch = rawToken.match(/<alter>\s*(-?[\d.]+)\s*<\/alter>/i);
+            const alter = alterMatch ? Math.round(Number(alterMatch[1])) : 0;
+            const semitone = STEP_TO_SEMITONE[step];
+            if (semitone !== undefined && Number.isFinite(octave)) {
+              const midiNote = Math.max(
+                0,
+                Math.min(127, (octave + 1) * 12 + semitone + alter)
+              );
+              const hasTieStart = /<tie\b[^>]*\btype=["']start["']/i.test(rawToken);
+              const hasTieStop = /<tie\b[^>]*\btype=["']stop["']/i.test(rawToken);
+              const resolvedDur = Math.max(0.05, durSec || secPerDivision);
+
+              if (hasTieStop && openTies.has(midiNote)) {
+                const prev = openTies.get(midiNote)!;
+                prev.durationSec += resolvedDur;
+                if (!hasTieStart) {
+                  openTies.delete(midiNote);
+                }
+              } else {
+                const ev: MidiNoteEvent = {
+                  note: midiNote,
+                  velocity: 92,
+                  startSec: Math.round(noteStartSec * 10000) / 10000,
+                  durationSec: Math.round(resolvedDur * 10000) / 10000,
+                  channel,
+                };
+                notes.push(ev);
+                if (hasTieStart) {
+                  openTies.set(midiNote, ev);
+                }
+              }
+            }
+          }
+        }
+
+        if (!isChord) {
+          lastNoteStartSec = noteStartSec;
+          cursorSec += durSec;
+        }
+      }
+    }
+  });
+
+  notes.sort((a, b) => a.startSec - b.startSec);
+  const durationSec = Math.round(
+    notes.reduce((max, n) => Math.max(max, n.startSec + n.durationSec), 0) * 1000
+  ) / 1000;
+
+  return { notes, durationSec, ticksPerBeat: 480 };
+}
+
 /**
  * Lightweight polyphonic Web Audio MIDI player with real-time `playbackRate`
  * support (no external SoundFont required).
@@ -263,6 +430,52 @@ export class WebAudioMidiPlayer {
     this.nextNoteIndex = this.findNoteIndexAt(this.scorePosSec);
   }
 
+  public getIsPlaying(): boolean {
+    return this.isPlaying;
+  }
+
+  public getDurationSec(): number {
+    return this.score.durationSec;
+  }
+
+  public getPositionSec(): number {
+    if (this.isPlaying && this.ctx) {
+      const now = this.ctx.currentTime;
+      return this.scorePosSec + (now - this.lastTickRealSec) * this.playbackRate;
+    }
+    return this.scorePosSec;
+  }
+
+  /**
+   * Synchronously creates and resumes the Web Audio context inside a user
+   * gesture (click/keydown) so Safari/Chrome never block playback.
+   */
+  public unlock(): void {
+    if (typeof window === "undefined") return;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
+  public seek(posSec: number): void {
+    const clamped = Math.max(0, Math.min(posSec, this.score.durationSec));
+    this.stopVoices();
+    this.scorePosSec = clamped;
+    this.nextNoteIndex = this.findNoteIndexAt(clamped);
+    if (this.isPlaying && this.ctx) {
+      this.lastTickRealSec = this.ctx.currentTime;
+      this.scheduleWindow();
+    }
+  }
+
   public setOnEnd(cb: (() => void) | null): void {
     this.onEndCallback = cb;
   }
@@ -277,20 +490,20 @@ export class WebAudioMidiPlayer {
     this.playbackRate = clamped;
   }
 
-  public async play(): Promise<void> {
+  public async play(startAtSec?: number): Promise<void> {
     if (this.score.notes.length === 0) return;
 
-    if (!this.ctx) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AudioCtx();
-    }
+    this.unlock();
+    if (!this.ctx) return;
     if (this.ctx.state === "suspended") {
       await this.ctx.resume();
     }
 
-    if (this.scorePosSec >= this.score.durationSec - 0.02) {
+    if (typeof startAtSec === "number" && Number.isFinite(startAtSec)) {
+      this.stopVoices();
+      this.scorePosSec = Math.max(0, Math.min(startAtSec, this.score.durationSec));
+      this.nextNoteIndex = this.findNoteIndexAt(this.scorePosSec);
+    } else if (this.scorePosSec >= this.score.durationSec - 0.02) {
       this.scorePosSec = 0;
       this.nextNoteIndex = 0;
     } else {

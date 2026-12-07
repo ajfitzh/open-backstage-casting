@@ -30,7 +30,13 @@ import {
 import {
   type MusicXmlSyncState,
   applyMusicXmlTimingsToBeats,
+  resolveMusicXmlAssetIdFromSync,
+  resolveMusicXmlPlaybackOffsetSec,
 } from "@/app/lib/musicxml-sync";
+import {
+  WebAudioMidiPlayer,
+  parseMusicXmlToMidiScore,
+} from "@/app/lib/midi-player";
 import { analyzeTrafficFlow } from "@/app/lib/traffic-flow";
 import dynamic from "next/dynamic";
 import BlockingStage2D from "./BlockingStage2D";
@@ -876,23 +882,210 @@ export default function BlockingBoardClient({
     safeBeatIndex,
   ]);
 
-  // Milestone D4: Procedural Ensemble Choreography & BPM Clock
+  // Milestone D4: Procedural Ensemble Choreography, BPM Clock & Synced MusicXML Audio
   const [choreoIsPlaying, setChoreoIsPlaying] = useState(false);
   const [choreoActiveCount, setChoreoActiveCount] = useState<1 | 2 | 3 | 4>(1);
   const [selectedChoreoActorIds, setSelectedChoreoActorIds] = useState<string[]>([]);
   const choreoBeatRef = useRef<number>(0);
-  const activeBeatBpm = clampChoreoBpm(currentBeat?.bpm);
+  const activePlaybackBeat = isContinuousTimelineActive
+    ? (beats[timelineSample.beatIndex] ?? currentBeat)
+    : currentBeat;
+  const activeBeatBpm = clampChoreoBpm(activePlaybackBeat?.bpm);
+  const effectiveChoreoPlaying = choreoIsPlaying || isPlaying;
+
+  // Synced Web Audio MusicXML player (pre-loaded whenever the active scene has a MusicXML sync)
+  const midiPlayerRef = useRef<WebAudioMidiPlayer | null>(null);
+  const [loadedMusicScoreKey, setLoadedMusicScoreKey] = useState<string | null>(null);
+  const activeMusicXmlSync = currentData?.musicXmlSync ?? null;
+  const activeMusicAssetId = useMemo(
+    () => resolveMusicXmlAssetIdFromSync(activeMusicXmlSync, showMusicalCues),
+    [activeMusicXmlSync, showMusicalCues]
+  );
+  const expectedMusicScoreKey =
+    activeMusicXmlSync && activeMusicAssetId
+      ? `${isDemoMode ? "demo" : tenant}:${showSlug || productionId}:${activeMusicAssetId}`
+      : null;
+  const activeMusicScoreReady =
+    expectedMusicScoreKey !== null && loadedMusicScoreKey === expectedMusicScoreKey;
+
+  // Dispose WebAudioMidiPlayer cleanly on unmount
+  useEffect(() => {
+    return () => {
+      midiPlayerRef.current?.dispose();
+      midiPlayerRef.current = null;
+    };
+  }, []);
+
+  // Pre-load & parse the active scene's MusicXML score so audio starts instantly on Play
+  useEffect(() => {
+    if (!activeMusicXmlSync || !activeMusicAssetId || !expectedMusicScoreKey) {
+      midiPlayerRef.current?.stop();
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadXmlIntoPlayer = (xmlText: string) => {
+      if (cancelled) return;
+      const parsedScore = parseMusicXmlToMidiScore(xmlText);
+      if (parsedScore.notes.length === 0) return;
+      if (!midiPlayerRef.current) {
+        midiPlayerRef.current = new WebAudioMidiPlayer();
+      }
+      midiPlayerRef.current.load(parsedScore, false);
+      setLoadedMusicScoreKey(expectedMusicScoreKey);
+    };
+
+    // Fast path: inline XML (demo fixture or pre-attached cue)
+    const inlineCue = showMusicalCues.find(
+      (c) => c.assetId === activeMusicAssetId && c.inlineXml
+    );
+    const inlineXml =
+      inlineCue?.inlineXml ??
+      (isDemoMode && activeMusicAssetId === "three-jolly-pigeons"
+        ? THREE_JOLLY_PIGEONS_MUSICXML
+        : null);
+
+    if (inlineXml) {
+      void Promise.resolve(inlineXml).then((xmlText) => loadXmlIntoPlayer(xmlText));
+      return () => {
+        cancelled = true;
+        midiPlayerRef.current?.pause();
+      };
+    }
+
+    if (!showSlug) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const url = `/api/shows/${encodeURIComponent(showSlug)}/music/${encodeURIComponent(
+      activeMusicAssetId
+    )}?tenant=${encodeURIComponent(tenant)}`;
+
+    fetch(url, { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((xmlText) => loadXmlIntoPlayer(xmlText))
+      .catch(() => {
+        // Non-fatal: blocking playback still works silently if score fetch fails
+      });
+
+    return () => {
+      cancelled = true;
+      midiPlayerRef.current?.pause();
+    };
+  }, [
+    activeMusicXmlSync,
+    activeMusicAssetId,
+    expectedMusicScoreKey,
+    isDemoMode,
+    tenant,
+    showSlug,
+    showMusicalCues,
+  ]);
+
+  // Synchronously unlock Web Audio on Spacebar shortcuts as well as button clicks
+  useEffect(() => {
+    const unlockOnSpace = (e: KeyboardEvent) => {
+      if (e.code === "Space") {
+        if (!midiPlayerRef.current) {
+          midiPlayerRef.current = new WebAudioMidiPlayer();
+        }
+        midiPlayerRef.current.unlock();
+      }
+    };
+    window.addEventListener("keydown", unlockOnSpace, true);
+    return () => window.removeEventListener("keydown", unlockOnSpace, true);
+  }, []);
+
+  const handleTogglePlayPause = useCallback(() => {
+    if (!midiPlayerRef.current) {
+      midiPlayerRef.current = new WebAudioMidiPlayer();
+    }
+    midiPlayerRef.current.unlock();
+    togglePlayPause();
+  }, [togglePlayPause]);
+
+  const handleToggleChoreoPlay = useCallback(() => {
+    if (!midiPlayerRef.current) {
+      midiPlayerRef.current = new WebAudioMidiPlayer();
+    }
+    midiPlayerRef.current.unlock();
+    if (isPlaying) {
+      togglePlayPause();
+      setChoreoIsPlaying(false);
+      return;
+    }
+    setChoreoIsPlaying((prev) => !prev);
+  }, [isPlaying, togglePlayPause]);
+
+  // Keep WebAudioMidiPlayer locked to timeline playhead / Play BPM + mute + speed
+  useEffect(() => {
+    const player = midiPlayerRef.current;
+    if (!player || !activeMusicScoreReady || !activeMusicXmlSync) return;
+
+    const beatHasDirectAudio = Boolean(activePlaybackBeat?.audioUrl?.trim());
+    const shouldPlayMusic =
+      effectiveChoreoPlaying && !isMuted && !isScrubbingTimeline && !beatHasDirectAudio;
+
+    if (!shouldPlayMusic) {
+      if (player.getIsPlaying()) {
+        player.pause();
+      }
+      return;
+    }
+
+    const targetRate = isPlaying ? playbackSpeed : 1;
+    player.setPlaybackRate(targetRate);
+
+    const referenceSec = isPlaying
+      ? clampedPlayheadSec
+      : (sceneTimeline.beats[safeBeatIndex]?.startTimeSec ?? clampedPlayheadSec);
+
+    const scoreOffsetSec = resolveMusicXmlPlaybackOffsetSec(
+      sceneTimeline.beats,
+      activeMusicXmlSync,
+      referenceSec
+    );
+
+    if (scoreOffsetSec === null) {
+      if (player.getIsPlaying()) {
+        player.pause();
+      }
+      return;
+    }
+
+    if (!player.getIsPlaying()) {
+      void player.play(scoreOffsetSec);
+    } else if (isPlaying && Math.abs(player.getPositionSec() - scoreOffsetSec) > 0.38) {
+      player.seek(scoreOffsetSec);
+    }
+  }, [
+    activeMusicScoreReady,
+    activeMusicXmlSync,
+    effectiveChoreoPlaying,
+    isPlaying,
+    isMuted,
+    isScrubbingTimeline,
+    playbackSpeed,
+    clampedPlayheadSec,
+    safeBeatIndex,
+    sceneTimeline.beats,
+    activePlaybackBeat?.audioUrl,
+  ]);
 
   useEffect(() => {
-    if (!choreoIsPlaying) return;
+    if (!effectiveChoreoPlaying) return;
     let rafId = 0;
     let lastTime = performance.now();
     let lastCount: 1 | 2 | 3 | 4 = getMusicalCountNumber(choreoBeatRef.current);
+    const speedMultiplier = isPlaying ? playbackSpeed : 1;
 
     const tick = (now: number) => {
       const dtSec = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
-      choreoBeatRef.current += dtSec * (activeBeatBpm / 60);
+      choreoBeatRef.current += dtSec * ((activeBeatBpm * speedMultiplier) / 60);
       const nextCount = getMusicalCountNumber(choreoBeatRef.current);
       if (nextCount !== lastCount) {
         lastCount = nextCount;
@@ -903,7 +1096,7 @@ export default function BlockingBoardClient({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [choreoIsPlaying, activeBeatBpm]);
+  }, [effectiveChoreoPlaying, activeBeatBpm, isPlaying, playbackSpeed]);
 
   const handleToggleChoreoActorId = useCallback((personId: string) => {
     setSelectedChoreoActorIds((prev) =>
@@ -941,7 +1134,7 @@ export default function BlockingBoardClient({
       actorOpacities,
       actorMovements: activeActorMovements,
     });
-    const beatPositions = currentBeat?.positions;
+    const beatPositions = activePlaybackBeat?.positions;
     if (!beatPositions) return markers;
     return markers.map((marker) => {
       const pos = beatPositions[marker.personId];
@@ -965,7 +1158,7 @@ export default function BlockingBoardClient({
     interpolatedBeatFrame,
     actorOpacities,
     activeActorMovements,
-    currentBeat?.positions,
+    activePlaybackBeat?.positions,
   ]);
 
   const handleSaveMusicXmlSync = useCallback(
@@ -1117,7 +1310,7 @@ export default function BlockingBoardClient({
         jumpToBeat={jumpToBeat}
         pacingMode={pacingMode}
         advanceManualCue={advanceManualCue}
-        togglePlayPause={togglePlayPause}
+        togglePlayPause={handleTogglePlayPause}
         currentBeat={currentBeat}
         isPlaying={isPlaying}
         isHoldingCue={isHoldingCue}
@@ -1249,7 +1442,7 @@ export default function BlockingBoardClient({
                   isPlaying={isPlaying}
                   isScrubbing={isContinuousTimelineActive}
                   choreoBeatRef={choreoBeatRef}
-                  choreoIsPlaying={choreoIsPlaying}
+                  choreoIsPlaying={effectiveChoreoPlaying}
                   choreoBpm={activeBeatBpm}
                   selectedActorIds={selectedChoreoActorIds}
                   onSelectActor={handleSelectActor}
@@ -1296,13 +1489,13 @@ export default function BlockingBoardClient({
               )}
 
               <BlockingChoreoPanel
-                currentBeat={currentBeat}
+                currentBeat={activePlaybackBeat ?? currentBeat}
                 stageActors={stageActors}
                 canEdit={canEdit}
-                choreoIsPlaying={choreoIsPlaying}
+                choreoIsPlaying={effectiveChoreoPlaying}
                 activeCount={choreoActiveCount}
                 selectedActorIds={selectedChoreoActorIds}
-                onToggleChoreoPlay={() => setChoreoIsPlaying((p) => !p)}
+                onToggleChoreoPlay={handleToggleChoreoPlay}
                 onChangeBeatBpm={(bpm) => updateCurrentBeat({ bpm: clampChoreoBpm(bpm) })}
                 onChangeBeatCountNotes={(countNotes) => updateCurrentBeat({ countNotes })}
                 onChangeBeatReferenceVideoUrl={(referenceVideoUrl) =>
@@ -1321,7 +1514,7 @@ export default function BlockingBoardClient({
                 beats={beats}
                 pacingMode={pacingMode}
                 advanceManualCue={advanceManualCue}
-                togglePlayPause={togglePlayPause}
+                togglePlayPause={handleTogglePlayPause}
                 sceneTimeline={sceneTimeline}
                 isHoldingCue={isHoldingCue}
                 isPlaying={isPlaying}

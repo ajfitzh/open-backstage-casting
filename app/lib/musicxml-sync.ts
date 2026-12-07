@@ -839,3 +839,104 @@ export function sanitizeMusicXmlSyncState(raw: unknown): MusicXmlSyncState | und
     mappings,
   };
 }
+
+export interface TimelineBeatWindowLike {
+  beatId: string;
+  startTimeSec: number;
+  endTimeSec: number;
+}
+
+/**
+ * Maps a scene timeline playhead position (in seconds) onto the synced MusicXML
+ * score position (in seconds). Returns `null` when the playhead is outside the
+ * song's mapped beat window (e.g. spoken dialogue before M1 or after the finale).
+ */
+export function resolveMusicXmlPlaybackOffsetSec(
+  timelineBeats: readonly TimelineBeatWindowLike[],
+  musicXmlSync: MusicXmlSyncState | null | undefined,
+  playheadSec: number
+): number | null {
+  if (!musicXmlSync || musicXmlSync.totalDurationSec <= 0) return null;
+
+  const measureByNumber = new Map<number, MusicXmlMeasureInfo>();
+  for (const m of musicXmlSync.measures) {
+    measureByNumber.set(m.number, m);
+  }
+
+  const timelineByBeatId = new Map<string, TimelineBeatWindowLike>();
+  for (const tb of timelineBeats) {
+    timelineByBeatId.set(tb.beatId, tb);
+  }
+
+  // Find earliest mapped beat to anchor measure 1 -> scene timeline
+  let anchorSceneStartSec: number | null = null;
+  let anchorScoreStartSec = 0;
+
+  for (const mapping of musicXmlSync.mappings) {
+    const tb = timelineByBeatId.get(mapping.beatId);
+    if (!tb) continue;
+    const measure = measureByNumber.get(mapping.measureNumber);
+    const beatFrac =
+      measure && measure.timeSignature.beats > 0
+        ? (Math.max(1, mapping.beat) - 1) / measure.timeSignature.beats
+        : 0;
+    const scoreStart = measure
+      ? measure.startSec + beatFrac * measure.durationSec
+      : 0;
+
+    if (anchorSceneStartSec === null || tb.startTimeSec < anchorSceneStartSec) {
+      anchorSceneStartSec = tb.startTimeSec;
+      anchorScoreStartSec = scoreStart;
+    }
+  }
+
+  // If no explicit mappings match yet, align score 0.0s with scene 0.0s
+  const songStartSceneSec =
+    anchorSceneStartSec !== null
+      ? Math.max(0, anchorSceneStartSec - anchorScoreStartSec)
+      : 0;
+  const scoreOffsetSec = playheadSec - songStartSceneSec;
+
+  if (scoreOffsetSec < -0.02 || scoreOffsetSec >= musicXmlSync.totalDurationSec - 0.02) {
+    return null;
+  }
+
+  return roundMs(Math.max(0, Math.min(musicXmlSync.totalDurationSec, scoreOffsetSec)));
+}
+
+/**
+ * Resolves the API music assetId (e.g. `"three-jolly-pigeons"`) from a scene's
+ * `musicXmlSync` metadata and/or the show's script musical cues.
+ */
+export function resolveMusicXmlAssetIdFromSync(
+  musicXmlSync: MusicXmlSyncState | null | undefined,
+  showMusicalCues: readonly { assetId: string; title: string }[] = []
+): string | null {
+  if (!musicXmlSync) return null;
+
+  const fileName = (musicXmlSync.fileName ?? "").trim();
+  if (fileName) {
+    const base = fileName
+      .split("/")
+      .pop()!
+      .replace(/(\.template)?\.(musicxml|xml|mxl)$/i, "")
+      .trim()
+      .toLowerCase();
+    if (/^[a-z0-9][a-z0-9_-]*$/.test(base)) {
+      return base;
+    }
+  }
+
+  const syncTitle = musicXmlSync.title.trim().toLowerCase();
+  if (syncTitle && showMusicalCues.length > 0) {
+    const match = showMusicalCues.find(
+      (cue) =>
+        cue.title.trim().toLowerCase() === syncTitle ||
+        syncTitle.includes(cue.title.trim().toLowerCase()) ||
+        cue.title.trim().toLowerCase().includes(syncTitle)
+    );
+    if (match) return match.assetId;
+  }
+
+  return showMusicalCues[0]?.assetId ?? null;
+}
