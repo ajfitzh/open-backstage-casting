@@ -69,6 +69,7 @@ import {
 } from "./BlockingToolbarAndTransport";
 import {
   createSheStoopsDemoFixture,
+  THREE_JOLLY_PIGEONS_MUSICXML,
   type BlockingDemoFixture,
 } from "./demo-she-stoops";
 import type {
@@ -91,6 +92,7 @@ import type {
   SceneScriptLineDto,
   ScriptLineBlockingState,
   ScriptLineDraftInput,
+  ShowMusicalCueOption,
   SidePanelTab,
   StagePercentPosition,
   StageViewMode,
@@ -144,6 +146,8 @@ export default function BlockingBoardClient({
   tenant,
   productionId,
   productionTitle,
+  showSlug,
+  showMusicalCues = [],
   venue = null,
   initialScenes,
   cast,
@@ -153,6 +157,11 @@ export default function BlockingBoardClient({
   blockingFocusBanner = null,
   focusedStudentName = null,
   showCallerData = null,
+  initialSceneId = null,
+  initialViewMode = "2d",
+  initialBeatIndex = 0,
+  initialActiveLineIndex = 0,
+  initialPlayheadSec = 0,
 }: BlockingBoardClientProps) {
   const initialVenueProfile = useMemo(
     () => resolveVenueStageProfile(venue),
@@ -219,11 +228,16 @@ export default function BlockingBoardClient({
     return map;
   });
 
+  const resolvedInitialSceneId =
+    initialSceneId !== null && initialScenes.some((s) => s.id === initialSceneId)
+      ? initialSceneId
+      : initialScenes[0]?.id ?? null;
+
   const [selectedSceneId, setSelectedSceneId] = useState<number | null>(
-    initialScenes[0]?.id ?? null
+    resolvedInitialSceneId
   );
-  const [beatIndex, setBeatIndex] = useState(0);
-  const [playheadSec, setPlayheadSec] = useState(0);
+  const [beatIndex, setBeatIndex] = useState(Math.max(0, initialBeatIndex));
+  const [playheadSec, setPlayheadSec] = useState(Math.max(0, initialPlayheadSec));
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [pacingMode, setPacingMode] = useState<PlaybackPacingMode>("auto");
   const [isHoldingCue, setIsHoldingCue] = useState(false);
@@ -231,7 +245,7 @@ export default function BlockingBoardClient({
   const [readThroughOpen, setReadThroughOpen] = useState(false);
   const [isScrubbingTimeline, setIsScrubbingTimeline] = useState(false);
   const [warningCursorIndex, setWarningCursorIndex] = useState(0);
-  const [stageViewMode, setStageViewMode] = useState<StageViewMode>("2d");
+  const [stageViewMode, setStageViewMode] = useState<StageViewMode>(initialViewMode);
   const [savedVenueProfile, setSavedVenueProfile] =
     useState<VenueStageProfile | null>(() => venue?.stageProfile ?? null);
   const [stageProfileDraft, setStageProfileDraft] = useState<
@@ -253,7 +267,9 @@ export default function BlockingBoardClient({
   const [showFiveFootGrid, setShowFiveFootGrid] = useState(false);
   const [showTrafficHeatmap, setShowTrafficHeatmap] = useState(false);
   const [collisionCursorIndex, setCollisionCursorIndex] = useState(0);
-  const [activeLineIndex, setActiveLineIndex] = useState(0);
+  const [activeLineIndex, setActiveLineIndex] = useState(
+    Math.max(0, initialActiveLineIndex)
+  );
   const [mobileView, setMobileView] = useState<MobileBlockingView>("stage");
   const [pasteScriptModalOpen, setPasteScriptModalOpen] = useState(false);
   const [importingScript, setImportingScript] = useState(false);
@@ -288,7 +304,7 @@ export default function BlockingBoardClient({
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
   const nextIdRef = useRef(1);
   const scriptDragDirtyRef = useRef<ScriptLineBlockingState | null>(null);
-  const playheadRef = useRef(0);
+  const playheadRef = useRef(Math.max(0, initialPlayheadSec));
   const manualStopAtSecRef = useRef<number | null>(null);
 
   const currentScene = useMemo(
@@ -954,18 +970,26 @@ export default function BlockingBoardClient({
 
   const handleSaveMusicXmlSync = useCallback(
     (nextSync: MusicXmlSyncState, syncBeatDurations: boolean) => {
-      updateCurrentData((prev) => ({
-        ...prev,
-        musicXmlSync: nextSync,
-        beats: syncBeatDurations
+      const syncedBpm = clampChoreoBpm(nextSync.defaultTempoBpm);
+      const mappedBeatIds = new Set(nextSync.mappings.map((m) => m.beatId));
+      updateCurrentData((prev) => {
+        const timedBeats = syncBeatDurations
           ? applyMusicXmlTimingsToBeats(prev.beats, nextSync, nextSync.mappings)
-          : prev.beats,
-      }));
+          : prev.beats;
+        const beatsWithBpm = timedBeats.map((beat) =>
+          mappedBeatIds.has(beat.id) ? { ...beat, bpm: syncedBpm } : beat
+        );
+        return {
+          ...prev,
+          musicXmlSync: nextSync,
+          beats: beatsWithBpm,
+        };
+      });
       setSaveToast({
         type: "success",
         text: syncBeatDurations
-          ? `Synced ${nextSync.measures.length} measures and beat durations from ${nextSync.title}.`
-          : `Saved MusicXML measure mappings for ${nextSync.title}.`,
+          ? `Synced ${nextSync.measures.length} measures (${syncedBpm} BPM) and beat durations from ${nextSync.title}.`
+          : `Saved MusicXML measure mappings (${syncedBpm} BPM) for ${nextSync.title}.`,
       });
     },
     [updateCurrentData]
@@ -1290,6 +1314,7 @@ export default function BlockingBoardClient({
                 }
                 onClearSelectedActors={() => setSelectedChoreoActorIds([])}
                 onApplyBulkChoreo={handleApplyBulkChoreo}
+                defaultExpanded={initialViewMode === "3d"}
               />
 
               <BlockingTransportBar
@@ -1455,6 +1480,27 @@ export default function BlockingBoardClient({
         sceneName={currentScene?.name ?? "Active Scene"}
         beats={beats}
         musicXmlSync={currentData.musicXmlSync}
+        tenant={tenant}
+        showSlug={showSlug}
+        showMusicalCues={(() => {
+          const isSheStoops =
+            Boolean(demoFixture) ||
+            productionTitle.toLowerCase().includes("she stoops");
+          const hasPigeons = showMusicalCues.some(
+            (c) => c.assetId === "three-jolly-pigeons"
+          );
+          if (!isSheStoops || hasPigeons) return showMusicalCues;
+          const fallbackCue: ShowMusicalCueOption = {
+            assetId: "three-jolly-pigeons",
+            title: "The Three Jolly Pigeons (Toroddle, Toroddle, Toroll!)",
+            defaultBpm: 120,
+            originalKey: "G Major",
+            sceneId: "act1-sc2",
+            sceneTitle: "Act I, Scene 2: The Three Pigeons Alehouse",
+            inlineXml: THREE_JOLLY_PIGEONS_MUSICXML,
+          };
+          return [fallbackCue, ...showMusicalCues];
+        })()}
         onSaveSync={handleSaveMusicXmlSync}
         onClearSync={handleClearMusicXmlSync}
         onJumpToTimestampSec={handleJumpToMusicTimestamp}

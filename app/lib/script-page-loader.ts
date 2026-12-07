@@ -47,7 +47,9 @@ export type ScriptPageLoadResult =
       revisions: ScriptRevisionSnapshot[];
     };
 
-function extractDriveFallbackUrl(assets: Array<{ name?: string; link?: string; type?: string }>): string {
+export function extractDriveFallbackUrl(
+  assets: Array<{ name?: string; link?: string; type?: string }>
+): string {
   for (const asset of assets) {
     const link = (asset.link || "").trim();
     if (!/^https?:\/\//i.test(link)) continue;
@@ -59,7 +61,7 @@ function extractDriveFallbackUrl(assets: Array<{ name?: string; link?: string; t
   return "";
 }
 
-function createDatabaseScriptReader(
+export function createDatabaseScriptReader(
   tenant: string,
   productionId: number | null
 ): () => Promise<string | null> {
@@ -77,6 +79,27 @@ function createDatabaseScriptReader(
     }
     return pending;
   };
+}
+
+/**
+ * Shared server-side resolver for Show Hub, Family Hub, Blocking Board, and Script pages.
+ * Always wires the Postgres `readDatabaseScript` fallback so seeded/database scripts
+ * (such as She Stoops to Conquer) agree across every page.
+ */
+export async function resolveProductionScriptWithDb(
+  tenant: string,
+  production: { id?: number | string | null; title?: string | null } | null,
+  options?: { slugHint?: string | null; fallbackDriveUrl?: string | null }
+) {
+  const numericId = production?.id != null ? Number(production.id) : Number.NaN;
+  const validProdId =
+    Number.isInteger(numericId) && numericId > 0 ? numericId : null;
+  return resolveScriptForProduction(
+    production,
+    options?.slugHint ?? null,
+    options?.fallbackDriveUrl ?? null,
+    { readDatabaseScript: createDatabaseScriptReader(tenant, validProdId) }
+  );
 }
 
 export async function loadShowScriptPageData(

@@ -34,6 +34,65 @@ export interface ResolvedShowScript {
   source: ScriptAssetSource;
 }
 
+export interface ShowMusicalCueSummary {
+  assetId: string;
+  title: string;
+  defaultBpm: number;
+  originalKey?: string;
+  sceneId: string;
+  sceneTitle: string;
+}
+
+/**
+ * Matches ScriptViewerClient's unlocked condition: a script is unlocked when
+ * a structured script exists with a non-pending licenseStatus (`licensed` or
+ * `public_domain`) OR when an external fallback Drive URL is configured.
+ */
+export function isResolvedScriptUnlocked(
+  resolved: Pick<ResolvedShowScript, "script" | "fallbackDriveUrl"> | null | undefined
+): boolean {
+  if (!resolved) return false;
+  const hasUnlockedScript =
+    Boolean(resolved.script) && resolved.script?.licenseStatus !== "pending";
+  const hasDriveFallback = Boolean((resolved.fallbackDriveUrl || "").trim());
+  return hasUnlockedScript || hasDriveFallback;
+}
+
+/**
+ * Extracts unique MusicXML musical cues attached to a ShowScriptDocument so
+ * the Blocking Board / 3D Choreography sync modal can offer 1-click selection.
+ */
+export function extractShowMusicalCues(
+  script: ShowScriptDocument | null | undefined
+): ShowMusicalCueSummary[] {
+  if (!script) return [];
+  const cues: ShowMusicalCueSummary[] = [];
+  const seenAssets = new Set<string>();
+
+  for (const scene of script.scenes) {
+    for (const element of scene.elements) {
+      if (element.type !== "musical_cue" || !element.musicAttachment?.assetId) {
+        continue;
+      }
+      const assetId = sanitizeMusicAssetId(element.musicAttachment.assetId);
+      if (!assetId || seenAssets.has(assetId)) continue;
+      seenAssets.add(assetId);
+      cues.push({
+        assetId,
+        title: element.musicAttachment.title || element.text || assetId,
+        defaultBpm: element.musicAttachment.defaultBpm || 120,
+        ...(element.musicAttachment.originalKey
+          ? { originalKey: element.musicAttachment.originalKey }
+          : {}),
+        sceneId: scene.id,
+        sceneTitle: scene.title,
+      });
+    }
+  }
+
+  return cues;
+}
+
 export interface StorageLoaderDeps {
   readLocalFile?: (filePath: string) => Promise<string | null>;
   readSpacesFile?: (objectKey: string) => Promise<string | null>;

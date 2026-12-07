@@ -48,6 +48,7 @@ import type {
   StageMetersCoord,
   StagePercentPosition,
   StagePositionsMap,
+  StageViewMode,
   StageZoneKey,
   SvgPoint,
   TheatricalSpotFixture,
@@ -2927,6 +2928,163 @@ export function sanitizeStageActorFor3D(actor: StageActorMarker): StageActorMark
       shoulderWidthMeters: safeFiniteNumber(actor.dimensions?.shoulderWidthMeters, 0.42, 0.2, 0.9),
       depthMeters: safeFiniteNumber(actor.dimensions?.depthMeters, 0.24, 0.12, 0.6),
     },
+  };
+}
+
+export interface BlockingDeepLinkSceneLike {
+  id: number;
+  name: string;
+  act?: string | null;
+  order?: number;
+  blockingData?: SceneBlockingData | null;
+  scriptLines?: Array<{ blockingState?: unknown | null }>;
+}
+
+export interface InitialBlockingSelection {
+  sceneId: number | null;
+  viewMode: StageViewMode;
+  beatIndex: number;
+  beatId: string | null;
+  activeLineIndex: number;
+  playheadSec: number;
+}
+
+function normalizeSceneSearchToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function actRomanToArabicSlug(value: string): string {
+  return value
+    .replace(/\bact\s+v\b/gi, "act 5")
+    .replace(/\bact\s+iv\b/gi, "act 4")
+    .replace(/\bact\s+iii\b/gi, "act 3")
+    .replace(/\bact\s+ii\b/gi, "act 2")
+    .replace(/\bact\s+i\b/gi, "act 1")
+    .replace(/\bsc\.?\s*(\d+)/gi, "scene $1");
+}
+
+/**
+ * Resolves URL query params (`?scene=<id|slug>&view=3d&beat=<beatId|order>`)
+ * into deterministic initial scene, 2D/3D view mode, beat index, script line
+ * index, and playhead position for `/production/[id]/blocking`.
+ */
+export function resolveInitialBlockingSelection(
+  scenes: readonly BlockingDeepLinkSceneLike[],
+  query: {
+    scene?: string | null;
+    view?: string | null;
+    beat?: string | null;
+  }
+): InitialBlockingSelection {
+  const rawView = (query.view ?? "").trim().toLowerCase();
+  const viewMode: StageViewMode =
+    rawView === "3d" || rawView === "stage3d" || rawView === "choreo"
+      ? "3d"
+      : "2d";
+
+  if (scenes.length === 0) {
+    return {
+      sceneId: null,
+      viewMode,
+      beatIndex: 0,
+      beatId: null,
+      activeLineIndex: 0,
+      playheadSec: 0,
+    };
+  }
+
+  let matchedScene: BlockingDeepLinkSceneLike | undefined;
+  const rawScene = (query.scene ?? "").trim();
+
+  if (rawScene) {
+    const asNumeric = Number(rawScene);
+    if (Number.isInteger(asNumeric) && asNumeric > 0) {
+      matchedScene = scenes.find((s) => s.id === asNumeric);
+    }
+
+    if (!matchedScene) {
+      const normalizedQuery = normalizeSceneSearchToken(actRomanToArabicSlug(rawScene));
+      // Support compact keys like "act1-sc2" -> "act-1-scene-2"
+      const expandedQuery = normalizeSceneSearchToken(
+        rawScene
+          .replace(/\bact(\d+)\b/gi, "act $1")
+          .replace(/\bsc(?:ene)?(\d+)\b/gi, "scene $1")
+      );
+
+      matchedScene = scenes.find((s) => {
+        const combined = `${s.act ?? ""} ${s.name}`;
+        const normalizedCombined = normalizeSceneSearchToken(actRomanToArabicSlug(combined));
+        const normalizedName = normalizeSceneSearchToken(actRomanToArabicSlug(s.name));
+        return (
+          normalizedName === normalizedQuery ||
+          normalizedCombined === normalizedQuery ||
+          normalizedName.includes(normalizedQuery) ||
+          normalizedCombined.includes(normalizedQuery) ||
+          (expandedQuery.length > 0 &&
+            (normalizedName.includes(expandedQuery) ||
+              normalizedCombined.includes(expandedQuery)))
+        );
+      });
+    }
+  }
+
+  const targetScene = matchedScene ?? scenes[0];
+  const ensured = ensureInitialBeat(
+    targetScene.blockingData ?? {
+      shareWithCast: false,
+      stageConfig: DEFAULT_STAGE_CONFIG,
+      setPieces: [],
+      beats: [],
+      micAssignments: {},
+    }
+  );
+  const beats = ensured.beats;
+
+  let beatIndex = 0;
+  const rawBeat = (query.beat ?? "").trim();
+  if (rawBeat && beats.length > 0) {
+    const lowerBeat = rawBeat.toLowerCase();
+    const byId = beats.findIndex((b) => b.id.toLowerCase() === lowerBeat);
+    if (byId >= 0) {
+      beatIndex = byId;
+    } else {
+      const asOrder = Number(rawBeat);
+      if (Number.isInteger(asOrder) && asOrder >= 1 && asOrder <= beats.length) {
+        beatIndex = asOrder - 1;
+      } else {
+        const byLabel = beats.findIndex((b) =>
+          b.label.toLowerCase().startsWith(`${lowerBeat}:`) ||
+          b.label.toLowerCase().includes(lowerBeat)
+        );
+        if (byLabel >= 0) {
+          beatIndex = byLabel;
+        }
+      }
+    }
+  }
+
+  const scriptLines = targetScene.scriptLines ?? [];
+  const keyframeLineIndices: number[] = [];
+  for (let i = 0; i < scriptLines.length; i += 1) {
+    if (scriptLines[i]?.blockingState) {
+      keyframeLineIndices.push(i);
+    }
+  }
+  const activeLineIndex = keyframeLineIndices[beatIndex] ?? 0;
+
+  const timeline = buildSceneTimeline(beats);
+  const playheadSec = timeline.beats[beatIndex]?.startTimeSec ?? 0;
+
+  return {
+    sceneId: targetScene.id,
+    viewMode,
+    beatIndex,
+    beatId: beats[beatIndex]?.id ?? null,
+    activeLineIndex,
+    playheadSec,
   };
 }
 

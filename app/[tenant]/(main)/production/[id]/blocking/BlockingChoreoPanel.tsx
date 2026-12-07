@@ -43,6 +43,7 @@ interface BlockingChoreoPanelProps {
     direction: ChoreoDirection;
     rippleStep: ChoreoRippleOffset;
   }) => void;
+  defaultExpanded?: boolean;
 }
 
 export default function BlockingChoreoPanel({
@@ -60,11 +61,12 @@ export default function BlockingChoreoPanel({
   onSelectAllActors,
   onClearSelectedActors,
   onApplyBulkChoreo,
+  defaultExpanded = false,
 }: BlockingChoreoPanelProps) {
   const [selectedMove, setSelectedMove] = useState<ChoreoMoveId>("step_touch");
   const [direction, setDirection] = useState<ChoreoDirection>("right");
   const [rippleStep, setRippleStep] = useState<ChoreoRippleOffset>(0);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   const bpm = clampChoreoBpm(currentBeat.bpm);
   const selectedSet = new Set(selectedActorIds);

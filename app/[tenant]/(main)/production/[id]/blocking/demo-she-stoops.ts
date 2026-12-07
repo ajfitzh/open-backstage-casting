@@ -10,6 +10,107 @@ import type {
   StageZoneKey,
 } from "./blocking-types";
 import { getActorColor } from "./blocking-math.ts";
+import {
+  parseMusicXml,
+  type MusicXmlSyncState,
+} from "../../../../../lib/musicxml-sync.ts";
+
+export const THREE_JOLLY_PIGEONS_MUSICXML = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN"
+  "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="3.1">
+  <work>
+    <work-title>The Three Jolly Pigeons (Toroddle, Toroddle, Toroll!)</work-title>
+  </work>
+  <identification>
+    <creator type="composer">Traditional / She Stoops to Conquer</creator>
+  </identification>
+  <part-list>
+    <score-part id="P1">
+      <part-name>Tony Lumpkin</part-name>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>2</divisions>
+        <key><fifths>1</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <direction placement="above">
+        <direction-type>
+          <metronome><beat-unit>quarter</beat-unit><per-minute>120</per-minute></metronome>
+        </direction-type>
+        <sound tempo="120"/>
+      </direction>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><text>Let</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>begin</syllabic><text>school</text></lyric></note>
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>middle</syllabic><text>mas</text></lyric></note>
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>ters</text></lyric></note>
+    </measure>
+    <measure number="2">
+      <note><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>begin</syllabic><text>puz</text></lyric></note>
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>zle</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><text>their</text></lyric></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><text>brain,</text></lyric></note>
+    </measure>
+    <measure number="3">
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><text>With</text></lyric></note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>begin</syllabic><text>gram</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>mar</text></lyric></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><text>and</text></lyric></note>
+    </measure>
+    <measure number="4">
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>half</type><lyric number="1"><syllabic>begin</syllabic><text>non</text></lyric></note>
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration><type>half</type><lyric number="1"><syllabic>end</syllabic><text>sense!</text></lyric></note>
+    </measure>
+    <measure number="5">
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>begin</syllabic><text>To</text></lyric></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>middle</syllabic><text>rod</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>dle,</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>begin</syllabic><text>to</text></lyric></note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>middle</syllabic><text>rod</text></lyric></note>
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>dle,</text></lyric></note>
+    </measure>
+    <measure number="6">
+      <note><pitch><step>E</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>begin</syllabic><text>to</text></lyric></note>
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>6</duration><type>half</type><dot/><lyric number="1"><syllabic>end</syllabic><text>roll!</text></lyric></note>
+    </measure>
+    <measure number="7">
+      <note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>begin</syllabic><text>To</text></lyric></note>
+      <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>middle</syllabic><text>rod</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>dle,</text></lyric></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>begin</syllabic><text>to</text></lyric></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type><lyric number="1"><syllabic>middle</syllabic><text>rod</text></lyric></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>end</syllabic><text>dle,</text></lyric></note>
+    </measure>
+    <measure number="8">
+      <note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type><lyric number="1"><syllabic>begin</syllabic><text>to</text></lyric></note>
+      <note><pitch><step>G</step><octave>4</octave></pitch><duration>6</duration><type>half</type><dot/><lyric number="1"><syllabic>end</syllabic><text>roll!</text></lyric></note>
+    </measure>
+  </part>
+</score-partwise>`;
+
+function buildDemoThreeJollyPigeonsSync(
+  beatIds: readonly string[]
+): MusicXmlSyncState | undefined {
+  const parsed = parseMusicXml(THREE_JOLLY_PIGEONS_MUSICXML);
+  if (!parsed.ok) return undefined;
+  return {
+    title: parsed.score.title,
+    fileName: "three-jolly-pigeons.musicxml",
+    defaultTempoBpm: parsed.score.defaultTempoBpm,
+    measures: parsed.score.measures,
+    rehearsalMarks: parsed.score.rehearsalMarks,
+    totalDurationSec: parsed.score.totalDurationSec,
+    mappings: beatIds.map((beatId, idx) => ({
+      beatId,
+      measureNumber: parsed.score.measures[idx]?.number ?? idx + 1,
+      beat: 1,
+    })),
+  };
+}
 
 export interface BlockingDemoFixture {
   productionTitle: string;
@@ -29,6 +130,10 @@ const CAST_ID = {
   DIGGORY: 9008,
   LANDLORD: 9009,
   SIR_CHARLES: 9010,
+  FIRST_FELLOW: 9011,
+  SECOND_FELLOW: 9012,
+  THIRD_FELLOW: 9013,
+  FOURTH_FELLOW: 9014,
 } as const;
 
 const DEMO_CAST: BlockingCastMember[] = [
@@ -132,6 +237,46 @@ const DEMO_CAST: BlockingCastMember[] = [
     buildType: "average",
     tShirtSize: "Adult L",
   },
+  {
+    personId: CAST_ID.FIRST_FELLOW,
+    name: "Dick Muggins",
+    roleName: "First Fellow",
+    allRoles: ["First Fellow"],
+    headshot: null,
+    heightInches: 69,
+    buildType: "average",
+    tShirtSize: "Adult L",
+  },
+  {
+    personId: CAST_ID.SECOND_FELLOW,
+    name: "Jack Slang",
+    roleName: "Second Fellow",
+    allRoles: ["Second Fellow"],
+    headshot: null,
+    heightInches: 71,
+    buildType: "broad",
+    tShirtSize: "Adult XL",
+  },
+  {
+    personId: CAST_ID.THIRD_FELLOW,
+    name: "Aminadab",
+    roleName: "Third Fellow",
+    allRoles: ["Third Fellow"],
+    headshot: null,
+    heightInches: 64,
+    buildType: "slim",
+    tShirtSize: "Adult S",
+  },
+  {
+    personId: CAST_ID.FOURTH_FELLOW,
+    name: "Tom Twist",
+    roleName: "Fourth Fellow",
+    allRoles: ["Fourth Fellow"],
+    headshot: null,
+    heightInches: 68,
+    buildType: "average",
+    tShirtSize: "Adult M",
+  },
 ];
 
 const DEMO_MICS: Record<string, number> = {
@@ -165,8 +310,22 @@ interface DemoLineSpec {
   beatIndex?: number;
 }
 
-function pos(x: number, y: number, facingDeg = 0): StagePercentPosition {
-  return { x, y, facingDeg };
+function pos(
+  x: number,
+  y: number,
+  facingDeg = 0,
+  choreoMove?: StagePercentPosition["choreoMove"],
+  choreoDirection?: StagePercentPosition["choreoDirection"],
+  choreoRippleOffset?: StagePercentPosition["choreoRippleOffset"]
+): StagePercentPosition {
+  return {
+    x,
+    y,
+    facingDeg,
+    ...(choreoMove ? { choreoMove } : {}),
+    ...(choreoDirection ? { choreoDirection } : {}),
+    ...(choreoRippleOffset !== undefined ? { choreoRippleOffset } : {}),
+  };
 }
 
 function positionsToTokens(
@@ -543,31 +702,175 @@ function buildAct1Scene2(): BlockingSceneItem {
 
   const beats: BlockingBeat[] = [
     {
-      id: "s2-b1",
+      id: "a1s2-m1",
       order: 1,
-      label: "Beat 1: Tony's Drinking Song",
-      durationSec: 8.0,
-      pageRef: "13",
-      cueLine: "Let schoolmasters puzzle their brain with grammar, and nonsense, and learning...",
-      notes: "Tony leads a rowdy chorus at the CS alehouse table; Landlord pours behind the USC bar.",
+      label: "M1: Tavern Semicircle — Step-Touch",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M1 (120 BPM, 4/4): 1-4 Step-Touch in Tavern Semicircle (Tony DSC, Fellows MSL/MSR/USL/USR).",
+      pageRef: "14",
+      cueLine: "Let schoolmasters puzzle their brain,",
+      notes: "Tony moves to DSC; F1/F2 at MSL/MSR and F3/F4 at USL/USR in a tavern semicircle. All 5 Step-Touch.",
       lightingCue: "LX 201 — Three Pigeons Amber",
       soundCueNumber: "SQ-1",
-      soundCueTitle: "Tavern Clinking & Chorus",
+      soundCueTitle: "The Three Jolly Pigeons (Toroddle, Toroddle, Toroll!)",
       lightingZones: TAVERN_WASH,
       positions: {
-        [String(CAST_ID.TONY)]: pos(42, 64, 0),
-        [String(CAST_ID.LANDLORD)]: pos(50, 28, 0),
-        [String(CAST_ID.DIGGORY)]: pos(26, 62, 300),
+        [String(CAST_ID.TONY)]: pos(50, 76, 0, "step_touch", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(22, 54, 340, "step_touch", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(78, 54, 20, "step_touch", "left", 0),
+        [String(CAST_ID.THIRD_FELLOW)]: pos(28, 34, 345, "step_touch", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(72, 34, 15, "step_touch", "left", 0),
+      },
+    },
+    {
+      id: "a1s2-m2",
+      order: 2,
+      label: "M2: Converge Tight V — Step-Touch",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M2 (120 BPM, 4/4): 1-4 Fellows converge 2 steps inward toward Tony into tight V-formation, Step-Touch.",
+      pageRef: "14",
+      cueLine: "With grammar, and nonsense, and learning,",
+      notes: "Fellows converge inward 2 steps toward Tony into a tight V-formation. All 5 Step-Touch.",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.TONY)]: pos(50, 76, 0, "step_touch", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(36, 62, 345, "step_touch", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(64, 62, 15, "step_touch", "left", 0),
+        [String(CAST_ID.THIRD_FELLOW)]: pos(30, 48, 350, "step_touch", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(70, 48, 10, "step_touch", "left", 0),
+      },
+    },
+    {
+      id: "a1s2-m3",
+      order: 3,
+      label: "M3: Hold Tight V — Jazz Square",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M3 (120 BPM, 4/4): 1-4 Unison Jazz Square facing downstage in tight V-formation.",
+      pageRef: "14",
+      cueLine: "Good liquor, I stoutly maintain,",
+      notes: "Hold tight V-formation facing downstage. All 5 perform Jazz Square in unison.",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.TONY)]: pos(50, 76, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(36, 62, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(64, 62, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.THIRD_FELLOW)]: pos(30, 48, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(70, 48, 0, "jazz_square", "right", 0),
+      },
+    },
+    {
+      id: "a1s2-m4",
+      order: 4,
+      label: "M4: Tony Pop Forward — Toast & Hold",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M4 (120 BPM, 4/4): Beat 1 Tony pops 1 step forward; 1-2 Arm Raise / Toast (Sway & Clap), 3-4 Hold.",
+      pageRef: "14",
+      cueLine: "Gives genius a better discerning.",
+      notes: "Tony pops 1 step forward DSC on beat 1 with Arm Raise / Toast (counts 1-2) into Hold (3-4); Fellows hold V.",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.TONY)]: pos(50, 84, 0, "sway_clap", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(36, 62, 0, "idle", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(64, 62, 0, "idle", "left", 0),
+        [String(CAST_ID.THIRD_FELLOW)]: pos(30, 48, 0, "idle", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(70, 48, 0, "idle", "left", 0),
+      },
+    },
+    {
+      id: "a1s2-m5",
+      order: 5,
+      label: "M5: Cross-Stage Swap — Pivot & Grapevine",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M5 (120 BPM, 4/4): Tony Pivot Turn DSC; F1 & F3 cross SL→SR, F2 & F4 cross SR→SL behind Tony (Grapevine).",
+      pageRef: "14",
+      cueLine: "Let them brag of their heathenish gods,",
+      notes: "Cross-Stage Swap passing behind Tony: F1 & F3 cross to SR, F2 & F4 cross to SL (Grapevine/Chassé); Tony Pivot Turn DSC.",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.TONY)]: pos(50, 82, 0, "pivot_turn", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(64, 58, 90, "grapevine", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(36, 58, 270, "grapevine", "left", 0),
+        [String(CAST_ID.THIRD_FELLOW)]: pos(74, 44, 90, "grapevine", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(26, 44, 270, "grapevine", "left", 0),
+      },
+    },
+    {
+      id: "a1s2-m6",
+      order: 6,
+      label: "M6: Wide Opposite Crescent — Jump & Hold",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M6 (120 BPM, 4/4): Land in wide opposite-side crescent; Beat 2 Ensemble Jump, 3-4 Hold.",
+      pageRef: "14",
+      cueLine: "Their Lethes, their Styxes, and Stygians,",
+      notes: "Fellows land on opposite sides in a wide crescent (F4/F2 SL, F1/F3 SR); all 5 Jump on beat 2 + Hold (3-4).",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.TONY)]: pos(50, 82, 0, "jump", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(70, 66, 10, "jump", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(30, 66, 350, "jump", "left", 0),
+        [String(CAST_ID.THIRD_FELLOW)]: pos(84, 52, 20, "jump", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(16, 52, 340, "jump", "left", 0),
+      },
+    },
+    {
+      id: "a1s2-m7",
+      order: 7,
+      label: "M7: Downstage Chorus Line — Jazz Square",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M7 (120 BPM, 4/4): Straight Downstage Chorus Line (F3–F1–Tony–F2–F4), unison Jazz Square.",
+      pageRef: "14",
+      cueLine: "Their quis, and their quaes, and their quods,",
+      notes: "Fellows pull forward into a straight Downstage Chorus Line (F3 – F1 – Tony – F2 – F4). All 5 Jazz Square in unison.",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.THIRD_FELLOW)]: pos(18, 82, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(34, 82, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.TONY)]: pos(50, 82, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(66, 82, 0, "jazz_square", "right", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(82, 82, 0, "jazz_square", "right", 0),
+      },
+    },
+    {
+      id: "a1s2-m8",
+      order: 8,
+      label: "M8: Full-Width Line — Jump to Final Freeze",
+      durationSec: 2.0,
+      bpm: 120,
+      countNotes: "M8 (120 BPM, 4/4): Hold full-width Downstage Line — Beat 2 Jump into Final Freeze / Hold!",
+      pageRef: "14",
+      cueLine: "Toroddle, toroddle, toroll.",
+      notes: "Hold full-width Downstage Chorus Line (F3 – F1 – Tony – F2 – F4). Ensemble Jump on beat 2 into Final Freeze / Hold.",
+      lightingCue: "LX 201 — Three Pigeons Amber",
+      lightingZones: TAVERN_WASH,
+      positions: {
+        [String(CAST_ID.THIRD_FELLOW)]: pos(16, 84, 0, "jump", "right", 0),
+        [String(CAST_ID.FIRST_FELLOW)]: pos(33, 84, 0, "jump", "right", 0),
+        [String(CAST_ID.TONY)]: pos(50, 84, 0, "jump", "right", 0),
+        [String(CAST_ID.SECOND_FELLOW)]: pos(67, 84, 0, "jump", "left", 0),
+        [String(CAST_ID.FOURTH_FELLOW)]: pos(84, 84, 0, "jump", "left", 0),
       },
     },
     {
       id: "s2-b2",
-      order: 2,
-      label: "Beat 2: Lost Travelers Enter SR",
+      order: 9,
+      label: "Beat 9: Lost Travelers Enter SR",
       durationSec: 5.0,
       pageRef: "15",
       cueLine: "Pray, honest friend, can you direct us to Mr. Hardcastle's house?",
-      notes: "Diggory slips off SL; Marlow and Hastings enter SR wing travel-weary while Landlord steps out to greet them.",
+      notes: "Fellows slip off SL; Marlow and Hastings enter SR wing travel-weary while Landlord steps out to greet them.",
       lightingCue: "LX 201",
       lightingZones: TAVERN_WASH,
       positions: {
@@ -579,8 +882,8 @@ function buildAct1Scene2(): BlockingSceneItem {
     },
     {
       id: "s2-b3",
-      order: 3,
-      label: "Beat 3: Tony Springs the Inn Prank",
+      order: 10,
+      label: "Beat 10: Tony Springs the Inn Prank",
       durationSec: 6.0,
       pageRef: "17",
       cueLine: "A long, dark, boggy, dirty, dangerous way—but there's a very good inn a mile ahead!",
@@ -596,8 +899,8 @@ function buildAct1Scene2(): BlockingSceneItem {
     },
     {
       id: "s2-b4",
-      order: 4,
-      label: "Beat 4: Describing the 'Innkeeper'",
+      order: 11,
+      label: "Beat 11: Describing the 'Innkeeper'",
       durationSec: 2.2,
       pageRef: "19",
       cueLine: "You'll know it by a pair of stag's horns over the gate—and the landlord wants to be thought a gentleman!",
@@ -613,8 +916,8 @@ function buildAct1Scene2(): BlockingSceneItem {
     },
     {
       id: "s2-b5",
-      order: 5,
-      label: "Beat 5: Travelers Depart & Tony's Triumph",
+      order: 12,
+      label: "Beat 12: Travelers Depart & Tony's Triumph",
       pageRef: "21",
       cueLine: "Father-in-law has been calling me whelp and hound this half year—now I'll be even with him!",
       notes: "Marlow & Hastings exit briskly SR; Tony laughs open to the audience as Landlord shakes his head.",
@@ -636,8 +939,50 @@ function buildAct1Scene2(): BlockingSceneItem {
     {
       lineType: "lyric",
       characterName: "TONY",
-      lineText: "♪ Let schoolmasters puzzle their brain with grammar, and nonsense, and learning; good liquor, I stoutly maintain, gives genius a better discerning!",
+      lineText: "♪ Let schoolmasters puzzle their brain,",
       beatIndex: 0,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ With grammar, and nonsense, and learning,",
+      beatIndex: 1,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ Good liquor, I stoutly maintain,",
+      beatIndex: 2,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ Gives genius a better discerning.",
+      beatIndex: 3,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ Let them brag of their heathenish gods,",
+      beatIndex: 4,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ Their Lethes, their Styxes, and Stygians,",
+      beatIndex: 5,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ Their quis, and their quaes, and their quods,",
+      beatIndex: 6,
+    },
+    {
+      lineType: "lyric",
+      characterName: "TONY",
+      lineText: "♪ Toroddle, toroddle, toroll.",
+      beatIndex: 7,
     },
     {
       lineType: "dialogue",
@@ -648,7 +993,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       lineType: "stage_direction",
       characterName: null,
       lineText: "(Enter MARLOW and HASTINGS from Stage Right, brushing road dust from their coats.)",
-      beatIndex: 1,
+      beatIndex: 8,
     },
     {
       lineType: "dialogue",
@@ -659,7 +1004,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       lineType: "dialogue",
       characterName: "TONY",
       lineText: "Hardcastle's? It's a long, dark, boggy, dirty, dangerous way! You can never reach it tonight—you had best put up at the Buck's Head inn just a mile down the lane.",
-      beatIndex: 2,
+      beatIndex: 9,
     },
     {
       lineType: "dialogue",
@@ -670,7 +1015,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       lineType: "dialogue",
       characterName: "TONY",
       lineText: "You can't miss it—an old-fashioned house with a pair of stag's horns over the gate, and a conceited old fellow for a landlord who tries to pass himself off as a gentleman!",
-      beatIndex: 3,
+      beatIndex: 10,
     },
     {
       lineType: "dialogue",
@@ -681,7 +1026,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       lineType: "stage_direction",
       characterName: null,
       lineText: "(Marlow and Hastings exit briskly Stage Right. Tony bursts out laughing center stage.)",
-      beatIndex: 4,
+      beatIndex: 11,
     },
     {
       lineType: "dialogue",
@@ -690,11 +1035,22 @@ function buildAct1Scene2(): BlockingSceneItem {
     },
   ]);
 
+  const musicXmlSync = buildDemoThreeJollyPigeonsSync([
+    "a1s2-m1",
+    "a1s2-m2",
+    "a1s2-m3",
+    "a1s2-m4",
+    "a1s2-m5",
+    "a1s2-m6",
+    "a1s2-m7",
+    "a1s2-m8",
+  ]);
+
   return {
     id: sceneId,
     name: "Sc. 2: The Three Pigeons Alehouse",
     act: "Act I",
-    type: "Scene",
+    type: "Musical Number",
     order: 2,
     pages: "13–22",
     shareWithCast: true,
@@ -704,6 +1060,7 @@ function buildAct1Scene2(): BlockingSceneItem {
       setPieces,
       beats,
       micAssignments: DEMO_MICS,
+      ...(musicXmlSync ? { musicXmlSync } : {}),
     },
     scriptLines,
   };

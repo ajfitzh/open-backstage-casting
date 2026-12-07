@@ -851,6 +851,7 @@ async function main() {
       )
     );
 
+  let threePigeonsSceneId: number | null = null;
   for (const sc of sheStoops.scenes) {
     const blueprintRoleIds = sc.featuredRoles
       .map((key) => roleIdByKey.get(key))
@@ -909,6 +910,10 @@ async function main() {
           )
         )
         .returning();
+    }
+
+    if (sc.key === "act1-sc2") {
+      threePigeonsSceneId = sceneRow.id;
     }
 
     // Replace scene_script_lines cleanly so re-seeding stays idempotent
@@ -1434,6 +1439,11 @@ async function main() {
 
   // 5. Print Login Credentials Table & Tenant URL
   console.log(`\n🌐 QA Tenant URL: ${QA_URL}`);
+  if (threePigeonsSceneId !== null) {
+    console.log(
+      `🕺 3D Choreography Demo (Three Jolly Pigeons): ${QA_URL}/production/${activeProd.id}/blocking?scene=${threePigeonsSceneId}&view=3d&beat=a1s2-m1`
+    );
+  }
   console.log("🔑 Deterministic QA Login Credentials:\n");
   console.table([
     { Email: "admin@qa.test", Name: "QA Admin", Roles: "Admin", Password: QA_PASSWORD_PLAIN },

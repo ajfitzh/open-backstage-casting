@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   FileMusic,
+  Loader2,
   Music2,
   Trash2,
   Upload,
@@ -19,7 +20,7 @@ import {
   parseMusicXml,
 } from "@/app/lib/musicxml-sync";
 import { formatTimecodeMMSS } from "./blocking-math";
-import type { BlockingBeat } from "./blocking-types";
+import type { BlockingBeat, ShowMusicalCueOption } from "./blocking-types";
 
 const SAMPLE_MUSICXML = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1">
@@ -52,6 +53,9 @@ export interface MusicXmlSyncModalProps {
   sceneName: string;
   beats: readonly BlockingBeat[];
   musicXmlSync?: MusicXmlSyncState;
+  tenant?: string;
+  showSlug?: string;
+  showMusicalCues?: readonly ShowMusicalCueOption[];
   onSaveSync: (nextSync: MusicXmlSyncState, syncBeatDurations: boolean) => void;
   onClearSync: () => void;
   onJumpToTimestampSec: (timeSec: number) => void;
@@ -64,6 +68,9 @@ export default function MusicXmlSyncModal({
   sceneName,
   beats,
   musicXmlSync,
+  tenant,
+  showSlug,
+  showMusicalCues = [],
   onSaveSync,
   onClearSync,
   onJumpToTimestampSec,
@@ -76,6 +83,7 @@ export default function MusicXmlSyncModal({
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [pasteXml, setPasteXml] = useState("");
   const [showPasteBox, setShowPasteBox] = useState(false);
+  const [loadingAssetId, setLoadingAssetId] = useState<string | null>(null);
 
   // Sync draft when modal opens or underlying scene changes
   const activeSync = draftSync ?? musicXmlSync ?? null;
@@ -150,6 +158,38 @@ export default function MusicXmlSyncModal({
       mappings: defaultMappings,
     });
     setShowPasteBox(false);
+  };
+
+  const handleLoadShowCue = async (cue: ShowMusicalCueOption) => {
+    if (cue.inlineXml) {
+      applyParsedXml(cue.inlineXml, `${cue.assetId}.musicxml`);
+      return;
+    }
+    if (!showSlug) {
+      setParseError("Missing show slug to load MusicXML score.");
+      return;
+    }
+    setLoadingAssetId(cue.assetId);
+    setParseError(null);
+    try {
+      const qs = tenant ? `?tenant=${encodeURIComponent(tenant)}` : "";
+      const res = await fetch(
+        `/api/shows/${encodeURIComponent(showSlug)}/music/${encodeURIComponent(cue.assetId)}${qs}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || `Failed to load score (${res.status})`);
+      }
+      const xmlText = await res.text();
+      applyParsedXml(xmlText, `${cue.assetId}.musicxml`);
+    } catch (err) {
+      setParseError(
+        err instanceof Error ? err.message : "Could not load the selected show song."
+      );
+    } finally {
+      setLoadingAssetId(null);
+    }
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -242,6 +282,39 @@ export default function MusicXmlSyncModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Attached Show Script Songs */}
+          {canEdit && showMusicalCues.length > 0 && (
+            <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 space-y-2">
+              <div className="text-[10px] font-black uppercase tracking-widest text-emerald-300">
+                Show Script Songs
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {showMusicalCues.map((cue) => {
+                  const isBusy = loadingAssetId === cue.assetId;
+                  return (
+                    <button
+                      key={cue.assetId}
+                      type="button"
+                      disabled={Boolean(loadingAssetId)}
+                      onClick={() => void handleLoadShowCue(cue)}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-100 border border-emerald-500/35 transition disabled:opacity-50"
+                    >
+                      {isBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-300" />
+                      ) : (
+                        <Music2 className="w-3.5 h-3.5 text-emerald-300" />
+                      )}
+                      <span>{cue.title}</span>
+                      <span className="text-[10px] font-mono text-emerald-300/90">
+                        {cue.defaultBpm} BPM
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Upload / Import Controls */}
           {canEdit && (
             <div className="flex flex-wrap items-center gap-2">

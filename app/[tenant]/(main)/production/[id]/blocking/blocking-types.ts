@@ -353,10 +353,22 @@ export interface PresignedUploadResponse {
   error?: string;
 }
 
+export interface ShowMusicalCueOption {
+  assetId: string;
+  title: string;
+  defaultBpm: number;
+  originalKey?: string;
+  sceneId: string;
+  sceneTitle: string;
+  inlineXml?: string;
+}
+
 export interface BlockingBoardClientProps {
   tenant: string;
   productionId: number;
   productionTitle: string;
+  showSlug?: string;
+  showMusicalCues?: ShowMusicalCueOption[];
   venue?: BlockingVenueInfo | null;
   initialScenes: BlockingSceneItem[];
   cast: BlockingCastMember[];
@@ -366,6 +378,11 @@ export interface BlockingBoardClientProps {
   blockingFocusBanner?: { tone: "warning" | "info"; message: string } | null;
   focusedStudentName?: string | null;
   showCallerData?: ShowCallerBootstrapDto | null;
+  initialSceneId?: number | null;
+  initialViewMode?: StageViewMode;
+  initialBeatIndex?: number;
+  initialActiveLineIndex?: number;
+  initialPlayheadSec?: number;
 }
 
 export type StageViewMode = "2d" | "3d";

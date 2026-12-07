@@ -1,14 +1,20 @@
 import Link from 'next/link';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, SlidersHorizontal } from 'lucide-react';
 import { auth } from '@/auth';
 import { getScenes, getCastDemographics, getAuditionees, getAssignments, getProductionEvents, getUserProfile, getUserProductionRole } from '@/app/lib/baserow';
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getSelectedProduction } from '@/app/lib/production-context';
 import { getShowCallerBootstrapPg, getStudentShowPlotsPg } from '@/app/lib/db/show-week-repo';
-import { canAccessShowScript, canControlShowWeek, isStaffRole } from '@/app/lib/permissions';
+import { getProductionAssetsPg } from '@/app/lib/db/operations-repo';
+import { isPostgresEnabled } from '@/db';
+import { canAccessShowScript, canControlShowWeek, hasPermission, isStaffRole } from '@/app/lib/permissions';
 import { resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { enforcePagePermission } from '@/app/lib/page-access';
-import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
+import { buildShowSlug, isResolvedScriptUnlocked } from '@/app/lib/script-loader';
+import {
+  extractDriveFallbackUrl,
+  resolveProductionScriptWithDb,
+} from '@/app/lib/script-page-loader';
 import DashboardClient, { type ShowHubCastMember } from '@/app/components/dashboard/DashboardClient';
 import WorkflowProgress from '@/app/components/dashboard/WorkflowProgress';
 import ShowCallerDrawer from '@/app/components/show-week/ShowCallerDrawer';
@@ -33,7 +39,7 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   const sessionRole = (session?.user as { role?: string } | undefined)?.role || '';
 
   // 🟢 4. Pass the tenant string to ALL the parallel fetchers
-  const [scenes, demographics, auditionees, assignments, events, roster, showPlots, userProfile] = await Promise.all([
+  const [scenes, demographics, auditionees, assignments, events, roster, showPlots, userProfile, showAssets] = await Promise.all([
       getScenes(tenant, production.id),
       getCastDemographics(tenant),
       getAuditionees(tenant, production.id),
@@ -42,6 +48,7 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
       BaserowClient.getRosterForShow(tenant, production.id).catch(() => []),
       getStudentShowPlotsPg(tenant, production.id).catch(() => []),
       userEmail ? getUserProfile(tenant, userEmail).catch(() => null) : Promise.resolve(null),
+      isPostgresEnabled() ? getProductionAssetsPg(tenant, Number(production.id)).catch(() => []) : Promise.resolve([]),
   ]);
 
   const effectiveGlobalRole = resolveTenantScopedRole({
@@ -135,14 +142,24 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   };
 
   const isStaff = isStaffRole(effectiveGlobalRole, prodRole);
-  const resolvedScript = await resolveScriptForProduction(production);
-  const hasScriptOrFallback = Boolean(resolvedScript.script || resolvedScript.fallbackDriveUrl);
+  const driveFallback = extractDriveFallbackUrl((showAssets || []) as any[]);
+  const resolvedScript = await resolveProductionScriptWithDb(tenant, production, {
+    fallbackDriveUrl: driveFallback,
+  }).catch(() => ({
+    script: null,
+    fallbackDriveUrl: driveFallback,
+    isTemplate: false,
+    source: "none" as const,
+  }));
+  const hasScriptOrFallback = isResolvedScriptUnlocked(resolvedScript);
   const canViewScript = canAccessShowScript({
     isAuthenticated: Boolean(session?.user),
     globalRole: effectiveGlobalRole,
     productionRole: prodRole,
   });
   const showSlug = buildShowSlug(production);
+
+  const canCalibrateShow = hasPermission(effectiveGlobalRole, prodRole, 'manage_casting');
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 bg-zinc-950 min-h-full text-white pb-24">
@@ -157,6 +174,17 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
               <Link href={`/production/${production.id}/team`} className="hover:text-white transition-colors">
                 Team
               </Link>
+              {canCalibrateShow && (
+                <>
+                  <span className="text-zinc-700" aria-hidden="true">•</span>
+                  <Link
+                    href={`/production/${production.id}/analysis`}
+                    className="inline-flex items-center gap-1 hover:text-white transition-colors"
+                  >
+                    <SlidersHorizontal size={12} /> Show Calibration
+                  </Link>
+                </>
+              )}
               {canViewScript && hasScriptOrFallback && (
                 <>
                   <span className="text-zinc-700" aria-hidden="true">•</span>

@@ -47,7 +47,11 @@ import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
 import { canAccessShowScript, canViewContactInfo, isStaffRole } from '@/app/lib/permissions';
 import { canSimulateInTenant, resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { buildCalendarFeedPath } from '@/app/lib/phase1-helpers';
-import { buildShowSlug, resolveScriptForProduction } from '@/app/lib/script-loader';
+import { buildShowSlug, isResolvedScriptUnlocked } from '@/app/lib/script-loader';
+import {
+  extractDriveFallbackUrl,
+  resolveProductionScriptWithDb,
+} from '@/app/lib/script-page-loader';
 
 import CreativeTeam from '@/app/components/dashboard/CreativeTeam';
 import SeasonContext from '@/app/components/dashboard/SeasonContext';
@@ -187,8 +191,15 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   );
   const scriptChecks = await Promise.all(
     uniqueMyShows.map(async (s: any) => {
-      const res = await resolveScriptForProduction(s).catch(() => null);
-      return res?.script ? Number(s.id) : null;
+      const assets =
+        isPostgresEnabled() && Number(s?.id) > 0
+          ? await getProductionAssetsPg(tenant, Number(s.id)).catch(() => [])
+          : [];
+      const fallbackDriveUrl = extractDriveFallbackUrl(assets as any[]);
+      const res = await resolveProductionScriptWithDb(tenant, s, {
+        fallbackDriveUrl,
+      }).catch(() => null);
+      return isResolvedScriptUnlocked(res) ? Number(s.id) : null;
     })
   );
   const scriptAvailableShowIds = new Set<number>(
@@ -460,18 +471,16 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   };
 
   const theme = getShowTheme(show?.title);
-  const scriptDriveFallback = (showAssets || []).find((a: any) => {
-    const link = String(a?.link || '').trim();
-    if (!/^https?:\/\//i.test(link)) return false;
-    const hay = `${a?.name || ''} ${a?.type || ''}`.toLowerCase();
-    return hay.includes('script') || hay.includes('libretto') || link.includes('drive.google.com');
-  })?.link || '';
-  const resolvedShowScript = await resolveScriptForProduction(show, null, scriptDriveFallback).catch(
-    () => ({ script: null, fallbackDriveUrl: scriptDriveFallback || null, source: "none" as const })
-  );
-  const hasScriptOrFallback = Boolean(
-    resolvedShowScript.script || resolvedShowScript.fallbackDriveUrl
-  );
+  const scriptDriveFallback = extractDriveFallbackUrl((showAssets || []) as any[]);
+  const resolvedShowScript = await resolveProductionScriptWithDb(tenant, show, {
+    fallbackDriveUrl: scriptDriveFallback,
+  }).catch(() => ({
+    script: null,
+    fallbackDriveUrl: scriptDriveFallback || '',
+    isTemplate: false,
+    source: "none" as const,
+  }));
+  const hasScriptOrFallback = isResolvedScriptUnlocked(resolvedShowScript);
   const canViewScript = canAccessShowScript({
     isAuthenticated: Boolean(session?.user),
     globalRole: effectiveGlobalRole,

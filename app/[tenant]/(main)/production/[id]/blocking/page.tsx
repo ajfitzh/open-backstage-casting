@@ -15,9 +15,18 @@ import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth"
 import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import { resolveBlockingFocusForViewer } from "@/app/lib/parent-qa-helpers";
+import { buildShowSlug, extractShowMusicalCues } from "@/app/lib/script-loader";
+import { resolveProductionScriptWithDb } from "@/app/lib/script-page-loader";
+import { resolveInitialBlockingSelection } from "./blocking-math";
 import BlockingBoardClient from "./BlockingBoardClient";
 
 export const dynamic = "force-dynamic";
+
+type QueryParamValue = string | string[] | undefined;
+
+function firstQueryParam(value: QueryParamValue): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 export default async function BlockingBoardPage({
   params,
@@ -25,14 +34,25 @@ export default async function BlockingBoardPage({
 }: {
   params: Promise<{ tenant: string; id?: string }> | { tenant: string; id?: string };
   searchParams?:
-    | Promise<{ studentId?: string | string[] }>
-    | { studentId?: string | string[] };
+    | Promise<{
+        studentId?: QueryParamValue;
+        scene?: QueryParamValue;
+        view?: QueryParamValue;
+        beat?: QueryParamValue;
+      }>
+    | {
+        studentId?: QueryParamValue;
+        scene?: QueryParamValue;
+        view?: QueryParamValue;
+        beat?: QueryParamValue;
+      };
 }) {
   const resolvedParams = await params;
   const resolvedSearchParams = searchParams ? await searchParams : {};
-  const rawStudentId = Array.isArray(resolvedSearchParams.studentId)
-    ? resolvedSearchParams.studentId[0]
-    : resolvedSearchParams.studentId;
+  const rawStudentId = firstQueryParam(resolvedSearchParams.studentId);
+  const rawSceneParam = firstQueryParam(resolvedSearchParams.scene);
+  const rawViewParam = firstQueryParam(resolvedSearchParams.view);
+  const rawBeatParam = firstQueryParam(resolvedSearchParams.beat);
   const tenant = resolvedParams.tenant;
   const signedIn = await requireAuthenticatedUser();
   if (!signedIn.ok) redirect("/login");
@@ -187,6 +207,14 @@ export default async function BlockingBoardPage({
   });
 
   const canSaveVenueDefaults = isStaffRole(effectiveGlobalRole, null);
+  const resolvedScript = await resolveProductionScriptWithDb(tenant, show).catch(() => null);
+  const showMusicalCues = extractShowMusicalCues(resolvedScript?.script);
+  const showSlug = buildShowSlug(show);
+  const initialSelection = resolveInitialBlockingSelection(visibleScenes, {
+    scene: rawSceneParam,
+    view: rawViewParam,
+    beat: rawBeatParam,
+  });
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -194,6 +222,8 @@ export default async function BlockingBoardPage({
         tenant={tenant}
         productionId={boardData.productionId}
         productionTitle={boardData.productionTitle}
+        showSlug={showSlug}
+        showMusicalCues={showMusicalCues}
         venue={boardData.venue}
         initialScenes={visibleScenes}
         cast={boardData.cast}
@@ -203,6 +233,11 @@ export default async function BlockingBoardPage({
         blockingFocusBanner={focusResolution.focusBanner}
         focusedStudentName={focusResolution.focusedStudentName}
         showCallerData={showCallerData}
+        initialSceneId={initialSelection.sceneId}
+        initialViewMode={initialSelection.viewMode}
+        initialBeatIndex={initialSelection.beatIndex}
+        initialActiveLineIndex={initialSelection.activeLineIndex}
+        initialPlayheadSec={initialSelection.playheadSec}
       />
     </main>
   );
