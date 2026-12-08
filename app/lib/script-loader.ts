@@ -228,22 +228,11 @@ export async function resolveScriptForProduction(
     };
   }
 
-  // 3. Template fallback
+  // 3. Template fallback (checked before DB, but an uploaded DB script overrides a template placeholder)
   const templateRaw = await readLocal(path.join(baseDir, `${scriptSlug}.template.json`));
   const templateDoc = parseScriptJson(templateRaw);
-  if (templateDoc) {
-    return {
-      script: {
-        ...templateDoc,
-        fallbackDriveUrl: templateDoc.fallbackDriveUrl || cleanFallback,
-      },
-      fallbackDriveUrl: templateDoc.fallbackDriveUrl || cleanFallback,
-      isTemplate: true,
-      source: "template",
-    };
-  }
 
-  // 4. Database document (seeded licensed payload, no Spaces credentials required)
+  // 4. Database document (seeded or PDF-ingested licensed payload, no Spaces credentials required)
   if (deps?.readDatabaseScript) {
     const databaseRaw = await deps.readDatabaseScript();
     const databaseDoc = parseScriptJson(databaseRaw);
@@ -258,6 +247,18 @@ export async function resolveScriptForProduction(
         source: "database",
       };
     }
+  }
+
+  if (templateDoc) {
+    return {
+      script: {
+        ...templateDoc,
+        fallbackDriveUrl: templateDoc.fallbackDriveUrl || cleanFallback,
+      },
+      fallbackDriveUrl: templateDoc.fallbackDriveUrl || cleanFallback,
+      isTemplate: true,
+      source: "template",
+    };
   }
 
   return {

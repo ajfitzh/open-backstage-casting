@@ -3,6 +3,7 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   experimental: {
     instrumentationHook: true,
+    serverComponentsExternalPackages: ['pdfjs-dist'],
   },
   typescript: {
     tsconfigPath:

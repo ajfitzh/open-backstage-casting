@@ -7,14 +7,19 @@ import {
   ExternalLink,
   Lock,
 } from "lucide-react";
+import ScriptPdfUploadDropzone from "./ScriptPdfUploadDropzone";
 
 interface ScriptPendingLicenseCardProps {
+  tenant?: string;
+  productionId?: number | null;
   productionTitle: string;
   resolvedDriveUrl: string;
   isStaff: boolean;
 }
 
 export default function ScriptPendingLicenseCard({
+  tenant,
+  productionId,
   productionTitle,
   resolvedDriveUrl,
   isStaff,
@@ -69,11 +74,19 @@ export default function ScriptPendingLicenseCard({
           ) : (
             <p className="text-xs text-zinc-500">
               {isStaff
-                ? "Upload or link a licensed script JSON or Google Drive folder to enable this viewer."
+                ? "Drop a licensed script PDF below or link a Google Drive folder to enable the Script Reader and 3D Blocking Board."
                 : "Check back soon once your production team publishes the rehearsal script."}
             </p>
           )}
         </div>
+
+        {isStaff && tenant && productionId ? (
+          <ScriptPdfUploadDropzone
+            tenant={tenant}
+            productionId={productionId}
+            productionTitle={productionTitle}
+          />
+        ) : null}
       </div>
     </div>
   );

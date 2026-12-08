@@ -57,6 +57,7 @@ scripts/.cytfred-*
 cbscript*.pdf
 src/data/scripts/*.json
 !src/data/scripts/*.template.json
+scripts/fixtures/ingested-scripts/*.json
 scripts/*-review.txt
 
 # Licensed rehearsal scores (local only)

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FileDiff, Radio } from "lucide-react";
+import { FileDiff, FileUp, Radio } from "lucide-react";
 import type {
   CharacterCastAttributionMap,
   ShowScriptDocument,
@@ -46,6 +46,7 @@ import {
   publishScriptRevisionAction,
 } from "@/app/actions/script-revisions";
 import ScriptPendingLicenseCard from "./ScriptPendingLicenseCard";
+import ScriptPdfUploadDropzone from "./ScriptPdfUploadDropzone";
 import ScriptFullView from "./ScriptFullView";
 import ScriptMyLinesView from "./ScriptMyLinesView";
 import ScriptReaderHeader from "./ScriptReaderHeader";
@@ -170,6 +171,7 @@ export default function ScriptViewerClient({
     initialRevisions[0]?.id || "live_draft"
   );
   const [revisionDrawerOpen, setRevisionDrawerOpen] = useState(false);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
   const [cueFlags, setCueFlags] = useState<ScriptCueFlag[]>(initialCueFlags);
   const [firedCueIds, setFiredCueIds] = useState<Set<string>>(() => new Set());
   const [standbyCueId, setStandbyCueId] = useState<string | null>(null);
@@ -1476,6 +1478,8 @@ export default function ScriptViewerClient({
   ) {
     return (
       <ScriptPendingLicenseCard
+        tenant={tenant}
+        productionId={productionId}
         productionTitle={productionTitle}
         resolvedDriveUrl={resolvedDriveUrl}
         isStaff={isStaff}
@@ -1580,6 +1584,19 @@ export default function ScriptViewerClient({
                         ))}
                       </select>
                     )}
+
+                    {tenant && productionId ? (
+                      <button
+                        type="button"
+                        data-testid="script-import-pdf-btn"
+                        aria-pressed={pdfImportOpen}
+                        onClick={() => setPdfImportOpen((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider border bg-zinc-900 border-white/10 text-emerald-200 hover:border-emerald-400/40 transition-all"
+                      >
+                        <FileUp size={12} />
+                        Import PDF
+                      </button>
+                    ) : null}
 
                     <button
                       type="button"
@@ -1753,6 +1770,16 @@ export default function ScriptViewerClient({
             ) : null
           }
         />
+
+        {isStaff && pdfImportOpen && tenant && productionId ? (
+          <ScriptPdfUploadDropzone
+            tenant={tenant}
+            productionId={productionId}
+            productionTitle={productionTitle}
+            isReplaceMode
+            onClose={() => setPdfImportOpen(false)}
+          />
+        ) : null}
 
         <ScriptMyLinesView
           active={viewMode === "my_lines"}
