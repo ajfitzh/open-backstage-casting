@@ -70,3 +70,6 @@ omr-test/
 /.tsconfig-playwright-*-shard-*.json
 /PLAYWRIGHT_PARALLEL_PASTE_BACK.txt
 /.last-known-good-release
+
+# generated Postgres TLS material (never commit)
+/pg-tls-out/
