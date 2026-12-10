@@ -4,6 +4,7 @@ import {
   type NodePgDatabase,
 } from "drizzle-orm/node-postgres";
 import * as schema from "./schema/index.ts";
+import { resolvePgConnection } from "./ssl.ts";
 
 export type OpenBackstageDb = NodePgDatabase<typeof schema>;
 
@@ -61,8 +62,13 @@ export function getDb(): OpenBackstageDb {
     10
   );
 
+  // TLS: opt-in verification against our private CA (see ./ssl.ts). A no-op
+  // unless DATABASE_SSL_CA is set.
+  const { connectionString, ssl } = resolvePgConnection(url);
+
   const pool = new Pool({
-    connectionString: url,
+    connectionString,
+    ...(ssl ? { ssl } : {}),
     max:
       Number.isFinite(configuredMax) && configuredMax > 0
         ? Math.min(configuredMax, 50)
