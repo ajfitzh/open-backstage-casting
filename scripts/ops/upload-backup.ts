@@ -21,6 +21,7 @@ import {
   DEFAULT_MIN_KEEP,
   DEFAULT_RETENTION_DAYS,
   selectExpiredBackupKeys,
+  selectTieredBackupKeys,
   type RemoteBackupObject,
 } from "./backup-retention.ts";
 
@@ -34,6 +35,7 @@ interface CliOptions {
   retentionDays: number;
   minKeep: number;
   dryRun: boolean;
+  legacyRetention: boolean;
 }
 
 function parseCliArgs(argv: string[]): CliOptions {
@@ -41,6 +43,7 @@ function parseCliArgs(argv: string[]): CliOptions {
   let retentionDays = DEFAULT_RETENTION_DAYS;
   let minKeep = DEFAULT_MIN_KEEP;
   let dryRun = false;
+  let legacyRetention = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -48,7 +51,10 @@ function parseCliArgs(argv: string[]): CliOptions {
       filePath = argv[++i];
     } else if (arg === "--retention-days" && argv[i + 1]) {
       const parsed = Number.parseInt(argv[++i], 10);
-      if (Number.isFinite(parsed) && parsed > 0) retentionDays = parsed;
+      if (Number.isFinite(parsed) && parsed > 0) {
+        retentionDays = parsed;
+        legacyRetention = true;
+      }
     } else if (arg === "--min-keep" && argv[i + 1]) {
       const parsed = Number.parseInt(argv[++i], 10);
       if (Number.isFinite(parsed) && parsed >= 0) minKeep = parsed;
@@ -61,7 +67,7 @@ function parseCliArgs(argv: string[]): CliOptions {
     throw new Error("Missing required --file <path> argument.");
   }
 
-  return { filePath, retentionDays, minKeep, dryRun };
+  return { filePath, retentionDays, minKeep, dryRun, legacyRetention };
 }
 
 function createSpacesClient(): { client: S3Client; bucket: string; endpoint: string } {
@@ -148,7 +154,7 @@ async function main() {
         Bucket: bucket,
         Key: objectKey,
         Body: body,
-        ContentType: "application/gzip",
+        ContentType: filename.endsWith(".gpg") ? "application/octet-stream" : "application/gzip",
         ACL: "private",
       })
     );
@@ -157,13 +163,16 @@ async function main() {
 
   // List existing remote backups and apply retention policy
   const remoteObjects = await listAllBackupObjects(client, bucket);
-  const plan = selectExpiredBackupKeys(remoteObjects, {
-    retentionDays: opts.retentionDays,
-    minKeep: opts.minKeep,
-  });
+  // Default policy: 7 daily + 4 weekly copies. Pass --retention-days N to use the legacy N-day window instead.
+  const plan = opts.legacyRetention
+    ? selectExpiredBackupKeys(remoteObjects, {
+        retentionDays: opts.retentionDays,
+        minKeep: opts.minKeep,
+      })
+    : selectTieredBackupKeys(remoteObjects, { daily: 7, weekly: 4, minKeep: opts.minKeep });
 
   console.log(
-    `[Backup] Retention (${opts.retentionDays}d, minKeep=${opts.minKeep}): keep=${plan.keep.length}, prune=${plan.prune.length}, ignored=${plan.ignored.length}`
+    `[Backup] Retention (${opts.legacyRetention ? `${opts.retentionDays}d` : "7 daily + 4 weekly"}, minKeep=${opts.minKeep}): keep=${plan.keep.length}, prune=${plan.prune.length}, ignored=${plan.ignored.length}`
   );
 
   if (plan.prune.length === 0) {
