@@ -31,6 +31,9 @@ PG_USER="${PGUSER:-openbackstage}"
 PG_DB="${PGDATABASE:-openbackstage}"
 TIMESTAMP_UTC="$(date -u +%Y-%m-%d-%H%M)"
 TMP_FILE="/tmp/staged-pg-${TIMESTAMP_UTC}.sql.gz"
+ENC_FILE="${TMP_FILE}.gpg"
+# Passphrase file (chmod 600, NOT in the repo). Backups are refused if it is missing.
+GPG_PASSPHRASE_FILE="${BACKUP_GPG_PASSPHRASE_FILE:-/root/.backup-gpg-passphrase}"
 BACKUP_SUCCEEDED=false
 
 ping_heartbeat() {
@@ -44,7 +47,7 @@ ping_heartbeat() {
 
 cleanup() {
   local exit_code=$?
-  rm -f "${TMP_FILE}"
+  rm -f "${TMP_FILE}" "${ENC_FILE}"
   if [[ "${exit_code}" -ne 0 || "${BACKUP_SUCCEEDED}" != "true" ]]; then
     ping_heartbeat "/fail"
   fi
@@ -65,7 +68,16 @@ if [[ ! -s "${TMP_FILE}" ]]; then
   exit 1
 fi
 
-npx tsx "${REPO_ROOT}/scripts/ops/upload-backup.ts" --file "${TMP_FILE}" "$@"
+if [[ ! -s "${GPG_PASSPHRASE_FILE}" ]]; then
+  echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] ERROR: passphrase file ${GPG_PASSPHRASE_FILE} missing/empty; refusing to upload an unencrypted dump." >&2
+  exit 1
+fi
+gpg --batch --yes --quiet --symmetric --cipher-algo AES256 \
+  --passphrase-file "${GPG_PASSPHRASE_FILE}" -o "${ENC_FILE}" "${TMP_FILE}"
+# Prove the ciphertext decrypts and is a valid gzip stream before uploading
+gpg --batch --quiet --passphrase-file "${GPG_PASSPHRASE_FILE}" -d "${ENC_FILE}" | gzip -t
+
+npx tsx "${REPO_ROOT}/scripts/ops/upload-backup.ts" --file "${ENC_FILE}" "$@"
 
 BACKUP_SUCCEEDED=true
 ping_heartbeat ""

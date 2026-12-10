@@ -1,6 +1,6 @@
 # Staged PostgreSQL Backup & Restore Runbook
 
-Automated daily backups of the Dockerized PostgreSQL database (`staged-postgres`) on DigitalOcean Droplet `143.198.7.15` to DigitalOcean Spaces (`cyt-fredericksburg`, prefix `backups/postgres/`), with 30-day rolling retention and a 3-backup safety floor.
+Automated daily backups of the Dockerized PostgreSQL database (`staged-postgres`) on DigitalOcean Droplet `143.198.7.15` to DigitalOcean Spaces (`cyt-fredericksburg`, prefix `backups/postgres/`), with **AES256 GPG encryption** and tiered retention of **7 daily + 4 weekly** copies (plus a 3-backup safety floor). Passing `--retention-days N` restores the legacy flat N-day window.
 
 ---
 
@@ -27,7 +27,17 @@ Automated daily backups of the Dockerized PostgreSQL database (`staged-postgres`
    chmod 600 /root/open-backstage-casting/.env.backup
    ```
 
-3. **Verify the backup script in dry-run mode** (dumps locally, tests Spaces listing & retention plan without uploading or deleting):
+3. **Create the encryption passphrase file** (required — the script refuses to upload an unencrypted dump):
+   ```bash
+   command -v gpg >/dev/null || apt-get install -y gnupg
+   umask 077
+   openssl rand -base64 48 > /root/.backup-gpg-passphrase
+   chmod 600 /root/.backup-gpg-passphrase
+   ```
+   Then **save a copy of the passphrase in a password manager**. Without it every encrypted backup is unreadable, and a copy that lives only on the droplet is lost if the droplet is.
+   Override the path with `BACKUP_GPG_PASSPHRASE_FILE=/path` if needed.
+
+4. **Verify the backup script in dry-run mode** (dumps locally, tests Spaces listing & retention plan without uploading or deleting):
    ```bash
    /root/open-backstage-casting/scripts/ops/backup-postgres.sh --dry-run
    ```
@@ -72,8 +82,15 @@ Custom retention window (e.g., 45 days):
 
 ## 4. Single-Command Restore Procedure
 
-1. Download the desired backup `.sql.gz` from DigitalOcean Spaces (`cyt-fredericksburg/backups/postgres/staged-pg-YYYY-MM-DD-HHMM.sql.gz`) onto the droplet.
-2. Restore directly into `staged-postgres`:
+1. Download the desired backup from DigitalOcean Spaces (`cyt-fredericksburg/backups/postgres/staged-pg-YYYY-MM-DD-HHMM.sql.gz.gpg`; older pre-encryption files end in `.sql.gz`) onto the droplet.
+2. **Decrypt encrypted backups first** (skip for legacy plain `.sql.gz` files):
+   ```bash
+   gpg --batch --passphrase-file /root/.backup-gpg-passphrase \
+     -o staged-pg-<YYYY-MM-DD-HHMM>.sql.gz \
+     -d staged-pg-<YYYY-MM-DD-HHMM>.sql.gz.gpg
+   gzip -t staged-pg-<YYYY-MM-DD-HHMM>.sql.gz   # sanity check
+   ```
+3. Restore directly into `staged-postgres`:
 
 ```bash
 gunzip -c <file>.sql.gz | docker exec -i staged-postgres psql -U openbackstage -d openbackstage
