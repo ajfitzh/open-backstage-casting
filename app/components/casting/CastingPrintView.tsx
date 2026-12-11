@@ -1,7 +1,17 @@
 import React from "react";
 
+interface PrintLink {
+  value?: string | null;
+}
+
+interface PrintRow {
+  id: number | string;
+  role?: PrintLink[] | null;
+  person?: PrintLink[] | null;
+}
+
 interface PrintViewProps {
-  rows: any[];
+  rows: PrintRow[];
   productionName?: string;
 }
 
@@ -41,11 +51,12 @@ export default function CastingPrintView({ rows, productionName = "Cast List" }:
         </thead>
         <tbody>
           {sortedRows.map((row, index) => {
-            const isAssigned = row.person && row.person.length > 0;
+            const people = row.person ?? [];
+            const isAssigned = people.length > 0;
             
             // Handle multiple actors (Double Casting) nicely
             const actorNames = isAssigned 
-                ? row.person.map((p: any) => p.value).join(" / ") 
+                ? people.map((p) => p.value).join(" / ") 
                 : "OPEN";
 
             return (

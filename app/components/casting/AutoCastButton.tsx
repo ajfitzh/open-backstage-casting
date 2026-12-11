@@ -6,27 +6,69 @@ import { Wand2, Loader2, Check, X, AlertTriangle, ArrowRight } from "lucide-reac
 // --- TYPES ---
 type BaserowLink = { id: number; value: string };
 
-type AssignmentRow = {
+/** Baserow single-select, lookup, or plain text as read by casting filters. */
+export type GenderRaw =
+  | string
+  | number
+  | { value?: string | number | null }
+  | Array<string | number | { value?: string | number | null } | null | undefined>
+  | null
+  | undefined;
+
+/** Fields the casting grid reads off a roster audition payload. */
+export interface AuditionInfo {
+  avatar?: string | null;
+  gender?: GenderRaw;
+  Gender?: GenderRaw;
+  sex?: GenderRaw;
+  Sex?: GenderRaw;
+  "Student Gender"?: GenderRaw;
+  height?: string | number | null;
+  Height?: string | number | null;
+  voiceType?: string | null;
+  vocalRange?: string | null;
+  age?: string | number | null;
+  conflicts?: string | null;
+  dob?: string | null;
+  song?: string | null;
+  monologue?: string | null;
+  tenure?: string | null;
+  pastRoles?: string[] | string | null;
+  name?: string | null;
+}
+
+export interface AuditionGrades {
+  vocal?: number | null;
+  acting?: number | null;
+  dance?: number | null;
+  presence?: number | null;
+  actingNotes?: string | null;
+  vocalNotes?: string | null;
+  choreoNotes?: string | null;
+  adminNotes?: string | null;
+}
+
+export type AssignmentRow = {
   id: number; 
   role: BaserowLink[];   
   person: BaserowLink[]; 
   production: { id: number }[]; // 👈 Fixed: Added missing property
   savedScenes?: BaserowLink[];   
-  _pendingScenes?: BaserowLink[]; 
-  auditionInfo?: any; 
-  auditionGrades?: any;
+  _pendingScenes?: BaserowLink[] | null; 
+  auditionInfo?: AuditionInfo | null; 
+  auditionGrades?: AuditionGrades | null;
 };
 
-type RosterStudent = {
+export type RosterStudent = {
   id: number;
   name: string;
   avatar: string | null;
-  auditionInfo: any;
-  auditionGrades: any;
+  auditionInfo: AuditionInfo;
+  auditionGrades: AuditionGrades;
 };
 
-type BlueprintRole = { id: number; name: string; activeScenes: BaserowLink[]; type?: string; };
-type Scene = { id: number; name: string; order: number; act: string; };
+export type BlueprintRole = { id: number; name: string; activeScenes: BaserowLink[]; type?: string; };
+export type Scene = { id: number; name: string; order: number; act: string; };
 
 interface AutoCastProps {
   rows: AssignmentRow[];

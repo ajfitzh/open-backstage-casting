@@ -12,7 +12,14 @@ import {
 
 import { generateCastingRows, saveCastingGrid } from '@/app/lib/actions';
 import CallbackActorModal from './CallbackActorModal';
-import AutoCastButton from './AutoCastButton';
+import AutoCastButton, {
+  type AssignmentRow,
+  type AuditionGrades,
+  type AuditionInfo,
+  type BlueprintRole,
+  type GenderRaw,
+  type Scene,
+} from './AutoCastButton';
 import CastingPrintView from './CastingPrintView';
 import ChemistryWorkspace from './ChemistryWorkspace';
 import CastPublishBar from './CastPublishBar';
@@ -21,19 +28,6 @@ import CastPublishBar from './CastPublishBar';
 // 1. TYPES & CONFIG
 // ============================================================================
 
-type BaserowLink = { id: number; value: string };
-
-type AssignmentRow = {
-  id: number; 
-  role: BaserowLink[];   
-  person: BaserowLink[]; 
-  production: { id: number }[];
-  savedScenes?: BaserowLink[];   
-  _pendingScenes?: BaserowLink[]; 
-  auditionInfo?: any; 
-  auditionGrades?: any;
-};
-
 type RosterStudent = {
   id: number;
   name: string;
@@ -41,12 +35,10 @@ type RosterStudent = {
   vocalScore: number;
   actingScore: number;
   danceScore: number;
-  auditionInfo: any;
-  auditionGrades: any;
+  auditionInfo: AuditionInfo;
+  auditionGrades: AuditionGrades;
+  gender?: GenderRaw;
 };
-
-type BlueprintRole = { id: number; name: string; activeScenes: BaserowLink[]; type?: string; };
-type Scene = { id: number; name: string; order: number; act: string; };
 
 interface CastingClientProps {
   tenant: string; // 🟢 ADDED: Multi-tenancy context
@@ -89,15 +81,20 @@ function getStudentCompliance(studentId: number, rows: AssignmentRow[], allScene
   return { status, sceneCount, hasAct1, hasAct2 };
 }
 
+function readGenderValue(raw: GenderRaw): string {
+  if (Array.isArray(raw)) {
+    const first = raw[0];
+    if (first && typeof first === "object") return String(first.value || first || "");
+    return String(first || "");
+  }
+  if (raw && typeof raw === "object") return String(raw.value || "");
+  return String(raw || "");
+}
+
 function extractGender(student: RosterStudent): string {
   const info = student.auditionInfo || {};
-  let raw = info.gender || info.Gender || info.sex || info.Sex || info["Student Gender"] || (student as any).gender;
-  
-  if (raw && typeof raw === 'object') {
-    raw = Array.isArray(raw) ? (raw[0]?.value || raw[0]) : raw.value;
-  }
-  
-  return String(raw || "").toLowerCase().trim();
+  const raw = info.gender || info.Gender || info.sex || info.Sex || info["Student Gender"] || student.gender;
+  return readGenderValue(raw).toLowerCase().trim();
 }
 // 1. Convert height strings (e.g., "5'4" or "64") into raw inches for the slider
 function extractHeightInches(student: RosterStudent): number {

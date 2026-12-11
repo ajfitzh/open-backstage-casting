@@ -10,6 +10,42 @@ import CameraQrScanner from "@/app/components/production/CameraQrScanner";
 import { parseStudentQrPayload } from "@/app/lib/features-helpers";
 import { triggerHaptic } from "@/app/lib/capacitor-native";
 
+interface ShowHistoryItem {
+  title?: string | null;
+  role?: string | null;
+}
+
+interface CheckInFamily {
+  parents?: string[] | null;
+  siblings?: string[] | null;
+}
+
+interface AuditionPrep {
+  monologue?: string | null;
+  songTitle?: string | null;
+  musicProvided?: boolean | null;
+}
+
+interface CheckInStudent {
+  id: number;
+  name: string;
+  status: string;
+  avatar: string;
+  performerId?: number | null;
+  role?: string | null;
+  timeSlot?: string | null;
+  auditionDay?: string | null;
+  lobbyNote?: string | null;
+  conflicts?: string | null;
+  phone?: string;
+  email?: string;
+  isFirstShow?: boolean | null;
+  showHistory?: string | Array<string | ShowHistoryItem> | null;
+  family?: CheckInFamily | null;
+  auditionPrep?: AuditionPrep | null;
+  missingForms?: string[] | null;
+}
+
 const FORM_TEMPLATES: Record<string, { title: string, text: string }> = {
   'Medical Release': { 
     title: 'Emergency Medical Release', 
@@ -21,10 +57,10 @@ const FORM_TEMPLATES: Record<string, { title: string, text: string }> = {
   }
 };
 
-export default function CheckInBoard({ tenant, productionTitle, initialCast }: { tenant: string, productionTitle: string, initialCast: any[] }) {
-  const [students, setStudents] = useState<any[]>(initialCast);
+export default function CheckInBoard({ tenant, productionTitle, initialCast }: { tenant: string, productionTitle: string, initialCast: CheckInStudent[] }) {
+  const [students, setStudents] = useState<CheckInStudent[]>(initialCast);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeStudent, setActiveStudent] = useState<any | null>(null);
+  const [activeStudent, setActiveStudent] = useState<CheckInStudent | null>(null);
   
   // Modal States
   const [currentNote, setCurrentNote] = useState("");
@@ -60,12 +96,12 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
     return { total, checkedIn, late, noShow, pending };
   }, [students]);
 
-  const handleOpenModal = (student: any) => {
+  const handleOpenModal = (student: CheckInStudent) => {
     setActiveStudent(student);
     setCurrentNote(student.lobbyNote || '');
   };
 
-  const handleUpdateStatus = async (id: string, newStatus: string) => {
+  const handleUpdateStatus = async (id: number, newStatus: string) => {
     const student = students.find(s => s.id === id);
     if (!student) return;
 
@@ -90,7 +126,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
       // 3. Save Check-in state to Baserow
       await saveCheckIn(
         tenant, 
-        parseInt(id), 
+        parseInt(String(id), 10), 
         newStatus, 
         currentNote,
         student.performerId,
@@ -108,10 +144,10 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
     }
   };
 
-  const handleReassign = (id: string, field: string, value: string) => {
+  const handleReassign = (id: number, field: "name" | "phone" | "email", value: string) => {
     // Locally update the UI for edits before saving
     setStudents(students.map(s => s.id === id ? { ...s, [field]: value } : s));
-    setActiveStudent((prev: any) => prev ? { ...prev, [field]: value } : null);
+    setActiveStudent((prev) => prev ? { ...prev, [field]: value } : null);
   };
 
   const handleSendLink = (linkId: string) => setSentLinks([...sentLinks, linkId]);
@@ -265,7 +301,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                     <div className="space-y-1 border-t border-indigo-500/20 pt-2 mt-1">
                       {/* 🟢 THE FIX: Safely handling strings vs arrays for showHistory */}
                       {Array.isArray(activeStudent.showHistory) && activeStudent.showHistory.length > 0 ? (
-                        activeStudent.showHistory.slice(0,2).map((show: any, idx: number) => (
+                        activeStudent.showHistory.slice(0,2).map((show, idx) => (
                           <div key={idx} className="flex justify-between items-center text-xs">
                             <span className="truncate pr-2 opacity-80">{typeof show === 'string' ? show : show.title}</span>
                             {typeof show !== 'string' && <span className="font-bold whitespace-nowrap">{show.role}</span>}
@@ -285,11 +321,11 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                     <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest block mb-1">Guardians</span>
                     <p className="text-sm font-medium">{activeStudent.family?.parents?.join(' & ') || 'Unknown'}</p>
                   </div>
-                  {activeStudent.family?.siblings?.length > 0 && (
+                  {(activeStudent.family?.siblings?.length ?? 0) > 0 && (
                     <div className="p-3 bg-indigo-500/5 border border-indigo-500/20 rounded-xl">
                       <span className="text-[9px] text-indigo-400/60 font-black uppercase tracking-widest block mb-1">Family Siblings</span>
                       <div className="flex flex-wrap gap-2">
-                        {activeStudent.family.siblings.map((sib: string) => (
+                        {(activeStudent.family?.siblings ?? []).map((sib) => (
                           <span key={sib} className="px-2 py-0.5 bg-indigo-500/10 text-indigo-300 text-[10px] font-bold rounded border border-indigo-500/20">{sib}</span>
                         ))}
                       </div>

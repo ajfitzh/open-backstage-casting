@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useState } from "react";
 import { X, Mic2, Move, FileText, ExternalLink, Clock } from "lucide-react";
 // import ActorProfileModal from "@/app/components/ActorProfileModal"; // Commented out if not available yet
 
-const getRoleColor = (roleName: string) => {
+const getRoleColor = (roleName: string | null | undefined) => {
   if (!roleName) return "bg-zinc-800 border-zinc-700";
   const name = roleName.toLowerCase();
   if (name.includes("ariel") || name.includes("lead")) return "bg-blue-500 border-blue-400 shadow-blue-500/20";
@@ -13,7 +12,37 @@ const getRoleColor = (roleName: string) => {
   return "bg-emerald-600 border-emerald-400";
 };
 
-export default function CastingInspector({ actor, allScenes = [], stats = { assignments: {}, assignedRoleNames: [] }, onClose }: any) {
+interface InspectorActor {
+  name: string;
+  headshot?: string | null;
+  gender?: string | null;
+  age?: string | number | null;
+  actingNotes?: string | null;
+  musicNotes?: string | null;
+}
+
+interface InspectorScene {
+  id: string | number;
+  name?: string | null;
+  act?: string | null;
+}
+
+interface InspectorStats {
+  assignments?: Record<string, string | undefined>;
+  assignedRoleNames?: string[];
+}
+
+export default function CastingInspector({
+  actor,
+  allScenes = [],
+  stats = { assignments: {}, assignedRoleNames: [] },
+  onClose,
+}: {
+  actor?: InspectorActor | null;
+  allScenes?: InspectorScene[];
+  stats?: InspectorStats;
+  onClose: () => void;
+}) {
   const [showFullProfile, setShowFullProfile] = useState(false);
 
   if (!actor) return null;
@@ -53,7 +82,7 @@ export default function CastingInspector({ actor, allScenes = [], stats = { assi
             <div className="absolute left-[27px] top-0 bottom-0 w-px bg-white/5 z-0" />
 
             <div className="p-4 space-y-1 relative z-10">
-                 {allScenes.map((scene: any) => {
+                 {allScenes.map((scene) => {
                      const roleInScene = stats.assignments?.[scene.id];
                      const isCast = !!roleInScene;
                      
