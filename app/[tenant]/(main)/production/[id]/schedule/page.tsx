@@ -76,8 +76,8 @@ export default async function SchedulePage({
   ]);
 
   // Clean up: Only keep the slots that belong to the events for THIS show
-  const eventIds = new Set(events.map((e: any) => e.id));
-  const showSlots = allSlots.filter((slot: any) => slot.eventId && eventIds.has(slot.eventId));
+  const eventIds = new Set(events.map((e) => e.id));
+  const showSlots = allSlots.filter((slot) => slot.eventId && eventIds.has(slot.eventId));
 
   return (
     <SchedulerClient 

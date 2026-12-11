@@ -155,7 +155,9 @@ export default function ShowGallerySection({
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={uploadCategory}
-              onChange={(e) => setUploadCategory(e.target.value as any)}
+              onChange={(e) =>
+                setUploadCategory(e.target.value as "Playbill" | "Production Still" | "Cast Photo")
+              }
               className="px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-xs text-zinc-300 outline-none focus:border-blue-500"
             >
               <option value="Playbill">Playbill</option>

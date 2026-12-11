@@ -124,7 +124,7 @@ export default function ReportsClient({ report }: { report: ProductionFinancialR
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id as "overview" | "financial" | "cast")}
                 className={`px-3.5 min-h-[40px] rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
                   activeTab === tab.id
                     ? "bg-blue-600 text-white shadow"

@@ -245,8 +245,8 @@ export default function EquipmentInventoryClient({
       });
       if (!putRes.ok) throw new Error("Failed to store photo in DigitalOcean Spaces.");
       setPhotoUrl(signData.publicUrl);
-    } catch (err: any) {
-      setFormError(err?.message || "Photo upload failed.");
+    } catch (err: unknown) {
+      setFormError(err instanceof Error && err.message ? err.message : "Photo upload failed.");
     } finally {
       setUploadingPhoto(false);
     }

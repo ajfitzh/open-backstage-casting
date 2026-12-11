@@ -198,7 +198,7 @@ export default function BoxOfficeOpsPanel({
             <span className="text-[10px] font-bold uppercase text-zinc-400">Payment</span>
             <select
               value={method}
-              onChange={(e) => setMethod(e.target.value as any)}
+              onChange={(e) => setMethod(e.target.value as "cash" | "card_terminal" | "comp")}
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3 py-2.5 text-white"
             >
               <option value="cash">Cash at Door</option>

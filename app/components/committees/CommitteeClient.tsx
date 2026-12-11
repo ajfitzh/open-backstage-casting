@@ -153,7 +153,14 @@ export default function CommitteeDashboard({
   directoryPeople = [],
 }: {
   volunteers?: CommitteeVolunteer[];
-  students?: any[];
+  students?: Array<{
+    id?: number | string;
+    Name?: string;
+    name?: string;
+    fullName?: string;
+    Email?: string;
+    email?: string;
+  }>;
   activeId: number;
   initialSavedTargets?: Record<string, number> | null;
   directoryPeople?: { id: number; name: string; email: string; phone: string }[];
@@ -490,8 +497,8 @@ export default function CommitteeDashboard({
   }, [localVolunteers, assignments]);
 
   const householdRows = useMemo(() => {
-    const normalizedStudents = (students || []).map((s: any) => ({
-      id: s.id,
+    const normalizedStudents = (students || []).map((s) => ({
+      id: typeof s.id === "number" ? s.id : Number(s.id) || undefined,
       name: s.Name || s.name || s.fullName || "",
       email: s.Email || s.email || "",
     }));

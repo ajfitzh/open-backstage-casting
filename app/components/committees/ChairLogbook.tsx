@@ -11,7 +11,17 @@ const PHASES = [
   "Tech Week", "Show Week", "Strike"
 ];
 
-export default function ChairLogbook({ tenant, productionId, submitterId, committeeName }: any) {
+export default function ChairLogbook({
+  tenant,
+  productionId,
+  submitterId,
+  committeeName,
+}: {
+  tenant: string;
+  productionId: number;
+  submitterId: number;
+  committeeName: string;
+}) {
   const [phase, setPhase] = useState(PHASES[0]);
   const [progressUpdate, setProgressUpdate] = useState("");
   const [attendanceNotes, setAttendanceNotes] = useState("");

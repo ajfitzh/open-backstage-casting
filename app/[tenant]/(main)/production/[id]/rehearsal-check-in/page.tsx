@@ -49,19 +49,19 @@ export default async function RehearsalCheckInPage({
 
     const assignments = await getAssignments(tenant, show.id);
     const castList = (assignments || [])
-        .filter((a: any) => a.personId)
-        .map((a: any) => ({
-            personId: a.personId,
-            name: a.personName,
-            role: a.roleName || "Ensemble"
+        .filter((a) => a.personId)
+        .map((a) => ({
+            personId: Number(a.personId),
+            name: a.personName || "Cast Member",
+            role: a.assignment || "Ensemble"
         }))
-        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+        .sort((a, b) => a.name.localeCompare(b.name));
 
     // 2. Fetch Events and find the "Active" one
     const allEvents = await getProductionEvents(tenant, show.id);
     const todayStr = new Date().toISOString().split('T')[0];
     
-    let activeEvent = (allEvents || []).find((e: any) => e.date >= todayStr);
+    let activeEvent = (allEvents || []).find((e) => e.date >= todayStr);
     
     // Fallback if no future events exist
     if (!activeEvent && allEvents && allEvents.length > 0) {

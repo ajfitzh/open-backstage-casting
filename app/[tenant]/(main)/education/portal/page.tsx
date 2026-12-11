@@ -30,10 +30,10 @@ export default async function TeacherPortalPage({ params }: { params: { tenant: 
     const allClasses = await BaserowClient.getAllClasses(tenant);
 
     // 3. Filter them for this specific teacher
-    const myClasses = allClasses.filter((c: any) => c.teacher === teacherName);
+    const myClasses = allClasses.filter((c) => c.teacher === teacherName);
     
     // 4. Filter them for Open Bounties
-    const bounties = allClasses.filter((c: any) => c.status === "Seeking Instructor" && c.teacher === "TBA");
+    const bounties = allClasses.filter((c) => c.status === "Seeking Instructor" && c.teacher === "TBA");
 
     return (
         <div className="flex flex-col h-full bg-zinc-950 text-white overflow-y-auto custom-scrollbar">

@@ -140,9 +140,9 @@ export default function ApplePayTicketButton(props: ApplePayTicketButtonProps) {
           }
 
           window.location.assign(`/tickets/order/${encodeURIComponent(data.paymentIntentId)}`);
-        } catch (err: any) {
+        } catch (err: unknown) {
           ev.complete("fail");
-          current.onError(err?.message || "Apple Pay checkout failed.");
+          current.onError(err instanceof Error && err.message ? err.message : "Apple Pay checkout failed.");
           setProcessing(false);
         }
       });

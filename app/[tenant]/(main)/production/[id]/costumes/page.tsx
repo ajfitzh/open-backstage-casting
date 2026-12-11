@@ -40,7 +40,7 @@ export default async function CostumesPage({
   let castWithMeasurements = pgMeasurements;
   if (castWithMeasurements === null) {
     const roster = await BaserowClient.getRosterForShow(tenant, showId).catch(() => []);
-    castWithMeasurements = (roster || []).map((r: any) => ({
+    castWithMeasurements = (roster || []).map((r) => ({
       personId: Number(r.id) || 0,
       name: r.name || 'Unknown Actor',
       role: r.status || 'Cast',

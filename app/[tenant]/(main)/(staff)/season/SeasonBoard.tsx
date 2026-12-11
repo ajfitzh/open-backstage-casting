@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { DragDropContext, Droppable, Draggable, DroppableProvided, DraggableProvided, DroppableStateSnapshot } from "@hello-pangea/dnd";
+import { DragDropContext, Droppable, Draggable, DroppableProvided, DraggableProvided, DroppableStateSnapshot, type DropResult } from "@hello-pangea/dnd";
 import { UserCircle, AlertTriangle, CheckCircle, XCircle, Loader2 } from "lucide-react";
 import { useTenant } from "@/app/components/TenantProvider";
 import { setSeasonSlotAssignment } from "@/app/actions/admin-crud";
@@ -11,7 +11,7 @@ export type StaffCard = {
   id: number;
   name: string;
   roles: string[];
-  availability_json: any;
+  availability_json?: Record<string, string> | null;
   constraints: string[];
 };
 
@@ -108,7 +108,7 @@ export default function SeasonBoard({
   const [columns, setColumns] = useState<ProductionColumn[]>(generateColumns());
   const [savingNotice, setSavingNotice] = useState<string | null>(null);
 
-  const onDragEnd = async (result: any) => {
+  const onDragEnd = async (result: DropResult) => {
     const { source, destination, draggableId } = result;
 
     if (!destination) return;

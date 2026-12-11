@@ -37,9 +37,66 @@ import type {
 
 const RechartsRadar = Radar as unknown as React.FC<RadarProps>;
 
+interface ActorGrades {
+  vocal?: number;
+  acting?: number;
+  dance?: number;
+  presence?: number;
+  actingNotes?: string;
+  musicNotes?: string;
+  choreoNotes?: string;
+  dropInNotes?: string;
+}
+
+interface ProfileActor {
+  name: string;
+  avatar?: string | null;
+  auditionConsensus?: PanelConsensus;
+  ballots?: JudgeBallot[];
+  vocal?: number;
+  acting?: number;
+  dance?: number;
+  presence?: number;
+  pastRoles?: string | string[] | null;
+  conflictsList?: string[];
+  conflicts?: string;
+  actingNotes?: string;
+  musicNotes?: string;
+  choreoNotes?: string;
+  dropInNotes?: string;
+  auditionNumber?: string | number | null;
+  preferredName?: string | null;
+  isCalledBack?: boolean;
+  isCheckedIn?: boolean;
+  age?: string | number | null;
+  height?: string | null;
+  vocalRange?: string | null;
+  voiceType?: string | null;
+  grade?: string | null;
+  hairColor?: string | null;
+  song?: string | null;
+  monologue?: string | null;
+  preferredRoles?: string | null;
+  acceptAnyRole?: boolean | null;
+  stageRomance?: boolean | null;
+  willingToAlterAppearance?: boolean | null;
+  fearOfHeights?: boolean | null;
+  otherTalents?: string | null;
+  programBio?: string | null;
+  priorExperience?: string | null;
+  dob?: string | null;
+  medicalNotes?: string | null;
+  lobbyNote?: string | null;
+  adminNotes?: string | null;
+  auditionVideoUrl?: string | null;
+  video?: string | null;
+  danceVideoUrl?: string | null;
+  callbackVideoUrl?: string | null;
+}
+
 interface ActorProfileModalProps {
-  actor: any;
-  grades?: any;
+  actor: ProfileActor;
+  grades?: ActorGrades;
   onClose: () => void;
   onRecordVideo?: (kind: VideoKind) => void;
   onDeleteVideo?: (kind: VideoKind) => void;
@@ -245,7 +302,7 @@ export default function ActorProfileModal({
             ].map((tab) => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id as "panel" | "bio" | "conflicts")}
                 className={`pb-3 text-[11px] font-black uppercase tracking-widest transition-all border-b-2 ${
                   activeTab === tab.id
                     ? "text-white border-blue-500"

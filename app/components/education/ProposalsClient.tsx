@@ -90,7 +90,7 @@ export default function ProposalsClient({
         {['All', 'Proposed', 'Seeking Instructor'].map((f) => (
           <button
             key={f}
-            onClick={() => setFilter(f as any)}
+            onClick={() => setFilter(f as 'All' | 'Proposed' | 'Seeking Instructor')}
             className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
               filter === f
                 ? 'bg-white text-black shadow-lg'

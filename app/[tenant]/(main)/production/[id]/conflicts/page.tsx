@@ -31,8 +31,8 @@ export default async function ConflictMatrixPage({
 
   if (!production) return <div className="p-10 text-zinc-500">Production not found.</div>;
 
-  const actors = (roster || []).map((r: any) => ({
-    id: Number(r.performerId || r.id),
+  const actors = (roster || []).map((r) => ({
+    id: Number(r.id),
     name: r.name || "Unnamed Actor",
   }));
 

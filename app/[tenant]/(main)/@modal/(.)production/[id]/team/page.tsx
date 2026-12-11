@@ -57,20 +57,59 @@ export default async function InterceptedTeamPage({
 
   const canSeeContact = canViewContactInfo(effectiveGlobalRole, effectiveProductionRole);
 
-  const teamList = (team || []).map((member: any) => {
-    const extractString = (val: any) => {
-      if (!val) return '';
-      if (typeof val === 'string') return val;
-      if (Array.isArray(val)) return val.map((item: any) => item.value || item).join(', ');
-      if (typeof val === 'object') return val.value || '';
-      return String(val);
-    };
+  const extractString = (val: unknown): string => {
+    if (!val) return '';
+    if (typeof val === 'string') return val;
+    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+    if (Array.isArray(val)) {
+      return val
+        .map((item) => {
+          if (item && typeof item === 'object' && 'value' in item) {
+            return extractString((item as { value?: unknown }).value);
+          }
+          return typeof item === 'string' ? item : '';
+        })
+        .join(', ');
+    }
+    if (typeof val === 'object' && 'value' in val) {
+      return extractString((val as { value?: unknown }).value);
+    }
+    return '';
+  };
 
-    let headshotUrl = null;
+  type LegacyTeamMember = {
+    id?: number | string;
+    personId?: number | string | null;
+    positionId?: number | string | null;
+    name?: unknown;
+    role?: unknown;
+    roleName?: unknown;
+    email?: unknown;
+    phone?: unknown;
+    Email?: unknown;
+    Phone?: unknown;
+    headshot?: unknown;
+    Headshot?: unknown;
+    personName?: unknown;
+    Person?: unknown;
+    person?: unknown;
+    position?: unknown;
+    Position?: unknown;
+    assignment?: unknown;
+    Assignment?: unknown;
+    field_5847?: unknown;
+  };
+
+  const teamList = ((team || []) as LegacyTeamMember[]).map((member) => {
+
+    let headshotUrl: string | null = null;
     const rawHeadshot = member.headshot || member.Headshot;
-    if (Array.isArray(rawHeadshot) && rawHeadshot.length > 0) {
-      headshotUrl = rawHeadshot[0].url;
-    } else if (typeof rawHeadshot === 'string') {
+    if (Array.isArray(rawHeadshot)) {
+      const first = rawHeadshot[0];
+      if (first && typeof first === "object" && "url" in first && typeof first.url === "string") {
+        headshotUrl = first.url;
+      }
+    } else if (typeof rawHeadshot === "string") {
       headshotUrl = rawHeadshot;
     }
 
@@ -87,7 +126,7 @@ export default async function InterceptedTeamPage({
     }
 
     return {
-      id: member.id,
+      id: member.id ?? 0,
       personId: member.personId ? Number(member.personId) : null,
       name: extractedName || 'Unknown Team Member',
       roleName: extractedRole || 'Unknown Role',

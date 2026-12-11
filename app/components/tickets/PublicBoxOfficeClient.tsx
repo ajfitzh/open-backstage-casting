@@ -240,8 +240,8 @@ export default function PublicBoxOfficeClient({
         submittingRef.current = false;
         setSubmitting(false);
       });
-    } catch (err: any) {
-      setError(err?.message || "Something went wrong. Please try again.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.");
       submittingRef.current = false;
       setSubmitting(false);
     }

@@ -38,10 +38,10 @@ export default async function NightlyReportPage({ params }: { params: { tenant: 
     // Get today's event (simplified for MVP)
     const allEvents = await getProductionEvents(tenant, show.id);
     const todayStr = new Date().toISOString().split('T')[0];
-    let activeEvent = allEvents.find((e: any) => e.date >= todayStr) || allEvents[allEvents.length - 1];
+    let activeEvent = allEvents.find((e) => e.date >= todayStr) || allEvents[allEvents.length - 1];
 
     // Fetch today's attendance and scheduled scenes in parallel
-    let attendance: { name: any; status: any; }[] = [];
+    let attendance: { name: string; status: string; }[] = [];
     let scenesWorked: string[] = [];
     if (activeEvent) {
         const [pgAttendance, pgScenes] = await Promise.all([
@@ -58,7 +58,11 @@ export default async function NightlyReportPage({ params }: { params: { tenant: 
 
     // Get cast emails (to simulate sending the report)
     const assignments = await getAssignments(tenant, show.id);
-    const castEmails = assignments.map((a: any) => a.email).filter(Boolean);
+    const castEmails = assignments.flatMap((assignment) => {
+      if (!("email" in assignment)) return [];
+      const email = assignment.email;
+      return typeof email === "string" && email ? [email] : [];
+    });
 
     const presentCount = attendance.filter((a) => a.status === "Present").length;
     const lateNames = attendance.filter((a) => a.status === "Late").map((a) => String(a.name));

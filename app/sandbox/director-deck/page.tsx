@@ -318,7 +318,7 @@ export default function DirectorDeckSandbox() {
                     </div>
                   ) : (
                     <div className="space-y-2">
-                      {activeStudent.showHistory.map((s:any, i:number) => (
+                      {activeStudent.showHistory.map((s, i) => (
                         <div key={i} className="flex justify-between items-center p-3 bg-zinc-900/50 border border-white/5 rounded-xl">
                           <div>
                             <p className="text-xs font-bold text-white mb-0.5">{s.title}</p>

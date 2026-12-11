@@ -87,7 +87,7 @@ export default async function ReportsPage({
             estimatedBoxOfficeTotal: 0,
             combinedProjectedRevenue: 0,
           },
-          ledger: roster.map((r: any) => ({
+          ledger: roster.map((r) => ({
             personId: Number(r.id) || 0,
             name: r.name || "Unknown",
             email: "",

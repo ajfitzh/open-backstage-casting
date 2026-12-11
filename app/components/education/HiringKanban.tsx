@@ -12,7 +12,15 @@ const COLUMNS = [
   { id: 'Active Faculty', label: 'Hired & Active', color: 'border-emerald-500' }
 ];
 
-export default function HiringKanban({ applicants }: { applicants: any[] }) {
+interface HiringApplicant {
+  id: number;
+  name?: string;
+  status: string[];
+  email?: string;
+  headshot?: string | null;
+}
+
+export default function HiringKanban({ applicants }: { applicants: HiringApplicant[] }) {
   const [people, setPeople] = useState(applicants);
   const [search, setSearch] = useState("");
 
@@ -79,7 +87,7 @@ export default function HiringKanban({ applicants }: { applicants: any[] }) {
             <div className="flex-1 p-3 space-y-3 overflow-y-auto custom-scrollbar">
                 {people
                     .filter(p => p.status.includes(col.id))
-                    .filter(p => p.name.toLowerCase().includes(search.toLowerCase()))
+                    .filter(p => (p.name || "").toLowerCase().includes(search.toLowerCase()))
                     .map(person => (
                         <div 
                             key={person.id} 
@@ -93,11 +101,11 @@ export default function HiringKanban({ applicants }: { applicants: any[] }) {
                                         <img src={person.headshot} className="w-10 h-10 rounded-full object-cover object-top bg-zinc-800"/>
                                     ) : (
                                         <div className="w-10 h-10 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-500">
-                                            {person.name.substring(0,2)}
+                                            {(person.name || "?").substring(0,2)}
                                         </div>
                                     )}
                                     <div>
-                                        <div className="font-bold text-white text-sm">{person.name}</div>
+                                        <div className="font-bold text-white text-sm">{person.name || "Applicant"}</div>
                                         <div className="text-[10px] text-zinc-500">{person.email}</div>
                                     </div>
                                 </div>
