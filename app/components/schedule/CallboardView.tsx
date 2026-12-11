@@ -9,7 +9,55 @@ import {
 import { previewCallSheet, sendCallSheetEmail } from '@/app/actions/callsheet';
 
 // --- CONSTANTS ---
-const GAP_THRESHOLD_HOURS = 2; 
+const GAP_THRESHOLD_HOURS = 2;
+
+interface CallboardEvent {
+    id: number | string;
+    date?: string;
+    name?: string;
+    type?: string;
+    startTime?: string;
+    endTime?: string;
+}
+
+interface CallboardPerson {
+    name: string;
+    gender?: string | null;
+}
+
+interface CallboardSlot {
+    day?: "Fri" | "Sat";
+    startTime: number;
+    duration: number;
+    sceneName?: string;
+    track?: string;
+    castList?: string[];
+}
+
+interface CallSegment {
+    start: number;
+    end: number;
+    scene?: string;
+    type?: string;
+    startTime?: number;
+    sceneName?: string;
+}
+
+interface MergedCall {
+    start: number;
+    end: number;
+    segments: CallSegment[];
+}
+
+interface CallboardViewProps {
+    tenant?: string;
+    productionId?: number;
+    events?: CallboardEvent[];
+    schedule?: CallboardSlot[];
+    people?: CallboardPerson[];
+    productionTitle: string;
+    calendarFeedPath?: string;
+} 
 
 export default function CallboardView({ 
     tenant = "",
@@ -19,7 +67,7 @@ export default function CallboardView({
     people = [], // Expecting [{ name: "Austin", gender: "Male" }, ...]
     productionTitle,
     calendarFeedPath = "",
-}: any) {
+}: CallboardViewProps) {
     
     // --- STATE: EDITABLE NOTES ---
     const [reminders, setReminders] = useState(`• Drivers <18 cannot leave during lunch.\n• No hanging out in hallways.\n• Bring script, pencil, and water bottle.`);
@@ -55,12 +103,12 @@ export default function CallboardView({
 
     // --- 🧠 1. SCHEDULE PROCESSING (THE MERGE ENGINE) ---
     const processedCalls = useMemo(() => {
-        const actorMap: Record<string, { fri: any[], sat: any[] }> = {};
+        const actorMap: Record<string, { fri: CallSegment[]; sat: CallSegment[] }> = {};
 
         // Group by Actor & Day
-        (schedule || []).forEach((slot: any) => {
+        (schedule || []).forEach((slot) => {
             if (!slot.castList) return; 
-            slot.castList.forEach((actorName: string) => {
+            slot.castList.forEach((actorName) => {
                 if (!actorMap[actorName]) actorMap[actorName] = { fri: [], sat: [] };
                 const target = slot.day === 'Fri' ? actorMap[actorName].fri : actorMap[actorName].sat;
                 target.push({
@@ -73,11 +121,12 @@ export default function CallboardView({
         });
 
         // Merge Logic
-        const processDay = (slots: any[]) => {
+        const processDay = (slots: CallSegment[]): MergedCall[] | null => {
             if (slots.length === 0) return null;
             slots.sort((a, b) => a.start - b.start);
-            const calls: any[] | null  = [];
-            let currentCall = { start: slots[0].start, end: slots[0].end, segments: [slots[0]] };
+            const calls: MergedCall[] = [];
+            const first = slots[0];
+            let currentCall: MergedCall = { start: first.start, end: first.end, segments: [first] };
 
             for (let i = 1; i < slots.length; i++) {
                 const next = slots[i];
@@ -103,15 +152,15 @@ export default function CallboardView({
     // --- 🧠 2. CLEANUP CREW GENERATOR (UPDATED) ---
     const generateCrew = (day: 'Fri' | 'Sat', limit: number) => {
         // A. Find the "End of the Night" time
-        const dayItems = (schedule || []).filter((s:any) => s.day === day);
+        const dayItems = (schedule || []).filter((s) => s.day === day);
         if (dayItems.length === 0) return [];
         
         // Find the absolute latest end time in the schedule
-        const maxEnd = Math.max(...dayItems.map((s:any) => s.startTime + (s.duration/60)));
+        const maxEnd = Math.max(...dayItems.map((s) => s.startTime + (s.duration/60)));
         
         // B. Find everyone working a slot that ends at (or very near) that time
         const candidates = new Set<string>();
-        dayItems.forEach((s:any) => {
+        dayItems.forEach((s) => {
             const end = s.startTime + (s.duration/60);
             // If they are called within 15 mins of the very end, they are eligible
             if (Math.abs(maxEnd - end) < 0.25 && s.castList) {
@@ -123,9 +172,9 @@ export default function CallboardView({
         if (pool.length === 0) return ["No one called till end"];
 
         // C. Gender Logic (Attempt Balance based on Limit)
-        const boys = pool.filter(name => people.find((p:any) => p.name === name && p.gender === 'Male'));
-        const girls = pool.filter(name => people.find((p:any) => p.name === name && p.gender === 'Female'));
-        const unknown = pool.filter(name => !people.find((p:any) => p.name === name));
+        const boys = pool.filter(name => people.find((p) => p.name === name && p.gender === 'Male'));
+        const girls = pool.filter(name => people.find((p) => p.name === name && p.gender === 'Female'));
+        const unknown = pool.filter(name => !people.find((p) => p.name === name));
 
         const crew: string[] = [];
         
@@ -145,15 +194,16 @@ export default function CallboardView({
     };
 
     // --- HELPERS ---
-    const formatTime = (t: number) => {
-        const h = Math.floor(t);
-        const m = Math.round((t % 1) * 60).toString().padStart(2, '0');
+    const formatTime = (t: number | undefined) => {
+        const value = typeof t === "number" ? t : Number.NaN;
+        const h = Math.floor(value);
+        const m = Math.round((value % 1) * 60).toString().padStart(2, '0');
         const suffix = h >= 12 ? 'PM' : 'AM';
         const h12 = h > 12 ? h - 12 : h;
         return `${h12}:${m}${suffix}`;
     };
 
-    const renderCall = (calls: any[] | null ) => {
+    const renderCall = (calls: MergedCall[] | null) => {
         if (!calls) return <span className="text-zinc-600/30 text-[10px] italic">No Call</span>;
         return calls.map((call, i) => (
             <div key={i} className="flex flex-col">
@@ -175,7 +225,7 @@ export default function CallboardView({
     );
 
     const calledScenesSummary = useMemo(
-        () => Array.from(new Set((schedule || []).map((s: any) => s.sceneName).filter(Boolean))) as string[],
+        () => Array.from(new Set((schedule || []).map((s) => s.sceneName).filter((name): name is string => Boolean(name)))),
         [schedule]
     );
 
@@ -203,7 +253,7 @@ export default function CallboardView({
         setEmailFeedback(null);
         let nextDate = customEventDate;
         if (val !== "custom") {
-            const ev = (events || []).find((e: any) => String(e.id) === val);
+            const ev = (events || []).find((e) => String(e.id) === val);
             if (ev) {
                 setCustomEventTitle(ev.name || ev.type || "Rehearsal");
                 nextDate = ev.date || nextDate;
@@ -428,7 +478,7 @@ export default function CallboardView({
                                                 <div className="grid grid-cols-2 gap-8">
                                                     <div>
                                                         <h4 className="text-[10px] font-black uppercase text-zinc-500 mb-2">Friday Breakdown</h4>
-                                                        {row.fri ? row.fri.flatMap((c:any) => c.segments).map((s:any, i:number) => (
+                                                        {row.fri ? row.fri.flatMap((c) => c.segments).map((s, i) => (
                                                             <div key={i} className="flex justify-between text-xs text-zinc-400 py-1 border-b border-white/5 last:border-0">
                                                                 <span>{formatTime(s.startTime)} - {s.sceneName}</span>
                                                                 <span className={`text-[9px] px-1 rounded uppercase font-bold
@@ -442,7 +492,7 @@ export default function CallboardView({
                                                     </div>
                                                     <div>
                                                         <h4 className="text-[10px] font-black uppercase text-zinc-500 mb-2">Saturday Breakdown</h4>
-                                                        {row.sat ? row.sat.flatMap((c:any) => c.segments).map((s:any, i:number) => (
+                                                        {row.sat ? row.sat.flatMap((c) => c.segments).map((s, i) => (
                                                             <div key={i} className="flex justify-between text-xs text-zinc-400 py-1 border-b border-white/5 last:border-0">
                                                                 <span>{formatTime(s.startTime)} - {s.sceneName}</span>
                                                                  <span className={`text-[9px] px-1 rounded uppercase font-bold
@@ -503,7 +553,7 @@ export default function CallboardView({
                                         className="w-full bg-zinc-900 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
                                     >
                                         <option value="custom">Custom Callboard Summary</option>
-                                        {events.slice(0, 30).map((ev: any) => (
+                                        {events.slice(0, 30).map((ev) => (
                                             <option key={ev.id} value={String(ev.id)}>
                                                 {ev.date} — {ev.name || ev.type || "Rehearsal"}
                                             </option>
