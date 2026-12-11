@@ -1,24 +1,56 @@
 "use client";
 import { handleLogout } from '@/app/lib/actions'; 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useParams } from 'next/navigation';
 import { useSimulation } from '@/app/context/SimulationContext'; 
-import { hasPermission } from '@/app/lib/permissions';
+import { hasPermission, type Permission } from '@/app/lib/permissions';
 import { NAV_CONFIG } from '@/app/lib/nav-config';
 import { 
   Menu, X, ChevronRight, ChevronsUpDown, Calendar, 
-  Clock, Rocket, Bug, Wrench, Settings, LogOut
+  Clock, Rocket, Bug, Wrench, Settings, LogOut,
+  type LucideIcon,
 } from 'lucide-react';
+
+interface ContextShow {
+  id: number;
+  title: string;
+  season?: string;
+  status?: string;
+  isActive?: boolean;
+  location?: string;
+}
+
+interface HeaderUser {
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+}
+
+interface ContextNavChild {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  permission?: Permission;
+}
+
+interface ContextNavItem {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  permission?: Permission;
+  isCollapsible?: boolean;
+  children?: ContextNavChild[];
+}
 
 export default function GlobalHeaderClient({ 
   shows, 
   activeId, // This is now just a fallback from the layout if we aren't in a show route
   user 
 }: { 
-  shows: any[], 
+  shows: ContextShow[], 
   activeId: number, 
-  user?: any 
+  user?: HeaderUser 
 }) {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isContextOpen, setIsContextOpen] = useState(false);
@@ -39,7 +71,8 @@ export default function GlobalHeaderClient({
   const cleanPathname = pathname.replace(/^\/[^\/]+/, '') || '/';
   
   // 🟢 Force the active ID to match the URL param over the cookie prop
-  const urlId = params?.id ? parseInt(params.id as string) : null;
+  const rawId = params?.id;
+  const urlId = rawId ? parseInt(String(rawId)) : null;
   const resolvedActiveId = urlId || activeId;
 
   // Close menus on click outside
@@ -55,9 +88,9 @@ export default function GlobalHeaderClient({
 
   // --- DYNAMIC DATA BUCKETING ---
   const groupedData = useMemo(() => {
-    const active: Record<string, any[]> = {};
-    const upcoming: Record<string, any[]> = {};
-    const archive: Record<string, any[]> = {};
+    const active: Record<string, ContextShow[]> = {};
+    const upcoming: Record<string, ContextShow[]> = {};
+    const archive: Record<string, ContextShow[]> = {};
     const allSeasons = new Set<string>();
 
     shows.forEach(show => {
@@ -88,7 +121,7 @@ export default function GlobalHeaderClient({
   // 🟢 Resolves the Active Show based on the URL context!
   const activeShow = shows.find(s => s.id === resolvedActiveId) || shows[0] || { title: "Select Production", location: "Unknown" };
   const userInitials = user?.name 
-    ? user.name.split(' ').map((n:string) => n[0]).join('').substring(0,2).toUpperCase() 
+    ? user.name.split(' ').map((n) => n[0]).join('').substring(0,2).toUpperCase() 
     : "??";
 
   return (
@@ -270,7 +303,7 @@ export default function GlobalHeaderClient({
             <div className="flex-1 overflow-y-auto p-4 space-y-6 pt-10">
               
               {NAV_CONFIG.map((section) => {
-                if (section.permission && !hasPermission(effectiveRole, productionRole, section.permission as any)) return null;
+                if (section.permission && !hasPermission(effectiveRole, productionRole, section.permission)) return null;
                 if (section.title === "Dashboard") return null;
 
                 return (
@@ -279,15 +312,15 @@ export default function GlobalHeaderClient({
                       {section.title}
                     </div>
                     <div className="space-y-1">
-                      {section.items.map((item: any) => {
-                        if (item.permission && !hasPermission(effectiveRole, productionRole, item.permission as any)) return null;
+                      {section.items.map((item: ContextNavItem) => {
+                        if (item.permission && !hasPermission(effectiveRole, productionRole, item.permission)) return null;
 
                         if (item.isCollapsible && item.children) {
                           return (
                             <div key={item.label} className="pl-2 border-l border-zinc-800 ml-2 mt-2 mb-2 space-y-1">
                                 <div className="text-[9px] font-bold text-zinc-500 uppercase px-3 py-1">{item.label}</div>
-                                {item.children.map((child: any) => (
-                                    (!child.permission || hasPermission(effectiveRole, productionRole, child.permission as any)) && (
+                                {item.children.map((child) => (
+                                    (!child.permission || hasPermission(effectiveRole, productionRole, child.permission)) && (
                                         <MenuLink 
                                             key={child.href}
                                             onClick={() => setIsNavOpen(false)} 
@@ -349,7 +382,7 @@ export default function GlobalHeaderClient({
 // --- SUB COMPONENTS ---
 
 // 🟢 Replaced Action forms with Next.js <Link> routing
-function ProductionItem({ prod, activeId, pathname, onNavigate }: { prod: any, activeId: number, pathname: string, onNavigate: () => void }) {
+function ProductionItem({ prod, activeId, pathname, onNavigate }: { prod: ContextShow, activeId: number, pathname: string, onNavigate: () => void }) {
   const params = useParams();
   const tenant = params?.tenant as string || 'default';
   
@@ -376,7 +409,13 @@ function ProductionItem({ prod, activeId, pathname, onNavigate }: { prod: any, a
   )
 }
 
-function MenuLink({ href, icon, label, active, onClick }: any) {
+function MenuLink({ href, icon, label, active, onClick }: {
+  href: string;
+  icon: ReactNode;
+  label: string;
+  active?: boolean;
+  onClick?: () => void;
+}) {
   return (
     <Link 
       href={href} 
@@ -390,7 +429,7 @@ function MenuLink({ href, icon, label, active, onClick }: any) {
   )
 }
 
-function ContextButton({ prod, isActive }: { prod: any, isActive: boolean }) {
+function ContextButton({ prod, isActive }: { prod: ContextShow, isActive: boolean }) {
   return (
     <div
       className={`w-full flex items-start gap-3 p-2 rounded-lg transition-all text-left group mt-1 ${isActive ? 'bg-zinc-800 ring-1 ring-zinc-700' : 'hover:bg-zinc-800/50'}`}

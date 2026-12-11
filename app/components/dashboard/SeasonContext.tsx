@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import { 
   GraduationCap, 
@@ -20,8 +20,32 @@ const LEADER_BADGE_COLORS = [
 
 const LINEUP_FILTERS = ["All", "Fall", "Winter", "Spring", "Summer"];
 
+interface SeasonOption {
+  id: number | string;
+  name: string;
+  startDate: string;
+  status?: string;
+}
+
+interface AcademyClass {
+  session: string;
+  students: number;
+}
+
+interface LineupShow {
+  id: number;
+  title: string;
+  season?: string;
+  type?: string;
+  productionSession?: string;
+  image?: string | null;
+  isActive?: boolean;
+}
+
+type MetricColor = "blue" | "emerald" | "pink" | "purple";
+
 // Helper to match "Fall 2025" to "2025-2026"
-function isItemInSeason(itemSession: string, seasonName: string) {
+function isItemInSeason(itemSession: string | undefined, seasonName: string | undefined) {
     if (!itemSession || !seasonName) return false;
     if (itemSession === seasonName) return true;
 
@@ -51,9 +75,9 @@ export default function SeasonContext({
   orgLeaders = []
 }: {
   activeSeasonName?: string;
-  seasons?: any[];
-  allClasses?: any[];
-  allShows?: any[];
+  seasons?: SeasonOption[];
+  allClasses?: AcademyClass[];
+  allShows?: LineupShow[];
   activeShowStats?: { castCount?: number };
   orgLeaders?: OrgLeaderSummary[];
 }) {
@@ -78,13 +102,13 @@ export default function SeasonContext({
 
   // 2. FILTER DATA FOR SELECTED SEASON
   const seasonData = useMemo(() => {
-      const classes = allClasses.filter((c: any) => isItemInSeason(c.session, selectedSeasonName));
+      const classes = allClasses.filter((c) => isItemInSeason(c.session, selectedSeasonName));
       const shows = sortShowsBySession(
-        allShows.filter((s: any) => isItemInSeason(s.season, selectedSeasonName) || s.season === selectedSeasonName)
+        allShows.filter((s) => isItemInSeason(s.season, selectedSeasonName) || s.season === selectedSeasonName)
       );
       
       const classSessions: Record<string, number> = {};
-      classes.forEach((c: any) => {
+      classes.forEach((c) => {
           if(!classSessions[c.session]) classSessions[c.session] = 0;
           classSessions[c.session] += c.students;
       });
@@ -99,7 +123,7 @@ export default function SeasonContext({
           sessions: Object.entries(seasonData.classSessions) 
       };
 
-      const filteredShows = seasonData.shows.filter((s: any) => 
+      const filteredShows = seasonData.shows.filter((s) => 
           (s.title && s.title.includes(lineupFilter)) || 
           (s.season && s.season.includes(lineupFilter)) ||
           (s.productionSession && s.productionSession.includes(lineupFilter))
@@ -114,7 +138,7 @@ export default function SeasonContext({
 
 // 3. CALCULATE STATS
   const stats = useMemo(() => {
-    const academyCount = seasonData.classes.reduce((acc: number, c: any) => acc + (c.students || 0), 0);
+    const academyCount = seasonData.classes.reduce((acc: number, c) => acc + (c.students || 0), 0);
     const castCount = activeShowStats?.castCount || 0; 
     const totalStudents = academyCount;
     const familyCount = Math.floor(totalStudents * 0.75); 
@@ -164,7 +188,7 @@ export default function SeasonContext({
                             
                             {isMenuOpen && (
                                 <div className="absolute top-full left-0 mt-2 w-64 bg-zinc-950 border border-white/10 rounded-xl shadow-2xl z-50 overflow-hidden max-h-60 overflow-y-auto custom-scrollbar ring-1 ring-white/10">
-                                    {sortedSeasons.map((s: any) => (
+                                    {sortedSeasons.map((s) => (
                                         <button
                                             key={s.id}
                                             onClick={() => { setSelectedSeasonName(s.name); setIsMenuOpen(false); }}
@@ -292,7 +316,7 @@ export default function SeasonContext({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-in slide-in-from-bottom-4 duration-500">
                 
                 {/* 1. PRODUCTIONS */}
-                {visibleLineup.shows.map((show: any) => (
+                {visibleLineup.shows.map((show) => (
                     <Link
                         key={show.id}
                         href={`/production/${show.id}/cast`}
@@ -324,7 +348,7 @@ export default function SeasonContext({
                 ))}
 
                 {/* 2. CLASS SESSIONS */}
-                {visibleLineup.sessions.map(([session, count]: any) => (
+                {visibleLineup.sessions.map(([session, count]) => (
                     <div key={session} className="flex items-center gap-4 bg-zinc-950/50 border border-white/5 p-4 rounded-2xl hover:bg-zinc-950 hover:border-white/10 transition-all">
                         <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-pink-500/10 text-pink-500 shrink-0">
                             <GraduationCap size={20}/>
@@ -357,8 +381,15 @@ export default function SeasonContext({
   );
 }
 
-function MetricBox({ icon, color, value, label, sub, dim }: any) {
-    const colors: any = {
+function MetricBox({ icon, color, value, label, sub, dim }: {
+    icon: ReactNode;
+    color: MetricColor;
+    value: string | number;
+    label: string;
+    sub?: string;
+    dim?: boolean;
+}) {
+    const colors: Record<MetricColor, string> = {
         blue: "bg-blue-500/10 text-blue-400 group-hover:bg-blue-500/20",
         emerald: "bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20",
         pink: "bg-pink-500/10 text-pink-400 group-hover:bg-pink-500/20",

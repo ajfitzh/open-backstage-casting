@@ -3,7 +3,14 @@
 import React, { useMemo } from 'react';
 import { User, Ruler, Sparkles, PieChart } from 'lucide-react';
 
-export default function ProductionOverview({ demographics }: { demographics: any[] }) {
+interface CastDemographic {
+  age: number;
+  height: number;
+  showCount: number;
+  gender?: { value?: string } | null;
+}
+
+export default function ProductionOverview({ demographics }: { demographics: CastDemographic[] }) {
   
   // 🧠 STATS ENGINE
   const stats = useMemo(() => {
@@ -29,14 +36,14 @@ export default function ProductionOverview({ demographics }: { demographics: any
     const avgShows = Math.round(demographics.reduce((acc, p) => acc + p.showCount, 0) / total);
 
     // 4. Gender Breakdown
-    const genderMap = new Map();
+    const genderMap = new Map<string, number>();
     demographics.forEach(p => {
         const g = p.gender?.value || "Unknown";
         genderMap.set(g, (genderMap.get(g) || 0) + 1);
     });
     
     // Convert to simplified chart data
-    const chartData = Array.from(genderMap.entries()).map(([k, v]: any) => ({
+    const chartData = Array.from(genderMap.entries()).map(([k, v]) => ({
         label: k,
         value: v,
         percent: Math.round((v / total) * 100)

@@ -6,6 +6,32 @@ import { updateSceneStatus } from '@/app/lib/actions';
 import { Search, Loader2, Clapperboard, Users, User, ExternalLink, Mic } from 'lucide-react';
 import TechPlotModal, { type TechPlotTarget } from '@/app/components/show-week/TechPlotModal';
 
+interface HubScene {
+  id: number;
+  order?: number | string;
+  name: string;
+  pages?: string | number;
+  status: {
+    music?: string;
+    dance?: string;
+    block?: string;
+  };
+  load: {
+    music: number;
+    dance: number;
+    block: number;
+  };
+}
+
+interface HubDemographic {
+  id?: number;
+  name?: string;
+  age?: number;
+  height?: number;
+  showCount?: number;
+  gender?: string | { value?: string } | null;
+}
+
 export interface ShowHubCastMember {
   id: number | string;
   name: string;
@@ -26,8 +52,8 @@ export default function DashboardClient({
   tenant = '',
   canEditTechPlot = false,
 }: {
-  scenes: any[];
-  demographics?: any;
+  scenes: HubScene[];
+  demographics?: HubDemographic[];
   castMembers?: ShowHubCastMember[];
   productionId?: number;
   tenant?: string;
@@ -42,7 +68,7 @@ export default function DashboardClient({
   >({});
   
   // Filter scenes based on search
-  const filteredScenes = scenes.filter((s: any) => 
+  const filteredScenes = scenes.filter((s) => 
     s.name.toLowerCase().includes(filter.toLowerCase()) || 
     s.id.toString().includes(filter)
   );
@@ -134,7 +160,7 @@ export default function DashboardClient({
                     </tr>
                  </thead>
                  <tbody className="divide-y divide-white/5">
-                    {filteredScenes.map((scene: any) => (
+                    {filteredScenes.map((scene) => (
                        <SceneRow key={scene.id} scene={scene} />
                     ))}
                  </tbody>
@@ -283,21 +309,31 @@ export default function DashboardClient({
 
 // --- SUB-COMPONENT: ROW & CLICK LOGIC ---
 
-function StatusCell({ sceneId, type, value, load }: any) {
+function StatusCell({
+  sceneId,
+  type,
+  value,
+  load,
+}: {
+  sceneId: number;
+  type: "music" | "dance" | "block";
+  value?: string;
+  load: number;
+}) {
   const [isPending, startTransition] = useTransition();
 
   // If load is 0 (e.g., No Dance in this scene), show nothing
   if (load === 0) return <div className="text-zinc-800">-</div>;
 
   // Cycle Logic: New -> Draft -> Polished -> New
-  const getNextStatus = (current: string) => {
+  const getNextStatus = (current?: string) => {
      if (!current || current === 'New') return 'Draft';
      if (current === 'Draft') return 'Polished';
      return 'New';
   };
 
   // Color Logic
-  const getColor = (status: string) => {
+  const getColor = (status?: string) => {
      if (status === 'Polished') return 'bg-emerald-500 text-emerald-950 shadow-[0_0_15px_rgba(16,185,129,0.4)]';
      if (status === 'Draft') return 'bg-amber-500 text-amber-950 shadow-[0_0_15px_rgba(245,158,11,0.2)]';
      return 'bg-zinc-800 text-zinc-500 hover:bg-zinc-700'; // "New"
@@ -321,7 +357,7 @@ function StatusCell({ sceneId, type, value, load }: any) {
   );
 }
 
-function SceneRow({ scene }: any) {
+function SceneRow({ scene }: { scene: HubScene }) {
   return (
     <tr className="hover:bg-white/[0.02] transition-colors group">
        <td className="p-4 text-center font-mono text-zinc-600 text-xs">{scene.order}</td>

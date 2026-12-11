@@ -3,7 +3,26 @@
 import React, { useMemo } from 'react';
 import { Check, Circle, Minus } from 'lucide-react';
 
-export default function ProductionTracker({ scenes }: { scenes: any[] }) {
+interface TrackerScene {
+  id: number | string;
+  order?: number | string;
+  name: string;
+  type?: string;
+  status: {
+    music?: string;
+    dance?: string;
+    block?: string;
+  };
+  load: {
+    music: number;
+    dance: number;
+    block: number;
+  };
+}
+
+const TRACKS = ["music", "dance", "block"] as const;
+
+export default function ProductionTracker({ scenes }: { scenes: TrackerScene[] }) {
 
   // --- 📊 ANALYTICS ENGINE (WEIGHTED) ---
   const stats = useMemo(() => {
@@ -96,7 +115,7 @@ export default function ProductionTracker({ scenes }: { scenes: any[] }) {
           <tbody className="divide-y divide-white/5">
             {scenes.map((scene) => {
               // Row Readiness Check
-              const isReady = ['music', 'dance', 'block'].every(k => 
+              const isReady = TRACKS.every(k => 
                 scene.status[k] === 'polished' || scene.status[k] === 'done' || scene.status[k] === 'n/a'
               );
 
@@ -130,12 +149,12 @@ export default function ProductionTracker({ scenes }: { scenes: any[] }) {
 }
 
 // Helper: Status Pill + Difficulty Dots
-function StatusCell({ status, load }: { status: string, load: number }) {
+function StatusCell({ status, load }: { status?: string, load: number }) {
     if (load === 0 && (status === 'n/a' || status === 'new')) {
         return <td className="p-4 text-center"><Minus size={12} className="text-zinc-800 mx-auto"/></td>;
     }
 
-    const styles: any = {
+    const styles: Record<string, string> = {
         new: "bg-red-500/10 text-red-500 border-red-500/20",
         draft: "bg-amber-500/10 text-amber-500 border-amber-500/20",
         polished: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
@@ -143,7 +162,7 @@ function StatusCell({ status, load }: { status: string, load: number }) {
         "n/a": "bg-zinc-800 text-zinc-500 border-zinc-700"
     };
 
-    const labels: any = {
+    const labels: Record<string, string> = {
         new: "New",
         draft: "Draft",
         polished: "Polished",
@@ -154,8 +173,8 @@ function StatusCell({ status, load }: { status: string, load: number }) {
     return (
         <td className="p-4 text-center align-middle">
             <div className="flex flex-col items-center gap-1.5">
-                <span className={`px-2 py-0.5 rounded border text-[10px] font-black uppercase tracking-wider ${styles[status] || styles.new}`}>
-                    {labels[status] || "New"}
+                <span className={`px-2 py-0.5 rounded border text-[10px] font-black uppercase tracking-wider ${styles[status || ""] || styles.new}`}>
+                    {labels[status || ""] || "New"}
                 </span>
                 
                 {/* 🔵 Difficulty Dots (0-5) */}
