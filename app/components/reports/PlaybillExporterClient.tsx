@@ -4,27 +4,45 @@
 import React, { useState } from 'react';
 import { BookOpen, Megaphone, ClipboardCopy, CheckCircle2, AlertCircle, FileDown, Printer } from 'lucide-react';
 
-export default function PlaybillExporterClient({ tenant = "", productionId = 0, showTitle, castData }: any) {
+interface PlaybillCastEntry {
+    id?: number | string;
+    name: string;
+    role: string;
+    bio: string;
+    ad: string;
+}
+
+export default function PlaybillExporterClient({
+    tenant = "",
+    productionId = 0,
+    showTitle,
+    castData,
+}: {
+    tenant?: string;
+    productionId?: number;
+    showTitle: string;
+    castData: PlaybillCastEntry[];
+}) {
     const [activeTab, setActiveTab] = useState<'bios' | 'ads'>('bios');
     const [copied, setCopied] = useState(false);
 
     // Filter to only show cast members who actually submitted something (or show missing)
-    const submittedBios = castData.filter((c: any) => c.bio.trim().length > 0);
-    const missingBios = castData.filter((c: any) => c.bio.trim().length === 0);
+    const submittedBios = castData.filter((c) => c.bio.trim().length > 0);
+    const missingBios = castData.filter((c) => c.bio.trim().length === 0);
     
-    const submittedAds = castData.filter((c: any) => c.ad.trim().length > 0);
+    const submittedAds = castData.filter((c) => c.ad.trim().length > 0);
 
     const handleCopyAll = () => {
         let exportText = "";
 
         if (activeTab === 'bios') {
             exportText = `${showTitle.toUpperCase()} - PROGRAM BIOS\n\n`;
-            submittedBios.forEach((c: any) => {
+            submittedBios.forEach((c) => {
                 exportText += `${c.name.toUpperCase()} (${c.role})\n${c.bio}\n\n`;
             });
         } else {
             exportText = `${showTitle.toUpperCase()} - CONGRATS ADS\n\n`;
-            submittedAds.forEach((c: any) => {
+            submittedAds.forEach((c) => {
                 exportText += `FOR: ${c.name.toUpperCase()}\n"${c.ad}"\n\n`;
             });
         }
@@ -106,13 +124,13 @@ export default function PlaybillExporterClient({ tenant = "", productionId = 0, 
                             <AlertCircle className="text-amber-500 shrink-0 mt-0.5" size={20} />
                             <div>
                                 <h3 className="text-sm font-black uppercase tracking-widest text-amber-500 mb-1">Missing Bios ({missingBios.length})</h3>
-                                <p className="text-xs text-amber-500/80 font-medium">The following actors have not submitted their bios via the Family Hub: {missingBios.map((c:any) => c.name).join(", ")}.</p>
+                                <p className="text-xs text-amber-500/80 font-medium">The following actors have not submitted their bios via the Family Hub: {missingBios.map((c) => c.name).join(", ")}.</p>
                             </div>
                         </div>
                     )}
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {submittedBios.map((actor: any) => {
+                        {submittedBios.map((actor) => {
                             const wordCount = actor.bio.trim().split(/\s+/).length;
                             return (
                                 <div key={actor.id} className="bg-zinc-900 border border-white/5 rounded-2xl p-6 flex flex-col">
@@ -136,7 +154,7 @@ export default function PlaybillExporterClient({ tenant = "", productionId = 0, 
             {/* Congrats Ads View */}
             {activeTab === 'ads' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {submittedAds.map((actor: any) => (
+                    {submittedAds.map((actor) => (
                         <div key={actor.id} className="bg-zinc-900 border border-white/5 rounded-2xl p-6 flex flex-col">
                             <div className="mb-4">
                                 <h3 className="text-[10px] font-bold text-purple-500 uppercase tracking-widest mb-1">Ad For:</h3>

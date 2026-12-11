@@ -1,4 +1,7 @@
 "use server";
+import {
+  scriptRevisionsQuerySchema,
+} from "@/app/lib/action-input-schemas";
 
 import { randomUUID } from "crypto";
 import { Resend } from "resend";
@@ -26,6 +29,9 @@ export async function getScriptRevisionsPg(
   tenantSlug: string,
   productionId: number
 ): Promise<ScriptRevisionSnapshot[]> {
+  const parsed = scriptRevisionsQuerySchema.safeParse({ tenant: tenantSlug, productionId });
+  if (!parsed.success) return [];
+
   if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
     return [];
   }

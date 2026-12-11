@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { auth } from "@/auth";
 import { 
@@ -60,6 +61,73 @@ import ShowGallerySection from '@/app/components/production/ShowGallerySection';
 
 export const dynamic = 'force-dynamic';
 
+interface SessionUser {
+  role?: string;
+  id?: string | number;
+  email?: string | null;
+}
+
+interface FamilyShowRef {
+  id: number;
+  title?: string;
+  image?: string | null;
+  season?: string;
+  status?: string;
+}
+
+interface FamilyAudition {
+  id: number;
+  studentId?: number;
+  personId?: number;
+  name?: string;
+  status?: string;
+  role?: string;
+  _show: FamilyShowRef;
+}
+
+interface CommitteeRecord {
+  email?: string;
+  isChair?: boolean;
+  assignedPreShow?: string | null;
+  assignedShowWeek?: string | null;
+  studentName?: string | null;
+}
+
+interface AssignmentRow {
+  personId?: number | string | null;
+}
+
+interface AuditioneeRow {
+  studentId?: number | string | null;
+}
+
+interface ShowAssetRow {
+  id?: number;
+  name?: string;
+  link?: string;
+  type?: string;
+}
+
+interface DashboardTeamMember {
+  id: number;
+  personId?: number | null;
+  name: string;
+  role: string;
+  email?: string;
+  phone?: string;
+  headshot?: string | null;
+  initials: string;
+  color: string;
+}
+
+function readWorkflowTag(tag: unknown): string | undefined {
+  if (typeof tag === "object" && tag !== null && "value" in tag) {
+    const value = tag.value;
+    return typeof value === "string" && value ? value : undefined;
+  }
+  return undefined;
+}
+
 export default async function DashboardPage({ params }: { params: Promise<{ tenant: string }> | { tenant: string } }) {
   // Handle Next.js 15 params promise (safely unwrapping if needed)
   const resolvedParams = await params;
@@ -68,7 +136,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   const session = await auth();
   
   // 1. Check the Real Role AND get the Email
-  const realSessionRole = (session?.user as any)?.role || "Guest";
+  const sessionUser = session?.user as SessionUser | undefined;
+  const realSessionRole = sessionUser?.role || "Guest";
   const userEmail = session?.user?.email || "";
 
   // Respect the active_production_id cookie (historical/upcoming switcher), falling back to the active show
@@ -83,7 +152,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   }
 
   // Check real global role (also checking profile if session role is generic) and show-specific production role
-  const sessionUserId = Number((session?.user as any)?.id);
+  const sessionUserId = Number(sessionUser?.id);
   const [userProfile, realProductionRole, tenantTables, allShows] = await Promise.all([
     userEmail ? getUserProfile(tenant, userEmail).catch(() => null) : Promise.resolve(null),
     !isStaffRole(realSessionRole) && !Number.isNaN(sessionUserId) && sessionUserId > 0
@@ -126,11 +195,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   const [activeShowAuditions, upcomingShowAuditions, familyMembers] = userEmail
     ? await Promise.all([
         getExistingAuditions(tenant, userEmail, show.id)
-          .then((list: any[]) => list.map((a: any) => ({ ...a, _show: show })))
+          .then((list): FamilyAudition[] => list.map((a) => ({ ...a, _show: show })))
           .catch(() => []),
         upcomingShow && upcomingShow.id !== show.id
           ? getExistingAuditions(tenant, userEmail, upcomingShow.id)
-              .then((list: any[]) => list.map((a: any) => ({ ...a, _show: upcomingShow })))
+              .then((list): FamilyAudition[] => list.map((a) => ({ ...a, _show: upcomingShow })))
               .catch(() => [])
           : Promise.resolve([]),
         getFamilyMembers(tenant, userEmail).catch(() => []),
@@ -139,12 +208,12 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
 
   const myAuditions = [...activeShowAuditions, ...upcomingShowAuditions];
   const myShowIds = Array.from(
-    new Set(myAuditions.map((a: any) => Number(a._show?.id)).filter((id) => Number.isFinite(id) && id > 0))
+    new Set(myAuditions.map((a) => Number(a._show?.id)).filter((id) => Number.isFinite(id) && id > 0))
   );
   const myStudentPersonIds = Array.from(
     new Set(
       myAuditions
-        .flatMap((a: any) => [Number(a.studentId), Number(a.personId), Number(a.id)])
+        .flatMap((a) => [Number(a.studentId), Number(a.personId), Number(a.id)])
         .filter((id) => Number.isFinite(id) && id > 0)
     )
   );
@@ -185,17 +254,17 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   const uniqueMyShows = Array.from(
     new Map(
       myAuditions
-        .filter((a: any) => a._show?.id != null)
-        .map((a: any) => [Number(a._show.id), a._show])
+        .filter((a) => a._show?.id != null)
+        .map((a) => [Number(a._show.id), a._show])
     ).values()
   );
   const scriptChecks = await Promise.all(
-    uniqueMyShows.map(async (s: any) => {
+    uniqueMyShows.map(async (s) => {
       const assets =
         isPostgresEnabled() && Number(s?.id) > 0
           ? await getProductionAssetsPg(tenant, Number(s.id)).catch(() => [])
           : [];
-      const fallbackDriveUrl = extractDriveFallbackUrl(assets as any[]);
+      const fallbackDriveUrl = extractDriveFallbackUrl(Array.isArray(assets) ? assets : []);
       const res = await resolveProductionScriptWithDb(tenant, s, {
         fallbackDriveUrl,
       }).catch(() => null);
@@ -215,7 +284,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     showPlotLookup.set(`${plot.productionId}:${plot.personId}`, val);
     showPlotLookup.set(`${plot.productionId}:${plot.externalPersonId}`, val);
   }
-  const resolveFamilyShowPlot = (student: any) => {
+  const resolveFamilyShowPlot = (student: FamilyAudition) => {
     const prodId = Number(student._show?.id);
     if (!Number.isFinite(prodId) || prodId <= 0) return null;
     for (const candidate of [student.studentId, student.personId, student.id]) {
@@ -235,7 +304,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   const uniqueFamilyStudents = Array.from(
     new Map(
       myAuditions
-        .map((s: any) => ({
+        .map((s) => ({
           studentId: Number(s.studentId || s.id),
           name: String(s.name || "Student"),
         }))
@@ -244,7 +313,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     ).values()
   );
   const hasCastStudents = myAuditions.some(
-    (s: any) => String(s.status || "").toLowerCase() === "cast"
+    (s) => String(s.status || "").toLowerCase() === "cast"
   );
 
   // ==========================================
@@ -254,7 +323,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       // CHAIR LOGBOOK LOGIC: Check if this parent is a Committee Chair
       const myPersonId = userProfile?.id ? parseInt(userProfile.id) : null;
       const allCommitteeData = await getCommitteeData(tenant, show.id).catch(() => []);
-      const chairRecord = (allCommitteeData || []).find((c: any) => c.email === userEmail && c.isChair);
+      const chairRecord = (allCommitteeData || []).find((c: CommitteeRecord) => c.email === userEmail && c.isChair);
       const showFamilyAuditionBanner =
         Boolean(upcomingShow) && (eligibility.showAuditionBanner || !eligibility.hasAnyDobOnFile);
 
@@ -307,11 +376,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                     </div>
                  ) : (
                     <div className="grid gap-4">
-                       {myAuditions.map((student: any) => (
+                       {myAuditions.map((student) => (
                           <FamilyHubStudentCard 
                              key={`${student._show.id}-${student.id}`} 
-                             student={student} 
-                             show={student._show} 
+                             student={{ ...student, name: student.name || "" }} 
+                             show={{ id: student._show.id, title: student._show.title || "", image: student._show.image }} 
                              tenant={tenant} 
                              userEmail={userEmail}
                              hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
@@ -427,8 +496,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   ]);
 
   const galleryItems = (showAssets || [])
-    .filter((a: any) => a.link && /^https?:\/\//i.test(a.link))
-    .map((a: any) => ({
+    .filter((a: ShowAssetRow) => a.link && /^https?:\/\//i.test(a.link))
+    .map((a) => ({
       id: Number(a.id),
       name: String(a.name || "Photo"),
       url: String(a.link),
@@ -436,9 +505,9 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     }));
 
   // SMART PHASE DETECTION
-  const uniqueCast = new Set((assignments || []).filter((a: any) => a?.personId).map((a: any) => a.personId));
-  const uniqueAuditionees = new Set((auditionees || []).filter((a: any) => a?.studentId).map((a: any) => a.studentId));
-  const uniqueRegistered = new Set((committeeData || []).filter((c: any) => c?.studentName).map((c: any) => c.studentName));
+  const uniqueCast = new Set((assignments || []).filter((a: AssignmentRow) => a?.personId).map((a) => a.personId));
+  const uniqueAuditionees = new Set((auditionees || []).filter((a: AuditioneeRow) => a?.studentId).map((a) => a.studentId));
+  const uniqueRegistered = new Set((committeeData || []).filter((c: CommitteeRecord) => c?.studentName).map((c) => c.studentName));
 
   let displayCount = 0;
   let displayLabel = "Cast";
@@ -458,9 +527,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       displayLabel = historicalCast ? "Cast" : "Registered";
   }
 
-  const rawTags = Array.isArray(show.workflowOverrides)
-    ? show.workflowOverrides.map((tag: any) => tag?.value).filter(Boolean)
-    : [];
+  const workflowOverrideTags: unknown[] = Array.isArray(show.workflowOverrides) ? show.workflowOverrides : [];
+  const rawTags = workflowOverrideTags
+    .map((tag) => readWorkflowTag(tag))
+    .filter((tag): tag is string => Boolean(tag));
   const workflowStatus = { tags: rawTags };
 
   const getShowTheme = (title: string) => {
@@ -471,7 +541,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   };
 
   const theme = getShowTheme(show?.title);
-  const scriptDriveFallback = extractDriveFallbackUrl((showAssets || []) as any[]);
+  const scriptDriveFallback = extractDriveFallbackUrl(Array.isArray(showAssets) ? showAssets : []);
   const resolvedShowScript = await resolveProductionScriptWithDb(tenant, show, {
     fallbackDriveUrl: scriptDriveFallback,
   }).catch(() => ({
@@ -486,7 +556,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
     globalRole: effectiveGlobalRole,
     productionRole: effectiveProductionRole,
     isCastForProduction: myAuditions.some(
-      (a: any) => Number(a._show?.id) === Number(show.id) && String(a.status || '').toLowerCase() === 'cast'
+      (a) => Number(a._show?.id) === Number(show.id) && String(a.status || '').toLowerCase() === 'cast'
     ),
   });
   const showSlug = buildShowSlug(show);
@@ -615,7 +685,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                 {creativeTeam && (
                   <CreativeTeam
                     productionId={show.id}
-                    team={(creativeTeam as any[]).map((member: any) =>
+                    team={(creativeTeam || []).map((member: DashboardTeamMember) =>
                       canSeeContact
                         ? member
                         : {
@@ -659,7 +729,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                  {myAuditions.map((student: any) => (
+                  {myAuditions.map((student) => (
                     <span
                       key={`pill-${student._show.id}-${student.id}`}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-950 border border-white/10 text-[11px] font-semibold text-zinc-300"
@@ -688,11 +758,11 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
               </p>
             </div>
             <div className="grid gap-4">
-              {myAuditions.map((student: any) => (
+              {myAuditions.map((student) => (
                 <FamilyHubStudentCard
                   key={`staff-family-${student._show.id}-${student.id}`}
-                  student={student}
-                  show={student._show}
+                  student={{ ...student, name: student.name || "" }}
+                  show={{ id: student._show.id, title: student._show.title || "", image: student._show.image }}
                   tenant={tenant}
                   userEmail={userEmail}
                   hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
@@ -820,7 +890,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   );
 }
 
-function ActionCard({ href, title, desc, icon, color }: any) {
+function ActionCard({ href, title, desc, icon, color }: {
+    href: string;
+    title: string;
+    desc: string;
+    icon: ReactNode;
+    color: string;
+}) {
     return (
         <Link href={href} className="group relative block bg-zinc-900/50 border border-white/5 p-4 rounded-2xl hover:bg-zinc-900 hover:border-white/10 transition-all duration-300 shadow-lg overflow-hidden backdrop-blur-sm">
             <div className={`absolute -right-6 -bottom-6 w-20 h-20 rounded-full opacity-0 group-hover:opacity-10 blur-2xl transition-all duration-500 ${color}`} />

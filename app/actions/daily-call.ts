@@ -1,4 +1,7 @@
 "use server";
+import {
+  tenantProductionSchema,
+} from "@/app/lib/action-input-schemas";
 
 import { Resend } from "resend";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -37,6 +40,9 @@ export async function loadDailyCallBundleInternal(
   orgId: number;
   internalProdId: number;
 } | null> {
+  const parsed = tenantProductionSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return null;
+
   if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
     return null;
   }
@@ -264,6 +270,9 @@ export async function getDailyCallBundleAction(
   tenant: string,
   productionId: number
 ): Promise<{ success: boolean; bundle?: DailyCallBundleDto; error?: string }> {
+  const parsed = tenantProductionSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 

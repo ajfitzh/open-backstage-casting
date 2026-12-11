@@ -19,6 +19,89 @@ const SAT_START = 10; // 10 AM
 const SAT_END = 17;   // 5 PM 
 
 type TrackType = "Acting" | "Music" | "Dance";
+type ScheduleDay = "Fri" | "Sat";
+type SceneStatus = "New" | "Worked" | "Polished";
+
+interface CastMember {
+    name: string;
+}
+
+interface SceneLoadBreakdown {
+    music?: number | string;
+    dance?: number | string;
+    block?: number | string;
+}
+
+interface SchedulableScene {
+    id: number;
+    name?: string;
+    type?: string;
+    cast?: CastMember[];
+    "Scene Name"?: string;
+    "Music Load"?: number | string;
+    "Dance Load"?: number | string;
+    "Blocking Load"?: number | string;
+    load?: SceneLoadBreakdown;
+    music_load?: number | string;
+    dance_load?: number | string;
+    blocking_load?: number | string;
+    "Scene Assignments"?: string;
+}
+
+interface EnrichedScene extends SchedulableScene {
+    cast: CastMember[];
+    mLoad: number;
+    dLoad: number;
+    bLoad: number;
+    canMusic: boolean;
+    canDance: boolean;
+    totalPoints: number;
+    smartTime: number;
+}
+
+interface ScoredScene extends EnrichedScene {
+    score: number;
+}
+
+interface ProposedBlock {
+    id: string;
+    sceneId: number;
+    sceneName: string;
+    track: TrackType;
+    day: ScheduleDay;
+    weekOffset: number;
+    startTime: number;
+    duration: number;
+    status: SceneStatus;
+    castSize: number | "All";
+    castList: string[];
+}
+
+interface ConflictEntry {
+    Date?: string;
+    date?: string;
+    Person?: string;
+    personName?: string;
+    name?: string;
+    "Conflict Type"?: string;
+    conflictType?: string;
+    "Minutes Late / Early"?: string | number;
+    minutes?: string | number;
+}
+
+interface SchedulerPerson {
+    name: string;
+    gender?: string | null;
+}
+
+interface AutoSchedulerModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    scenes: SchedulableScene[];
+    people?: SchedulerPerson[];
+    conflicts?: ConflictEntry[];
+    onCommit: (items: ProposedBlock[]) => void;
+}
 
 interface ScheduleStats {
     totalSlots: number;
@@ -35,7 +118,7 @@ interface ScheduleStats {
 }
 
 // 🟢 HELPER: Robust Date Normalizer
-const normalizeDate = (dateStr: string) => {
+const normalizeDate = (dateStr: string | undefined) => {
     if (!dateStr) return "";
     if (dateStr.includes('/')) {
         const [m, d, y] = dateStr.split('/');
@@ -44,9 +127,13 @@ const normalizeDate = (dateStr: string) => {
     return dateStr.split('T')[0];
 };
 
-export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, conflicts = [], onCommit }: any) {
+function parseLooseInt(value: number | string | null | undefined): number {
+    return parseInt(String(value)) || 0;
+}
+
+export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, conflicts = [], onCommit }: AutoSchedulerModalProps) {
     const [isGenerating, setIsGenerating] = useState(false);
-    const [previewSchedule, setPreviewSchedule] = useState<any[]>([]);
+    const [previewSchedule, setPreviewSchedule] = useState<ProposedBlock[]>([]);
     const [stats, setStats] = useState<ScheduleStats | null>(null);
     const [activeTabWeek, setActiveTabWeek] = useState(1);
 
@@ -69,8 +156,8 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
     const autoDetectStartDate = () => {
         if (conflicts.length > 0) {
             const dates = conflicts
-                .map((c: any) => normalizeDate(c.Date || c.date))
-                .filter((d: string) => d.length > 0)
+                .map((c) => normalizeDate(c.Date || c.date))
+                .filter((d) => d.length > 0)
                 .sort();
             
             if (dates.length > 0) {
@@ -90,12 +177,12 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
         const blockedWeeksList = blackoutWeeks.split(',').map((str: string) => parseInt(str.trim())).filter(n => !isNaN(n));
         const conflictMap: Record<string, Record<string, {start: number, end: number}[]>> = {};
         
-        (conflicts || []).forEach((c: any) => {
+        (conflicts || []).forEach((c) => {
             const rawDate = c.Date || c.date || "";
             const dateKey = normalizeDate(rawDate);
             const personName = (c.Person || c.personName || c.name || "").trim().toLowerCase();
             const type = c["Conflict Type"] || c.conflictType || "Absent";
-            const mins = parseInt(c["Minutes Late / Early"] || c.minutes || 0);
+            const mins = parseLooseInt(c["Minutes Late / Early"] || c.minutes || 0);
             
             if (!dateKey || !personName) return;
             if (!conflictMap[dateKey]) conflictMap[dateKey] = {};
@@ -114,7 +201,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
             }
         });
 
-        const enrichedScenes = scenes.map((sceneObj: any) => {
+        const enrichedScenes: EnrichedScene[] = scenes.map((sceneObj) => {
             const name = (sceneObj["Scene Name"] || sceneObj.name || "").toLowerCase();
             const musicKeywords = ['song', 'mixed', 'musical', 'sing', 'vocal', 'finale', 'opening', 'overture', 'entr\'acte', 'reprise', 'bows', 'anthem', 'prologue', 'fathoms', 'poissons'];
             const danceKeywords = ['dance', 'mixed', 'choreo', 'ballet', 'tap', 'waltz', 'tango', 'movement', 'number', 'routine', 'triton', 'positoovity'];
@@ -123,9 +210,9 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
             const defaultMusic = isMusicByName ? 1 : 0;
             const defaultDance = isDanceByName ? 1 : 0;
 
-            const mLoad = parseInt(sceneObj["Music Load"] ?? sceneObj.load?.music ?? sceneObj.music_load ?? defaultMusic) || 0; 
-            const dLoad = parseInt(sceneObj["Dance Load"] ?? sceneObj.load?.dance ?? sceneObj.dance_load ?? defaultDance) || 0;
-            const bLoad = parseInt(sceneObj["Blocking Load"] ?? sceneObj.load?.block ?? sceneObj.blocking_load ?? 1) || 1; 
+            const mLoad = parseLooseInt(sceneObj["Music Load"] ?? sceneObj.load?.music ?? sceneObj.music_load ?? defaultMusic); 
+            const dLoad = parseLooseInt(sceneObj["Dance Load"] ?? sceneObj.load?.dance ?? sceneObj.dance_load ?? defaultDance);
+            const bLoad = parseLooseInt(sceneObj["Blocking Load"] ?? sceneObj.load?.block ?? sceneObj.blocking_load ?? 1); 
 
             const canMusic = mLoad > 0;
             const canDance = dLoad > 0;
@@ -135,12 +222,12 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
             if (rawDuration > 90) rawDuration = 90;
             const smartTime = Math.ceil(rawDuration / 5) * 5;
             
-            let finalCast = sceneObj.cast || [];
+            let finalCast: CastMember[] = sceneObj.cast || [];
             if ((!finalCast || finalCast.length === 0) && sceneObj["Scene Assignments"]) {
                  const raw = sceneObj["Scene Assignments"];
                  const extracted = raw.match(/([a-zA-Z0-9\s\.\']+) - \[\{/g);
                  if (extracted) {
-                     finalCast = extracted.map((str: string) => ({ 
+                     finalCast = extracted.map((str) => ({ 
                          name: str.split(' - ')[0].replace(/['"]+/g, '').trim() 
                      }));
                  }
@@ -151,7 +238,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
             };
         });
 
-        const proposedSchedule: any[] = [];
+        const proposedSchedule: ProposedBlock[] = [];
         const scheduledCast = new Set<string>(); 
         const completionCounts: Record<string, number> = {}; 
 
@@ -167,7 +254,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
             if (blockedWeeksList.includes(w)) continue;
             if (w < 1) continue; 
 
-            const workDays = [
+            const workDays: { day: ScheduleDay; start: number; end: number }[] = [
                 { day: 'Fri', start: FRI_START, end: FRI_END }, 
                 { day: 'Sat', start: SAT_START, end: SAT_END }  
             ];
@@ -240,7 +327,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                             return; 
                         }
 
-                        const candidates = enrichedScenes.filter((sceneObj: any) => {
+                        const candidates = enrichedScenes.filter((sceneObj) => {
                             const key = `${sceneObj.id}-${track}`;
                             const currentPass = completionCounts[key] || 0;
                             if (currentPass >= targetPasses) return false;
@@ -250,7 +337,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
 
                             const totalCast = sceneObj.cast.length || 1;
                             let missingCount = 0;
-                            (sceneObj.cast || []).forEach((c:any) => {
+                            (sceneObj.cast || []).forEach((c) => {
                                 if (daysConflicts[c.name.toLowerCase()]) missingCount++;
                             });
                             if (missingCount === totalCast) return false;
@@ -260,7 +347,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                             return true;
                         });
 
-                        const scored = candidates.map((sceneObj: any) => {
+                        const scored = candidates.map((sceneObj): ScoredScene => {
                             let score = 10000; 
                             const key = `${sceneObj.id}-${track}`;
                             const currentPass = completionCounts[key] || 0;
@@ -268,11 +355,11 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                             const durationHrs = (useSmartDuration ? sceneObj.smartTime : baseDuration) / 60;
                             const proposedEnd = currentTime + durationHrs;
 
-                            const internalConflict = (sceneObj.cast || []).some((c:any) => busyActorsNow.has(c.name));
+                            const internalConflict = (sceneObj.cast || []).some((c) => busyActorsNow.has(c.name));
                             if (internalConflict) return { ...sceneObj, score: -9999 };
 
                             let missingActors = 0;
-                            (sceneObj.cast || []).forEach((c:any) => {
+                            (sceneObj.cast || []).forEach((c) => {
                                 const actorConflicts = daysConflicts[c.name.toLowerCase()];
                                 if (actorConflicts) {
                                     const hasOverlap = actorConflicts.some(range => 
@@ -306,7 +393,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                             }
 
                             score -= (currentPass * 500); 
-                            const idleKids = (sceneObj.cast || []).filter((c:any) => !scheduledCast.has(c.name)).length;
+                            const idleKids = (sceneObj.cast || []).filter((c) => !scheduledCast.has(c.name)).length;
                             score += (idleKids * 10);
                             
                             const name = (sceneObj.name || sceneObj["Scene Name"] || "").toLowerCase();
@@ -317,7 +404,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                             return { ...sceneObj, score };
                         });
 
-                        scored.sort((a: any, b: any) => b.score - a.score);
+                        scored.sort((a, b) => b.score - a.score);
                         const winner = scored[0];
 
                         if (winner && winner.score > 0) {
@@ -339,11 +426,11 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                                     duration: duration,
                                     status: pass === 1 ? 'New' : pass === 2 ? 'Worked' : 'Polished',
                                     castSize: winner.cast?.length || 0,
-                                    castList: (winner.cast || []).map((c:any) => c.name)
+                                    castList: (winner.cast || []).map((c) => c.name)
                                 });
 
-                                (winner.cast || []).forEach((c:any) => busyActorsNow.add(c.name)); 
-                                (winner.cast || []).forEach((c:any) => scheduledCast.add(c.name));
+                                (winner.cast || []).forEach((c) => busyActorsNow.add(c.name)); 
+                                (winner.cast || []).forEach((c) => scheduledCast.add(c.name));
                                 trackClocks[track] = currentTime + (duration / 60);
                                 
                                 completionCounts[key] = pass;
@@ -365,8 +452,8 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
         }
 
         setTimeout(() => {
-            const allCastCount = new Set(scenes.flatMap((s:any) => (s.cast||[]).map((c:any) => c.name))).size;
-            const totalWorkload = enrichedScenes.reduce((acc:number, s:any) => acc + s.totalPoints, 0) * targetPasses;
+            const allCastCount = new Set(scenes.flatMap((s) => (s.cast||[]).map((c) => c.name))).size;
+            const totalWorkload = enrichedScenes.reduce((acc, s) => acc + s.totalPoints, 0) * targetPasses;
 
             setPreviewSchedule(proposedSchedule);
             setStats({
@@ -626,8 +713,8 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                                             <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                                                 <div className="space-y-8 pl-4 border-l border-white/5">
                                                     {['Fri', 'Sat'].map(day => {
-                                                        const dayItems = weekItems.filter((i:any) => i.day === day);
-                                                        const uniqueTimes = Array.from(new Set(dayItems.map((i:any) => i.startTime))).sort((a:any,b:any) => a-b);
+                                                        const dayItems = weekItems.filter((i) => i.day === day);
+                                                        const uniqueTimes = Array.from(new Set(dayItems.map((i) => i.startTime))).sort((a, b) => a - b);
 
                                                         if (uniqueTimes.length === 0) return (
                                                             <div key={day} className="text-zinc-700 text-xs italic pl-4 border-l-2 border-zinc-800/50 py-2">
@@ -649,8 +736,8 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                                                                 </div>
 
                                                                 <div className="space-y-2">
-                                                                    {uniqueTimes.map((t: any) => {
-                                                                        const slotItems = dayItems.filter((i:any) => Math.abs(i.startTime - t) < 0.1);
+                                                                    {uniqueTimes.map((t) => {
+                                                                        const slotItems = dayItems.filter((i) => Math.abs(i.startTime - t) < 0.1);
                                                                         
                                                                         return (
                                                                             <div key={t} className="flex gap-4 group hover:bg-white/5 p-2 rounded-lg transition-colors items-stretch">
@@ -660,7 +747,7 @@ export default function AutoSchedulerModal({ isOpen, onClose, scenes, people, co
                                                                                 
                                                                                 <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-2">
                                                                                     {trackPriority.map((track) => {
-                                                                                        const item = slotItems.find((i:any) => i.track === track);
+                                                                                        const item = slotItems.find((i) => i.track === track);
 
                                                                                         if (!item) return (
                                                                                             <div key={track} className="h-full min-h-[3rem] rounded-lg border border-dashed border-white/5 bg-transparent flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">

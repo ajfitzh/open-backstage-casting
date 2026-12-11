@@ -345,8 +345,8 @@ export default function CostumePullSheet({
       });
       if (!uploadRes.ok) throw new Error("Failed to upload photo to storage.");
       setPhotoUrl(presign.publicUrl);
-    } catch (err: any) {
-      setGarmentError(err?.message || "Photo upload failed.");
+    } catch (err: unknown) {
+      setGarmentError(err instanceof Error && err.message ? err.message : "Photo upload failed.");
     } finally {
       setUploadingPhoto(false);
     }

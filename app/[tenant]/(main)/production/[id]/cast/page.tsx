@@ -1,6 +1,7 @@
 // app/[tenant]/(main)/production/[id]/casting/page.tsx
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import CastGridClient from '@/app/components/casting/CastingClient';
+import type { AssignmentRow } from '@/app/components/casting/AutoCastButton';
 import { enforcePagePermission } from '@/app/lib/page-access'; 
 
 export const dynamic = 'force-dynamic';
@@ -37,7 +38,7 @@ export default async function CastGridPage({
       <CastGridClient 
         tenant={tenant}
         activeId={showId}               // 🟢 Renamed from 'id' to 'activeId'
-        assignments={(assignments || []) as any} // 🟢 Renamed from 'initialAssignments'
+        assignments={(assignments || []) as AssignmentRow[]}
         blueprintRoles={roles || []}    // 🟢 Renamed from 'roles'
         allScenes={scenes || []}        // 🟢 Added missing scenes
         roster={roster || []}           // 🟢 Added missing roster

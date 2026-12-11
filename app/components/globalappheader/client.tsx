@@ -59,7 +59,7 @@ export default function GlobalHeaderClient({
   shows: SwitcherShow[];
   activeId: number;
   defaultActiveShowId?: number;
-  user?: any;
+  user?: { name?: string | null; email?: string | null; image?: string | null };
   userGroups?: string[];
   isOnShowTeam?: boolean;
   unreadMailboxCount?: number;

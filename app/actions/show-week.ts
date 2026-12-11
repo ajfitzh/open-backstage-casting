@@ -1,4 +1,12 @@
 "use server";
+import {
+  clearRunnerAlertSchema,
+  saveStudentShowPlotSchema,
+  tenantProductionSchema,
+  toggleRehearsalDismissedSchema,
+  triggerRunnerAlertSchema,
+  updateLiveShowCuesSchema,
+} from "@/app/lib/action-input-schemas";
 
 import { randomUUID } from "crypto";
 import { and, eq } from "drizzle-orm";
@@ -179,6 +187,9 @@ export async function updateLiveShowCuesAction(
     onDeckCastNames: string[];
   }
 ): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const parsed = updateLiveShowCuesSchema.safeParse({ tenant, productionId, payload });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const resolved = await resolveShowWeekActor(tenant, productionId);
   if (!resolved.ok) return { success: false, error: resolved.error };
   if (!resolved.actor.canControl) {
@@ -213,6 +224,9 @@ export async function toggleRehearsalDismissedAction(
   productionId: number,
   dismissed: boolean
 ): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const parsed = toggleRehearsalDismissedSchema.safeParse({ tenant, productionId, dismissed });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const resolved = await resolveShowWeekActor(tenant, productionId);
   if (!resolved.ok) return { success: false, error: resolved.error };
   if (!resolved.actor.canControl) {
@@ -237,6 +251,9 @@ export async function triggerRunnerAlertAction(
   actorName: string,
   location: string
 ): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const parsed = triggerRunnerAlertSchema.safeParse({ tenant, productionId, actorName, location });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const resolved = await resolveShowWeekActor(tenant, productionId);
   if (!resolved.ok) return { success: false, error: resolved.error };
   if (!resolved.actor.canControl) {
@@ -276,6 +293,9 @@ export async function clearRunnerAlertAction(
   productionId: number,
   alertId: string
 ): Promise<{ success: boolean; state?: ProductionLiveStateDto; error?: string }> {
+  const parsed = clearRunnerAlertSchema.safeParse({ tenant, productionId, alertId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const resolved = await resolveShowWeekActor(tenant, productionId);
   if (!resolved.ok) return { success: false, error: resolved.error };
   if (!resolved.actor.canViewAlerts) {
@@ -305,6 +325,9 @@ export async function saveStudentShowPlotAction(
     quickChanges?: string | null;
   }
 ): Promise<{ success: boolean; plot?: StudentShowPlotDto; error?: string }> {
+  const parsed = saveStudentShowPlotSchema.safeParse({ tenant, productionId, personId, data });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const resolved = await resolveShowWeekActor(tenant, productionId);
   if (!resolved.ok) return { success: false, error: resolved.error };
   if (!resolved.actor.canControl) {
@@ -435,6 +458,9 @@ export async function listRunTimingsAction(
   tenant: string,
   productionId: number
 ): Promise<{ success: boolean; runs?: ProductionRunTimingDto[]; error?: string }> {
+  const parsed = tenantProductionSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const resolved = await resolveShowWeekActor(tenant, productionId);
   if (!resolved.ok) return { success: false, error: resolved.error };
   try {

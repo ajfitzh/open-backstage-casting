@@ -13,7 +13,15 @@ const AGE_GROUPS = ["5-8", "8-12", "13-18"];
 const DAYS = ["Monday", "Tuesday", "Thursday"];
 
 // --- 🗺️ VENUE MAP DATA ---
-const VENUE_LAYOUTS: Record<string, any[]> = {
+interface VenueRoom {
+    id: string;
+    name: string;
+    capacity: number;
+    type: string;
+    col: string;
+}
+
+const VENUE_LAYOUTS: Record<string, VenueRoom[]> = {
     "River of Life": [
         { id: "main", name: "Sanctuary", capacity: 400, type: "large", col: "col-span-2" },
         { id: "lobby", name: "Lobby", capacity: 50, type: "common", col: "col-span-2" },
@@ -22,6 +30,19 @@ const VENUE_LAYOUTS: Record<string, any[]> = {
         { id: "hall", name: "Hall", capacity: 100, type: "medium", col: "col-span-2" },
     ],
 };
+
+interface ManagedClass {
+  id: number;
+  name: string;
+  teacher: string;
+  session?: string;
+  location?: string;
+  day?: string;
+  time?: string;
+  ages?: string;
+  ageRange?: string;
+  enrolled: number;
+}
 
 interface RosterStudent {
   id: number;
@@ -32,16 +53,16 @@ interface RosterStudent {
   photo?: string | null;
 }
 
-export default function ClassManager({ classes }: any) {
+export default function ClassManager({ classes }: { classes: ManagedClass[] }) {
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
-  const [selectedClass, setSelectedClass] = useState<any>(null);
+  const [selectedClass, setSelectedClass] = useState<ManagedClass | null>(null);
   const [roster, setRoster] = useState<RosterStudent[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
   const [attendanceMap, setAttendanceMap] = useState<Record<number, 'present' | 'late' | 'absent'>>({});
 
   // Derive available sessions from real class data
   const sessions = useMemo(() => {
-    const unique = Array.from(new Set(classes.map((c: any) => c.session).filter(Boolean))) as string[];
+    const unique = Array.from(new Set(classes.map((c) => c.session).filter((session): session is string => Boolean(session))));
     const list = [{ id: 'all', label: 'All Sessions' }];
     unique.forEach((s) => list.push({ id: s, label: s }));
     return list;
@@ -72,7 +93,7 @@ export default function ClassManager({ classes }: any) {
     };
   }, [selectedClass?.id]);
 
-  const openClassDrawer = (cls: any) => {
+  const openClassDrawer = (cls: ManagedClass) => {
     setRoster([]);
     setAttendanceMap({});
     setLoadingRoster(true);
@@ -86,23 +107,23 @@ export default function ClassManager({ classes }: any) {
   const filteredClasses = useMemo(() => {
       let data = classes;
       if (currentSession.id !== 'all') {
-          data = data.filter((c: any) => c.session === currentSession.id);
+          data = data.filter((c) => c.session === currentSession.id);
       }
 
       // 1. Location Filter (Only if NOT searching globally)
       if (selectedLocation && !isGlobalSearch) {
-          data = data.filter((c:any) => c.location === selectedLocation);
+          data = data.filter((c) => c.location === selectedLocation);
       }
 
       // 2. Global Filters
-      if (filterDay) data = data.filter((c:any) => c.day === filterDay);
-      if (filterAge) data = data.filter((c:any) => (c.ages || c.ageRange || "").includes(filterAge));
+      if (filterDay) data = data.filter((c) => c.day === filterDay);
+      if (filterAge) data = data.filter((c) => (c.ages || c.ageRange || "").includes(filterAge));
       if (searchTerm) {
           const lower = searchTerm.toLowerCase();
-          data = data.filter((c:any) => 
+          data = data.filter((c) => 
             c.name.toLowerCase().includes(lower) || 
             c.teacher.toLowerCase().includes(lower) ||
-            c.location.toLowerCase().includes(lower)
+            (c.location || "").toLowerCase().includes(lower)
           );
       }
       return data;
@@ -111,7 +132,7 @@ export default function ClassManager({ classes }: any) {
   // --- STATS FOR CAMPUS CARDS ---
   const locationStats = useMemo(() => {
     const stats: Record<string, { count: number, students: number }> = {};
-    classes.forEach((c: any) => {
+    classes.forEach((c) => {
         const loc = c.location || "Unknown Location";
         if (!stats[loc]) stats[loc] = { count: 0, students: 0 };
         stats[loc].count++;
@@ -207,12 +228,12 @@ export default function ClassManager({ classes }: any) {
             {/* STATE 1: CAMPUS OVERVIEW (No filters, No selection) */}
             {!selectedLocation && !isGlobalSearch && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in zoom-in-95 duration-300">
-                    {locationStats.map((loc: any) => {
+                    {locationStats.map((loc) => {
                         const theme = getLocationTheme(loc.name);
                         return (
                             <button key={loc.name} onClick={() => setSelectedLocation(loc.name)} className={`relative overflow-hidden bg-zinc-900 border ${theme.border} p-8 rounded-[2rem] text-left group hover:bg-zinc-800 transition-all shadow-2xl h-64 flex flex-col justify-between`}>
                                 <div className={`absolute -right-6 -bottom-6 opacity-10 group-hover:opacity-20 transition-all duration-500 ${theme.color} rotate-12 scale-150`}>
-                                    {React.cloneElement(theme.icon as any, { size: 180 })}
+                                    {React.cloneElement(theme.icon, { size: 180 })}
                                 </div>
                                 <div className="flex justify-between items-start relative z-10">
                                     <div className={`p-4 ${theme.bg} ${theme.color} rounded-2xl`}>{theme.icon}</div>
@@ -262,7 +283,7 @@ export default function ClassManager({ classes }: any) {
                             </div>
                         )}
 
-                        {filteredClasses.map((c: any) => (
+                        {filteredClasses.map((c) => (
                             <div 
                                 key={c.id} 
                                 onClick={() => openClassDrawer(c)}

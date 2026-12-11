@@ -46,7 +46,7 @@ export function Step7Commitment({ formData, updateForm, errors }: Props) {
 
         {/* NEW LITE SHOW CHECKBOX */}
         <label className="flex items-start p-6 sm:p-10 bg-emerald-50 dark:bg-emerald-900/20 border-2 border-emerald-200 dark:border-emerald-800/60 rounded-[1.5rem] sm:rounded-[3rem] cursor-pointer hover:border-emerald-400 transition-colors">
-            <input type="checkbox" required checked={(formData as any).liteShowCommitment} onChange={e => updateForm({ liteShowCommitment: e.target.checked } as any)} className="h-6 w-6 sm:h-10 sm:w-10 text-emerald-600 accent-emerald-600 rounded-lg mt-1 shrink-0 cursor-pointer" />
+            <input type="checkbox" required checked={Boolean(formData.liteShowCommitment)} onChange={e => updateForm({ liteShowCommitment: e.target.checked })} className="h-6 w-6 sm:h-10 sm:w-10 text-emerald-600 accent-emerald-600 rounded-lg mt-1 shrink-0 cursor-pointer" />
             <div className="ml-4 sm:ml-8 space-y-2 sm:space-y-4">
                 <h4 className="text-lg sm:text-2xl font-black italic uppercase tracking-tighter text-emerald-900 dark:text-emerald-400">Lite Show Commitment</h4>
                 <p className="text-emerald-950/85 dark:text-emerald-300/90 text-xs sm:text-lg font-medium leading-relaxed">

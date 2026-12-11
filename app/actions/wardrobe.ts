@@ -1,5 +1,8 @@
 // app/actions/wardrobe.ts
 "use server";
+import {
+  qrPayloadSchema,
+} from "@/app/lib/action-input-schemas";
 
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
@@ -29,6 +32,9 @@ import {
 } from "@/app/lib/action-schemas";
 
 export async function generateQrDataUrl(payload: string): Promise<string> {
+  const parsed = qrPayloadSchema.safeParse(payload);
+  if (!parsed.success) throw new Error(formatZodError(parsed.error));
+
   return QRCode.toDataURL(payload, {
     width: 240,
     margin: 1,

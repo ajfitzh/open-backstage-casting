@@ -59,7 +59,7 @@ export default async function CommitteesPage({
   const savedTargets =
     org?.settings?.committeeTargetsByShow?.[String(show.id)] || null;
 
-  const formattedVolunteers = (committeeData || []).map((v: any) => ({
+  const formattedVolunteers = (committeeData || []).map((v) => ({
     id: v.id,
     name: v.name || "",
     email: v.email || "",
@@ -80,10 +80,11 @@ export default async function CommitteesPage({
     backgroundCheckDate: v.backgroundCheckDate || null,
   }));
 
-  const actualCast = (complianceData || []).filter((person: any) => {
-    const statusList = person[DB.PEOPLE.FIELDS.STATUS] || [];
+  const actualCast = (complianceData || []).filter((person) => {
+    const statusList =
+      (person as unknown as Record<string, Array<{ value?: string }> | undefined>)[DB.PEOPLE.FIELDS.STATUS] || [];
     const isAdult = statusList.some(
-      (s: any) =>
+      (s: { value?: string }) =>
         s.value === "Parent/Guardian" ||
         s.value === "Committee Team" ||
         s.value === "Contractor"
@@ -98,7 +99,7 @@ export default async function CommitteesPage({
         students={actualCast}
         activeId={show.id}
         initialSavedTargets={savedTargets}
-        directoryPeople={(directoryPeople || []).map((p: any) => ({
+        directoryPeople={(directoryPeople || []).map((p) => ({
           id: Number(p.id),
           name: p.name || "Unnamed",
           email: p.email || "",

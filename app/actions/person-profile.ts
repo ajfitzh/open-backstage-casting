@@ -1,4 +1,8 @@
 "use server";
+import {
+  personProfileLookupSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { cookies } from "next/headers";
 import { auth } from "@/auth";
@@ -22,6 +26,9 @@ export async function getPersonProfileAction(
   },
   productionId?: number | null
 ): Promise<{ ok: boolean; profile?: PersonProfileData | null; error?: string }> {
+  const parsed = personProfileLookupSchema.safeParse({ tenant, lookup, productionId });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   const session = await auth();
   if (!session?.user) {
     return { ok: false, error: "Sign in required to view person details." };

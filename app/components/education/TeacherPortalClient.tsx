@@ -52,13 +52,40 @@ async function uploadSyllabusFile(file: File, tenant?: string): Promise<string> 
   return String(presignData.publicUrl);
 }
 
+interface TeacherClassRecord {
+  id: number;
+  name: string;
+  status?: string;
+  description?: string;
+  objectives?: string;
+  ageRange?: string;
+  type?: string;
+  syllabusUrl?: string | null;
+  session?: string;
+  students?: number;
+}
+
+interface TeacherBounty {
+  id: number;
+  name: string;
+  ageRange?: string;
+  day?: string;
+  time?: string;
+}
+
 export default function TeacherPortalClient({
   tenant,
   teacherName,
   history = [],
   bounties = [],
   currentSession,
-}: any) {
+}: {
+  tenant?: string;
+  teacherName: string;
+  history?: TeacherClassRecord[];
+  bounties?: TeacherBounty[];
+  currentSession?: string;
+}) {
   const [view, setView] = useState<'dashboard' | 'proposal'>('dashboard');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [syllabusByClassId, setSyllabusByClassId] = useState<Record<number, string | null>>(() => {
@@ -81,13 +108,13 @@ export default function TeacherPortalClient({
     type: 'General',
   });
 
-  const handleClone = (cls: any) => {
+  const handleClone = (cls: TeacherClassRecord) => {
     setFormData({
       name: cls.name,
       description: cls.description || '',
       objectives: cls.objectives || '',
-      ageRange: cls.ageRange,
-      type: cls.type,
+      ageRange: cls.ageRange || "",
+      type: cls.type || "",
     });
     setView('proposal');
   };
@@ -123,17 +150,17 @@ export default function TeacherPortalClient({
       }
       setSyllabusByClassId((prev) => ({ ...prev, [classId]: publicUrl }));
       toast.success('Syllabus uploaded!');
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not upload syllabus.');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error && err.message ? err.message : 'Could not upload syllabus.');
     } finally {
       setUploadingClassId(null);
     }
   };
 
   // --- DERIVED LISTS ---
-  const activeClasses = history.filter((c: any) => c.status === 'Active' || c.status === 'Drafting' || c.status === 'Approved');
-  const proposedClasses = history.filter((c: any) => c.status === 'Proposed');
-  const pastClasses = history.filter((c: any) => c.status === 'Completed' || c.status === 'Archived');
+  const activeClasses = history.filter((c) => c.status === 'Active' || c.status === 'Drafting' || c.status === 'Approved');
+  const proposedClasses = history.filter((c) => c.status === 'Proposed');
+  const pastClasses = history.filter((c) => c.status === 'Completed' || c.status === 'Archived');
 
   if (view === 'proposal') {
     return (
@@ -250,7 +277,7 @@ export default function TeacherPortalClient({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {bounties.map((b: any) => (
+            {bounties.map((b) => (
               <div
                 key={b.id}
                 className="bg-zinc-900 border border-white/5 p-5 rounded-2xl relative overflow-hidden group hover:border-amber-500/30 transition-all"
@@ -297,7 +324,7 @@ export default function TeacherPortalClient({
               <Plus size={16} /> Propose New Idea
             </button>
 
-            {[...activeClasses, ...proposedClasses].map((c: any) => {
+            {[...activeClasses, ...proposedClasses].map((c) => {
               const syllabusUrl = syllabusByClassId[c.id] ?? c.syllabusUrl ?? null;
               const isUploading = uploadingClassId === c.id;
               return (
@@ -374,7 +401,7 @@ export default function TeacherPortalClient({
             <History size={14} /> Class History
           </h2>
           <div className="space-y-3">
-            {pastClasses.map((c: any) => (
+            {pastClasses.map((c) => (
               <div
                 key={c.id}
                 className="group bg-zinc-900/50 border border-white/5 p-4 rounded-xl flex justify-between items-center hover:bg-zinc-900 transition-colors"

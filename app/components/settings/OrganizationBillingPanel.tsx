@@ -43,8 +43,8 @@ export default function OrganizationBillingPanel({
         throw new Error(data.error || "Could not start Stripe checkout.");
       }
       window.location.assign(data.url);
-    } catch (err: any) {
-      setError(err?.message || "Checkout failed.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "Checkout failed.");
       setLoadingPlan(null);
     }
   };
@@ -66,8 +66,8 @@ export default function OrganizationBillingPanel({
         throw new Error(data.error || "Could not open Stripe billing portal.");
       }
       window.location.assign(data.url);
-    } catch (err: any) {
-      setError(err?.message || "Could not open billing portal.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "Could not open billing portal.");
       setOpeningPortal(false);
     }
   };

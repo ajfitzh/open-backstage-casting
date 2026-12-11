@@ -122,8 +122,9 @@ export async function POST(req: NextRequest) {
   try {
     const stripe = getStripeClient();
     event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-  } catch (err: any) {
-    console.error('[Stripe Webhook] Signature verification failed:', err?.message);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "unknown error";
+    console.error('[Stripe Webhook] Signature verification failed:', message);
     return NextResponse.json({ error: 'Invalid Stripe signature.' }, { status: 400 });
   }
 
@@ -144,7 +145,8 @@ export async function POST(req: NextRequest) {
           ? 'starter'
           : resolvePlanFromSubscriptionStatus(subscription.status, billingMeta.planId);
 
-      const periodEndUnix = (subscription as any).current_period_end;
+      const periodEndUnix = (subscription as Stripe.Subscription & { current_period_end?: unknown })
+        .current_period_end;
       const currentPeriodEnd =
         typeof periodEndUnix === 'number' ? new Date(periodEndUnix * 1000).toISOString() : null;
 

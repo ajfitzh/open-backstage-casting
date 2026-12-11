@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import React, { useState } from "react";
@@ -10,29 +9,62 @@ import {
 // 1. CONFIGURATION & TYPES
 // ============================================================================
 
-const METRICS = [
+interface ChemistryActor {
+  id: number;
+  name?: string | null;
+  headshot?: string | null;
+  vocalScore?: number | null;
+  actingScore?: number | null;
+  height?: string | number | null;
+  age?: string | number | null;
+  conflicts?: string | string[] | null;
+}
+
+interface ChemistryRole {
+  id: number;
+  name?: string | null;
+  type?: string | null;
+  actors?: ChemistryActor[] | null;
+}
+
+type MetricValue = number | string | null | undefined;
+
+interface ChemistryMetric {
+  label: string;
+  getValue: (actor: ChemistryActor) => MetricValue;
+  format: (value: MetricValue) => React.ReactNode;
+}
+
+function scoreTone(value: MetricValue, high: string, mid: string): string {
+  const score = typeof value === "number" ? value : Number(value || 0);
+  if (score >= 4) return high;
+  if (score >= 3) return mid;
+  return "text-zinc-600";
+}
+
+const METRICS: ChemistryMetric[] = [
   { 
     label: "Vocal", 
-    getValue: (a: any) => a.vocalScore, 
-    format: (v: any) => (
-      <span className={`px-2 py-1 rounded font-mono text-xs ${v >= 4 ? 'bg-emerald-500/20 text-emerald-400' : v >= 3 ? 'bg-blue-500/20 text-blue-400' : 'text-zinc-600'}`}>
+    getValue: (a) => a.vocalScore, 
+    format: (v) => (
+      <span className={`px-2 py-1 rounded font-mono text-xs ${scoreTone(v, "bg-emerald-500/20 text-emerald-400", "bg-blue-500/20 text-blue-400")}`}>
         {Number(v || 0).toFixed(1)}
       </span>
     )
   },
   { 
     label: "Acting", 
-    getValue: (a: any) => a.actingScore, 
-    format: (v: any) => (
-      <span className={`px-2 py-1 rounded font-mono text-xs ${v >= 4 ? 'bg-purple-500/20 text-purple-400' : v >= 3 ? 'bg-blue-500/20 text-blue-400' : 'text-zinc-600'}`}>
+    getValue: (a) => a.actingScore, 
+    format: (v) => (
+      <span className={`px-2 py-1 rounded font-mono text-xs ${scoreTone(v, "bg-purple-500/20 text-purple-400", "bg-blue-500/20 text-blue-400")}`}>
         {Number(v || 0).toFixed(1)}
       </span>
     )
   },
   { 
     label: "Height", 
-    getValue: (a: any) => a.height, 
-    format: (v: any) => (
+    getValue: (a) => a.height, 
+    format: (v) => (
       <div className="flex justify-center items-center gap-1 font-mono text-zinc-400 text-xs">
         <Ruler size={10} className="opacity-50" /> {v || "-"}
       </div>
@@ -40,13 +72,13 @@ const METRICS = [
   },
   { 
     label: "Age", 
-    getValue: (a: any) => a.age, 
-    format: (v: any) => <span className="text-zinc-500 text-xs">{v || "?"}</span> 
+    getValue: (a) => a.age, 
+    format: (v) => <span className="text-zinc-500 text-xs">{v || "?"}</span> 
   }
 ];
 
 interface ChemistryProps {
-  roles: any[];
+  roles: ChemistryRole[];
   onRemoveActor: (roleId: number, actorId: number) => void;
   onPromoteActor: (roleId: number, actorId: number) => void;
   onDropActor: (e: React.DragEvent, roleIdStr: string) => void;
@@ -62,7 +94,7 @@ function RoleComparisonCard({
   onRemoveActor, 
   onPromoteActor 
 }: { 
-  role: any; 
+  role: ChemistryRole; 
   onDropActor: (e: React.DragEvent, id: string) => void;
   onRemoveActor: (roleId: number, actorId: number) => void;
   onPromoteActor: (roleId: number, actorId: number) => void;
@@ -73,7 +105,8 @@ function RoleComparisonCard({
     e.dataTransfer.dropEffect = "move";
   };
 
-  const hasCandidates = role.actors && role.actors.length > 0;
+  const actors = role.actors ?? [];
+  const hasCandidates = actors.length > 0;
 
   return (
     <div 
@@ -107,7 +140,7 @@ function RoleComparisonCard({
                     Candidate
                   </th>
                   
-                  {role.actors.map((actor: any) => (
+                  {actors.map((actor) => (
                       <th key={actor.id} className="p-4 border-b border-r border-white/5 min-w-[140px] w-[160px] relative group/col">
                          
                          {/* AVATAR + ACTIONS */}
@@ -115,7 +148,7 @@ function RoleComparisonCard({
                             <img 
                                 src={actor.headshot || "https://placehold.co/400x600/111/444?text=No+Img"} 
                                 className="w-full h-full object-cover" 
-                                alt={actor.name}
+                                alt={actor.name ?? undefined}
                             />
                             
                             {/* REMOVE BUTTON (Top Right) */}
@@ -128,7 +161,7 @@ function RoleComparisonCard({
                             </button>
 
                             {/* CROWN BUTTON (Center Overlay) */}
-                            {role.actors.length > 1 && (
+                            {actors.length > 1 && (
                                 <div className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 group-hover/image:opacity-100 transition-opacity z-10">
                                     <button 
                                         onClick={() => onPromoteActor(role.id, actor.id)}
@@ -158,7 +191,7 @@ function RoleComparisonCard({
                           <td className="p-3 border-b border-r border-white/5 text-right text-zinc-500 uppercase text-[10px] sticky left-0 bg-zinc-900/90 backdrop-blur-sm z-10">
                             {metric.label}
                           </td>
-                          {role.actors.map((actor: any) => (
+                          {actors.map((actor) => (
                               <td key={actor.id} className="p-3 border-b border-r border-white/5 text-center">
                                   {metric.format(metric.getValue(actor))}
                               </td>
@@ -172,20 +205,20 @@ function RoleComparisonCard({
                       <td className="p-3 border-r border-white/5 text-right text-red-500/70 font-black uppercase text-[10px] align-top pt-4 sticky left-0 bg-zinc-900/90 backdrop-blur-sm z-10">
                         Conflicts
                       </td>
-                      {role.actors.map((actor: any) => {
+                      {actors.map((actor) => {
                           const conflictData = actor.conflicts; 
                           // Handle string "A, B" or array ["A", "B"]
                           const conflicts = Array.isArray(conflictData) 
                             ? conflictData 
                             : (typeof conflictData === 'string' ? conflictData.split(',') : []);
 
-                          const cleanConflicts = conflicts.filter((c: string) => c && !c.includes("No known"));
+                          const cleanConflicts = conflicts.filter((c) => c && !c.includes("No known"));
 
                           return (
                               <td key={actor.id} className="p-3 border-r border-white/5 text-center align-top">
                                   {cleanConflicts.length > 0 ? (
                                       <div className="flex flex-col gap-1 items-center">
-                                          {cleanConflicts.slice(0, 3).map((c: string, i: number) => (
+                                          {cleanConflicts.slice(0, 3).map((c, i) => (
                                               <div key={i} className="flex items-center gap-1 text-[9px] bg-red-500/10 text-red-400 border border-red-500/20 px-1.5 py-0.5 rounded w-fit max-w-[140px] truncate">
                                                   <AlertOctagon size={8} className="shrink-0" /> {c}
                                               </div>
@@ -214,7 +247,7 @@ function RoleComparisonCard({
 export default function ChemistryWorkspace({ roles = [], onDropActor, onRemoveActor, onPromoteActor }: ChemistryProps) {
   const [activeFilter, setActiveFilter] = useState("All");
 
-  const visibleRoles = roles.filter((r: { type: any; }) => 
+  const visibleRoles = roles.filter((r) => 
     activeFilter === "All" || (r.type && String(r.type).includes(activeFilter))
   );
 
@@ -251,7 +284,7 @@ export default function ChemistryWorkspace({ roles = [], onDropActor, onRemoveAc
                 </div>
             )}
 
-            {visibleRoles.map((role: any) => (
+            {visibleRoles.map((role) => (
                <RoleComparisonCard 
                   key={role.id}
                   role={role}

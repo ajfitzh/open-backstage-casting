@@ -38,10 +38,10 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ url: portalSession.url });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Org Billing Portal] Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Unable to open Stripe billing portal." },
+      { error: error instanceof Error && error.message ? error.message : "Unable to open Stripe billing portal." },
       { status: 500 }
     );
   }

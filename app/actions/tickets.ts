@@ -1,5 +1,11 @@
 // app/actions/tickets.ts
 "use server";
+import {
+  createShowPerformanceSchema,
+  scanDoorTicketSchema,
+  togglePerformanceSalesSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/app/lib/auth-guard";
@@ -21,6 +27,9 @@ export async function createShowPerformance(
     ticketPrice: number;
   }
 ) {
+  const parsed = createShowPerformanceSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list", productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -38,6 +47,9 @@ export async function togglePerformanceSales(
   performanceId: number,
   salesOpen: boolean
 ) {
+  const parsed = togglePerformanceSalesSchema.safeParse({ tenant, performanceId, salesOpen });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -55,6 +67,9 @@ export async function scanDoorTicket(
   codeOrQr: string,
   expectedPerformanceId?: number | null
 ) {
+  const parsed = scanDoorTicketSchema.safeParse({ tenant, codeOrQr, expectedPerformanceId });
+  if (!parsed.success) return { outcome: "invalid" as const, message: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_checkin");
   if (!guard.ok) {
     return {

@@ -7,7 +7,27 @@ const generateMassiveRoster = () => {
   const firstNames = ['Emma', 'Liam', 'Olivia', 'Noah', 'Ava', 'Oliver', 'Isabella', 'Elijah', 'Sophia', 'James', 'Charlotte', 'William', 'Mia', 'Benjamin', 'Amelia', 'Lucas', 'Harper', 'Henry', 'Evelyn', 'Theodore'];
   const lastNames = ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones', 'Garcia', 'Miller', 'Davis', 'Rodriguez', 'Martinez'];
   
-  const roster = [];
+  const roster: Array<{
+    id: string;
+    name: string;
+    avatar: string;
+    role: string;
+    compliance: {
+      regFee: boolean;
+      medicalForm: boolean;
+      studentCTC: boolean;
+      parentCTC: boolean;
+      headshot: boolean;
+      measurements: boolean;
+      castBio: boolean;
+      conflictsSubmitted: boolean;
+      committeeSignedUp: boolean;
+      castPartyPaid: boolean;
+    };
+    conflictCount: number;
+    committeeRole: string;
+    pizzaPreference: string;
+  }> = [];
   for (let i = 0; i < 76; i++) {
     const fName = firstNames[i % firstNames.length];
     const lName = lastNames[i % lastNames.length];
@@ -50,7 +70,7 @@ const generateMassiveRoster = () => {
 export default function MasterRosterSandbox() {
 // Use lazy initialization (the arrow function) so the massive roster 
   // is generated exactly once when the component first builds its state.
-  const [students, setStudents] = useState<any[]>(() => 
+  const [students, setStudents] = useState(() => 
     generateMassiveRoster().sort((a, b) => a.name.localeCompare(b.name))
   );
   
@@ -77,7 +97,10 @@ export default function MasterRosterSandbox() {
   }, [students]);
 
   // --- TOGGLE COMPLIANCE ---
-  const handleToggleCompliance = (id: string, field: string) => {
+  const handleToggleCompliance = (
+    id: string,
+    field: keyof (typeof students)[number]["compliance"]
+  ) => {
     setStudents(students.map(s => {
       if (s.id === id) {
         return {

@@ -1,5 +1,11 @@
 // app/actions/auth.ts
 "use server";
+import {
+  registerUserSchema,
+  setAccountPasswordSchema,
+  upgradeGuestToUserSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import bcrypt from "bcryptjs";
 import {
@@ -58,6 +64,9 @@ export async function setAccountPassword(
   rawPassword: string,
   rawToken?: string | null
 ) {
+  const parsed = setAccountPasswordSchema.safeParse({ tenant, email, rawPassword, rawToken });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   return applyPasswordChange(tenant, email, rawPassword, rawToken, "set_password");
 }
 
@@ -67,10 +76,24 @@ export async function upgradeGuestToUser(
   passwordRaw: string,
   rawToken?: string | null
 ) {
+  const parsed = upgradeGuestToUserSchema.safeParse({ tenant, email, passwordRaw, rawToken });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   return applyPasswordChange(tenant, email, passwordRaw, rawToken, "upgrade_guest");
 }
 
-export async function registerUser(tenant: string, data: any) {
+export async function registerUser(
+  tenant: string,
+  data: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+  }
+) {
+  const parsed = registerUserSchema.safeParse({ tenant, data });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   try {
     const hashedPassword = await bcrypt.hash(data.password, 10);
     return await registerUserPg(tenant, {

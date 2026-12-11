@@ -1,4 +1,14 @@
 "use server";
+import {
+  claimSignupSlotSchema,
+  createMailboxThreadSchema,
+  replyMailboxThreadSchema,
+  tenantIdSchema,
+  tenantOnlySchema,
+  toggleThreadArchiveSchema,
+  toggleThreadPinSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { requireAuthenticatedUser } from "@/app/lib/auth-guard";
@@ -18,6 +28,9 @@ import { sendMailboxNotificationEmails } from "@/app/lib/messaging-email";
 import { buildMessagePreview } from "@/app/lib/messaging-helpers";
 
 export async function getMailboxBootstrapAction(tenant: string) {
+  const parsed = tenantOnlySchema.safeParse({ tenant });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -32,6 +45,9 @@ export async function getMailboxBootstrapAction(tenant: string) {
 }
 
 export async function getThreadDetailAction(tenant: string, threadId: number) {
+  const parsed = tenantIdSchema("threadId").safeParse({ tenant, threadId });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -43,6 +59,9 @@ export async function getThreadDetailAction(tenant: string, threadId: number) {
 }
 
 export async function createMailboxThreadAction(tenant: string, input: CreateThreadInput) {
+  const parsed = createMailboxThreadSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -75,6 +94,9 @@ export async function replyToMailboxThreadAction(
     attachments?: PendingAttachmentInput[];
   }
 ) {
+  const parsed = replyMailboxThreadSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -90,6 +112,9 @@ export async function claimSignupSlotAction(
   slotId: number,
   options?: { note?: string; studentPersonId?: number | null }
 ) {
+  const parsed = claimSignupSlotSchema.safeParse({ tenant, slotId, options });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -101,6 +126,9 @@ export async function claimSignupSlotAction(
 }
 
 export async function unclaimSignupSlotAction(tenant: string, slotId: number) {
+  const parsed = tenantIdSchema("slotId").safeParse({ tenant, slotId });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -116,6 +144,9 @@ export async function toggleThreadArchiveAction(
   threadId: number,
   archived: boolean
 ) {
+  const parsed = toggleThreadArchiveSchema.safeParse({ tenant, threadId, archived });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 
@@ -136,6 +167,9 @@ export async function toggleThreadPinAction(
   threadId: number,
   pinned: boolean
 ) {
+  const parsed = toggleThreadPinSchema.safeParse({ tenant, threadId, pinned });
+  if (!parsed.success) return { ok: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { ok: false as const, error: authResult.error };
 

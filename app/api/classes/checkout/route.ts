@@ -128,10 +128,10 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ url: session.url, sessionId: session.id });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[Classes Checkout] Error:", err);
     return NextResponse.json(
-      { error: err?.message || "Unable to complete class registration." },
+      { error: err instanceof Error && err.message ? err.message : "Unable to complete class registration." },
       { status: 500 }
     );
   }

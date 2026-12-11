@@ -74,9 +74,26 @@ export interface DirectoryPerson {
   roles: string[];
 }
 
+interface SettingsShow {
+  id: number;
+  title?: string;
+  location?: string;
+  season?: string;
+  productionFee?: number | null;
+  status?: string;
+  image?: string | null;
+}
+
+interface PermissionGrant {
+  label: string;
+  granted: boolean;
+  level?: string;
+  desc: string;
+}
+
 interface SettingsProps {
   tenant: string;
-  shows: any[];
+  shows: SettingsShow[];
   activeId: number;
   initialUser: UserProfile;
   realProductionRole: string | null;
@@ -153,7 +170,7 @@ export default function SettingsClient({
   const [adminNotice, setAdminNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Admin: Show statuses & Production editing
-  const [showList, setShowList] = useState<any[]>(shows);
+  const [showList, setShowList] = useState<SettingsShow[]>(shows);
   const [updatingShowId, setUpdatingShowId] = useState<number | null>(null);
   const [editingShowId, setEditingShowId] = useState<number | null>(null);
   const [showDraft, setShowDraft] = useState({ title: '', location: '', productionFee: '0', status: 'Active' });
@@ -256,8 +273,11 @@ export default function SettingsClient({
       if (!saveRes.success) throw new Error(saveRes.error || 'Uploaded photo, but failed to save to profile.');
 
       setProfileNotice({ type: 'success', text: 'Profile photo updated.' });
-    } catch (err: any) {
-      setProfileNotice({ type: 'error', text: err?.message || 'Photo upload failed.' });
+    } catch (err: unknown) {
+      setProfileNotice({
+        type: 'error',
+        text: err instanceof Error && err.message ? err.message : 'Photo upload failed.',
+      });
     } finally {
       setUploadingPhoto(false);
     }
@@ -353,7 +373,7 @@ export default function SettingsClient({
     }
   };
 
-  const startEditingShow = (show: any) => {
+  const startEditingShow = (show: SettingsShow) => {
     setEditingShowId(show.id);
     setShowDraft({
       title: show.title || '',
@@ -1304,7 +1324,19 @@ export default function SettingsClient({
   );
 }
 
-function TabButton({ id, label, icon, active, onClick }: any) {
+function TabButton({
+  id,
+  label,
+  icon,
+  active,
+  onClick,
+}: {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  active: string;
+  onClick: (id: string) => void;
+}) {
   const isActive = active === id;
   return (
     <button
@@ -1369,14 +1401,14 @@ function InputGroup({
   );
 }
 
-function PermissionSection({ title, permissions }: { title: string; permissions: any[] }) {
+function PermissionSection({ title, permissions }: { title: string; permissions: PermissionGrant[] }) {
   return (
     <div>
       <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-widest mb-3 border-b border-white/5 pb-2">
         {title}
       </h3>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {permissions.map((p: any, i: number) => (
+        {permissions.map((p, i) => (
           <div
             key={i}
             className={`p-4 rounded-xl border flex items-start gap-4 ${

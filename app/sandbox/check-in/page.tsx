@@ -63,11 +63,13 @@ const FORM_TEMPLATES: Record<string, { title: string, text: string }> = {
   }
 };
 
+type SandboxStudent = (typeof MOCK_CAST)[number];
+
 export default function CheckInBoard() {
   const productionTitle = "Sandbox Production";
-  const [students, setStudents] = useState<any[]>(MOCK_CAST);
+  const [students, setStudents] = useState<SandboxStudent[]>(MOCK_CAST);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeStudent, setActiveStudent] = useState<any | null>(null);
+  const [activeStudent, setActiveStudent] = useState<SandboxStudent | null>(null);
   
   // Modal States
   const [sentLinks, setSentLinks] = useState<string[]>([]);
@@ -87,7 +89,7 @@ export default function CheckInBoard() {
   }, [students]);
 
   // --- HANDLERS ---
-  const handleOpenModal = (student: any) => {
+  const handleOpenModal = (student: SandboxStudent) => {
     setActiveStudent(student);
     setCurrentNote(student.lobbyNote || '');
   };
@@ -98,9 +100,13 @@ export default function CheckInBoard() {
     setSentLinks([]); 
   };
 
-  const handleReassign = (id: string, field: string, value: string) => {
+  const handleReassign = (
+    id: string,
+    field: "timeSlot" | "auditionDay" | "name" | "phone" | "email",
+    value: string
+  ) => {
     setStudents(students.map(s => s.id === id ? { ...s, [field]: value } : s));
-    setActiveStudent((prev: any) => prev ? { ...prev, [field]: value } : null);
+    setActiveStudent((prev) => prev ? { ...prev, [field]: value } : null);
   };
 
   const handleSendLink = (linkId: string) => setSentLinks([...sentLinks, linkId]);
@@ -227,7 +233,7 @@ export default function CheckInBoard() {
                   <div className="p-4 rounded-xl border bg-indigo-500/5 border-indigo-500/20 text-indigo-400 flex flex-col justify-center">
                     <p className="font-black text-[10px] uppercase tracking-widest mb-2">✨ Welcome Back</p>
                     <div className="space-y-1 border-t border-indigo-500/20 pt-2 mt-1">
-                      {activeStudent.showHistory.length > 0 ? activeStudent.showHistory.slice(0,2).map((show: any, idx: number) => (
+                      {activeStudent.showHistory.length > 0 ? activeStudent.showHistory.slice(0,2).map((show, idx) => (
                         <div key={idx} className="flex justify-between items-center text-xs">
                           <span className="truncate pr-2 opacity-80">{show.title}</span>
                           <span className="font-bold whitespace-nowrap">{show.role}</span>

@@ -332,7 +332,17 @@ export default function SceneAnalysisClient({
   );
 }
 
-function Slider({ label, value, color, onChange }: any) {
+function Slider({
+  label,
+  value,
+  color,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  color: string;
+  onChange: (value: number) => void;
+}) {
   const descriptions = ["None", "Very Easy", "Easy", "Moderate", "Hard", "Complex"];
   return (
     <div>

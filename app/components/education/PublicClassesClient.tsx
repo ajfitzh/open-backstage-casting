@@ -149,8 +149,8 @@ export default function PublicClassesClient({
       setStudentName("");
       setStudentEmail("");
       setParentEmail("");
-    } catch (err: any) {
-      setError(err?.message || "Something went wrong.");
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : "Something went wrong.");
     } finally {
       setSubmitting(false);
     }

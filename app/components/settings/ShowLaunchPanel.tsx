@@ -97,8 +97,8 @@ export default function ShowLaunchPanel({
       setPosterUrl(signData.publicUrl);
       onShowImageUpdated?.(activeShowId, signData.publicUrl);
       setNotice({ type: 'success', text: `Updated show artwork for "${activeShowTitle}".` });
-    } catch (err: any) {
-      setNotice({ type: 'error', text: err?.message || 'Poster upload failed.' });
+    } catch (err: unknown) {
+      setNotice({ type: 'error', text: err instanceof Error && err.message ? err.message : 'Poster upload failed.' });
     } finally {
       setUploadingPoster(false);
     }

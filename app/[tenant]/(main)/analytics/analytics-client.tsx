@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, type ReactNode } from 'react';
 import { saveVenueRentalRate } from '@/app/actions/reporting';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -15,9 +15,87 @@ import {
   Calendar
 } from 'lucide-react';
 
-const START_YEAR = 2010; 
+const START_YEAR = 2010;
+
+interface BaserowLink {
+  id?: number;
+  value?: BaserowValue;
+  name?: BaserowValue;
+  text?: BaserowValue;
+}
+
+type BaserowValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | BaserowLink
+  | BaserowValue[];
+
+interface AnalyticsPerformance {
+  id?: number;
+  Date?: string;
+  Production?: Array<{ id?: number; value?: string } | null | undefined>;
+}
+
+interface AnalyticsDashboardShow {
+  id: number;
+  name: string;
+  season: string;
+  type: string;
+  venue: string;
+  totalSold: number;
+  totalCapacity: number;
+  avgFill: number;
+  revenue: number;
+  performances?: BaserowValue;
+  tier?: string;
+  Title?: BaserowValue;
+  "Full Title"?: BaserowValue;
+  Session?: BaserowValue;
+  session?: BaserowValue;
+  Type?: BaserowValue;
+  Venue?: BaserowValue;
+  Season?: BaserowValue;
+  "Season (linked)"?: BaserowValue;
+  Performances?: BaserowValue;
+}
+
+interface TieredAnalyticsShow extends AnalyticsDashboardShow {
+  tier: string;
+}
+
+interface AnalyticsVenue {
+  id?: number | string;
+  name: string;
+  capacity?: number;
+}
+
+interface ShowChartDatum {
+  name: string;
+  tier?: string;
+  sales: number;
+  capacity: number;
+  fill: number;
+  profit: number;
+  safetyRatio?: number | null;
+  healthGrade?: string;
+}
+
+interface ShowTooltipEntry {
+  payload: ShowChartDatum;
+}
+
+const CHART_MODES = ["fill", "sales", "profit"] as const;
+type ChartMode = (typeof CHART_MODES)[number];
+
 // 🟢 EXPERT FIX: Contextual Tooltip
-const ShowContextTooltip = ({ active, payload, label }: any) => {
+const ShowContextTooltip = ({ active, payload }: {
+  active?: boolean;
+  payload?: ShowTooltipEntry[];
+  label?: string | number;
+}) => {
     if (active && payload && payload.length) {
         const data = payload[0].payload;
         const formatCurr = (val: number) => `${val < 0 ? "-" : ""}$${Math.abs(val).toLocaleString()}`;
@@ -69,7 +147,7 @@ const ShowContextTooltip = ({ active, payload, label }: any) => {
 
 const toUSD = (amount: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(amount);
 // 🟢 HELPER 4: Standardize the term for sorting
-const getTerm = (show: any, perfData: any[] = []) => {
+const getTerm = (show: AnalyticsDashboardShow, _perfData: AnalyticsPerformance[] = []) => {
     const textToSearch = `${getBaserowString(show.session || show.Session || show.season)} ${getBaserowString(show.name || show.Title)}`.toLowerCase();
     if (textToSearch.includes('fall')) return "Fall";
     if (textToSearch.includes('winter')) return "Winter";
@@ -78,7 +156,7 @@ const getTerm = (show: any, perfData: any[] = []) => {
     return "Unknown";
 };
 // 🟢 HELPER 1: Safely grab underlying text from Baserow objects
-const getBaserowString = (field: any): string => {
+const getBaserowString = (field: BaserowValue): string => {
     if (!field) return "";
     if (typeof field === "string") return field;
     if (Array.isArray(field)) {
@@ -92,16 +170,16 @@ const getBaserowString = (field: any): string => {
 };
 
 // 🟢 HELPER 2: Restores the "20xx-20xx" string even if show.season only says "Spring"
-const extractSeasonString = (show: any, perfData: any[] = []) => {
+const extractSeasonString = (show: AnalyticsDashboardShow, perfData: AnalyticsPerformance[] = []) => {
     let seasonStr = getBaserowString(show.season || show['Season (linked)'] || show.Season) || "Unknown";
     
     if (seasonStr.match(/20\d{2}/)) return seasonStr;
 
     // Cross-reference performanceData for the real Season string
     if (perfData && perfData.length > 0) {
-        const perf = perfData.find(p => Array.isArray(p.Production) && p.Production.length > 0 && p.Production[0].id === show.id);
+        const perf = perfData.find(p => Array.isArray(p.Production) && p.Production.length > 0 && p.Production[0]?.id === show.id);
         if (perf) {
-            const prodStr = perf.Production[0].value || "";
+            const prodStr = perf.Production?.[0]?.value || "";
             const m = prodStr.match(/20\d{2}-20\d{2}/);
             if (m) return m[0];
         }
@@ -110,7 +188,7 @@ const extractSeasonString = (show: any, perfData: any[] = []) => {
 };
 
 // 🟢 HELPER 3: Ultimate Year Extraction (Now parses embedded Legacy JSON!)
-const extractYear = (show: any, perfData: any[] = []) => {
+const extractYear = (show: AnalyticsDashboardShow, perfData: AnalyticsPerformance[] = []) => {
     // 1. Check standard fields
     const seasonStr = extractSeasonString(show, perfData);
     const seasonMatches = seasonStr.match(/20\d{2}/g) || [];
@@ -131,7 +209,7 @@ const extractYear = (show: any, perfData: any[] = []) => {
 
     // 3. Ultimate fallback: check relational performance dates
     if (perfData && perfData.length > 0) {
-        const perf = perfData.find(p => Array.isArray(p.Production) && p.Production.length > 0 && p.Production[0].id === show.id);
+        const perf = perfData.find(p => Array.isArray(p.Production) && p.Production.length > 0 && p.Production[0]?.id === show.id);
         if (perf && perf.Date) {
             const m = perf.Date.match(/20\d{2}/);
             if (m) return parseInt(m[0], 10);
@@ -148,15 +226,15 @@ export default function AnalyticsDashboard({
   venueIdByName = {},
 }: { 
   tenant?: string;
-  performanceData: any[], showData: any[], venues: any[], ticketPrice: number;
+  performanceData: AnalyticsPerformance[], showData: AnalyticsDashboardShow[], venues: AnalyticsVenue[], ticketPrice: number;
   initialRentEstimates?: Record<string, number>;
   venueIdByName?: Record<string, number>;
 }) {
 
   const [activeTab, setActiveTab] = useState<'overview' | 'seasons'>('overview');
-  const [selectedShow, setSelectedShow] = useState<any | null>(null);
+  const [selectedShow, setSelectedShow] = useState<TieredAnalyticsShow | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [chartMode, setChartMode] = useState<'fill' | 'sales' | 'profit'>('sales');
+  const [chartMode, setChartMode] = useState<ChartMode>('sales');
   
   const [era, setEra] = useState<'Post-COVID' | 'All Time'>('Post-COVID');
   const [compRate, setCompRate] = useState<number>(10);
@@ -485,9 +563,9 @@ export default function AnalyticsDashboard({
                                   <p className="text-xl font-black text-white">{getChartSub()}</p>
                               </div>
                               <div className="flex bg-zinc-950 border border-white/5 p-1 rounded-lg gap-1">
-                                  {['fill', 'sales', 'profit'].map((mode) => (
+                                  {CHART_MODES.map((mode) => (
                                     <button
-                                      key={mode} onClick={() => setChartMode(mode as any)}
+                                      key={mode} onClick={() => setChartMode(mode)}
                                       className={`px-3 py-1.5 rounded-md text-[9px] font-bold uppercase tracking-wider transition-all ${chartMode === mode ? 'bg-zinc-800 text-white shadow-lg' : 'text-zinc-500 hover:text-zinc-300'}`}
                                     >
                                       {mode}
@@ -628,7 +706,7 @@ export default function AnalyticsDashboard({
   );
 }
 
-function SingleShowView({ show, ticketPrice }: { show: any, ticketPrice: number }) {
+function SingleShowView({ show, ticketPrice }: { show: TieredAnalyticsShow, ticketPrice: number }) {
     const velocityData = useMemo(() => {
         const points = [];
         const maxFill = show.avgFill;
@@ -720,7 +798,7 @@ function SingleShowView({ show, ticketPrice }: { show: any, ticketPrice: number 
     );
 }
 
-function TabButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: any, label: string }) {
+function TabButton({ active, onClick, icon, label }: { active: boolean, onClick: () => void, icon: ReactNode, label: string }) {
   return (
     <button 
       onClick={onClick}
@@ -731,7 +809,7 @@ function TabButton({ active, onClick, icon, label }: { active: boolean, onClick:
   );
 }
 
-function MetricCard({ label, value, icon }: { label: string, value: string, icon: any }) {
+function MetricCard({ label, value, icon }: { label: string, value: string, icon: ReactNode }) {
    return (
       <div className="bg-zinc-900 border border-white/5 px-4 py-3 rounded-xl min-w-[120px]">
          <div className="flex justify-between items-center mb-1">

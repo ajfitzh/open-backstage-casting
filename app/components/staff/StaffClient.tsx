@@ -40,9 +40,81 @@ const LEGACY_MAP = {
   }
 };
 
-export default function StaffClient({ productionId, productionTitle, productionType = "", assignments, people, compliance }: any) {
+interface HeadshotFile {
+  url?: string;
+}
+
+interface SignedDocTag {
+  value?: string;
+}
+
+interface ComplianceRow {
+  id: string | number;
+  internalId?: string | number | null;
+  headshot?: string | HeadshotFile[] | null;
+  headshotUrl?: string | null;
+  photo?: string | null;
+  Headshot?: HeadshotFile[];
+  Avatar?: HeadshotFile[];
+  "Profile Picture"?: HeadshotFile[];
+  field_5776?: HeadshotFile[];
+  signedDocs?: string[];
+  "Signed Doc Types"?: SignedDocTag[];
+  hasBio?: boolean;
+  "Original Bio"?: string | unknown[];
+  measurementsTaken?: boolean;
+  Measurements?: unknown[];
+  paidFees?: boolean;
+  "Paid Fees"?: boolean;
+  hasCommittee?: boolean;
+  "Form Committee Preferences"?: unknown[];
+  committeeName?: string;
+}
+
+interface StaffAssignment {
+  personId?: string | number | null;
+  personName?: string | null;
+  name?: string;
+}
+
+interface StaffRosterAudit {
+  medical: boolean;
+  liability: boolean;
+  photo: boolean;
+  fees: boolean;
+  ticketsMet: boolean;
+  bio: boolean;
+  measurements: boolean;
+  committee: boolean;
+}
+
+interface StaffRosterMember {
+  id: string;
+  name: string;
+  roles: string[];
+  avatar: string | null;
+  audit: StaffRosterAudit;
+  ticketsSold: number;
+  committeeName: string;
+}
+
+export default function StaffClient({
+  productionId,
+  productionTitle,
+  productionType = "",
+  assignments,
+  people,
+  compliance,
+}: {
+  productionId?: string | number;
+  productionTitle: string;
+  productionType?: string;
+  assignments: StaffAssignment[];
+  people: ComplianceRow[];
+  compliance: ComplianceRow[];
+}) {
   const [filter, setFilter] = useState("");
-  const [selectedMember, setSelectedMember] = useState<any>(null);
+  const [selectedMember, setSelectedMember] = useState<StaffRosterMember | null>(null);
 
   const isLiteShow =
     /\blite\b/i.test(productionType || "") ||
@@ -56,14 +128,14 @@ export default function StaffClient({ productionId, productionTitle, productionT
     // 1. Create Lookup Maps
     const complianceMap = new Map();
     if (Array.isArray(compliance)) {
-        compliance.forEach((row: any) => {
+        compliance.forEach((row) => {
           complianceMap.set(row.id.toString(), row);
           if (row.internalId) complianceMap.set(row.internalId.toString(), row);
         });
     }
     
     // Helper to find headshot in Postgres or legacy Baserow data
-    const getHeadshot = (row: any) => {
+    const getHeadshot = (row: ComplianceRow | undefined) => {
         if (!row) return null;
         if (typeof row.headshot === "string" && row.headshot.trim()) return row.headshot;
         if (typeof row.headshotUrl === "string" && row.headshotUrl.trim()) return row.headshotUrl;
@@ -76,16 +148,16 @@ export default function StaffClient({ productionId, productionTitle, productionT
         return null;
     };
 
-    const uniqueActors = new Map();
+    const uniqueActors = new Map<string, StaffRosterMember>();
 
-    assignments.forEach((a: any) => {
+    assignments.forEach((a) => {
       const personId = a.personId?.toString();
       if (!personId) return;
 
       if (!uniqueActors.has(personId)) {
         // --- 🔍 DATA LOOKUP ---
         const rawPersonData = complianceMap.get(personId) || {};
-        const peopleListMatch = people.find((p: any) => p.id.toString() === personId);
+        const peopleListMatch = people.find((p) => p.id.toString() === personId);
         
         const hasSignature = (keyword: string) => {
            if (Array.isArray(rawPersonData.signedDocs)) {
@@ -95,7 +167,7 @@ export default function StaffClient({ productionId, productionTitle, productionT
            }
            const docs = rawPersonData["Signed Doc Types"] || []; 
            if (!Array.isArray(docs)) return false;
-           return docs.some((d: any) => d.value && d.value.includes(keyword));
+           return docs.some((d) => d.value && d.value.includes(keyword));
         };
 
         const hasBio = () => {
@@ -117,8 +189,8 @@ export default function StaffClient({ productionId, productionTitle, productionT
         uniqueActors.set(personId, {
           id: personId,
           name: a.personName || "Unknown Actor",
-          roles: [a.name],
-          avatar: avatarUrl,
+          roles: [a.name || "Cast"],
+          avatar: avatarUrl || null,
           
           // --- 🏗️ AUDIT LOGIC (CYT Lite / KIDS shows don't require Mainstage docs) ---
           audit: {
@@ -140,19 +212,20 @@ export default function StaffClient({ productionId, productionTitle, productionT
         });
       } else {
         const existing = uniqueActors.get(personId);
-        if (!existing.roles.includes(a.name)) {
-            existing.roles.push(a.name);
+        const roleName = a.name || "Cast";
+        if (existing && !existing.roles.includes(roleName)) {
+            existing.roles.push(roleName);
         }
       }
     });
 
-    return Array.from(uniqueActors.values()).sort((a: any, b: any) => a.name.localeCompare(b.name));
+    return Array.from(uniqueActors.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [assignments, people, compliance, isLiteShow]);
 
   // Stats
   const stats = useMemo(() => {
     const total = roster.length || 1;
-    const calc = (fn: (p: any) => boolean) => Math.round((roster.filter(fn).length / total) * 100);
+    const calc = (fn: (p: StaffRosterMember) => boolean) => Math.round((roster.filter(fn).length / total) * 100);
     return {
       count: roster.length,
       legal: calc(p => p.audit.medical && p.audit.liability),
@@ -231,7 +304,7 @@ export default function StaffClient({ productionId, productionTitle, productionT
             </div>
          ) : (
            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-6 pb-20">
-             {roster.filter((p: any) => p.name.toLowerCase().includes(filter.toLowerCase())).map((member: any) => (
+             {roster.filter((p) => p.name.toLowerCase().includes(filter.toLowerCase())).map((member) => (
                <div 
                  key={member.id} 
                  onClick={() => setSelectedMember(member)}
@@ -373,7 +446,13 @@ export default function StaffClient({ productionId, productionTitle, productionT
 
 // --- HELPER COMPONENTS ---  
 
-function RichStatusIcon({ type, member }: any) {
+function RichStatusIcon({
+  type,
+  member,
+}: {
+  type: keyof typeof LEGACY_MAP;
+  member: StaffRosterMember;
+}) {
   const config = LEGACY_MAP[type as keyof typeof LEGACY_MAP];
   const icons = { 
     legal: <ShieldCheck size={12}/>, 
@@ -413,8 +492,8 @@ function RichStatusIcon({ type, member }: any) {
             {config.title}
         </div>
         <div className="space-y-1.5">
-            {config.forms.map((f: any) => {
-                const isDone = member.audit[f.id];
+            {config.forms.map((f) => {
+                const isDone = member.audit[f.id as keyof StaffRosterAudit];
                 return (
                     <div key={f.label} className="flex justify-between items-center text-[10px] text-zinc-400">
                         <span>{f.label}</span> 
@@ -428,7 +507,17 @@ function RichStatusIcon({ type, member }: any) {
   );
 }
 
-function HeaderStat({ label, value, color, icon }: any) {
+function HeaderStat({
+  label,
+  value,
+  color,
+  icon,
+}: {
+  label: string;
+  value: number | string;
+  color: string;
+  icon: React.ReactNode;
+}) {
   return (
     <div className="flex items-center gap-3">
       <div className="p-2 bg-white/5 rounded-lg text-zinc-500 border border-white/5">{icon}</div>

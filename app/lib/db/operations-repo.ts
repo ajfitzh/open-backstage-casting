@@ -3,6 +3,7 @@
 // Assets, Committees, Analytics, Playbill, Checkout, Season Board, and BaserowClient parity.
 
 import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/db";
 import { parseRangeString } from "@/app/lib/vocalScience";
 import { getOrganizationBySlugPg } from "./core-repo";
@@ -685,7 +686,20 @@ export async function getCommitteeDataPg(tenantSlug: string, externalProdId?: nu
   });
 }
 
-export async function submitCommitteeReportPg(tenantSlug: string, data: any) {
+export async function submitCommitteeReportPg(
+  tenantSlug: string,
+  data: {
+    productionId?: number | string | null;
+    submitterId?: number | string | null;
+    committeeName?: string | null;
+    phase?: string | null;
+    progressUpdate?: string | null;
+    attendanceNotes?: string | null;
+    blockers?: string | null;
+    completion?: string | number | null;
+    moneySpent?: string | number | null;
+  }
+) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };
 
@@ -706,8 +720,8 @@ export async function submitCommitteeReportPg(tenantSlug: string, data: any) {
       progressUpdate: data.progressUpdate || "",
       attendanceNotes: data.attendanceNotes || "",
       blockersAndNeeds: data.blockers || "",
-      estimatedCompletion: parseInt(data.completion) || 0,
-      moneySpentThisWeek: parseFloat(data.moneySpent) || 0,
+      estimatedCompletion: Number.parseInt(String(data.completion ?? ""), 10) || 0,
+      moneySpentThisWeek: Number.parseFloat(String(data.moneySpent ?? "")) || 0,
     })
     .returning();
 
@@ -2009,7 +2023,7 @@ export async function deleteRowPg(tenantSlug: string, tableKey: string, external
   if (!org) return false;
   const db = getDb();
 
-  const tableMap: Record<string, any> = {
+  const tableMap: Record<string, PgTable & { id: AnyPgColumn; organizationId: AnyPgColumn }> = {
     PEOPLE: schema.people,
     PRODUCTIONS: schema.productions,
     AUDITIONS: schema.auditions,

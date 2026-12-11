@@ -8,15 +8,63 @@ import AnalyticsDashboard from "./analytics-client";
 
 export const dynamic = "force-dynamic";
 
-function parseLegacySales(jsonString: string) {
+interface LegacyPerformanceSale {
+  sold?: number | string;
+  total?: number | string;
+}
+
+interface AnalyticsVenueRow {
+  id: number;
+  "Venue Name"?: string;
+  "Seating Capacity"?: number | string | null;
+  "Public Name (Marketing)"?: string | null;
+}
+
+interface AnalyticsSeasonRow {
+  "Session Name"?: string;
+  "Start Date"?: string | null;
+}
+
+interface AnalyticsShowMeta {
+  id: number;
+  Title?: string;
+  Type?: { value?: string } | null;
+  Performances?: string;
+  field_6177?: string;
+  Venue?: string | Array<{ value?: string }>;
+  Session?: { value?: string } | null;
+}
+
+interface AnalyticsPerformanceRow {
+  id?: number;
+  Performance?: string;
+  "Tickets Sold"?: number | string | null;
+  "Total Inventory"?: number | string | null;
+  Production?: Array<{ id?: number } | null | undefined>;
+}
+
+interface AggregatedShow {
+  id: number;
+  name: string;
+  season: string;
+  type: string;
+  venue: string;
+  legacyStats: { sold: number; capacity: number; count: number };
+}
+
+function isLegacySaleList(value: unknown): value is LegacyPerformanceSale[] {
+  return Array.isArray(value);
+}
+
+function parseLegacySales(jsonString: string | null | undefined) {
   if (!jsonString) return { sold: 0, capacity: 0, count: 0 };
   try {
     const cleanString = jsonString.replace(/""/g, '"');
-    const data = JSON.parse(cleanString);
-    if (!Array.isArray(data)) return { sold: 0, capacity: 0, count: 0 };
+    const data: unknown = JSON.parse(cleanString);
+    if (!isLegacySaleList(data)) return { sold: 0, capacity: 0, count: 0 };
     let sold = 0;
     let capacity = 0;
-    data.forEach((perf: any) => {
+    data.forEach((perf) => {
       sold += Number(perf.sold) || 0;
       capacity += Number(perf.total) || 0;
     });
@@ -47,7 +95,7 @@ export default async function AnalyticsPage({
     isPostgresEnabled() ? getAnalyticsEnrichmentPg(tenant).catch(() => null) : Promise.resolve(null),
   ]);
 
-  const allVenues = allVenuesRaw.map((v: any) => ({
+  const allVenues = allVenuesRaw.map((v: AnalyticsVenueRow) => ({
     ...v,
     id: v.id,
     name: v["Venue Name"] || "Unknown Venue",
@@ -56,13 +104,13 @@ export default async function AnalyticsPage({
   }));
 
   const venueCapMap = new Map<string, number>();
-  allVenues.forEach((v: any) => {
+  allVenues.forEach((v) => {
     if (v.name) venueCapMap.set(v.name, v.capacity);
     if (v.marketingName) venueCapMap.set(v.marketingName, v.capacity);
   });
 
   const seasonDateMap = new Map<string, number>();
-  allSeasons.forEach((s: any) => {
+  allSeasons.forEach((s: AnalyticsSeasonRow) => {
     if (s["Session Name"] && s["Start Date"]) {
       seasonDateMap.set(s["Session Name"], new Date(s["Start Date"]).getTime());
     }
@@ -75,8 +123,8 @@ export default async function AnalyticsPage({
   >();
   const showsByName = new Map<string, number>();
 
-  const showsMap = new Map<number, any>();
-  allShows.forEach((meta: any) => {
+  const showsMap = new Map<number, AggregatedShow>();
+  allShows.forEach((meta: AnalyticsShowMeta) => {
     const showName = meta["Title"] || `Show ${meta.id}`;
     showsByName.set(showName, meta.id);
 
@@ -89,7 +137,7 @@ export default async function AnalyticsPage({
     const legacyStats = parseLegacySales(legacyJson);
 
     let venueName = "TBD";
-    if (Array.isArray(meta["Venue"]) && meta["Venue"].length > 0) venueName = meta["Venue"][0].value;
+    if (Array.isArray(meta["Venue"]) && meta["Venue"].length > 0) venueName = meta["Venue"][0].value ?? "TBD";
     else if (typeof meta["Venue"] === "string") venueName = meta["Venue"];
 
     showsMap.set(meta.id, {
@@ -102,7 +150,7 @@ export default async function AnalyticsPage({
     });
   });
 
-  rawData.forEach((row: any) => {
+  rawData.forEach((row: AnalyticsPerformanceRow) => {
     let prodId = row["Production"]?.[0]?.id as number | undefined;
     if (!prodId && row["Performance"]) {
       const rawName = String(row["Performance"]).split(" - ")[0];
@@ -111,6 +159,7 @@ export default async function AnalyticsPage({
     if (!prodId || !showsMap.has(prodId)) return;
 
     const show = showsMap.get(prodId);
+    if (!show) return;
     const realVenueCap = venueCapMap.get(show.venue) || 0;
     const rowCap = Number(row["Total Inventory"]) || 0;
     const performanceCap = realVenueCap ? Math.max(realVenueCap, rowCap) : rowCap;
@@ -125,7 +174,7 @@ export default async function AnalyticsPage({
   });
 
   const showData = Array.from(showsMap.values())
-    .map((show: any) => {
+    .map((show) => {
       const stats = computeShowTicketStats({
         legacySold: show.legacyStats.sold,
         legacyCapacity: show.legacyStats.capacity,
@@ -150,7 +199,7 @@ export default async function AnalyticsPage({
         source: stats.source,
       };
     })
-    .sort((a: any, b: any) => {
+    .sort((a, b) => {
       const dateA = seasonDateMap.get(a.season) || 0;
       const dateB = seasonDateMap.get(b.season) || 0;
       if (dateA !== dateB) return dateA - dateB;

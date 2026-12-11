@@ -104,20 +104,20 @@ export function Step2CastingDetails({ formData, updateForm, errors }: Props) {
 
             <button 
               type="button" 
-              onClick={() => updateForm({ willingToAlterAppearance: !(formData as any).willingToAlterAppearance } as any)}
+              onClick={() => updateForm({ willingToAlterAppearance: !formData.willingToAlterAppearance })}
               className={`w-full p-4 rounded-xl border-2 flex flex-col items-center justify-center gap-2 transition-all text-center ${
-                (formData as any).willingToAlterAppearance
+                formData.willingToAlterAppearance
                   ? "bg-blue-50 dark:bg-blue-900/20 border-blue-600 dark:border-blue-500"
                   : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700"
               }`}
             >
               <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                (formData as any).willingToAlterAppearance ? "border-blue-600 bg-blue-600" : "border-slate-300 dark:border-zinc-600"
+                formData.willingToAlterAppearance ? "border-blue-600 bg-blue-600" : "border-slate-300 dark:border-zinc-600"
               }`}>
-                {(formData as any).willingToAlterAppearance && <Check size={14} className="text-white" />}
+                {formData.willingToAlterAppearance && <Check size={14} className="text-white" />}
               </div>
               <div>
-                <p className={`font-bold text-xs ${(formData as any).willingToAlterAppearance ? "text-blue-800 dark:text-blue-300" : "text-slate-800 dark:text-zinc-200"}`}>Alter Appearance</p>
+                <p className={`font-bold text-xs ${formData.willingToAlterAppearance ? "text-blue-800 dark:text-blue-300" : "text-slate-800 dark:text-zinc-200"}`}>Alter Appearance</p>
                 <p className="text-[10px] text-slate-600 dark:text-zinc-400 mt-1">Willing to cut or dye hair if asked.</p>
               </div>
             </button>

@@ -490,10 +490,47 @@ export async function submitAuditionPg(
   return { ...created, id: extId(created) };
 }
 
+export interface AuditionSubmissionInput {
+  fullName?: string | null;
+  heightFt?: string | number | null;
+  heightIn?: string | number | null;
+  dob?: string | null;
+  headshotUrl?: string | null;
+  auditionSlotId?: string | number | null;
+  conflicts?: Record<string, { level?: string; notes?: string } | null | undefined>;
+  grade?: string | null;
+  preferredRoles?: string | null;
+  acceptRomance?: boolean | null;
+  callbackStatus?: string | null;
+  chairInterest?: string | null;
+  songTitle?: string | null;
+  hairColor?: string | null;
+  acceptAnyRole?: boolean | null;
+  offBookAgreement?: boolean | null;
+  parentCommitteeAgreement?: boolean | null;
+  studentSignature?: boolean | string | null;
+  parentSignature?: boolean | string | null;
+  practiceAudio?: string | null;
+  musicFileUrl?: string | null;
+  auditionVideoUrl?: string | null;
+  selfTapeUrl?: string | null;
+  willingToAlterAppearance?: boolean | null;
+  fearOfHeights?: boolean | null;
+  otherTalents?: string | null;
+  voiceType?: string | null;
+  vocalRange?: string | null;
+  preShow1?: string | null;
+  preShow2?: string | null;
+  preShow3?: string | null;
+  show1?: string | null;
+  show2?: string | null;
+  show3?: string | null;
+}
+
 export async function submitRealAuditionPg(
   tenantSlug: string,
   productionId: number,
-  formData: any,
+  formData: AuditionSubmissionInput,
   lookupEmail: string
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -509,7 +546,9 @@ export async function submitRealAuditionPg(
   const firstName = names.firstName || "Student";
   const lastName = names.lastName;
   const fullName = names.fullName || firstName;
-  const heightInches = (parseInt(formData.heightFt) || 0) * 12 + (parseInt(formData.heightIn) || 0);
+  const heightInches =
+    (Number.parseInt(String(formData.heightFt ?? ""), 10) || 0) * 12 +
+    (Number.parseInt(String(formData.heightIn ?? ""), 10) || 0);
 
   // 1. Resolve or create student in people
   const [existingPerson] = await db
@@ -600,8 +639,8 @@ export async function submitRealAuditionPg(
   const assignedNumber = pickUniqueAuditionNumber(existingNumbers);
 
   const conflictString = Object.entries(formData.conflicts || {})
-    .filter(([, val]: any) => val?.level !== "available")
-    .map(([key, val]: any) => `${key}: ${val.level} (${val.notes || "No notes"})`)
+    .filter(([, val]) => val?.level !== "available")
+    .map(([key, val]) => `${key}: ${val?.level} (${val?.notes || "No notes"})`)
     .join("\n");
 
   const extraDataString = `Grade: ${formData.grade || "N/A"}\nRoles: ${formData.preferredRoles || "N/A"}\nStage Romance: ${formData.acceptRomance ? "Yes" : "No"}\nCallbacks: ${formData.callbackStatus || "No Answer"}\nChair Interest: ${formData.chairInterest || "No"}`;
@@ -1288,10 +1327,26 @@ export async function updateStudentMasterProfilePg(
   return { success: true as const };
 }
 
+export interface AuditionDetailsUpdate {
+  hairColor?: string | null;
+  preferredRoles?: string | null;
+  voiceType?: string | null;
+  acceptAnyRole?: boolean | null;
+  stageRomance?: boolean | null;
+  willingToAlterAppearance?: boolean | null;
+  fearOfHeights?: boolean | null;
+  otherTalents?: string | null;
+  songTitle?: string | null;
+  musicFileUrl?: string | null;
+  grade?: string | null;
+  headshotUrl?: string | null;
+  height?: string | number | null;
+}
+
 export async function updateAuditionDetailsPg(
   tenantSlug: string,
   auditionId: number,
-  updateData: any
+  updateData: AuditionDetailsUpdate
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };

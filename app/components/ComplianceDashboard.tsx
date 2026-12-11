@@ -55,7 +55,15 @@ export interface AdultVolunteerClearance {
 export interface Student {
   id: string | number;
   performerId?: number;
+  studentId?: number | string | null;
   name: string;
+  role?: string;
+  isCast?: boolean;
+  showPlot?: {
+    micNumber?: string | null;
+    personalProps?: string | null;
+    quickChanges?: string | null;
+  } | null;
   avatar: string | null;
   status?: string;
   signedAgreement: boolean;
@@ -76,8 +84,16 @@ export interface Student {
   conflicts?: string;
   otherTalents?: string;
   adminNotes?: string;
-
-  [key: string]: any;
+  grades?: {
+    vocal?: number;
+    acting?: number;
+    dance?: number;
+    presence?: number;
+    actingNotes?: string;
+    musicNotes?: string;
+    choreoNotes?: string;
+    dropInNotes?: string;
+  };
 }
 
 interface ComplianceDashboardProps {
@@ -240,7 +256,7 @@ export default function ComplianceDashboard({
     });
 
     setSavingWalkIn(false);
-    if (res.success) {
+    if (res.success && "auditionNumber" in res) {
       setShowAddModal(false);
       setWalkInName("");
       setWalkInEmail("");

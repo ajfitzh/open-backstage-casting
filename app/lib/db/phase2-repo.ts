@@ -370,8 +370,9 @@ export async function createPromoCodePg(
         expiresAt: created.expiresAt ? created.expiresAt.toISOString() : null,
       },
     };
-  } catch (err: any) {
-    if (String(err?.message || "").toLowerCase().includes("unique")) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "";
+    if (message.toLowerCase().includes("unique")) {
       return { success: false as const, error: `Promo code "${code}" already exists.` };
     }
     return { success: false as const, error: "Could not create promo code." };

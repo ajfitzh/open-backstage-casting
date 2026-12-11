@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { BaserowClient } from '@/app/lib/BaserowClient';
 import { getActiveProduction } from '@/app/lib/baserow';
 import CastingClient from '@/app/components/casting/CastingClient';
+import type { AssignmentRow } from '@/app/components/casting/AutoCastButton';
 import { requirePermission } from '@/app/lib/auth-guard';
 import { redirect } from 'next/navigation';
 
@@ -68,7 +69,7 @@ export default async function CastingPage({ params }: { params: { tenant: string
       blueprintRoles={roles}
       allScenes={scenes}
       roster={roster}
-      assignments={assignments as any} 
+      assignments={assignments as AssignmentRow[]} 
     />
   );
 }

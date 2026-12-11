@@ -10,7 +10,7 @@ export default async function PublicAuditionPage({ params }: { params: { tenant:
   // 1. Grab User Identity & Role
   const session = await auth();
   const userEmail = session?.user?.email || "";
-  const userRole = (session?.user as any)?.role || "Guest";
+    const userRole = (session?.user as { role?: string } | undefined)?.role || "Guest";
   const isGuest = userRole === "Guest"; // True if they need a password!
 
   // 2. ALWAYS lock the form to the Upcoming show

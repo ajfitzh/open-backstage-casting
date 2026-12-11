@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { getActiveProduction, getShowById } from "@/app/lib/baserow";
 
+type ProductionShow = NonNullable<Awaited<ReturnType<typeof getShowById>>>;
+
 export interface SelectedProductionResult {
-  show: any | null;
-  defaultActiveShow: any | null;
+  show: ProductionShow | null;
+  defaultActiveShow: ProductionShow | null;
   isViewingHistorical: boolean;
 }
 

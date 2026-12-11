@@ -55,8 +55,8 @@ export default async function CommitteesDashboardPage({
   const initialBudgets = org?.settings?.committeeBudgetsByShow?.[String(show.id)] || {};
 
   // 4. Calculate Metrics
-  const totalSpend = reports.reduce((sum: number, report: any) => sum + report.moneySpent, 0);
-  const reportsWithBlockers = reports.filter((r: any) => r.blockers.trim().length > 0);
+  const totalSpend = reports.reduce((sum: number, report) => sum + report.moneySpent, 0);
+  const reportsWithBlockers = reports.filter((r) => r.blockers.trim().length > 0);
 
   return (
     <div className="min-h-screen bg-zinc-950 p-6 lg:p-8 space-y-8 animate-in fade-in">
@@ -95,7 +95,7 @@ export default async function CommitteesDashboardPage({
       <CommitteeBudgetRollupPanel
         tenant={tenant}
         productionId={show.id}
-        reports={reports.map((r: any) => ({
+        reports={reports.map((r) => ({
           committee: r.committee || "General",
           moneySpent: Number(r.moneySpent || 0),
         }))}
@@ -111,7 +111,7 @@ export default async function CommitteesDashboardPage({
          </div>
       ) : (
          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            {reports.map((report: any) => (
+            {reports.map((report) => (
                <div key={report.id} className="bg-zinc-900 border border-white/5 rounded-3xl overflow-hidden shadow-xl flex flex-col">
                   
                   {/* Card Header */}

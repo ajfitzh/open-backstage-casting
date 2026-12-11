@@ -34,9 +34,9 @@ function CheckoutContent() {
       } else {
         throw new Error(data.message || "Failed to create checkout session");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.message);
+      setError(err instanceof Error ? err.message : "Checkout failed.");
       setIsLoading(false);
     }
   };

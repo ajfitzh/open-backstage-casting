@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  let body: Record<string, any>;
+  let body: Record<string, unknown>;
   try {
     const rawText = await req.text();
     if (rawText.length > MAX_CHECKOUT_BODY_BYTES) {

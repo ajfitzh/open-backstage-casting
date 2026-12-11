@@ -141,15 +141,16 @@ export default function CameraQrScanner({
         };
 
         rafRef.current = requestAnimationFrame(tick);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!active) return;
         setStatus("error");
-        if (err?.name === "NotAllowedError") {
+        const errorName = err instanceof Error ? err.name : "";
+        if (errorName === "NotAllowedError") {
           setErrorMessage("Camera permission was denied. Allow camera access in your browser settings and try again.");
-        } else if (err?.name === "NotFoundError") {
+        } else if (errorName === "NotFoundError") {
           setErrorMessage("No camera was detected on this device.");
         } else {
-          setErrorMessage(err?.message || "Could not start camera.");
+          setErrorMessage(err instanceof Error && err.message ? err.message : "Could not start camera.");
         }
       }
     };

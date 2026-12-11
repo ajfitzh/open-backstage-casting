@@ -3,9 +3,34 @@
 import React, { useMemo } from 'react';
 import { Calendar, Clock, Users, CheckCircle2 } from 'lucide-react';
 
+interface ForecastConflict {
+  eventId?: number | null;
+  personId?: number | null;
+}
+
+interface ForecastEvent {
+  id: number;
+  date: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  type?: string | null;
+}
+
+interface ProcessedEvent {
+  id: number;
+  label: string;
+  date: string;
+  fullDate: Date;
+  time: string;
+  type: string;
+  absentCount: number;
+  availability: number;
+  weekNum: number;
+}
+
 interface Props {
-  conflicts: any[]; 
-  events: any[];    
+  conflicts: ForecastConflict[]; 
+  events: ForecastEvent[];    
   castSize: number; 
 }
 
@@ -13,11 +38,11 @@ export default function ConflictAnalysisDashboard({ conflicts = [], events = [],
   
   const analytics = useMemo(() => {
     // 1. Sort Events Chronologically
-    const sortedEvents = [...events].sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const sortedEvents = [...events].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     
     // 2. Map Conflicts to specific Event IDs
     const eventConflictMap = new Map<number, Set<number>>();
-    conflicts.forEach((c: any) => {
+    conflicts.forEach((c) => {
         if (c.eventId && c.personId) {
             if (!eventConflictMap.has(c.eventId)) eventConflictMap.set(c.eventId, new Set());
             eventConflictMap.get(c.eventId)?.add(c.personId);
@@ -25,7 +50,7 @@ export default function ConflictAnalysisDashboard({ conflicts = [], events = [],
     });
 
     // 3. Build Event Objects
-    const processedEvents = sortedEvents.map((evt: any) => {
+    const processedEvents = sortedEvents.map((evt) => {
         // Parse date safely, correcting for timezone shifts
         const [year, month, day] = evt.date.split('-');
         const dateObj = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
@@ -34,7 +59,7 @@ export default function ConflictAnalysisDashboard({ conflicts = [], events = [],
         const absentCount = absentees.size;
         const availability = castSize > 0 ? Math.round(((castSize - absentCount) / castSize) * 100) : 100;
         
-        const formatTime = (t: string) => {
+        const formatTime = (t: string | null | undefined) => {
             if(!t) return "";
             const d = t.includes('T') ? new Date(t) : new Date(`1970-01-01T${t}`);
             return d.toLocaleTimeString([], {hour: 'numeric', minute:'2-digit'});
@@ -54,11 +79,11 @@ export default function ConflictAnalysisDashboard({ conflicts = [], events = [],
     });
 
     // 4. Group by Week
-    const groupedWeeks: any[] = [];
-    let currentWeek: any[] = [];
+    const groupedWeeks: ProcessedEvent[][] = [];
+    let currentWeek: ProcessedEvent[] = [];
     let lastWeekNum = -1;
     
-    processedEvents.forEach((evt: any) => {
+    processedEvents.forEach((evt) => {
         if (evt.weekNum !== lastWeekNum && currentWeek.length > 0) {
             groupedWeeks.push(currentWeek);
             currentWeek = [];
@@ -82,7 +107,7 @@ export default function ConflictAnalysisDashboard({ conflicts = [], events = [],
         <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-zinc-950/50">
             {analytics.weeks.length === 0 && <div className="text-zinc-500 italic text-sm p-4">No events found linked to this production.</div>}
             
-            {analytics.weeks.map((weekEvents: any[], i: number) => (
+            {analytics.weeks.map((weekEvents, i) => (
                 <div key={i} className="animate-in fade-in slide-in-from-bottom-2 duration-500" style={{animationDelay: `${i * 50}ms`}}>
                     <div className="flex items-center gap-2 mb-2 ml-1">
                         <span className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest">
@@ -92,7 +117,7 @@ export default function ConflictAnalysisDashboard({ conflicts = [], events = [],
                     </div>
                     
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                        {weekEvents.map((evt: any) => {
+                        {weekEvents.map((evt) => {
                             let color = "bg-emerald-900/10 border-emerald-500/20 hover:border-emerald-500/50";
                             let textC = "text-emerald-500";
                             let barC = "bg-emerald-500";

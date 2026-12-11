@@ -30,20 +30,55 @@ export default async function InterceptedCastPage({
     getAssignments(tenant, productionId),
   ]);
 
-  const castList = (assignments || []).map((assignment: any) => {
-    const extractString = (val: any) => {
-      if (!val) return '';
-      if (typeof val === 'string') return val;
-      if (Array.isArray(val)) return val.map((item: any) => item.value || item).join(', ');
-      if (typeof val === 'object') return val.value || '';
-      return String(val);
-    };
+  const extractString = (val: unknown): string => {
+    if (!val) return '';
+    if (typeof val === 'string') return val;
+    if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+    if (Array.isArray(val)) {
+      return val
+        .map((item) => {
+          if (item && typeof item === 'object' && 'value' in item) {
+            return extractString((item as { value?: unknown }).value);
+          }
+          return typeof item === 'string' ? item : '';
+        })
+        .join(', ');
+    }
+    if (typeof val === 'object' && 'value' in val) {
+      return extractString((val as { value?: unknown }).value);
+    }
+    return '';
+  };
 
-    let headshotUrl = null;
+  type LegacyAssignment = {
+    id?: number | string;
+    headshot?: unknown;
+    Headshot?: unknown;
+    Performance_Identity?: unknown;
+    assignment?: unknown;
+    Assignment?: unknown;
+    role?: unknown;
+    roleName?: unknown;
+    personName?: unknown;
+    Person?: unknown;
+    personId?: number | string | null;
+    name?: unknown;
+    email?: unknown;
+    Email?: unknown;
+    phone?: unknown;
+    Phone?: unknown;
+  };
+
+  const castList = ((assignments || []) as LegacyAssignment[]).map((assignment) => {
+
+    let headshotUrl: string | null = null;
     const rawHeadshot = assignment.headshot || assignment.Headshot;
-    if (Array.isArray(rawHeadshot) && rawHeadshot.length > 0) {
-      headshotUrl = rawHeadshot[0].url;
-    } else if (typeof rawHeadshot === 'string') {
+    if (Array.isArray(rawHeadshot)) {
+      const first = rawHeadshot[0];
+      if (first && typeof first === "object" && "url" in first && typeof first.url === "string") {
+        headshotUrl = first.url;
+      }
+    } else if (typeof rawHeadshot === "string") {
       headshotUrl = rawHeadshot;
     }
 
@@ -51,7 +86,7 @@ export default async function InterceptedCastPage({
     const cleanRoleName = rawRole.split(' - ')[0].trim();
 
     return {
-      id: assignment.id,
+      id: assignment.id ?? 0,
       personId: assignment.personId ? Number(assignment.personId) : null,
       name: extractString(assignment.personName || assignment.Person) || 'Unknown Actor',
       roleName: cleanRoleName,

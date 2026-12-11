@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -717,7 +717,17 @@ export default function ClassManagerModal({ tenant = "", cls, adminOptions, onCl
   );
 }
 
-function TabButton({ active, onClick, icon, label }: any) {
+function TabButton({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: ReactNode;
+  label: string;
+}) {
   return (
     <button
       onClick={onClick}
@@ -732,7 +742,15 @@ function TabButton({ active, onClick, icon, label }: any) {
   );
 }
 
-function StatusIndicator({ active, color, icon }: any) {
+function StatusIndicator({
+  active,
+  color,
+  icon,
+}: {
+  active: boolean;
+  color: string;
+  icon: ReactNode;
+}) {
   return (
     <div
       className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all ${

@@ -82,19 +82,57 @@ export default async function TeamListPage({
       ])
     : [[], []];
 
-  const extractString = (val: any) => {
+  const extractString = (val: unknown): string => {
     if (!val) return "";
     if (typeof val === "string") return val;
-    if (Array.isArray(val)) return val.map((item: any) => item.value || item).join(", ");
-    if (typeof val === "object") return val.value || "";
-    return String(val);
+    if (typeof val === "number" || typeof val === "boolean") return String(val);
+    if (Array.isArray(val)) {
+      return val
+        .map((item) => {
+          if (item && typeof item === "object" && "value" in item) {
+            return extractString((item as { value?: unknown }).value);
+          }
+          return typeof item === "string" ? item : "";
+        })
+        .join(", ");
+    }
+    if (typeof val === "object" && "value" in val) {
+      return extractString((val as { value?: unknown }).value);
+    }
+    return "";
   };
 
-  const teamList: TeamMemberItem[] = (team || []).map((member: any) => {
-    let headshotUrl = null;
+  type LegacyTeamMember = {
+    id?: number | string;
+    personId?: number | string | null;
+    positionId?: number | string | null;
+    name?: string;
+    role?: unknown;
+    roleName?: unknown;
+    email?: unknown;
+    phone?: unknown;
+    Email?: unknown;
+    Phone?: unknown;
+    headshot?: unknown;
+    Headshot?: unknown;
+    personName?: unknown;
+    Person?: unknown;
+    person?: unknown;
+    position?: unknown;
+    Position?: unknown;
+    assignment?: unknown;
+    Assignment?: unknown;
+    field_5847?: unknown;
+  };
+
+  const teamList: TeamMemberItem[] = ((team || []) as LegacyTeamMember[]).map((member) => {
+    let headshotUrl: string | null = null;
     const rawHeadshot = member.headshot || member.Headshot;
-    if (Array.isArray(rawHeadshot) && rawHeadshot.length > 0) {
-      headshotUrl = rawHeadshot[0].url;
+    if (Array.isArray(rawHeadshot)) {
+      const first = rawHeadshot[0];
+      if (first && typeof first === "object" && "url" in first && typeof first.url === "string") {
+        headshotUrl = first.url;
+      }
     } else if (typeof rawHeadshot === "string") {
       headshotUrl = rawHeadshot;
     }
@@ -132,7 +170,7 @@ export default async function TeamListPage({
       initialTeam={teamList}
       people={
         canManage
-          ? (people || []).map((p: any) => ({
+          ? (people || []).map((p) => ({
               id: Number(p.id),
               name: p.name || "Unnamed",
               email: p.email || "",
@@ -140,9 +178,9 @@ export default async function TeamListPage({
             }))
           : []
       }
-      staffPositions={(staffPositions || []).map((pos: any) => ({
+      staffPositions={(staffPositions || []).map((pos) => ({
         id: Number(pos.id),
-        name: pos.name || pos.roleName || "Staff",
+        name: pos.name || "Staff",
         department: pos.department || "",
       }))}
     />

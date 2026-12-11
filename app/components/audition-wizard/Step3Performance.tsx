@@ -235,9 +235,9 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
                     type="text" 
                     placeholder="e.g. 1:45 or 0:30"
                     className="w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 border border-slate-300 dark:border-zinc-800 rounded-xl p-4 text-sm font-medium focus:border-blue-600 outline-none"
-                    value={(formData as any).musicStartTime || ''}
+                    value={formData.musicStartTime || ''}
                     onChange={(e) => {
-                      updateForm({ musicStartTime: e.target.value } as any);
+                      updateForm({ musicStartTime: e.target.value });
                     }}
                   />
                 </div>

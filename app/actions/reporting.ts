@@ -1,5 +1,12 @@
 // app/actions/reporting.ts
 "use server";
+import {
+  assignClassToSpaceSchema,
+  saveClassroomSpaceSchema,
+  saveVenueRentalRateSchema,
+  tenantIdSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/app/lib/auth-guard";
@@ -22,6 +29,9 @@ export async function saveClassroomSpace(
     floorType?: string | null;
   }
 ) {
+  const parsed = saveClassroomSpaceSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "edit_compliance");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -35,6 +45,9 @@ export async function saveClassroomSpace(
 }
 
 export async function removeClassroomSpace(tenant: string, spaceId: number) {
+  const parsed = tenantIdSchema("spaceId").safeParse({ tenant, spaceId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "edit_compliance");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -58,6 +71,9 @@ export async function assignClassToSpace(
     status?: string;
   }
 ) {
+  const parsed = assignClassToSpaceSchema.safeParse({ tenant, classId, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "edit_compliance");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -76,6 +92,9 @@ export async function saveVenueRentalRate(
   flatRate: number,
   hourlyRate?: number | null
 ) {
+  const parsed = saveVenueRentalRateSchema.safeParse({ tenant, venueId, flatRate, hourlyRate });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_financials");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };

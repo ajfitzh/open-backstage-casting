@@ -30,11 +30,39 @@ interface Assignment {
   actorId: number;
 }
 
+interface MatrixLink {
+  id?: number;
+  value?: string;
+}
+
+interface MatrixScene {
+  id: number;
+  "Scene Name"?: string;
+  Act?: { value?: string | null } | null;
+}
+
+interface MatrixRole {
+  id: number;
+  "Active Scenes"?: MatrixLink[] | null;
+}
+
+interface MatrixAssignment {
+  "Performance Identity"?: MatrixLink[] | null;
+  Person?: MatrixLink[] | null;
+}
+
+interface MatrixPerson {
+  id: number;
+  "Full Name"?: string | null;
+  "Digital ID"?: string | number | null;
+  "Rehearsal Conflicts"?: MatrixLink[] | null;
+}
+
 interface Props {
-  scenes: any[];      // Raw Table 627
-  roles: any[];       // Raw Table 605
-  assignments: any[]; // Raw Table 603
-  people: any[];      // Raw Table 599
+  scenes: MatrixScene[];      // Raw Table 627
+  roles: MatrixRole[];       // Raw Table 605
+  assignments: MatrixAssignment[]; // Raw Table 603
+  people: MatrixPerson[];      // Raw Table 599
 }
 
 export default function ConflictMatrix({ scenes, roles, assignments, people }: Props) {
@@ -51,7 +79,7 @@ export default function ConflictMatrix({ scenes, roles, assignments, people }: P
       let conflictList: string[] = [];
       
       if (Array.isArray(conflictRaw)) {
-        conflictList = conflictRaw.map((c: any) => c.value);
+        conflictList = conflictRaw.map((c) => c.value ?? "");
       }
 
       // Name Hydration Logic
@@ -85,7 +113,7 @@ export default function ConflictMatrix({ scenes, roles, assignments, people }: P
         // Assuming "Active Scenes" on Role is the source of truth based on your Casting Page code
         const rolesInScene = roles.filter((r) => {
           const activeScenes = r["Active Scenes"] || [];
-          return activeScenes.some((s: any) => s.id === scene.id);
+          return activeScenes.some((s) => s.id === scene.id);
         });
 
         const actorsInScene = new Set<number>();

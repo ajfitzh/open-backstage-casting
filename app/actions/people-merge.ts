@@ -1,4 +1,10 @@
 "use server";
+import {
+  mergePeopleSchema,
+  searchPeopleForMergeSchema,
+  tenantOnlySchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { requireAdminAccess } from "@/app/lib/auth-guard";
@@ -17,6 +23,9 @@ export async function getDuplicatePeopleClustersAction(tenant: string): Promise<
   error?: string;
   clusters?: DuplicateCluster[];
 }> {
+  const parsed = tenantOnlySchema.safeParse({ tenant });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
@@ -33,6 +42,9 @@ export async function searchPeopleForMergeAction(
   tenant: string,
   query: string
 ): Promise<{ success: boolean; error?: string; people?: PersonMergeCandidate[] }> {
+  const parsed = searchPeopleForMergeSchema.safeParse({ tenant, query });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
@@ -50,6 +62,9 @@ export async function mergePeopleAction(
   winnerId: number,
   loserId: number
 ) {
+  const parsed = mergePeopleSchema.safeParse({ tenant, winnerId, loserId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 
@@ -73,6 +88,9 @@ export async function autoMergeSafeDuplicatesAction(tenant: string): Promise<{
   error?: string;
   mergedCount?: number;
 }> {
+  const parsed = tenantOnlySchema.safeParse({ tenant });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const auth = await requireAdminAccess(tenant);
   if (!auth.ok) return { success: false, error: auth.error };
 

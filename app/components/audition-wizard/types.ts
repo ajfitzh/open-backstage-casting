@@ -4,7 +4,7 @@ export type ConflictLevel = "available" | "absent" | "late" | "tentative";
 export type ConflictEntry = { level: ConflictLevel; notes: string; };
 
 export type AuditionFormData = {
-  fearOfHeights: any;
+  fearOfHeights: boolean | undefined;
   otherTalents: string;
   fullName: string; dob: string; sex: string; grade: string;
   hairColor: string; heightFt: string; heightIn: string; headshotUrl: string | null;
@@ -29,6 +29,10 @@ export type AuditionFormData = {
   vocalRange?: string;
   voiceType?: string; 
   acceptRomance?: boolean;
+  willingToAlterAppearance?: boolean;
+  cytWebsiteRegistered?: boolean;
+  musicStartTime?: string;
+  liteShowCommitment?: boolean;
 };
 
 export interface AuditionSlot {

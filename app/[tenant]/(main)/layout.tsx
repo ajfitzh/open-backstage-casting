@@ -78,7 +78,7 @@ export default async function MainLayout({
     preserveNonAdminSessionRole: true,
     fallback: "Student",
   });
-  const rawGroups = (session?.user as any)?.groups || "";
+        const rawGroups = (session?.user as { groups?: string } | undefined)?.groups || "";
   const userGroups = typeof rawGroups === 'string' 
     ? rawGroups.split(',').map((g: string) => g.trim()).filter(Boolean) 
     : rawGroups;

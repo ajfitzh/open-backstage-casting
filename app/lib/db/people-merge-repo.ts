@@ -64,7 +64,13 @@ async function getPersonCreditCounts(orgId: number) {
     number,
     { assignments: number; showTeam: number; auditions: number; classes: number }
   >();
-  for (const r of res.rows as any[]) {
+  for (const r of res.rows as Array<{
+    person_id: number | string;
+    assignments?: number | string | null;
+    show_team?: number | string | null;
+    auditions?: number | string | null;
+    classes_taught?: number | string | null;
+  }>) {
     map.set(Number(r.person_id), {
       assignments: Number(r.assignments || 0),
       showTeam: Number(r.show_team || 0),

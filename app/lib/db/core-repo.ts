@@ -709,6 +709,8 @@ export async function registerUserPg(
   return { success: true as const };
 }
 
+type OrganizationSettings = NonNullable<(typeof schema.organizations.$inferSelect)["settings"]>;
+
 export interface OrganizationBillingSummary {
   slug: string;
   name: string;
@@ -725,7 +727,7 @@ export async function getOrganizationBillingPg(
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
 
-  const settings = (org.settings || {}) as Record<string, any>;
+  const settings = org.settings || {};
   return {
     slug: org.slug,
     name: formatTenantDisplayName(org.slug, org.name),
@@ -753,8 +755,8 @@ export async function updateOrganizationBillingPg(
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return { success: false as const, error: "Organization not found." };
 
-  const currentSettings = (org.settings || {}) as Record<string, any>;
-  const nextSettings: Record<string, any> = {
+  const currentSettings = org.settings || {};
+  const nextSettings: OrganizationSettings = {
     ...currentSettings,
     ...(patch.stripeCustomerId !== undefined ? { stripeCustomerId: patch.stripeCustomerId } : {}),
     ...(patch.stripeSubscriptionId !== undefined

@@ -5,7 +5,7 @@ import {
   getAuditionSlots,
   getPeople,
 } from "@/app/lib/baserow";
-import ComplianceDashboard from "@/app/components/ComplianceDashboard";
+import ComplianceDashboard, { type Student } from "@/app/components/ComplianceDashboard";
 import { cancelAudition } from "@/app/actions/auditions";
 import { requirePermission } from "@/app/lib/auth-guard";
 import { revalidatePath } from "next/cache";
@@ -107,7 +107,26 @@ export default async function RosterPage({
   const rolesByPersonId = new Map<number, string[]>();
   const rolesByPersonName = new Map<string, string[]>();
 
-  (assignments || []).forEach((a: any) => {
+  interface RosterAssignment {
+    assignment?: string;
+    personId?: string | number | null;
+    personName?: string | null;
+  }
+interface RosterStudentRef {
+  performerId?: string | number | null;
+  id?: string | number | null;
+  studentId?: string | number | null;
+  name?: string;
+  role?: string;
+  isCast?: boolean;
+  avatar?: string | null;
+  signedAgreement?: boolean;
+  paidFees?: boolean;
+  headshotSubmitted?: boolean;
+  measurementsTaken?: boolean;
+}
+
+  (assignments || []).forEach((a: RosterAssignment) => {
     const roleLabel = typeof a.assignment === "string" ? a.assignment.trim() : "";
     if (!roleLabel || roleLabel === "Unknown Role") return;
 
@@ -126,7 +145,7 @@ export default async function RosterPage({
     }
   });
 
-  const resolveCastRoles = (student: any): string[] => {
+  const resolveCastRoles = (student: RosterStudentRef): string[] => {
     const byPerformerId = student.performerId ? rolesByPersonId.get(Number(student.performerId)) : undefined;
     if (byPerformerId && byPerformerId.length > 0) return byPerformerId;
     const byId = student.id ? rolesByPersonId.get(Number(student.id)) : undefined;
@@ -135,7 +154,7 @@ export default async function RosterPage({
     return (nameKey ? rolesByPersonName.get(nameKey) : undefined) || [];
   };
 
-  const resolveShowPlot = (student: any) => {
+  const resolveShowPlot = (student: RosterStudentRef) => {
     const byPerformerId = student.performerId ? plotByPersonId.get(Number(student.performerId)) : undefined;
     if (byPerformerId) return byPerformerId;
     const byStudentId = student.studentId ? plotByPersonId.get(Number(student.studentId)) : undefined;
@@ -144,23 +163,31 @@ export default async function RosterPage({
     return byId ?? null;
   };
 
-  const combinedRoster = [...(castRoster || [])].map((s: any) => ({
+  const combinedRoster: Student[] = [...(castRoster || [])].map((s: Student) => ({
     ...s,
     castRoles: resolveCastRoles(s),
     showPlot: resolveShowPlot(s),
   }));
-  const castNames = new Set(combinedRoster.map((s: any) => s.name));
+  const castNames = new Set(combinedRoster.map((s) => s.name));
 
-  (auditioners || []).forEach((auditioner: any) => {
-    if (!castNames.has(auditioner.name)) {
-      combinedRoster.push({
-        ...auditioner,
-        role: auditioner.role || "Auditionee",
-        isCast: false,
-        castRoles: resolveCastRoles(auditioner),
-        showPlot: resolveShowPlot(auditioner),
-      });
-    }
+  (auditioners || []).forEach((auditioner: RosterStudentRef) => {
+    if (!auditioner.name || castNames.has(auditioner.name)) return;
+    const performerId = Number(auditioner.performerId);
+    combinedRoster.push({
+      ...auditioner,
+      id: auditioner.id ?? (Number.isFinite(performerId) ? performerId : 0),
+      performerId: Number.isFinite(performerId) && performerId > 0 ? performerId : undefined,
+      name: auditioner.name,
+      avatar: auditioner.avatar ?? null,
+      signedAgreement: Boolean(auditioner.signedAgreement),
+      paidFees: Boolean(auditioner.paidFees),
+      headshotSubmitted: Boolean(auditioner.headshotSubmitted),
+      measurementsTaken: Boolean(auditioner.measurementsTaken),
+      role: auditioner.role || "Auditionee",
+      isCast: false,
+      castRoles: resolveCastRoles(auditioner),
+      showPlot: resolveShowPlot(auditioner),
+    });
   });
 
   async function handleDeleteAudition(auditionId: string | number) {
@@ -194,11 +221,11 @@ export default async function RosterPage({
         productionId={showId}
         productionTitle={String(production.title || "Active Production")}
         students={combinedRoster}
-        auditionSlots={(auditionSlots || []).map((s: any) => ({
+        auditionSlots={(auditionSlots || []).map((s: { id: string | number; label?: string; day?: string; time?: string }) => ({
           id: Number(s.id),
           label: s.label || `${s.day || ""} ${s.time || ""}`.trim() || "Slot",
         }))}
-        directoryPeople={(directoryPeople || []).map((p: any) => ({
+        directoryPeople={(directoryPeople || []).map((p: { id: string | number; name?: string; email?: string }) => ({
           id: Number(p.id),
           name: p.name || "Unnamed",
           email: p.email || "",

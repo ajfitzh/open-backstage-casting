@@ -102,18 +102,18 @@ export default async function SettingsPage({
         initialUser={userProfile} 
         realProductionRole={productionRole}
         directoryPeople={directoryPeople}
-        seasons={seasons.map((s: any) => ({ id: s.id, name: s.name }))}
+        seasons={seasons.map((s) => ({ id: s.id, name: s.name }))}
         masterShows={masterShows}
         staffPositions={staffPositions}
-        initialSlots={auditionSlots.map((s: any) => ({
-          id: s.id,
-          label: s.label || `${s.day || ''} ${s.time || ''}`.trim() || 'Slot',
+        initialSlots={auditionSlots.map((s) => ({
+          id: Number(s.id),
+          label: `${s.day || ''} ${s.time || ''}`.trim() || 'Slot',
           capacity: s.capacity ?? 0,
           taken: s.taken ?? 0,
           remaining: s.remaining ?? 0,
           isFull: Boolean(s.isFull),
         }))}
-        initialTeam={showTeam.map((t: any) => ({
+        initialTeam={showTeam.map((t) => ({
           id: t.id,
           name: t.name,
           role: t.role,

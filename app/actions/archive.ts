@@ -1,4 +1,8 @@
 "use server";
+import {
+  tenantProductionSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { isPostgresEnabled } from "@/db";
 import {
@@ -10,6 +14,9 @@ export async function getPublicShowDetailAction(
   tenant: string,
   productionId: number
 ): Promise<{ ok: boolean; detail?: PublicShowDetail | null; error?: string }> {
+  const parsed = tenantProductionSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   if (!isPostgresEnabled()) {
     return { ok: false, error: "Archive requires PostgreSQL." };
   }

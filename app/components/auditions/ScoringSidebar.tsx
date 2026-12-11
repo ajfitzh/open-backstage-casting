@@ -37,7 +37,9 @@ function NormalizedAudioPlayer({ src }: { src: string }) {
   const handlePlay = () => {
     if (!audioRef.current || contextRef.current) return;
     try {
-      const AudioContextCtor = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioContextCtor =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       const ctx = new AudioContextCtor();
       contextRef.current = ctx;
 

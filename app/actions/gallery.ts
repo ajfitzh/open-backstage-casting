@@ -1,4 +1,9 @@
 "use server";
+import {
+  galleryPhotoSchema,
+  tenantIdSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
@@ -18,6 +23,9 @@ export async function addGalleryPhotoAction(
   productionId: number,
   payload: { name: string; url: string; type?: string; setAsCover?: boolean }
 ): Promise<{ ok: boolean; item?: GalleryItem; error?: string }> {
+  const parsed = galleryPhotoSchema.safeParse({ tenant, productionId, payload });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   const authCheck = await requireStaffAccess(tenant);
   if (!authCheck.ok) return { ok: false, error: authCheck.error };
 
@@ -103,6 +111,9 @@ export async function deleteGalleryPhotoAction(
   tenant: string,
   assetId: number
 ): Promise<{ ok: boolean; error?: string }> {
+  const parsed = tenantIdSchema("assetId").safeParse({ tenant, assetId });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   const authCheck = await requireStaffAccess(tenant);
   if (!authCheck.ok) return { ok: false, error: authCheck.error };
 
