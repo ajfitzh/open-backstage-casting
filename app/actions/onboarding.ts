@@ -1,4 +1,9 @@
 "use server";
+import {
+  instantOrganizationSchema,
+  orgRequestSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { headers } from "next/headers";
 import { Resend } from "resend";
@@ -19,6 +24,9 @@ export interface OrgRequestPayload {
 }
 
 export async function submitOrganizationRequest(payload: OrgRequestPayload) {
+  const parsed = orgRequestSchema.safeParse(payload);
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const organizationName = (payload.organizationName || "").trim();
   const contactName = (payload.contactName || "").trim();
   const contactEmail = (payload.contactEmail || "").trim();
@@ -99,6 +107,9 @@ export async function createInstantOrganization(payload: {
   organizationType?: string;
   notes?: string;
 }) {
+  const parsed = instantOrganizationSchema.safeParse(payload);
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const session = await auth();
   const creatorEmail = session?.user?.email?.trim().toLowerCase();
   const creatorName = session?.user?.name?.trim() || creatorEmail || "Admin";

@@ -1,4 +1,10 @@
 "use server";
+import {
+  assignSeasonSlotSchema,
+  createPlanningSeasonSchema,
+  tenantIdSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { requireStaffAccess } from "@/app/lib/auth-guard";
@@ -27,6 +33,9 @@ export async function assignShowToSeasonSlotAction(
 ): Promise<
   { ok: true; production: PlannedProduction } | { ok: false; error: string }
 > {
+  const parsed = assignSeasonSlotSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { ok: false, error: guard.error };
 
@@ -56,6 +65,9 @@ export async function removePlannedShowAction(
   tenant: string,
   productionId: number
 ): Promise<{ ok: true; deletedId: number } | { ok: false; error: string }> {
+  const parsed = tenantIdSchema("productionId").safeParse({ tenant, productionId });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { ok: false, error: guard.error };
 
@@ -83,6 +95,9 @@ export async function createPlanningSeasonAction(
     endDate?: string | null;
   }
 ): Promise<{ ok: true; season: SeasonOption } | { ok: false; error: string }> {
+  const parsed = createPlanningSeasonSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { ok: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { ok: false, error: guard.error };
 

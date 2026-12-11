@@ -1,5 +1,10 @@
 // app/actions/callsheet.ts
 "use server";
+import {
+  previewCallSheetSchema,
+  sendCallSheetEmailSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { Resend } from "resend";
 import { and, eq, inArray, or } from "drizzle-orm";
@@ -142,6 +147,9 @@ export async function previewCallSheet(
   calledNames: string[],
   eventDate?: string
 ) {
+  const parsed = previewCallSheetSchema.safeParse({ tenant, productionId, calledNames, eventDate });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list", productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
@@ -163,6 +171,9 @@ export async function previewCallSheet(
 }
 
 export async function sendCallSheetEmail(payload: CallSheetEmailPayload) {
+  const parsed = sendCallSheetEmailSchema.safeParse(payload);
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(payload.tenant, "view_cast_list", payload.productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 

@@ -1,4 +1,8 @@
 "use server";
+import {
+  workspaceSlugSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { headers } from "next/headers";
 import { auth } from "@/auth";
@@ -8,6 +12,9 @@ import { buildTenantUrl } from "@/app/lib/tenant-utils";
 export async function createWorkspaceLaunchUrl(slug: string): Promise<
   { success: true; url: string } | { success: false; error: string }
 > {
+  const parsed = workspaceSlugSchema.safeParse({ slug });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const session = await auth();
   if (!session?.user?.email) {
     return { success: false, error: "Please sign in first." };

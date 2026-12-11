@@ -1,5 +1,13 @@
 // app/actions/equipment.ts
 "use server";
+import {
+  createEquipmentItemSchema,
+  lookupEquipmentBySkuSchema,
+  optionalProductionSchema,
+  tenantIdSchema,
+  updateEquipmentStatusSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
@@ -24,6 +32,9 @@ async function toQrDataUrl(payload: string): Promise<string> {
 }
 
 export async function getEquipmentInventoryWithQr(tenant: string, productionId?: number) {
+  const parsed = optionalProductionSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error), items: [] };
+
   const guard = await requirePermission(tenant, "view_cast_list", productionId);
   if (!guard.ok) return { success: false as const, error: guard.error, items: [] };
   if (!isPostgresEnabled()) return { success: true as const, items: [] };
@@ -38,6 +49,9 @@ export async function getEquipmentInventoryWithQr(tenant: string, productionId?:
 }
 
 export async function createEquipmentItem(tenant: string, input: CreateEquipmentInput) {
+  const parsed = createEquipmentItemSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -61,6 +75,9 @@ export async function updateEquipmentStatus(
     clearAssignment?: boolean;
   }
 ) {
+  const parsed = updateEquipmentStatusSchema.safeParse({ tenant, equipmentId, status, location, assignment });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -73,6 +90,9 @@ export async function updateEquipmentStatus(
 }
 
 export async function getEquipmentCheckoutOptions(tenant: string, productionId?: number) {
+  const parsed = optionalProductionSchema.safeParse({ tenant, productionId });
+  if (!parsed.success) return { productions: [], people: [], error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list", productionId);
   if (!guard.ok) return { productions: [], people: [] };
   if (!isPostgresEnabled()) return { productions: [], people: [] };
@@ -80,6 +100,9 @@ export async function getEquipmentCheckoutOptions(tenant: string, productionId?:
 }
 
 export async function deleteEquipmentItem(tenant: string, equipmentId: number) {
+  const parsed = tenantIdSchema("equipmentId").safeParse({ tenant, equipmentId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list");
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };
@@ -94,6 +117,9 @@ export async function lookupEquipmentBySku(
   skuOrQr: string,
   productionId?: number
 ) {
+  const parsed = lookupEquipmentBySkuSchema.safeParse({ tenant, skuOrQr, productionId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "view_cast_list", productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) return { success: false as const, error: "PostgreSQL is required." };

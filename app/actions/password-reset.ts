@@ -1,5 +1,11 @@
 // app/actions/password-reset.ts
 "use server";
+import {
+  completePasswordResetSchema,
+  requestPasswordResetSchema,
+  sendAdminInviteSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { isPasswordResetCompletionPurpose } from "@/app/lib/p0-auth";
 
@@ -71,6 +77,9 @@ async function sendResetEmail(opts: {
 }
 
 export async function requestPasswordResetAction(tenant: string, email: string) {
+  const parsed = requestPasswordResetSchema.safeParse({ tenant, email });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const cleanEmail = (email || "").trim().toLowerCase();
   if (!cleanEmail || !cleanEmail.includes("@")) {
     return { success: false, error: "Please enter a valid email address." };
@@ -147,6 +156,9 @@ export async function sendAdminInviteAction(
   personExternalId: number,
   purpose: "invite" | "reset" = "invite"
 ) {
+  const parsed = sendAdminInviteSchema.safeParse({ tenant, personExternalId, purpose });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
@@ -218,6 +230,9 @@ export async function completePasswordResetAction(
   rawToken: string,
   newPassword: string
 ) {
+  const parsed = completePasswordResetSchema.safeParse({ tenant, rawToken, newPassword });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const pwCheck = validateNewPassword(newPassword);
   if (!pwCheck.ok) return { success: false, error: pwCheck.error };
 

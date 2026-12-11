@@ -1,5 +1,12 @@
 // app/actions/family.ts
 "use server";
+import {
+  familyMembersSchema,
+  studentAuditionEditSchema,
+  studentMasterProfileSchema,
+  updateAuditionDetailsSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -69,6 +76,9 @@ export async function getStudentAuditionForEdit(
   studentId: number,
   productionId: number
 ) {
+  const parsed = studentAuditionEditSchema.safeParse({ tenant, studentId, productionId });
+  if (!parsed.success) return null;
+
   const guard = await requireAuthenticatedUser();
   if (!guard.ok) return null;
 
@@ -100,6 +110,9 @@ export async function getStudentAuditionForEdit(
 
 // Save the updated details
 export async function updateAuditionDetails(tenant: string, auditionId: number, updateData: any) {
+  const parsed = updateAuditionDetailsSchema.safeParse({ tenant, auditionId, updateData });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const access = await assertHouseholdOrCastingForAudition(tenant, auditionId);
   if (!access.ok) return { success: false, error: access.error };
 
@@ -108,6 +121,9 @@ export async function updateAuditionDetails(tenant: string, auditionId: number, 
 
 // Fetch all people tied to the parent's email
 export async function getFamilyMembers(tenant: string, email: string) {
+  const parsed = familyMembersSchema.safeParse({ tenant, email });
+  if (!parsed.success) return [];
+
   try {
     const authResult = await requireAuthenticatedUser();
     const { staff } = authResult.ok ? await householdStaffFlag(tenant) : { staff: false };
@@ -129,6 +145,9 @@ export async function getFamilyMembers(tenant: string, email: string) {
 
 // Save updates for a specific student's master profile
 export async function updateStudentMasterProfile(tenant: string, personId: number, data: any) {
+  const parsed = studentMasterProfileSchema.safeParse({ tenant, personId, data });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   try {
     const authResult = await requireAuthenticatedUser();
     if (!authResult.ok) return { success: false as const, error: authResult.error };

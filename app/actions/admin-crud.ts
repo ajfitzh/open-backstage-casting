@@ -1,4 +1,26 @@
 "use server";
+import {
+  addCommitteeVolunteerLinkedSchema,
+  addWalkInAuditionSchema,
+  createAcademyClassSchema,
+  createPersonAdminSchema,
+  createShowConflictSchema,
+  createShowEventSchema,
+  createShowSceneSchema,
+  createStaffPositionSchema,
+  dropOrSwapCastMemberSchema,
+  saveClassAttendanceSchema,
+  setSeasonSlotAssignmentSchema,
+  tenantIdSchema,
+  tenantIdsSchema,
+  updateAcademyClassSchema,
+  updateAuditionAdminSchema,
+  updatePersonAdminSchema,
+  updateProductionDetailsSchema,
+  updateShowSceneSchema,
+  updateShowTeamMemberSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { invalidatePeopleCache } from "@/app/lib/baserow";
@@ -60,6 +82,9 @@ export async function createPersonAdmin(
     emergencyContactPhone?: string;
   }
 ) {
+  const parsed = createPersonAdminSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -89,6 +114,9 @@ export async function updatePersonAdmin(
     emergencyContactPhone?: string;
   }
 ) {
+  const parsed = updatePersonAdminSchema.safeParse({ tenant, personId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -105,6 +133,9 @@ export async function updatePersonAdmin(
 }
 
 export async function deletePersonAdmin(tenant: string, personId: number) {
+  const parsed = tenantIdSchema("personId").safeParse({ tenant, personId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -125,6 +156,9 @@ export async function createStaffPosition(
   roleName: string,
   department?: string
 ) {
+  const parsed = createStaffPositionSchema.safeParse({ tenant, roleName, department });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -142,6 +176,9 @@ export async function updateShowTeamMember(
   assignmentId: number,
   input: { personId?: number; positionId?: number }
 ) {
+  const parsed = updateShowTeamMemberSchema.safeParse({ tenant, productionId, assignmentId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -159,6 +196,9 @@ export async function setSeasonSlotAssignment(
   roleName: string,
   personId: number | null
 ) {
+  const parsed = setSeasonSlotAssignmentSchema.safeParse({ tenant, productionId, roleName, personId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -191,6 +231,9 @@ export async function addWalkInAudition(
     preferredRoles?: string;
   }
 ) {
+  const parsed = addWalkInAuditionSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "edit_compliance", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -223,6 +266,9 @@ export async function updateAuditionAdmin(
     adminNotes?: string;
   }
 ) {
+  const parsed = updateAuditionAdminSchema.safeParse({ tenant, productionId, auditionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "edit_compliance", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -241,6 +287,9 @@ export async function dropOrSwapCastMember(
   personId: number,
   replacementPersonId?: number | null
 ) {
+  const parsed = dropOrSwapCastMemberSchema.safeParse({ tenant, productionId, personId, replacementPersonId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_casting", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -270,6 +319,9 @@ export async function addCommitteeVolunteerLinked(
     isChair?: boolean;
   }
 ) {
+  const parsed = addCommitteeVolunteerLinkedSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_committees", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -301,6 +353,9 @@ export async function updateProductionDetails(
     closingNight?: string | null;
   }
 ) {
+  const parsed = updateProductionDetailsSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireAdminAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -326,6 +381,9 @@ export async function createShowEvent(
     notes?: string;
   }
 ) {
+  const parsed = createShowEventSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -342,6 +400,9 @@ export async function deleteShowEvent(
   productionId: number,
   eventId: number
 ) {
+  const parsed = tenantIdsSchema(["productionId", "eventId"]).safeParse({ tenant, productionId, eventId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -364,6 +425,9 @@ export async function createShowScene(
     pages?: string;
   }
 ) {
+  const parsed = createShowSceneSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_casting", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -382,6 +446,9 @@ export async function updateShowScene(
   sceneId: number,
   input: { sceneName?: string; act?: string; sceneType?: string; sortOrder?: number }
 ) {
+  const parsed = updateShowSceneSchema.safeParse({ tenant, productionId, sceneId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_casting", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -398,6 +465,9 @@ export async function deleteShowScene(
   productionId: number,
   sceneId: number
 ) {
+  const parsed = tenantIdsSchema(["productionId", "sceneId"]).safeParse({ tenant, productionId, sceneId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_casting", productionId);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -419,6 +489,9 @@ export async function createShowConflict(
     notes?: string;
   }
 ) {
+  const parsed = createShowConflictSchema.safeParse({ tenant, productionId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -435,6 +508,9 @@ export async function deleteShowConflict(
   productionId: number,
   conflictId: number
 ) {
+  const parsed = tenantIdsSchema(["productionId", "conflictId"]).safeParse({ tenant, productionId, conflictId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -467,6 +543,9 @@ export async function createAcademyClass(
     status?: string;
   }
 ) {
+  const parsed = createAcademyClassSchema.safeParse({ tenant, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -494,6 +573,9 @@ export async function updateAcademyClass(
     status?: string;
   }
 ) {
+  const parsed = updateAcademyClassSchema.safeParse({ tenant, classId, input });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -506,6 +588,9 @@ export async function updateAcademyClass(
 }
 
 export async function deleteAcademyClass(tenant: string, classId: number) {
+  const parsed = tenantIdSchema("classId").safeParse({ tenant, classId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -522,6 +607,9 @@ export async function enrollStudentInClass(
   classId: number,
   studentId: number
 ) {
+  const parsed = tenantIdsSchema(["classId", "studentId"]).safeParse({ tenant, classId, studentId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -538,6 +626,9 @@ export async function unenrollStudentFromClass(
   classId: number,
   studentId: number
 ) {
+  const parsed = tenantIdsSchema(["classId", "studentId"]).safeParse({ tenant, classId, studentId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -555,6 +646,9 @@ export async function saveClassAttendance(
   dateIso: string,
   statuses: Record<number, string>
 ) {
+  const parsed = saveClassAttendanceSchema.safeParse({ tenant, classId, dateIso, statuses });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 

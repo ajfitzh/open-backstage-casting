@@ -1,5 +1,9 @@
 // app/actions/phase3-ops.ts
 "use server";
+import {
+  saveVenueSeatsSchema,
+  tenantOnlySchema,
+} from "@/app/lib/action-input-schemas";
 
 import { revalidatePath } from "next/cache";
 import { isPostgresEnabled } from "@/db";
@@ -29,6 +33,9 @@ import type { SeatDraft } from "@/app/lib/phase3-helpers";
 import type { RentalRateUnitType, VenueLeaseMetadata } from "@/app/lib/venue-lease-helpers";
 
 export async function getVenueSeatsAction(tenant: string) {
+  const parsed = tenantOnlySchema.safeParse({ tenant });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error), venues: [], seatsByVenue: {} };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) {
     return { success: false as const, error: guard.error, venues: [], seatsByVenue: {} };
@@ -45,6 +52,9 @@ export async function saveVenueSeatsAction(
   venueId: number,
   seats: SeatDraft[]
 ) {
+  const parsed = saveVenueSeatsSchema.safeParse({ tenant, venueId, seats });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(tenant);
   if (!guard.ok) return { success: false as const, error: guard.error };
   if (!isPostgresEnabled()) {

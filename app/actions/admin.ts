@@ -1,4 +1,15 @@
 "use server";
+import {
+  assignShowTeamMemberSchema,
+  createAuditionSlotSchema,
+  createProductionSchema,
+  setProductionStatusSchema,
+  tenantIdSchema,
+  updateMyProfileSchema,
+  updateProductionImageSchema,
+  updateUserRolesSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { revalidatePath } from "next/cache";
 import { invalidatePeopleCache } from "@/app/lib/baserow";
@@ -39,6 +50,9 @@ export async function updateMyProfile(
     headshotUrl?: string;
   }
 ) {
+  const parsed = updateMyProfileSchema.safeParse({ tenant, data });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const authResult = await requireAuthenticatedUser();
   if (!authResult.ok) return { success: false, error: authResult.error };
 
@@ -68,6 +82,9 @@ export async function updateMyProfile(
 }
 
 export async function updateUserRoles(tenant: string, personId: number, roles: string[]) {
+  const parsed = updateUserRolesSchema.safeParse({ tenant, personId, roles });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false, error: authResult.error };
 
@@ -96,6 +113,9 @@ export async function setProductionStatus(
   productionId: number,
   status: string
 ) {
+  const parsed = setProductionStatusSchema.safeParse({ tenant, productionId, status });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false, error: authResult.error };
 
@@ -130,6 +150,9 @@ export async function createProduction(
     masterShowId?: number | null;
   }
 ) {
+  const parsed = createProductionSchema.safeParse({ tenant, data });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false as const, error: authResult.error };
 
@@ -173,6 +196,9 @@ export async function createAuditionSlot(
     capacity: number;
   }
 ) {
+  const parsed = createAuditionSlotSchema.safeParse({ tenant, productionId, data });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_casting", productionId);
   if (!guard.ok) return { success: false as const, error: guard.error };
 
@@ -206,6 +232,9 @@ export async function createAuditionSlot(
 }
 
 export async function deleteAuditionSlot(tenant: string, slotId: number) {
+  const parsed = tenantIdSchema("slotId").safeParse({ tenant, slotId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requirePermission(tenant, "manage_casting");
   if (!guard.ok) return { success: false, error: guard.error };
 
@@ -231,6 +260,9 @@ export async function assignShowTeamMember(
   personId: number,
   positionId: number
 ) {
+  const parsed = assignShowTeamMemberSchema.safeParse({ tenant, productionId, personId, positionId });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false as const, error: authResult.error };
 
@@ -251,6 +283,9 @@ export async function assignShowTeamMember(
 }
 
 export async function removeShowTeamMember(tenant: string, assignmentId: number) {
+  const parsed = tenantIdSchema("assignmentId").safeParse({ tenant, assignmentId });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false, error: authResult.error };
 
@@ -275,6 +310,9 @@ export async function updateProductionImage(
   productionId: number,
   imageUrl: string | null
 ) {
+  const parsed = updateProductionImageSchema.safeParse({ tenant, productionId, imageUrl });
+  if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
+
   const authResult = await requireAdminAccess(tenant);
   if (!authResult.ok) return { success: false as const, error: authResult.error };
 

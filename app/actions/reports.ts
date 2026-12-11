@@ -1,4 +1,8 @@
 "use server";
+import {
+  nightlyReportSchema,
+} from "@/app/lib/action-input-schemas";
+import { formatZodError } from "@/app/lib/action-schemas";
 
 import { Resend } from 'resend';
 import { requireStaffAccess } from '@/app/lib/auth-guard';
@@ -22,6 +26,9 @@ interface NightlyReportPayload {
 }
 
 export async function sendNightlyReport(payload: NightlyReportPayload) {
+  const parsed = nightlyReportSchema.safeParse(payload);
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
   const guard = await requireStaffAccess(payload.tenant);
   if (!guard.ok) return { success: false, error: guard.error };
 
