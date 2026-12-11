@@ -379,8 +379,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                        {myAuditions.map((student) => (
                           <FamilyHubStudentCard 
                              key={`${student._show.id}-${student.id}`} 
-                             student={student} 
-                             show={student._show} 
+                             student={{ ...student, name: student.name || "" }} 
+                             show={{ id: student._show.id, title: student._show.title || "", image: student._show.image }} 
                              tenant={tenant} 
                              userEmail={userEmail}
                              hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
@@ -761,8 +761,8 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
               {myAuditions.map((student) => (
                 <FamilyHubStudentCard
                   key={`staff-family-${student._show.id}-${student.id}`}
-                  student={student}
-                  show={student._show}
+                  student={{ ...student, name: student.name || "" }}
+                  show={{ id: student._show.id, title: student._show.title || "", image: student._show.image }}
                   tenant={tenant}
                   userEmail={userEmail}
                   hasSharedBlocking={sharedBlockingShowIds.has(Number(student._show.id))}
