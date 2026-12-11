@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Users, MapPin, Clock, Filter, ChevronDown, Calendar, Search, X, 
@@ -230,26 +230,30 @@ export default function EducationGrid({
     const totalStudents = sessionClasses.reduce((acc, c) => acc + c.students, 0);
     const totalRevenue = totalStudents * 275; 
     
-    const byTeacher = Object.entries(sessionClasses.reduce((acc: any, c) => {
+    const byTeacher = Object.entries(
+      sessionClasses.reduce<Record<string, { count: number; students: number }>>((acc, c) => {
         if (!acc[c.teacher]) acc[c.teacher] = { count: 0, students: 0 };
         acc[c.teacher].count++;
         acc[c.teacher].students += c.students;
         return acc;
-    }, {})).sort((a: any, b: any) => b[1].students - a[1].students);
+      }, {})
+    ).sort((a, b) => b[1].students - a[1].students);
     
-    const byVenue = Object.entries(sessionClasses.reduce((acc: any, c) => {
+    const byVenue = Object.entries(
+      sessionClasses.reduce<Record<string, { classes: number; students: number }>>((acc, c) => {
         if (!acc[c.location]) acc[c.location] = { classes: 0, students: 0 };
         acc[c.location].classes++;
         acc[c.location].students += c.students;
         return acc;
-    }, {})).sort((a: any, b: any) => b[1].students - a[1].students);
+      }, {})
+    ).sort((a, b) => b[1].students - a[1].students);
     
     return { totalStudents, totalRevenue, byTeacher, byVenue };
   }, [sessionClasses]);
 
   // Group by Venue for "Campus View"
   const classesByVenue = useMemo(() => {
-    return visibleClasses.reduce((acc: any, c) => {
+    return visibleClasses.reduce<Record<string, EducationClass[]>>((acc, c) => {
       if (!acc[c.location]) acc[c.location] = [];
       acc[c.location].push(c);
       return acc;
@@ -382,7 +386,7 @@ export default function EducationGrid({
       {viewMode === 'grid' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-20">
             {visibleClasses.map((cls) => (
-                <ClassCard key={cls.id} cls={cls as any} onClick={() => setSelectedClass(cls)} />
+                <ClassCard key={cls.id} cls={cls} onClick={() => setSelectedClass(cls)} />
             ))}
             {visibleClasses.length === 0 && <EmptyState />}
         </div>
@@ -403,7 +407,7 @@ export default function EducationGrid({
                             </span>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 px-2">
-                            {classesByVenue[venue].map((cls: any) => (
+                            {classesByVenue[venue].map((cls) => (
                                 <ClassCard key={cls.id} cls={cls} onClick={() => setSelectedClass(cls)} />
                             ))}
                         </div>
@@ -427,7 +431,7 @@ export default function EducationGrid({
                 <div className="bg-zinc-900/50 border border-white/5 rounded-3xl p-6">
                     <h3 className="text-sm font-black uppercase text-zinc-500 tracking-widest mb-6 flex items-center gap-2"><Building2 size={16} className="text-emerald-500"/> Venue Utilization</h3>
                     <div className="space-y-4">
-                        {metrics.byVenue.map(([loc, data]: any) => {
+                        {metrics.byVenue.map(([loc, data]) => {
                              const theme = getVenueTheme(loc);
                              return (
                                 <div key={loc} className="flex-1">
@@ -447,7 +451,7 @@ export default function EducationGrid({
                 <div className="bg-zinc-900/50 border border-white/5 rounded-3xl p-6">
                     <h3 className="text-sm font-black uppercase text-zinc-500 tracking-widest mb-6 flex items-center gap-2"><Users size={16} className="text-blue-500"/> Teacher Performance</h3>
                     <div className="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
-                        {metrics.byTeacher.map(([teacher, data]: any) => (
+                        {metrics.byTeacher.map(([teacher, data]) => (
                             <div key={teacher} className="flex items-center justify-between p-3 bg-zinc-950 border border-white/5 rounded-xl">
                                 <div className="flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-full bg-zinc-900 flex items-center justify-center text-[10px] font-black text-zinc-500 border border-white/5">{teacher.substring(0,2).toUpperCase()}</div>
@@ -670,7 +674,19 @@ function ClassCard({ cls, onClick }: { cls: EducationClass, onClick: () => void 
     )
 }
 
-function MetricCard({ icon, label, value, sub, color }: any) {
+function MetricCard({
+    icon,
+    label,
+    value,
+    sub,
+    color,
+}: {
+    icon: ReactNode;
+    label: string;
+    value: number | string;
+    sub: string;
+    color: string;
+}) {
     return (
         <div className={`p-6 rounded-3xl border ${color} flex items-center gap-5`}>
             <div className="p-3 bg-zinc-950 rounded-xl border border-white/5">{icon}</div>

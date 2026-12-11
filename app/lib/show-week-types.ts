@@ -97,7 +97,7 @@ export interface OfflineCheckInMutation {
  * Applies a single optimistic attendance mutation onto a list of attendance records.
  */
 export function applyOptimisticAttendanceMutation<
-  T extends { personId: number; checkIn?: string | null; checkOut?: string | null; status?: string | null }
+  T extends { personId: number | null; checkIn?: string | null; checkOut?: string | null; status?: string | null }
 >(
   records: T[],
   personId: number,
@@ -132,7 +132,7 @@ export function applyOptimisticAttendanceMutation<
  * Replays queued offline mutations on top of server attendance state in FIFO order.
  */
 export function mergeOfflineAttendanceQueue<
-  T extends { personId: number; checkIn?: string | null; checkOut?: string | null; status?: string | null }
+  T extends { personId: number | null; checkIn?: string | null; checkOut?: string | null; status?: string | null }
 >(serverRecords: T[], queue: OfflineCheckInMutation[]): T[] {
   return queue.reduce(
     (acc, item) =>

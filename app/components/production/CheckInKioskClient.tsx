@@ -26,19 +26,52 @@ import {
     type OfflineCheckInMutation,
 } from '@/app/lib/show-week-types';
 
+interface KioskEvent {
+    id: number;
+    name?: string;
+    date: string;
+    startTime?: string;
+    endTime?: string;
+}
+
+interface KioskCastMember {
+    personId: number;
+    name: string;
+    role?: string;
+}
+
+interface KioskAttendanceRecord {
+    personId: number | null;
+    checkIn?: string | null;
+    checkOut?: string | null;
+    status?: string | null;
+}
+
 interface CachedKioskSnapshot {
-    castList: any[];
-    attendance: any[];
+    castList: KioskCastMember[];
+    attendance: KioskAttendanceRecord[];
     updatedAt: string;
 }
 
-export default function CheckInKioskClient({ tenant, productionId, event, castList, initialAttendance }: any) {
+export default function CheckInKioskClient({
+    tenant,
+    productionId,
+    event,
+    castList,
+    initialAttendance,
+}: {
+    tenant: string;
+    productionId: number;
+    event: KioskEvent;
+    castList: KioskCastMember[];
+    initialAttendance: KioskAttendanceRecord[];
+}) {
     const cacheKey = `ob:checkin:v1:${tenant}:${event.id}`;
     const queueKey = `ob:checkin:queue:v1:${tenant}:${event.id}`;
 
     const [search, setSearch] = useState("");
-    const [effectiveCastList, setEffectiveCastList] = useState<any[]>(castList || []);
-    const [localAttendance, setLocalAttendance] = useState<any[]>(initialAttendance || []);
+    const [effectiveCastList, setEffectiveCastList] = useState<KioskCastMember[]>(castList || []);
+    const [localAttendance, setLocalAttendance] = useState<KioskAttendanceRecord[]>(initialAttendance || []);
     const [pendingQueue, setPendingQueue] = useState<OfflineCheckInMutation[]>([]);
     const [isOnline, setIsOnline] = useState<boolean>(true);
     const [isFlushing, setIsFlushing] = useState<boolean>(false);
@@ -51,7 +84,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     const inFlightPersonIdsRef = useRef<Set<number>>(new Set());
 
     const persistSnapshot = useCallback(
-        (roster: any[], attendance: any[]) => {
+        (roster: KioskCastMember[], attendance: KioskAttendanceRecord[]) => {
             try {
                 const payload: CachedKioskSnapshot = {
                     castList: roster,
@@ -204,7 +237,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
     );
 
     // Filter cast list based on search (to quickly find kids in a 100-person cast)
-    const filteredCast = effectiveCastList.filter((c: any) =>
+    const filteredCast = effectiveCastList.filter((c) =>
         c.name.toLowerCase().includes(search.toLowerCase())
     );
 
@@ -301,7 +334,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
             toast.error(`Unrecognized QR pass: "${decoded}"`);
             return;
         }
-        const actor = effectiveCastList.find((c: any) => Number(c.personId) === parsed.studentId);
+        const actor = effectiveCastList.find((c) => Number(c.personId) === parsed.studentId);
         if (!actor) {
             toast.error(`Student ID #${parsed.studentId} is not on this show's cast list.`);
             return;
@@ -414,7 +447,7 @@ export default function CheckInKioskClient({ tenant, productionId, event, castLi
 
             {/* THE CAST GRID */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredCast.map((actor: any) => {
+                {filteredCast.map((actor) => {
                     const statusRecord = getStudentStatus(actor.personId);
                     const isCheckedIn = !!statusRecord?.checkIn;
                     const isCheckedOut = !!statusRecord?.checkOut;

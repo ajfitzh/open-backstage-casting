@@ -20,7 +20,24 @@ import {
 
 const T_SHIRT_SIZES = ["Youth S", "Youth M", "Youth L", "Adult S", "Adult M", "Adult L", "Adult XL", "Adult XXL"];
 
-function hydrateFamilyMember(raw: any) {
+interface FamilyMemberProfile {
+  id: number;
+  firstName?: string;
+  lastName?: string;
+  headshot?: string | null;
+  dobValue?: string;
+  dateOfBirth?: string;
+  address?: string;
+  emergencyContact?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  tShirtSize?: string;
+  allergies?: string;
+  tylenol?: boolean;
+  ibuprofen?: boolean;
+}
+
+function hydrateFamilyMember(raw: FamilyMemberProfile): FamilyMemberProfile {
   const parsedEmergency = parseLegacyEmergencyContact(
     raw.emergencyContactName ?? raw.emergencyContact,
     raw.emergencyContactPhone
@@ -35,14 +52,21 @@ function hydrateFamilyMember(raw: any) {
   };
 }
 
-export default function FamilyProfileClient({ tenant, initialFamily }: any) {
-  const [family, setFamily] = useState<any[]>(() =>
+export default function FamilyProfileClient({
+  tenant,
+  initialFamily,
+}: {
+  tenant: string;
+  initialFamily: FamilyMemberProfile[];
+  userEmail?: string;
+}) {
+  const [family, setFamily] = useState<FamilyMemberProfile[]>(() =>
     (Array.isArray(initialFamily) ? initialFamily : []).map(hydrateFamilyMember)
   );
   const [savingId, setSavingId] = useState<number | null>(null);
   const [successId, setSuccessId] = useState<number | null>(null);
   const [uploadingPhotoId, setUploadingPhotoId] = useState<number | null>(null);
-  const [cameraTargetPerson, setCameraTargetPerson] = useState<any | null>(null);
+  const [cameraTargetPerson, setCameraTargetPerson] = useState<FamilyMemberProfile | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<number, { dob?: string; emergencyPhone?: string }>>({});
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string; subtitle?: string } | null>(null);
@@ -85,14 +109,18 @@ export default function FamilyProfileClient({ tenant, initialFamily }: any) {
     };
   }, [family]);
 
-  const handleUpdateField = (personId: number, field: string, value: any) => {
+  const handleUpdateField = (
+    personId: number,
+    field: keyof FamilyMemberProfile,
+    value: string | boolean
+  ) => {
     setFamily(prev =>
       prev.map((p) => {
         if (p.id !== personId) return p;
-        if (field === "dobValue") {
+        if (field === "dobValue" && typeof value === "string") {
           return { ...p, dobValue: value, dateOfBirth: value || "Not Set" };
         }
-        return { ...p, [field]: value };
+        return { ...p, [field]: value } as FamilyMemberProfile;
       })
     );
     if (field === "dobValue" || field === "emergencyContactPhone") {
@@ -107,7 +135,7 @@ export default function FamilyProfileClient({ tenant, initialFamily }: any) {
     }
   };
 
-  const handleStudentPhotoUpload = async (person: any, file: File) => {
+  const handleStudentPhotoUpload = async (person: FamilyMemberProfile, file: File) => {
     setUploadingPhotoId(person.id);
     try {
       const signRes = await fetch("/api/upload", {
@@ -141,14 +169,14 @@ export default function FamilyProfileClient({ tenant, initialFamily }: any) {
       }
       handleUpdateField(person.id, "headshot", publicUrl);
       toast.success("Profile photo updated.");
-    } catch (err: any) {
-      toast.error(err?.message || "Could not upload photo.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error && err.message ? err.message : "Could not upload photo.");
     } finally {
       setUploadingPhotoId(null);
     }
   };
 
-  const handleSaveProfile = async (person: any) => {
+  const handleSaveProfile = async (person: FamilyMemberProfile) => {
     const dobCheck = validateDateOfBirth(person.dobValue || "");
     const phoneCheck = validateEmergencyContactPhone(person.emergencyContactPhone || "");
 
@@ -241,7 +269,7 @@ export default function FamilyProfileClient({ tenant, initialFamily }: any) {
                           type="button"
                           onClick={() =>
                             setPreviewPhoto({
-                              url: person.headshot,
+                              url: person.headshot || "",
                               title: `${fullName} — Profile Photo`,
                               subtitle: "Master Family Profile",
                             })
