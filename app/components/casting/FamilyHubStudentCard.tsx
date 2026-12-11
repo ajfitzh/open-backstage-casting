@@ -21,8 +21,58 @@ import {
   CONGRATS_AD_HELPER_CAPTION,
   CONGRATS_AD_TOOLTIP_COPY,
 } from "@/app/lib/parent-qa-helpers";
+import type { AuditionFormData } from "@/app/components/audition-wizard/types";
+import type { StudentShowPlotDto } from "@/app/lib/show-week-types";
 
-export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, hasScript = false, showPlot = null, calendarFeedPath = "", organizationWaiverText = null }: any) {
+type ShowPlotFields = Pick<StudentShowPlotDto, "micNumber" | "personalProps" | "quickChanges">;
+
+interface FamilyStudent {
+  id: number;
+  name: string;
+  status?: string | null;
+  studentId?: number | null;
+  personId?: number | null;
+  bio?: string | null;
+  congratsAd?: string | null;
+  ticketsSold?: number | null;
+  headshot?: string | null;
+  rawAuditionData?: Partial<AuditionFormData> | null;
+  signatures?: string | null;
+  paidFees?: boolean | null;
+  productionFeeStatus?: string | null;
+  showPlot?: ShowPlotFields | null;
+  checkedIn?: boolean | null;
+  timeSlot?: string | null;
+  role?: string | null;
+}
+
+interface FamilyShow {
+  id: number;
+  title: string;
+  image?: string | null;
+  productionFee?: number | string | null;
+}
+
+interface FamilyHubStudentCardProps {
+  student: FamilyStudent;
+  show: FamilyShow;
+  tenant: string;
+  userEmail: string;
+  hasSharedBlocking?: boolean;
+  hasScript?: boolean;
+  showPlot?: ShowPlotFields | null;
+  calendarFeedPath?: string;
+  organizationWaiverText?: string | null;
+}
+
+function errorMessage(err: unknown): string | undefined {
+  if (err && typeof err === "object" && "message" in err && typeof err.message === "string") {
+    return err.message;
+  }
+  return undefined;
+}
+
+export default function FamilyHubStudentCard({ student, show, tenant, userEmail, hasSharedBlocking = false, hasScript = false, showPlot = null, calendarFeedPath = "", organizationWaiverText = null }: FamilyHubStudentCardProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditingAudition, setIsEditingAudition] = useState(false); // 🟢 NEW STATE
   const [isQrPassOpen, setIsQrPassOpen] = useState(false);
@@ -85,8 +135,8 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
          throw new Error(data.error || "Could not start Stripe checkout.");
        }
        window.location.href = data.url;
-     } catch (err: any) {
-       setPaymentError(err?.message || "Payment error. Please try again.");
+     } catch (err: unknown) {
+       setPaymentError(errorMessage(err) || "Payment error. Please try again.");
        setIsStartingCheckout(false);
      }
   };
@@ -141,7 +191,7 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
 
   const handleSaveTickets = async () => {
      setIsSavingTickets(true);
-     await saveTicketsSold(tenant, student.studentId, show.id, editTickets);
+     await saveTicketsSold(tenant, student.studentId as number, show.id, editTickets);
      setTicketsSold(editTickets);
      setIsSavingTickets(false);
   };
@@ -680,7 +730,7 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
               auditionId={student.id} 
               /* NOTE: Ensure the parent component passing `student` includes the raw payload here 
                  or fetch it inside the Edit component if missing. */
-              initialData={student.rawAuditionData || student} 
+              initialData={(student.rawAuditionData || student) as Partial<AuditionFormData>} 
               onSuccess={() => {
                 setIsEditingAudition(false);
                 window.location.reload(); 

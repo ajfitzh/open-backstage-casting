@@ -21,11 +21,19 @@ interface Actor {
   name: string;
 }
 
+interface RehearsalEvent {
+  id: number;
+  date: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  type?: string | null;
+}
+
 interface Props {
   tenant?: string;
   productionId?: number;
   initialConflicts: Conflict[];
-  events: any[];
+  events: RehearsalEvent[];
   showTitle: string;
   actors: Actor[];
 }
@@ -216,7 +224,7 @@ export default function ConflictsClient({
                   className="px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-sm text-white"
                 >
                   <option value="">Select rehearsal event (optional)</option>
-                  {events.map((ev: any) => (
+                  {events.map((ev) => (
                     <option key={ev.id} value={ev.id}>
                       {ev.date || "TBD"} — {ev.type || "Rehearsal"}
                     </option>

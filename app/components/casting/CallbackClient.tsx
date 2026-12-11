@@ -3,7 +3,18 @@
 import React, { useState, useMemo } from 'react';
 import { Users, Clock, Plus, Trash2, LayoutGrid, CheckCircle2 } from 'lucide-react';
 
-export default function CallbackManager({ initialAuditionees, productionTitle }: any) {
+interface CallbackPerformer {
+  id: number;
+  name?: string | null;
+  headshot?: string | null;
+}
+
+interface CallbackManagerProps {
+  initialAuditionees: CallbackPerformer[];
+  productionTitle?: string;
+}
+
+export default function CallbackManager({ initialAuditionees, productionTitle }: CallbackManagerProps) {
   // We keep the "Slots" in local state since they aren't in the DB
   const [slots, setSlots] = useState([
     { id: 'dance-1', time: '10:00 AM', title: 'General Dance Call', type: 'Movement' },
@@ -14,7 +25,7 @@ export default function CallbackManager({ initialAuditionees, productionTitle }:
   const [localAssignments, setLocalAssignments] = useState<Record<number, string>>({});
 
   const bench = useMemo(() => {
-    return initialAuditionees.filter((p: any) => !localAssignments[p.id]);
+    return initialAuditionees.filter((p) => !localAssignments[p.id]);
   }, [initialAuditionees, localAssignments]);
 
   const handleDragOver = (e: React.DragEvent) => e.preventDefault();
@@ -32,14 +43,14 @@ export default function CallbackManager({ initialAuditionees, productionTitle }:
           <div className="text-2xl font-black italic uppercase tracking-tighter">{bench.length} Remaining</div>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          {bench.map((p: any) => (
+          {bench.map((p) => (
             <div 
               key={p.id} 
               draggable 
               onDragStart={(e) => e.dataTransfer.setData("performerId", p.id.toString())}
               className="bg-zinc-900 border border-white/5 p-3 rounded-xl flex items-center gap-3 cursor-grab hover:bg-zinc-800 transition-colors"
             >
-               <img alt="headshot" src={p.headshot} className="w-8 h-8 rounded-full object-cover object-top border border-white/10" />
+               <img alt="headshot" src={p.headshot ?? undefined} className="w-8 h-8 rounded-full object-cover object-top border border-white/10" />
                <div className="text-xs font-bold truncate">{p.name}</div>
             </div>
           ))}
@@ -50,7 +61,7 @@ export default function CallbackManager({ initialAuditionees, productionTitle }:
       <main className="flex-1 flex flex-col p-8 overflow-x-auto">
         <div className="flex gap-6 items-start h-full">
           {slots.map(slot => {
-            const assigned = initialAuditionees.filter((p: any) => localAssignments[p.id] === slot.id);
+            const assigned = initialAuditionees.filter((p) => localAssignments[p.id] === slot.id);
             return (
               <div 
                 key={slot.id} 
@@ -63,9 +74,9 @@ export default function CallbackManager({ initialAuditionees, productionTitle }:
                     <h3 className="text-lg font-black uppercase italic tracking-tight">{slot.title}</h3>
                 </div>
                 <div className="p-4 space-y-2 overflow-y-auto flex-1">
-                    {assigned.map((p: any) => (
+                    {assigned.map((p) => (
                         <div key={p.id} className="flex items-center gap-3 bg-zinc-950 p-2 rounded-xl border border-white/5 group">
-                            <img alt="headshot" src={p.headshot} className="w-6 h-6 rounded-full object-cover object-top" />
+                            <img alt="headshot" src={p.headshot ?? undefined} className="w-6 h-6 rounded-full object-cover object-top" />
                             <span className="text-xs font-bold flex-1">{p.name}</span>
                             <button onClick={() => {
                                 const n = {...localAssignments};

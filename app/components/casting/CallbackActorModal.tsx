@@ -9,13 +9,18 @@ import {
   Radar, RadarChart, PolarGrid, PolarAngleAxis, 
   ResponsiveContainer, RadarProps 
 } from "recharts";
+import type { AuditionGrades, AuditionInfo } from "./AutoCastButton";
 
 // TypeScript fix for Recharts
 const RechartsRadar = Radar as unknown as React.FC<RadarProps>;
 
+interface CallbackActor extends AuditionInfo {
+  name?: string | null;
+}
+
 interface ActorProfileModalProps {
-  actor: any;
-  grades: any; 
+  actor: CallbackActor;
+  grades?: AuditionGrades | null; 
   timeline?: React.ReactNode; 
   onClose: () => void;
 }
@@ -30,11 +35,10 @@ export default function CallbackActorModal({ actor, grades, timeline, onClose }:
     { subject: "Presence", A: grades?.presence || 0 },
   ];
 
-  const getRolesList = (roles: any) => {
+  const getRolesList = (roles: AuditionInfo["pastRoles"]): string[] => {
     if (!roles) return ["No previous productions listed"];
     if (Array.isArray(roles)) return roles; 
-    if (typeof roles === 'string') return roles.split(',').map((s: string) => s.trim());
-    return [String(roles)];
+    return roles.split(",").map((s) => s.trim());
   };
 
   const pastRolesList = getRolesList(actor.pastRoles);
@@ -63,7 +67,7 @@ export default function CallbackActorModal({ actor, grades, timeline, onClose }:
             {actor.avatar ? (
               <img 
                 src={actor.avatar} 
-                alt={actor.name} 
+                alt={actor.name ?? undefined} 
                 // object-top is correct for headshots, but only if the container is actually a square!
                 className="w-full h-full object-cover object-top" 
               />
@@ -204,7 +208,7 @@ export default function CallbackActorModal({ actor, grades, timeline, onClose }:
                     <History size={14} /> Production History
                   </h4>
                   <div className="flex flex-wrap gap-2">
-                    {pastRolesList.map((role: string, i: number) => (
+                    {pastRolesList.map((role, i) => (
                       <div key={i} className="text-[11px] bg-zinc-900 text-zinc-300 px-3 py-2 rounded-lg border border-white/5 font-bold">
                         {role}
                       </div>
@@ -221,12 +225,12 @@ export default function CallbackActorModal({ actor, grades, timeline, onClose }:
 }
 
 // Conflict Helper
-function ConflictAnalyzer({ conflicts }: { conflicts: any }) {
+function ConflictAnalyzer({ conflicts }: { conflicts?: string | null }) {
     const items = typeof conflicts === 'string' ? conflicts.split(',').filter(Boolean) : [];
     if(items.length === 0) return <div className="text-zinc-500 text-xs italic">No conflicts listed.</div>
     return (
         <div className="flex flex-wrap gap-2">
-            {items.map((c: string, i: number) => (
+            {items.map((c, i) => (
                 <span key={i} className="px-2 py-1 bg-red-500/10 text-red-400 border border-red-500/20 rounded text-xs">
                     {c}
                 </span>

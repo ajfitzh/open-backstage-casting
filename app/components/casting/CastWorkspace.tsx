@@ -1,18 +1,43 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { Plus, Trash2, X, Copy } from "lucide-react";
 
+type SceneField = string | { value?: string | null } | null | undefined;
+
+interface CastScene {
+  id: number;
+  name?: SceneField;
+  "Scene Name"?: SceneField;
+  type?: SceneField;
+  "Scene Type"?: SceneField;
+  act?: SceneField;
+  Act?: SceneField;
+}
+
+interface CastActor {
+  id: number;
+  name?: string | null;
+  headshot?: string | null;
+}
+
+interface CastRole {
+  id: string;
+  name?: string | null;
+  actors?: CastActor[] | null;
+  selectedActorIds?: number[] | null;
+  sceneIds?: number[] | null;
+}
+
 interface Props {
-  roles: any[];
-  scenes: any[];
+  roles: CastRole[];
+  scenes: CastScene[];
   onAddRole: () => void;
   onRemoveRole: (id: string) => void;
   onDuplicateRole: (id: string) => void;
   onDropActor: (e: React.DragEvent, roleId: string) => void;
   onRemoveActor: (roleId: string, actorId: number) => void;
   onToggleScene: (roleId: string, sceneId: number) => void;
-  onSelectRole: (role: any) => void;
+  onSelectRole: (role: CastRole) => void;
   onConfirmRole: (roleId: string, actorId: number) => void;
 }
 
@@ -23,27 +48,33 @@ export default function CastWorkspace({
   // 🛡️ REFACTORED: Use cleaner mapping for scene properties
   // Assuming your scenes come from a 'getScenes' that maps IDs to these keys
 // 🛡️ REFACTORED HELPERS
-const getSceneName = (scene: any) => {
+const selectValue = (val: SceneField): string | null | undefined =>
+  (val as { value?: string | null }).value;
+
+const getSceneName = (scene: CastScene) => {
   const val = scene.name || scene["Scene Name"];
-  return typeof val === 'object' ? val.value : (val || "Untitled Scene");
+  if (typeof val === "object") return selectValue(val);
+  return val || "Untitled Scene";
 };
 
-const getSceneType = (scene: any) => {
+const getSceneType = (scene: CastScene) => {
   const val = scene.type || scene["Scene Type"];
   // If Baserow returns a Select object, grab the .value
-  return typeof val === 'object' ? val.value : (val || "Scene");
+  if (typeof val === "object") return selectValue(val);
+  return val || "Scene";
 };
 
-const getSceneAct = (scene: any) => {
+const getSceneAct = (scene: CastScene) => {
   const val = scene.act || scene.Act;
-  return typeof val === 'object' ? val.value : (val || "");
+  if (typeof val === "object") return selectValue(val);
+  return val || "";
 };
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
   };
 
-  const getSceneColor = (type: string) => {
+  const getSceneColor = (type: string | null | undefined) => {
     const t = String(type).toLowerCase();
     if (t.includes('song')) return 'bg-blue-500 border-blue-400';
     if (t.includes('dance')) return 'bg-purple-500 border-purple-400';
@@ -104,19 +135,19 @@ const getSceneAct = (scene: any) => {
                         onDrop={(e) => onDropActor(e, role.id)}
                         onClick={() => onSelectRole(role)}
                         className={`min-h-[4rem] rounded-lg border-2 border-dashed transition-all cursor-pointer flex flex-col p-2 gap-2 relative
-                             ${role.actors?.length > 0 ? 'bg-zinc-800 border-white/10' : 'bg-black/20 border-white/5 hover:border-blue-500/50 hover:bg-blue-500/5'}
-                             ${role.selectedActorIds?.length > 0 ? 'ring-1 ring-purple-500/50' : ''}
+                             ${(role.actors?.length ?? 0) > 0 ? 'bg-zinc-800 border-white/10' : 'bg-black/20 border-white/5 hover:border-blue-500/50 hover:bg-blue-500/5'}
+                             ${(role.selectedActorIds?.length ?? 0) > 0 ? 'ring-1 ring-purple-500/50' : ''}
                         `}
                     >
                          <div className="flex justify-between items-center mb-1">
-                            <span className="text-xs font-black uppercase text-zinc-400 truncate max-w-[120px] md:max-w-[180px]" title={role.name}>{role.name}</span>
+                            <span className="text-xs font-black uppercase text-zinc-400 truncate max-w-[120px] md:max-w-[180px]" title={role.name ?? undefined}>{role.name}</span>
                             <span className="text-[9px] font-bold px-1.5 rounded bg-black/40 text-zinc-500 shrink-0 hidden md:block">{role.sceneIds?.length || 0} Scn</span>
                          </div>
 
                         <div className="flex flex-wrap gap-1.5">
                             {!role.actors?.length && <p className="text-[10px] text-zinc-600 italic py-1 w-full text-center hidden md:block">Drag actors here...</p>}
                             
-                            {role.actors?.map((actor: any) => {
+                            {role.actors?.map((actor) => {
                                 const isSelected = role.selectedActorIds?.includes(actor.id);
                                 return (
                                     <div 
