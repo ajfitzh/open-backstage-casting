@@ -77,7 +77,7 @@ export interface Student {
   otherTalents?: string;
   adminNotes?: string;
 
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface ComplianceDashboardProps {

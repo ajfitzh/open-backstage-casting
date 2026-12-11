@@ -28,7 +28,7 @@ import {
   validateAuditionPerformanceStep,
 } from "@/app/lib/parent-qa-helpers";
 
-interface ExistingAudition { id: number; name: string; time: string; song: string; rawAuditionData?: any; isCheckedIn?: boolean; }
+interface ExistingAudition { id: number; name: string; time: string; song: string; rawAuditionData?: unknown; isCheckedIn?: boolean; }
 interface Props {
   tenant: string;
   productionId: number;
@@ -523,10 +523,18 @@ export default function AuditionWizardClient({
               {existingAuditions.length > 0 ? (
                 existingAuditions.map(audition => {
                   // 🟢 FIX: Safely parse JSON for the inline Conflicts view
-                  let parsedData: any = {};
+                  let parsedData: { conflicts?: unknown } = {};
                   if (audition.rawAuditionData) {
-                    try { parsedData = typeof audition.rawAuditionData === 'string' ? JSON.parse(audition.rawAuditionData) : audition.rawAuditionData; } catch(e) {}
+                    try {
+                      const raw = typeof audition.rawAuditionData === 'string'
+                        ? JSON.parse(audition.rawAuditionData)
+                        : audition.rawAuditionData;
+                      if (raw && typeof raw === 'object') parsedData = raw as { conflicts?: unknown };
+                    } catch {
+                      parsedData = {};
+                    }
                   }
+                  const conflictLabel = typeof parsedData.conflicts === 'string' ? parsedData.conflicts : '';
 
                   return (
                     <div key={audition.id} className="bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-4 sm:p-5 rounded-2xl flex items-start justify-between gap-4">
@@ -536,10 +544,10 @@ export default function AuditionWizardClient({
                           
                           {/* 🟢 FIX: At-a-glance conflicts view */}
                           <div className="mt-3 max-w-sm">
-                            {parsedData?.conflicts ? (
+                            {conflictLabel ? (
                               <p className="text-[10px] sm:text-xs text-amber-900 dark:text-amber-300 font-bold flex items-start gap-1.5 bg-amber-50 dark:bg-amber-900/15 p-2 rounded-lg border border-amber-300 dark:border-amber-800/50">
                                 <CalendarOff size={14} className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" /> 
-                                <span className="line-clamp-2">{parsedData.conflicts}</span>
+                                <span className="line-clamp-2">{conflictLabel}</span>
                               </p>
                             ) : (
                               <p className="text-[10px] sm:text-xs text-emerald-800 dark:text-emerald-400 font-bold flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-900/15 p-2 rounded-lg border border-emerald-200 dark:border-emerald-900/40">

@@ -55,7 +55,11 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
 
   const playNote = (midiNum: number, duration: number = 0.5) => {
     if (!audioContextRef.current) {
-        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const AudioContextCtor =
+              window.AudioContext ||
+              (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            if (!AudioContextCtor) return;
+            audioContextRef.current = new AudioContextCtor();
     }
     const ctx = audioContextRef.current;
     if (ctx.state === 'suspended') ctx.resume();
@@ -127,7 +131,11 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
       streamRef.current = stream;
       
       if (!audioContextRef.current) {
-          audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const AudioContextCtor =
+              window.AudioContext ||
+              (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            if (!AudioContextCtor) return;
+            audioContextRef.current = new AudioContextCtor();
       }
       
       const analyser = audioContextRef.current.createAnalyser();

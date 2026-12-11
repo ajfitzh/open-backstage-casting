@@ -198,8 +198,8 @@ export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
                 <input 
                   type="checkbox" 
                   required 
-                  checked={(formData as any).cytWebsiteRegistered || false}
-                  onChange={e => updateForm({ cytWebsiteRegistered: e.target.checked } as any)}
+            checked={formData.cytWebsiteRegistered || false}
+            onChange={e => updateForm({ cytWebsiteRegistered: e.target.checked })}
                   className="mt-0.5 w-5 h-5 rounded border-amber-400 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
                 />
                 <span className="text-sm font-bold text-amber-950 dark:text-amber-100 group-hover:text-amber-800 dark:group-hover:text-white transition-colors">

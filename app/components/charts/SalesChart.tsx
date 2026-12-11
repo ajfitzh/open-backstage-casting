@@ -105,11 +105,11 @@ export default function SalesChart({ data }: SalesChartProps) {
   );
 }
 
-function StatCard({ label, value, sub, icon }: { label: string, value: string | number, sub: string, icon: React.ReactElement }) {
+function StatCard({ label, value, sub, icon }: { label: string, value: string | number, sub: string, icon: React.ReactElement<{ size?: number }> }) {
   return (
     <div className="p-5 bg-zinc-900/40 border border-white/5 rounded-2xl relative overflow-hidden group">
       <div className="absolute right-[-10px] top-[-10px] opacity-5 group-hover:scale-110 transition-transform">
-        {React.cloneElement(icon as any, { size: 80 })}
+        {React.cloneElement(icon, { size: 80 })}
       </div>
       <div className="flex items-center gap-3 mb-2">
         <div className="p-2 bg-zinc-950 rounded-lg border border-white/5">{icon}</div>
@@ -121,10 +121,18 @@ function StatCard({ label, value, sub, icon }: { label: string, value: string | 
   );
 }
 
-function CustomTooltip({ active, payload, label }: { active?: boolean, payload?: any[], label?: string }) {
+function CustomTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ value?: number }>;
+  label?: string;
+}) {
   if (active && payload && payload.length) {
-    const sold = payload[0].value;
-    const empty = payload[1].value;
+    const sold = payload[0].value ?? 0;
+    const empty = payload[1].value ?? 0;
     const total = sold + empty;
     const rate = Math.round((sold / total) * 100);
 

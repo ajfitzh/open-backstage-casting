@@ -143,9 +143,9 @@ export default function VideoRecorderModal({
         }
         setCameraError(null);
         setCameraReady(true);
-      } catch (err: any) {
+        } catch (err: unknown) {
         if (cancelled) return;
-        const name = String(err?.name || "");
+        const name = err instanceof Error ? err.name : "";
         const msg =
           name === "NotAllowedError" || name === "PermissionDeniedError"
             ? "Camera/microphone access is blocked in your browser settings (common on iPadOS Safari). Allow Camera & Microphone in Safari settings, or switch to Upload / Native Camera below."
@@ -264,9 +264,9 @@ export default function VideoRecorderModal({
       await onSaved(presignData.publicUrl);
       toast.success(`${KIND_LABELS[videoKind]} saved!`);
       onClose();
-    } catch (err: any) {
+        } catch (err: unknown) {
       console.error("Video upload error:", err);
-      toast.error(err?.message || "Video upload failed.");
+      toast.error(err instanceof Error && err.message ? err.message : "Video upload failed.");
     } finally {
       setIsUploading(false);
     }

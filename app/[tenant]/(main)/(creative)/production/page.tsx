@@ -79,9 +79,23 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   }
 
   // Build deduplicated cast list with headshots and roles for the Show Hub Cast & Roster tab
-  const rosterById = new Map<number, any>();
-  const rosterByName = new Map<string, any>();
-  (roster || []).forEach((member: any) => {
+  interface HubRosterMember {
+    id?: number | string;
+    name?: string;
+    headshotSubmitted?: boolean;
+    avatar?: string | null;
+    auditionInfo?: { avatar?: string | null } | null;
+    status?: string;
+  }
+  interface HubAssignment {
+    personId?: number | string | null;
+    personName?: string | null;
+    assignment?: string | null;
+  }
+
+  const rosterById = new Map<number, HubRosterMember>();
+  const rosterByName = new Map<string, HubRosterMember>();
+  (roster || []).forEach((member: HubRosterMember) => {
     const idNum = Number(member.id);
     if (Number.isFinite(idNum) && idNum > 0) rosterById.set(idNum, member);
     if (typeof member.name === 'string' && member.name.trim()) {
@@ -90,7 +104,7 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   });
 
   const castMap = new Map<string, ShowHubCastMember>();
-  (assignments || []).forEach((a: any) => {
+  (assignments || []).forEach((a: HubAssignment) => {
     const pid = Number(a.personId);
     const pname = typeof a.personName === 'string' ? a.personName.trim() : '';
     const roleLabel = typeof a.assignment === 'string' ? a.assignment.trim() : '';
@@ -130,19 +144,21 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
   );
 
   const hasOverride = (key: string) => {
-     return production.workflowOverrides?.some((tag: any) => tag.value === key);
+     return production.workflowOverrides?.some((tag) => tag === key);
   };
 
   const workflowStatus = {
       hasAuditions: auditionees.length > 5 || hasOverride('Auditions'),
       hasCallbacks: assignments.length > 0 || hasOverride('Callbacks'), 
       hasCast: assignments.length > 0 || hasOverride('Casting'),
-      hasPoints: scenes.some((s: any) => s.load && (s.load.music > 0 || s.load.dance > 0 || s.load.block > 0)) || hasOverride('Calibration'),
+      hasPoints: scenes.some((s: { load?: { music?: number; dance?: number; block?: number } }) => s.load && ((s.load.music || 0) > 0 || (s.load.dance || 0) > 0 || (s.load.block || 0) > 0)) || hasOverride('Calibration'),
       hasSchedule: events.length > 0 || hasOverride('Scheduling')
   };
 
   const isStaff = isStaffRole(effectiveGlobalRole, prodRole);
-  const driveFallback = extractDriveFallbackUrl((showAssets || []) as any[]);
+  const driveFallback = extractDriveFallbackUrl(
+    (showAssets || []) as Array<{ name?: string; link?: string; type?: string }>
+  );
   const resolvedScript = await resolveProductionScriptWithDb(tenant, production, {
     fallbackDriveUrl: driveFallback,
   }).catch(() => ({

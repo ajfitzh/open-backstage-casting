@@ -29,6 +29,10 @@ export type AuditionFormData = {
   vocalRange?: string;
   voiceType?: string; 
   acceptRomance?: boolean;
+  willingToAlterAppearance?: boolean;
+  cytWebsiteRegistered?: boolean;
+  musicStartTime?: string;
+  liteShowCommitment?: boolean;
 };
 
 export interface AuditionSlot {

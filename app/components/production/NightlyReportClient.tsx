@@ -4,14 +4,40 @@ import React, { useState } from 'react';
 import { Send, Users, Mic, BookOpen, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { sendNightlyReport } from '@/app/actions/reports'; // 🟢 Import the new action
 
-export default function NightlyReportClient({ tenant, todayEvent, attendance, scenesWorked, castEmails }: any) {
+interface NightlyAttendanceRow {
+    name: string;
+    status: string;
+}
+
+interface NightlyEvent {
+    id?: number;
+    name?: string;
+    date?: string;
+    startTime?: string;
+    endTime?: string;
+    type?: string;
+}
+
+export default function NightlyReportClient({
+    tenant,
+    todayEvent,
+    attendance,
+    scenesWorked,
+    castEmails,
+}: {
+    tenant: string;
+    todayEvent?: NightlyEvent | null;
+    attendance: NightlyAttendanceRow[];
+    scenesWorked?: string[];
+    castEmails: string[];
+}) {
     const [directorNotes, setDirectorNotes] = useState("");
     const [isSending, setIsSending] = useState(false);
     const [sent, setSent] = useState(false);
     const [errorMsg, setErrorMsg] = useState(""); // 🟢 New error state
 
     // Calculate today's metrics
-    const absences = attendance.filter((a: any) => a.status === "Unexcused Absence" || a.status === "Excused");
+    const absences = attendance.filter((a) => a.status === "Unexcused Absence" || a.status === "Excused");
     
     const handleSendReport = async () => {
         setIsSending(true);
@@ -23,7 +49,7 @@ export default function NightlyReportClient({ tenant, todayEvent, attendance, sc
             emails: castEmails,
             eventName: todayEvent?.name || "Today's Rehearsal",
             date: new Date().toLocaleDateString(),
-            absences: absences.map((a: any) => ({ name: a.name, status: a.status })),
+            absences: absences.map((a) => ({ name: a.name, status: a.status })),
             scenes: scenesWorked || [],
             notes: directorNotes
         });
@@ -69,7 +95,7 @@ export default function NightlyReportClient({ tenant, todayEvent, attendance, sc
                             <p className="text-sm font-bold text-emerald-400">Perfect attendance today!</p>
                         ) : (
                             <ul className="space-y-2">
-                                {absences.map((a: any, i: number) => (
+                                {absences.map((a, i) => (
                                     <li key={i} className="flex items-center justify-between text-sm">
                                         <span className="font-bold text-white">{a.name}</span>
                                         <span className="text-[10px] uppercase font-black text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded">{a.status}</span>

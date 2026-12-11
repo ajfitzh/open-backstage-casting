@@ -1,9 +1,15 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Check, X, Clock, Save, MoreHorizontal } from 'lucide-react';
 
-export default function AttendanceSheet({ students }: { students: any[] }) {
+interface AttendanceStudent {
+  id: string | number;
+  name: string;
+  photo?: string | null;
+}
+
+export default function AttendanceSheet({ students }: { students: AttendanceStudent[] }) {
   const [status, setStatus] = useState<Record<string, 'present' | 'absent' | 'late' | null>>({});
 
   const toggleStatus = (id: string, newStatus: 'present' | 'absent' | 'late') => {
@@ -15,7 +21,7 @@ export default function AttendanceSheet({ students }: { students: any[] }) {
 
   const markAll = () => {
     const next = { ...status };
-    students.forEach(s => next[s.id] = 'present');
+    students.forEach(s => { next[String(s.id)] = 'present'; });
     setStatus(next);
   };
 
@@ -36,7 +42,7 @@ export default function AttendanceSheet({ students }: { students: any[] }) {
       {/* List */}
       <div className="divide-y divide-white/5">
         {students.map((student) => {
-            const s = status[student.id];
+            const s = status[String(student.id)];
             return (
                 <div key={student.id} className="p-4 flex items-center justify-between hover:bg-white/[0.02] transition-colors">
                     <div className="flex items-center gap-4">
@@ -54,9 +60,9 @@ export default function AttendanceSheet({ students }: { students: any[] }) {
                     </div>
 
                     <div className="flex gap-1">
-                        <StatusBtn active={s === 'present'} color="bg-emerald-500" icon={<Check size={14} />} onClick={() => toggleStatus(student.id, 'present')} />
-                        <StatusBtn active={s === 'late'} color="bg-amber-500" icon={<Clock size={14} />} onClick={() => toggleStatus(student.id, 'late')} />
-                        <StatusBtn active={s === 'absent'} color="bg-red-500" icon={<X size={14} />} onClick={() => toggleStatus(student.id, 'absent')} />
+                        <StatusBtn active={s === 'present'} color="bg-emerald-500" icon={<Check size={14} />} onClick={() => toggleStatus(String(student.id), 'present')} />
+                        <StatusBtn active={s === 'late'} color="bg-amber-500" icon={<Clock size={14} />} onClick={() => toggleStatus(String(student.id), 'late')} />
+                        <StatusBtn active={s === 'absent'} color="bg-red-500" icon={<X size={14} />} onClick={() => toggleStatus(String(student.id), 'absent')} />
                     </div>
                 </div>
             );
@@ -69,7 +75,17 @@ export default function AttendanceSheet({ students }: { students: any[] }) {
   );
 }
 
-function StatusBtn({ active, color, icon, onClick }: any) {
+function StatusBtn({
+    active,
+    color,
+    icon,
+    onClick,
+}: {
+    active: boolean;
+    color: string;
+    icon: ReactNode;
+    onClick: () => void;
+}) {
     return (
         <button 
             onClick={onClick}
