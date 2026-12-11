@@ -240,7 +240,7 @@ export default function ComplianceDashboard({
     });
 
     setSavingWalkIn(false);
-    if (res.success) {
+    if (res.success && "auditionNumber" in res) {
       setShowAddModal(false);
       setWalkInName("");
       setWalkInEmail("");

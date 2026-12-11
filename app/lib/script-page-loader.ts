@@ -25,6 +25,8 @@ import {
   findAssignedCharacterIdsForUser,
   resolveScriptForProduction,
   slugifyShowTitle,
+  type RawCastAssignment,
+  type RawRosterEntry,
 } from "@/app/lib/script-loader";
 import type { ScriptCueFlag } from "@/app/lib/script-cue-helpers";
 import type { ScriptRevisionSnapshot } from "@/app/lib/script-revision-helpers";
@@ -126,14 +128,14 @@ export async function loadShowScriptPageData(
   const numericId = extractProductionIdFromSlug(rawSlug);
   const normalizedSlug = slugifyShowTitle(rawSlug);
 
-  let production: any = null;
+  let production: NonNullable<Awaited<ReturnType<typeof getShowById>>> | null = null;
   if (numericId) {
     production = await getShowById(tenant, numericId).catch(() => null);
   }
   if (!production && rawSlug && rawSlug !== "active") {
     const allShows = await getAllShows(tenant).catch(() => []);
     production =
-      allShows.find((s: any) => {
+      allShows.find((s) => {
         const titleSlug = slugifyShowTitle(s.title || "");
         return (
           titleSlug === normalizedSlug ||
@@ -216,21 +218,32 @@ export async function loadShowScriptPageData(
   if (sessionUser.id != null) householdPersonIds.add(String(sessionUser.id));
   if (sessionUser.name) householdNames.add(sessionUser.name.trim().toLowerCase());
 
-  for (const m of familyMembers as any[]) {
+  const householdRows = familyMembers as Array<{
+    id?: number | string | null;
+    personId?: number | string | null;
+    name?: string | null;
+  }>;
+  const auditionRows = familyAuditions as Array<{
+    studentId?: number | string | null;
+    personId?: number | string | null;
+    name?: string | null;
+    status?: string | null;
+  }>;
+  for (const m of householdRows) {
     if (m?.id != null) householdPersonIds.add(String(m.id));
     if (m?.personId != null) householdPersonIds.add(String(m.personId));
     if (m?.name) householdNames.add(String(m.name).trim().toLowerCase());
   }
-  for (const a of familyAuditions as any[]) {
+  for (const a of auditionRows) {
     if (a?.studentId != null) householdPersonIds.add(String(a.studentId));
     if (a?.personId != null) householdPersonIds.add(String(a.personId));
     if (a?.name) householdNames.add(String(a.name).trim().toLowerCase());
   }
 
-  const isCastFromAuditions = (familyAuditions as any[]).some(
+  const isCastFromAuditions = auditionRows.some(
     (a) => String(a?.status || "").toLowerCase() === "cast"
   );
-  const isCastFromAssignments = (assignments as any[]).some((a) => {
+  const isCastFromAssignments = (assignments as RawCastAssignment[]).some((a) => {
     if (a?.personId != null && householdPersonIds.has(String(a.personId))) return true;
     if (a?.personName && householdNames.has(String(a.personName).trim().toLowerCase())) return true;
     return false;
@@ -248,7 +261,9 @@ export async function loadShowScriptPageData(
     return { status: "forbidden", productionTitle };
   }
 
-  const driveFallback = extractDriveFallbackUrl(showAssets as any[]);
+  const driveFallback = extractDriveFallbackUrl(
+    showAssets as Array<{ name?: string; link?: string; type?: string }>
+  );
   const readDatabaseScript = createDatabaseScriptReader(
     tenant,
     productionId && Number.isInteger(productionId) && productionId > 0 ? productionId : null
@@ -268,8 +283,8 @@ export async function loadShowScriptPageData(
   const attributionMap = resolved.script
     ? buildCastAttributionMap(
         resolved.script.characters,
-        assignments as any[],
-        roster as any[]
+        assignments as RawCastAssignment[],
+        roster as RawRosterEntry[]
       )
     : {};
 

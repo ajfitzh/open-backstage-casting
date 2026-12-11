@@ -309,8 +309,11 @@ export async function sendCallSheetEmail(payload: CallSheetEmailPayload) {
       sentCount: resolved.emails.length,
       conflictCount: resolved.conflictAlerts.length,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[CallSheet] Unexpected email failure:", err);
-    return { success: false as const, error: err?.message || "Failed to send call sheet." };
+    return {
+      success: false as const,
+      error: err instanceof Error && err.message ? err.message : "Failed to send call sheet.",
+    };
   }
 }

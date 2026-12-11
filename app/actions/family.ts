@@ -19,6 +19,7 @@ import {
   householdOwnsExternalPersonPg,
   updateAuditionDetailsPg,
   updateStudentMasterProfilePg,
+  type AuditionDetailsUpdate,
 } from "@/app/lib/db/casting-repo";
 import {
   authorizeFamilyRead,
@@ -109,7 +110,11 @@ export async function getStudentAuditionForEdit(
 }
 
 // Save the updated details
-export async function updateAuditionDetails(tenant: string, auditionId: number, updateData: any) {
+export async function updateAuditionDetails(
+  tenant: string,
+  auditionId: number,
+  updateData: AuditionDetailsUpdate
+) {
   const parsed = updateAuditionDetailsSchema.safeParse({ tenant, auditionId, updateData });
   if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
 
@@ -144,7 +149,11 @@ export async function getFamilyMembers(tenant: string, email: string) {
 }
 
 // Save updates for a specific student's master profile
-export async function updateStudentMasterProfile(tenant: string, personId: number, data: any) {
+export async function updateStudentMasterProfile(
+  tenant: string,
+  personId: number,
+  data: Parameters<typeof updateStudentMasterProfilePg>[2]
+) {
   const parsed = studentMasterProfileSchema.safeParse({ tenant, personId, data });
   if (!parsed.success) return { success: false as const, error: formatZodError(parsed.error) };
 
@@ -163,7 +172,7 @@ export async function updateStudentMasterProfile(tenant: string, personId: numbe
     });
     if (!decision.ok) return { success: false as const, error: decision.error };
 
-    const sanitizedPayload: Record<string, any> = { ...data };
+    const sanitizedPayload: Parameters<typeof updateStudentMasterProfilePg>[2] = { ...data };
 
     if (typeof data?.dateOfBirth === "string") {
       const dobCheck = validateDateOfBirth(data.dateOfBirth);

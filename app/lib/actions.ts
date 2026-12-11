@@ -47,7 +47,10 @@ export async function getSeasonBoard(seasonId: string, explicitTenant?: string) 
 
 // --- EDUCATION ACTIONS ---
 
-export async function submitProposalAction(data: any, explicitTenant?: string) {
+export async function submitProposalAction(
+  data: Parameters<typeof submitProposalPg>[1],
+  explicitTenant?: string
+) {
   try {
     const tenant = await resolveTenant(explicitTenant);
     const guard = await requireStaffAccess(tenant);
@@ -319,7 +322,7 @@ export async function updateSceneStatus(
 
 export async function saveScheduleBatch(
   productionId: number,
-  items: any[],
+  items: Parameters<typeof saveScheduleBatchPg>[2],
   explicitTenant?: string
 ) {
   const tenant = await resolveTenant(explicitTenant);
@@ -353,13 +356,15 @@ export async function generateCastingRows(tenant: string, productionId: number) 
   }
 }
 
+type SceneGridChange = Parameters<typeof saveCastingGridPg>[3][number];
+
 export async function saveCastingGrid(
   tenant: string,
   productionId: number,
-  actorChanges: any[],
-  sceneChanges: any[],
+  actorChanges: Parameters<typeof saveCastingGridPg>[2],
+  sceneChanges: Array<SceneGridChange | null>,
   deletedRowIds: number[] = [],
-  createdRows: any[] = []
+  createdRows: Parameters<typeof saveCastingGridPg>[5] = []
 ) {
   const resolvedTenant = await resolveTenant(tenant);
   const guard = await requirePermission(resolvedTenant, "manage_casting", productionId);
@@ -370,7 +375,7 @@ export async function saveCastingGrid(
       resolvedTenant,
       productionId,
       actorChanges,
-      sceneChanges,
+      sceneChanges.filter((change): change is SceneGridChange => change != null),
       deletedRowIds,
       createdRows
     );

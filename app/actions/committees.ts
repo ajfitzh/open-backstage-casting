@@ -191,7 +191,7 @@ export async function saveCommitteeTargetsAction(
       }
     }
 
-    const currentSettings = (org.settings || {}) as Record<string, any>;
+    const currentSettings = org.settings || {};
     const existingByShow = (currentSettings.committeeTargetsByShow || {}) as Record<
       string,
       Record<string, number>
@@ -243,7 +243,7 @@ export async function saveVenueCostEstimatesAction(
       }
     }
 
-    const currentSettings = (org.settings || {}) as Record<string, any>;
+    const currentSettings = org.settings || {};
     const db = getDb();
     await db
       .update(schema.organizations)

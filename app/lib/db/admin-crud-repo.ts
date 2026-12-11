@@ -64,8 +64,8 @@ export async function createPersonAdminPg(
   let email: string | null = null;
   try {
     email = validateEmailOptional(input.email);
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Unexpected error." };
   }
 
   const db = getDb();
@@ -138,8 +138,8 @@ export async function updatePersonAdminPg(
   if (typeof input.email === "string") {
     try {
       updates.email = validateEmailOptional(input.email);
-    } catch (err: any) {
-      return { success: false, error: err.message };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error." };
     }
   }
   if (typeof input.phone === "string") updates.phone = input.phone.trim() || null;
@@ -412,8 +412,8 @@ export async function addWalkInAuditionPg(
     let email: string | null = null;
     try {
       email = validateEmailOptional(input.email);
-    } catch (err: any) {
-      return { success: false, error: err.message };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error." };
     }
 
     const [createdPerson] = await db
@@ -715,8 +715,8 @@ export async function addCommitteeVolunteerLinkedPg(
     let email: string | null = null;
     try {
       email = validateEmailOptional(input.email);
-    } catch (err: any) {
-      return { success: false, error: err.message };
+    } catch (err: unknown) {
+      return { success: false, error: err instanceof Error ? err.message : "Unexpected error." };
     }
 
     const [created] = await db

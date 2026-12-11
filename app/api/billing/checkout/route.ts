@@ -76,10 +76,10 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ url: session.url });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Org Billing Checkout] Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Unable to start Stripe subscription checkout." },
+      { error: error instanceof Error && error.message ? error.message : "Unable to start Stripe subscription checkout." },
       { status: 500 }
     );
   }

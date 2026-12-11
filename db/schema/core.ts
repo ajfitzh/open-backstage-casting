@@ -61,6 +61,10 @@ export interface OrganizationSettings {
   familyLedgersState?: OrganizationLedgersState;
   showArchiveVault?: OrganizationShowArchiveVaultState;
   worshipPresenter?: OrganizationWorshipPresenterState;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  subscriptionStatus?: string | null;
+  currentPeriodEnd?: string | null;
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;

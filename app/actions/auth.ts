@@ -82,7 +82,15 @@ export async function upgradeGuestToUser(
   return applyPasswordChange(tenant, email, passwordRaw, rawToken, "upgrade_guest");
 }
 
-export async function registerUser(tenant: string, data: any) {
+export async function registerUser(
+  tenant: string,
+  data: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+  }
+) {
   const parsed = registerUserSchema.safeParse({ tenant, data });
   if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
 

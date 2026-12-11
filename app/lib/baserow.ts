@@ -120,7 +120,8 @@ export async function getAllShows(tenant: string) {
 // ==============================================================================
 
 const PEOPLE_CACHE_TTL_MS = 30_000;
-const peopleCache = new Map<string, { expiresAt: number; data: any[] }>();
+type PeopleDirectory = NonNullable<Awaited<ReturnType<typeof getPeoplePg>>>;
+const peopleCache = new Map<string, { expiresAt: number; data: PeopleDirectory }>();
 
 export function invalidatePeopleCache(tenant?: string) {
   if (tenant) peopleCache.delete(tenant);
@@ -172,7 +173,11 @@ export async function getSceneAssignments(tenant: string, productionId: number) 
   return (await getSceneAssignmentsPg(tenant, productionId)) ?? [];
 }
 
-export async function saveScheduleBatch(tenant: string, productionId: number, newSlots: any[]) {
+export async function saveScheduleBatch(
+  tenant: string,
+  productionId: number,
+  newSlots: Parameters<typeof saveScheduleBatchPg>[2]
+) {
   const res = await saveScheduleBatchPg(tenant, productionId, newSlots);
   return Boolean(res?.success);
 }
@@ -227,7 +232,7 @@ export async function getCommitteePreferences(tenant: string) {
   return (await getCommitteeDataPg(tenant)) ?? [];
 }
 
-export async function getConflicts(tenant: string, id?: any) {
+export async function getConflicts(tenant: string, id?: string | number) {
   return (await getProductionConflictsPg(tenant, id ? Number(id) : undefined)) ?? [];
 }
 
@@ -251,12 +256,16 @@ export async function submitAudition(
   tenant: string,
   studentId: number,
   productionId: number,
-  extraData: any
+  extraData: Parameters<typeof submitAuditionPg>[3]
 ) {
   return await submitAuditionPg(tenant, studentId, productionId, extraData || {});
 }
 
-export async function updateAuditionSlot(tenant: string, rowId: number, data: any) {
+export async function updateAuditionSlot(
+  tenant: string,
+  rowId: number,
+  data: Record<string, unknown>
+) {
   const { updateAuditionSlotLegacyPg } = await import("@/app/lib/db/audition-panel-repo");
   return await updateAuditionSlotLegacyPg(tenant, rowId, data);
 }
@@ -294,7 +303,10 @@ export async function getPerformanceAnalytics(tenant: string, productionId?: num
     : pgAnalytics;
 }
 
-export async function createGoogleUser(tenant: string, googleUser: any) {
+export async function createGoogleUser(
+  tenant: string,
+  googleUser: Parameters<typeof createGoogleUserPg>[1]
+) {
   return (await createGoogleUserPg(tenant, googleUser)) ?? null;
 }
 

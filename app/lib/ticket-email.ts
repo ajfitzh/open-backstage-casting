@@ -118,8 +118,11 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload) {
     }
     await markTicketOrderEmailSentPg(payload.orderId);
     return { sent: true as const };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[TicketEmail] Failed:", err);
-    return { sent: false as const, reason: err?.message || "send_error" };
+    return {
+      sent: false as const,
+      reason: err instanceof Error && err.message ? err.message : "send_error",
+    };
   }
 }

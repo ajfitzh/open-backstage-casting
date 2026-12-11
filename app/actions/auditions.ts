@@ -17,6 +17,7 @@ import {
   saveStudentBioPg,
   saveTicketsSoldPg,
   submitRealAuditionPg,
+  type AuditionSubmissionInput,
 } from "@/app/lib/db/casting-repo";
 import {
   buildAuditionConfirmationEmail,
@@ -159,7 +160,7 @@ export async function lookupExistingAuditions(
 export async function submitRealAudition(
   tenant: string,
   productionId: number,
-  formData: any,
+  formData: AuditionSubmissionInput,
   lookupEmail: string
 ) {
   const parsed = submitRealAuditionSchema.safeParse({
