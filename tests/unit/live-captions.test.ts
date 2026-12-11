@@ -127,5 +127,25 @@ describe("A5: Projector Surtitles & Audience Captions", () => {
     const sql = fs.readFileSync(sqlPath, "utf8");
     assert.match(sql, /ALTER TABLE "production_live_state"/i);
     assert.match(sql, /ADD COLUMN "live_caption" jsonb/i);
+
+    const snapshot = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "drizzle", "meta", "0012_snapshot.json"),
+        "utf8"
+      )
+    ) as {
+      prevId: string;
+      tables: Record<string, { columns: Record<string, { type: string; default?: string }> }>;
+    };
+    const previous = JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), "drizzle", "meta", "0011_snapshot.json"),
+        "utf8"
+      )
+    ) as { id: string };
+    assert.equal(snapshot.prevId, previous.id);
+    const column = snapshot.tables["public.production_live_state"].columns.live_caption;
+    assert.equal(column.type, "jsonb");
+    assert.equal(column.default, "'null'::jsonb");
   });
 });
