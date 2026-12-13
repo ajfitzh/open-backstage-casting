@@ -37,8 +37,8 @@ function createSpacesClient(): S3Client {
  * Creates a tenant/production-scoped upload form for the public audition
  * workflow. The caller cannot choose an arbitrary object prefix.
  *
- * Objects remain public-by-URL temporarily for backward compatibility (B2).
- * Moving audition media to private object storage is a separate migration.
+ * Uploaded audition media is stored with ACL "private" and delivered through
+ * authorized `/api/media/...` URLs.
  */
 export async function POST(
   request: NextRequest
