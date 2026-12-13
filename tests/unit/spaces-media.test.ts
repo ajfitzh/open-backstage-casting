@@ -15,6 +15,7 @@ import {
   decodeAndValidateMediaKeyPath,
   encodeMediaKeyToUrl,
   evaluateMediaAccess,
+  isSafeMediaOrHttpsUrl,
   isSensitiveUploadFolder,
   parseSpacesMediaRef,
   toMediaUrl,
@@ -543,6 +544,84 @@ describe("spaces-media key allowlist and access control matrix", () => {
       }),
       { allowed: true }
     );
+
+    // Worship slides classification & access matrix
+    const qaWorshipSlide = classifySpacesMediaKey(
+      "tenants/qa/present-slides/171000-sermon.png"
+    );
+    assert.deepEqual(qaWorshipSlide, {
+      allowed: true,
+      category: "worship-slides",
+      folder: "present-slides",
+      tenant: "qa",
+    });
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaWorshipSlide,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: true,
+        viewerAuthenticated: false,
+        viewerIsTenantMember: false,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: false, status: 401, reason: "Authentication required." }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaWorshipSlide,
+        hostTenant: "other",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: true,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+        viewerHasManageCastingPermission: true,
+      }),
+      { allowed: false, status: 404, reason: "Cross-tenant media access denied." }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaWorshipSlide,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+        viewerHasManageCastingPermission: false,
+      }),
+      { allowed: false, status: 404, reason: "Media not found." }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaWorshipSlide,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+        viewerHasManageCastingPermission: true,
+      }),
+      { allowed: true }
+    );
+
+    assert.equal(
+      isSafeMediaOrHttpsUrl("/api/media/tenants/qa/present-slides/123-slide.png"),
+      true
+    );
+    assert.equal(isSafeMediaOrHttpsUrl("https://cdn.example.org/slide.png"), true);
+    assert.equal(isSafeMediaOrHttpsUrl("/api/media/../secret.png"), false);
+    assert.equal(isSafeMediaOrHttpsUrl("javascript:alert(1)"), false);
   });
 });
 

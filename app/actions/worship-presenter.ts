@@ -13,6 +13,7 @@ import {
   saveWorshipSongPg,
   updatePresenterThemePg,
 } from "@/app/lib/db/worship-presenter-repo";
+import { isSafeMediaOrHttpsUrl } from "@/app/lib/spaces-media";
 import {
   SERVICE_ITEM_KINDS,
   SONG_BLOCK_TYPES,
@@ -24,6 +25,14 @@ import {
   type SongSourceFormat,
   type WorshipSong,
 } from "@/app/lib/worship-presenter-helpers";
+
+const worshipMediaUrlSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine((val) => isSafeMediaOrHttpsUrl(val), {
+    message: "Media URL must be a valid https:// URL or /api/media/ path.",
+  });
 
 const songBlockSchema = z.object({
   id: z.string().trim().min(1).max(80),
@@ -71,7 +80,7 @@ const slideDeckFrameSchema = z.object({
   title: z.string().max(160).optional(),
   bodyLines: z.array(z.string().max(400)).max(40),
   footer: z.string().max(200).optional(),
-  imageUrl: z.string().url().max(1000).optional(),
+  imageUrl: worshipMediaUrlSchema.optional(),
   themeOverride: themeOverrideSchema,
   backgroundId: z.string().max(64).optional(),
 });
@@ -87,7 +96,7 @@ const serviceQueueItemSchema = z.object({
   scriptureRef: z.string().max(120).optional(),
   slides: z.array(slideDeckFrameSchema).max(60).optional(),
   logoLabel: z.string().max(120).optional(),
-  videoUrl: z.string().url().max(1000).optional(),
+  videoUrl: worshipMediaUrlSchema.optional(),
   videoLoop: z.boolean().optional(),
   videoMuted: z.boolean().optional(),
   themeOverride: themeOverrideSchema,

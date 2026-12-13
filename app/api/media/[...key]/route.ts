@@ -63,10 +63,14 @@ export async function GET(
       return response;
     }
 
-    // Personal media: check public playbill/lobby exception first for headshots & legacy-root
+    // Personal or worship-slides media: check public playbill/lobby exception only for headshots & legacy-root
     const effectiveTenant = hostTenant ? hostTenant.toLowerCase() : null;
     let isPublicPlaybillOrLobbyHeadshot = false;
-    if (classification.folder !== "auditions" && effectiveTenant) {
+    if (
+      classification.category === "personal" &&
+      classification.folder !== "auditions" &&
+      effectiveTenant
+    ) {
       isPublicPlaybillOrLobbyHeadshot = await isPublicPlaybillOrLobbyHeadshotPg(
         effectiveTenant,
         objectKey
@@ -94,20 +98,34 @@ export async function GET(
 
     let viewerHasStaffAccess = false;
     let viewerHasViewAuditionsPermission = false;
+    let viewerHasManageCastingPermission = false;
     let viewerOwnsMedia = false;
 
     if (viewerIsTenantMember) {
-      const [staffResult, auditionPermResult] = await Promise.all([
+      const [staffResult, auditionPermResult, manageCastingResult] = await Promise.all([
         requireStaffAccess(effectiveTenant).catch(() => ({ ok: false as const, error: "" })),
-        requirePermission(effectiveTenant, "view_auditions").catch(() => ({
-          ok: false as const,
-          error: "",
-        })),
+        classification.category === "personal"
+          ? requirePermission(effectiveTenant, "view_auditions").catch(() => ({
+              ok: false as const,
+              error: "",
+            }))
+          : Promise.resolve({ ok: false as const, error: "" }),
+        classification.category === "worship-slides"
+          ? requirePermission(effectiveTenant, "manage_casting").catch(() => ({
+              ok: false as const,
+              error: "",
+            }))
+          : Promise.resolve({ ok: false as const, error: "" }),
       ]);
       viewerHasStaffAccess = staffResult.ok;
       viewerHasViewAuditionsPermission = auditionPermResult.ok;
+      viewerHasManageCastingPermission = manageCastingResult.ok;
 
-      if (!viewerHasStaffAccess && !viewerHasViewAuditionsPermission) {
+      if (
+        classification.category === "personal" &&
+        !viewerHasStaffAccess &&
+        !viewerHasViewAuditionsPermission
+      ) {
         viewerOwnsMedia = await isHouseholdOwnedMediaPg(
           effectiveTenant,
           user.email,
@@ -126,6 +144,7 @@ export async function GET(
       viewerHasStaffAccess,
       viewerHasViewAuditionsPermission,
       viewerOwnsMedia,
+      viewerHasManageCastingPermission,
     });
 
     if (!decision.allowed) {

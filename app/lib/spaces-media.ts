@@ -34,6 +34,12 @@ export type SpacesMediaKeyClassification =
     }
   | {
       allowed: true;
+      category: "worship-slides";
+      folder: "present-slides";
+      tenant: string;
+    }
+  | {
+      allowed: true;
       category: "public-asset";
       folder:
         | "uploads"
@@ -59,6 +65,7 @@ export interface MediaAccessEvaluationInput {
   viewerHasStaffAccess: boolean;
   viewerHasViewAuditionsPermission: boolean;
   viewerOwnsMedia: boolean;
+  viewerHasManageCastingPermission?: boolean;
 }
 
 export type MediaAccessDecision =
@@ -316,6 +323,14 @@ export function classifySpacesMediaKey(objectKey: string): SpacesMediaKeyClassif
         tenant,
       };
     }
+    if (folder === "present-slides") {
+      return {
+        allowed: true,
+        category: "worship-slides",
+        folder: "present-slides",
+        tenant,
+      };
+    }
     if (ALLOWED_TENANT_PUBLIC_FOLDERS.has(folder)) {
       return {
         allowed: true,
@@ -399,6 +414,22 @@ export function evaluateMediaAccess(
     return { allowed: true };
   }
 
+  if (classification.category === "worship-slides") {
+    if (!input.viewerAuthenticated) {
+      return { allowed: false, status: 401, reason: "Authentication required." };
+    }
+    if (!input.viewerIsTenantMember) {
+      return { allowed: false, status: 404, reason: "Media not found." };
+    }
+    if (
+      input.viewerHasStaffAccess ||
+      Boolean(input.viewerHasManageCastingPermission)
+    ) {
+      return { allowed: true };
+    }
+    return { allowed: false, status: 404, reason: "Media not found." };
+  }
+
   // Personal media (headshots, auditions, legacy-root):
   // Public playbill / lobby TV exception applies ONLY to headshots / legacy-root, never auditions.
   if (
@@ -430,6 +461,30 @@ export function evaluateMediaAccess(
 
 export function isSensitiveUploadFolder(folder: string): boolean {
   return PRIVATE_UPLOAD_FOLDERS.has(folder.trim().toLowerCase());
+}
+
+/**
+ * Validates that a URL is either a safe app media route (`/api/media/...`) or an external `https://` URL.
+ */
+export function isSafeMediaOrHttpsUrl(
+  raw: string,
+  options?: { allowHttp?: boolean }
+): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) return false;
+
+  if (trimmed.startsWith(MEDIA_ROUTE_PREFIX)) {
+    const withoutQuery = trimmed.slice(MEDIA_ROUTE_PREFIX.length).split(/[?#]/, 1)[0] ?? "";
+    return decodeAndValidateMediaKeyPath(withoutQuery) !== null;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") return true;
+    return Boolean(options?.allowHttp) && parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 let cachedPresignClient: S3Client | null = null;

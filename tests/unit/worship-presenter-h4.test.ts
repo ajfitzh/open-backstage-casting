@@ -83,11 +83,13 @@ describe("Milestone H4 — Video Transport & Looping Motion Backgrounds", () => 
     assert.equal(state.motionBackgroundUrl, "https://cdn.example.com/clouds.webm");
   });
 
-  it("allows video/mp4 and video/webm in the protected DO Spaces upload route", () => {
+  it("allows video/mp4 and video/webm in the protected private DO Spaces upload route", () => {
     const src = readSource("../../app/api/worship-presenter/slides/upload/route.ts");
     assert.ok(src.includes('"video/mp4": "mp4"'));
     assert.ok(src.includes('"video/webm": "webm"'));
     assert.ok(src.includes('requirePermission(tenant, "manage_casting")'));
+    assert.ok(src.includes('ACL: "private"'));
+    assert.ok(!src.includes("public-read"));
   });
 });
 

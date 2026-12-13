@@ -286,10 +286,19 @@ describe("Milestone H3 — Web Audio Cue State Machine & Upload Guard", () => {
     assert.equal(deck.cues[0].status, "ready");
   });
 
-  it("guards the Sermon Slide Deck DO Spaces upload route with requirePermission", () => {
+  it("guards the Sermon Slide Deck DO Spaces upload route with requirePermission and private ACL", () => {
     const src = readSource("../../app/api/worship-presenter/slides/upload/route.ts");
+    const clientSrc = readSource(
+      "../../app/[tenant]/(main)/(staff)/present/plan/WorshipPresenterClient.tsx"
+    );
+    const actionsSrc = readSource("../../app/actions/worship-presenter.ts");
     assert.ok(src.includes('requirePermission(tenant, "manage_casting")'));
     assert.ok(src.includes("DO_SPACES_BUCKET"));
     assert.ok(src.includes("PutObjectCommand"));
+    assert.ok(src.includes('ACL: "private"'));
+    assert.ok(!src.includes("public-read"));
+    assert.ok(src.includes("encodeMediaKeyToUrl"));
+    assert.ok(clientSrc.includes("presignData.uploadUrl"));
+    assert.ok(actionsSrc.includes("isSafeMediaOrHttpsUrl"));
   });
 });
