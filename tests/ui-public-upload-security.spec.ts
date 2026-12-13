@@ -131,7 +131,8 @@ test.describe("public audition upload authorization", () => {
     expect(body.method).toBe("POST");
     expect(typeof body.uploadUrl).toBe("string");
     expect(typeof body.fields).toBe("object");
-    expect(body.fields.acl).toBe("public-read");
+    expect(body.fields.acl).toBe("private");
+    expect(body.acl).toBe("private");
     expect(body.fields["Content-Type"]).toBe(
       "image/jpeg"
     );
@@ -144,8 +145,8 @@ test.describe("public audition upload authorization", () => {
     );
 
     expect(body.objectKey).not.toContain("..");
-    expect(body.publicUrl).toContain(
-      body.objectKey
+    expect(body.publicUrl).toBe(
+      `/api/media/${body.objectKey}`
     );
     expect(body.sizeBytes).toBe(4096);
   });

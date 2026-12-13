@@ -144,6 +144,10 @@ describe("audit hardening: wardrobe, proposals, committees, and audition-panel s
     assert.equal(isValidHttpsAuditionVideoUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), true);
     assert.equal(isValidHttpsAuditionVideoUrl("https://youtu.be/dQw4w9WgXcQ"), true);
     assert.equal(isValidHttpsAuditionVideoUrl("https://drive.google.com/file/d/abc123/view"), true);
+    assert.equal(isValidHttpsAuditionVideoUrl("/api/media/tenants/qa/auditions/42/video/clip.mp4"), true);
+    assert.equal(isValidHttpsAuditionVideoUrl("/api/media/"), false);
+    assert.equal(isValidHttpsAuditionVideoUrl("/api/media/../secret.mp4"), false);
+    assert.equal(isValidHttpsAuditionVideoUrl("/api/media/foo\\bar.mp4"), false);
     assert.equal(isValidHttpsAuditionVideoUrl("http://youtube.com/watch?v=123"), false);
     assert.equal(isValidHttpsAuditionVideoUrl("javascript:alert(1)"), false);
     assert.equal(isValidHttpsAuditionVideoUrl("https://evil.example.com/payload.mp4"), false);

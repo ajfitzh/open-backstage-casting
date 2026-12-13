@@ -171,6 +171,12 @@ export function parseSpacesMediaRef(
   const cleanEndpoint = getCleanEndpoint(config?.endpoint);
   if (!cleanEndpoint) return null;
 
+  const authorityMatch = /^https?:\/\/[^/?#]+(\/[^?#]*)?/i.exec(trimmed);
+  const rawPathname = authorityMatch?.[1] ?? "";
+  if (/(^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(rawPathname)) {
+    return null;
+  }
+
   let parsed: URL;
   try {
     parsed = new URL(trimmed);

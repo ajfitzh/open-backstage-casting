@@ -45,13 +45,13 @@ describe("uploadPublicAuditionFile", () => {
               "https://storage.example.test/",
             fields: {
               key: "tenants/qa/auditions/42/image/file.jpg",
-              acl: "public-read",
+              acl: "private",
               policy: "signed-policy",
               "x-amz-signature": "signature",
               "Content-Type": "image/jpeg",
             },
             publicUrl:
-              "https://cdn.example.test/file.jpg",
+              "/api/media/tenants/qa/auditions/42/image/file.jpg",
             contentType: "image/jpeg",
           }),
           {
@@ -80,7 +80,7 @@ describe("uploadPublicAuditionFile", () => {
 
       assert.equal(
         result,
-        "https://cdn.example.test/file.jpg"
+        "/api/media/tenants/qa/auditions/42/image/file.jpg"
       );
 
       assert.equal(calls.length, 2);
@@ -116,7 +116,7 @@ describe("uploadPublicAuditionFile", () => {
         form.get("key"),
         "tenants/qa/auditions/42/image/file.jpg"
       );
-      assert.equal(form.get("acl"), "public-read");
+      assert.equal(form.get("acl"), "private");
       assert.equal(
         form.get("Content-Type"),
         "image/jpeg"
