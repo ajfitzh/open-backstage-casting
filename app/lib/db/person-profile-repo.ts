@@ -1,5 +1,6 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 
 export interface PersonCredit {
@@ -220,7 +221,7 @@ export async function getPersonProfilePg(
     email: includePrivateFields ? person.email || "" : "",
     secondaryEmail: includePrivateFields ? person.secondaryEmail || "" : "",
     phone: includePrivateFields ? person.phone || "" : "",
-    headshotUrl: person.headshotUrl || null,
+    headshotUrl: toMediaUrl(person.headshotUrl) || null,
     roles: Array.isArray(person.roles) ? person.roles : [],
     bio: person.editedBio || "",
     city: includePrivateFields ? person.city || "" : "",

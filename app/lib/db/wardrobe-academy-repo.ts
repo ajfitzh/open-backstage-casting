@@ -4,6 +4,7 @@
 
 import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
@@ -237,7 +238,7 @@ export async function getClassRosterPg(tenantSlug: string, externalClassId: numb
     age: computeAgeFromDob(person.dateOfBirth),
     email: person.email || person.secondaryEmail || "",
     phone: person.phone || "",
-    photo: person.headshotUrl || null,
+    photo: toMediaUrl(person.headshotUrl) || null,
     status: "Student",
     medical: person.medicalNotes || "None",
   }));
@@ -258,7 +259,7 @@ export async function getClassRosterPg(tenantSlug: string, externalClassId: numb
         age: computeAgeFromDob(teacher.dateOfBirth),
         email: teacher.email || teacher.secondaryEmail || "",
         phone: teacher.phone || "",
-        photo: teacher.headshotUrl || null,
+        photo: toMediaUrl(teacher.headshotUrl) || null,
         status: "Instructor",
         medical: teacher.medicalNotes || "None",
       });
@@ -286,7 +287,7 @@ export async function getTeacherApplicantsClientPg(tenantSlug: string) {
       name: p.fullName || `${p.firstName || ""} ${p.lastName || ""}`.trim() || "Unknown",
       email: p.email || p.secondaryEmail || "",
       status: p.roles || [],
-      headshot: p.headshotUrl || null,
+      headshot: toMediaUrl(p.headshotUrl) || null,
       notes: p.editedBio || "",
     }));
 }

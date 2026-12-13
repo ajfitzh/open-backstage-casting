@@ -5,6 +5,7 @@
 import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { parseRangeString } from "@/app/lib/vocalScience";
 import { getOrganizationBySlugPg } from "./core-repo";
 import {
@@ -1288,7 +1289,7 @@ export async function getComplianceDataPg(tenantSlug: string, externalProdId?: n
         name: personDisplayName(p),
         email: p.email || p.secondaryEmail || "",
         roles: p.roles || [],
-        headshot: p.headshotUrl || null,
+        headshot: toMediaUrl(p.headshotUrl) || null,
         paidFees: Boolean(aud?.paidFees),
         measurementsTaken: Boolean(aud?.measurementsTaken),
         hasBio: Boolean(aud?.programBio && aud.programBio.trim().length > 10),
@@ -1310,7 +1311,7 @@ export async function getComplianceDataPg(tenantSlug: string, externalProdId?: n
     name: personDisplayName(p),
     email: p.email || p.secondaryEmail || "",
     roles: p.roles || [],
-    headshot: p.headshotUrl || null,
+    headshot: toMediaUrl(p.headshotUrl) || null,
   }));
 }
 
@@ -1431,7 +1432,7 @@ export async function getRosterForShowClientPg(tenantSlug: string, externalProdI
     const name = person ? personDisplayName(person) : "Unknown Actor";
     const hasHeadshot = Boolean(person?.headshotUrl);
     const avatarUrl =
-      person?.headshotUrl || "https://placehold.co/150x150/222/888?text=Actor";
+      toMediaUrl(person?.headshotUrl) || "https://placehold.co/150x150/222/888?text=Actor";
     const age = computeAgeFromDob(person?.dateOfBirth ?? null);
     const heightFormatted = person?.heightInches
       ? formatHeightFromInches(person.heightInches)
@@ -1478,8 +1479,8 @@ export async function getRosterForShowClientPg(tenantSlug: string, externalProdI
       height: heightFormatted,
       hairColor: aud.hairColor || "",
       songTitle: aud.song || "",
-      musicFileUrl: aud.backingTrackUrl || "",
-      practiceAudio: aud.backingTrackUrl || "",
+      musicFileUrl: toMediaUrl(aud.backingTrackUrl) || "",
+      practiceAudio: toMediaUrl(aud.backingTrackUrl) || "",
       acceptAnyRole: Boolean(aud.acceptAnyRole),
       willingToAlterAppearance: Boolean(aud.willingToAlterAppearance),
       fearOfHeights: Boolean(aud.fearOfHeights),

@@ -81,3 +81,71 @@ export async function readPrivateSpacesText(objectKey: string): Promise<string |
     return null;
   }
 }
+
+export interface PrivateSpacesBinaryResult {
+  bytes: Uint8Array;
+  contentType: string;
+}
+
+/**
+ * Reads a binary object (e.g., headshot or poster image) from the private DigitalOcean
+ * Spaces bucket using server-side authenticated S3 `GetObjectCommand`.
+ * Enforces an abort timeout and maximum byte cap; returns `null` on missing object or error.
+ */
+export async function readPrivateSpacesBinary(
+  objectKey: string,
+  options?: { timeoutMs?: number; maxBytes?: number }
+): Promise<PrivateSpacesBinaryResult | null> {
+  if (!isSpacesConfigured()) return null;
+
+  const cleanKey = objectKey.replace(/^\/+/, "");
+  if (!cleanKey) return null;
+
+  const timeoutMs = options?.timeoutMs ?? 3500;
+  const maxBytes = options?.maxBytes ?? 5 * 1024 * 1024;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const client = getSpacesClient();
+    const response = await client.send(
+      new GetObjectCommand({
+        Bucket: process.env.DO_SPACES_BUCKET,
+        Key: cleanKey,
+      }),
+      { abortSignal: controller.signal }
+    );
+
+    if (!response.Body) return null;
+    if (
+      typeof response.ContentLength === "number" &&
+      response.ContentLength > maxBytes
+    ) {
+      return null;
+    }
+
+    const bytes = await response.Body.transformToByteArray();
+    if (bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+      return null;
+    }
+
+    return {
+      bytes,
+      contentType: (response.ContentType || "").toLowerCase(),
+    };
+  } catch (err: unknown) {
+    const code = (err as { name?: string })?.name;
+    const statusCode = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata
+      ?.httpStatusCode;
+    if (code !== "NoSuchKey" && code !== "AbortError" && statusCode !== 404) {
+      console.warn(
+        `[SpacesPrivate] Failed to read binary "${cleanKey}":`,
+        code || statusCode || err
+      );
+    }
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+

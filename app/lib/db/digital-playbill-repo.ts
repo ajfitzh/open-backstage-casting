@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 import {
   assembleDigitalPlaybill,
@@ -383,7 +384,7 @@ async function buildBundleForProduction(
       roleName: role?.roleName || "Ensemble",
       roleType: role?.roleType ?? null,
       castTrack: assign.castTrack ?? null,
-      headshotUrl: person.headshotUrl ?? null,
+      headshotUrl: toMediaUrl(person.headshotUrl) ?? null,
       programBio: aud?.programBio ?? null,
       editedBio: person.editedBio ?? null,
       congratsAd: aud?.congratsAdText ?? null,
@@ -408,7 +409,7 @@ async function buildBundleForProduction(
       roleName: "Ensemble",
       roleType: "Ensemble",
       castTrack: null,
-      headshotUrl: person.headshotUrl ?? null,
+      headshotUrl: toMediaUrl(person.headshotUrl) ?? null,
       programBio: aud.programBio ?? null,
       editedBio: person.editedBio ?? null,
       congratsAd: aud.congratsAdText ?? null,
@@ -430,7 +431,7 @@ async function buildBundleForProduction(
       name,
       roleName: position?.roleName || "Production Team",
       department: position?.department ?? null,
-      headshotUrl: person.headshotUrl ?? null,
+      headshotUrl: toMediaUrl(person.headshotUrl) ?? null,
       bio: person.editedBio ?? null,
     });
   }

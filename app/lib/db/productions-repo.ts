@@ -3,6 +3,7 @@
 
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveByPkThenBaserowId, resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { pickNextUpcomingShow } from "@/app/lib/show-switcher-helpers";
@@ -331,7 +332,7 @@ export async function getCreativeTeamPg(tenantSlug: string, productionId?: numbe
         role,
         email: row.email || "",
         phone: row.phone || "",
-        headshot: row.headshotUrl || null,
+        headshot: toMediaUrl(row.headshotUrl) || null,
         initials: name
           .split(/\s+/)
           .map((n) => n[0])
@@ -426,7 +427,10 @@ export async function updatePersonProfilePg(
   if (typeof data.dateOfBirth === "string") {
     updates.dateOfBirth = data.dateOfBirth.trim() || null;
   }
-  if (typeof data.headshotUrl === "string" && data.headshotUrl.startsWith("https://")) {
+  if (
+    typeof data.headshotUrl === "string" &&
+    (data.headshotUrl.startsWith("https://") || data.headshotUrl.startsWith("/api/media/"))
+  ) {
     updates.headshotUrl = data.headshotUrl;
   }
 
@@ -712,7 +716,7 @@ export async function getOrgLeadershipPg(
         name,
         role: LEADERSHIP_PRIORITY[matchIndex],
         initials,
-        image: person.headshotUrl || null,
+        image: toMediaUrl(person.headshotUrl) || null,
       },
     });
   }

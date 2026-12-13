@@ -3,6 +3,7 @@
 
 import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { pickUniqueAuditionNumber, formatHeightFromInches, computeAgeFromDob } from "./role-helpers";
@@ -302,8 +303,8 @@ export async function getAuditioneesPg(tenantSlug: string, productionId?: number
       "Unknown Actor";
     const performerExtId = person ? extId(person) : null;
 
-    let avatarUrl = person?.headshotUrl || "";
-    if (!avatarUrl || !avatarUrl.startsWith("http")) {
+    let avatarUrl = toMediaUrl(person?.headshotUrl) || "";
+    if (!avatarUrl || !(avatarUrl.startsWith("http") || avatarUrl.startsWith("/api/media/"))) {
       avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(performerName)}&background=27272a&color=60a5fa`;
     }
 
@@ -324,7 +325,7 @@ export async function getAuditioneesPg(tenantSlug: string, productionId?: number
       lobbyNote: aud.lobbyNote || "",
       checkedIn: aud.checkedIn === true,
 
-      backingTrack: aud.backingTrackUrl || "",
+      backingTrack: toMediaUrl(aud.backingTrackUrl) || "",
       song: aud.song || "",
       monologue: aud.monologue || "",
       vocalScore: Number(aud.vocalScore ?? 0),
@@ -348,7 +349,7 @@ export async function getAuditioneesPg(tenantSlug: string, productionId?: number
       vocalRange: aud.vocalRange || "",
       dob: person?.dateOfBirth || "",
       conflicts: "",
-      video: aud.auditionVideoUrl || "",
+      video: toMediaUrl(aud.auditionVideoUrl) || "",
       showHistory: "",
     };
   });
@@ -444,7 +445,7 @@ export async function getExistingAuditionsPg(
         vocalRange: aud.vocalRange || "",
         auditionSlotId: slot ? extId(slot) : "",
         conflicts: "",
-        headshotUrl: person.headshotUrl || null,
+        headshotUrl: toMediaUrl(person.headshotUrl) || null,
         cytWebsiteRegistered: true,
         callbackStatus: aud.callbackStatus || "Unknown",
       },
@@ -1209,7 +1210,7 @@ export async function getFamilyMembersPg(tenantSlug: string, email: string) {
       roles: p.roles || [],
       dateOfBirth: normalizedDob || "Not Set",
       dobValue: normalizedDob,
-      headshot: p.headshotUrl || null,
+      headshot: toMediaUrl(p.headshotUrl) || null,
       address: p.address || "",
       emergencyContact: p.emergencyContactName || "",
       emergencyContactName: parsedEmergency.name,
@@ -1314,7 +1315,10 @@ export async function updateStudentMasterProfilePg(
   if (typeof data.allergies === "string") updates.medicalNotes = data.allergies;
   if (typeof data.tylenol === "boolean") updates.tylenolApproval = data.tylenol;
   if (typeof data.ibuprofen === "boolean") updates.ibuprofenApproval = data.ibuprofen;
-  if (typeof data.headshotUrl === "string" && data.headshotUrl.startsWith("https://")) {
+  if (
+    typeof data.headshotUrl === "string" &&
+    (data.headshotUrl.startsWith("https://") || data.headshotUrl.startsWith("/api/media/"))
+  ) {
     updates.headshotUrl = data.headshotUrl;
   }
 

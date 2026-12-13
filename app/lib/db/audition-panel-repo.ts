@@ -4,6 +4,7 @@
 
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import { computeAgeFromDob, formatHeightFromInches } from "./role-helpers";
@@ -273,8 +274,8 @@ export async function getAuditionDeckDataPg(
       "Unknown Actor";
     const performerExtId = person ? extId(person) : null;
 
-    let avatarUrl = person?.headshotUrl || "";
-    if (!avatarUrl || !avatarUrl.startsWith("http")) {
+    let avatarUrl = toMediaUrl(person?.headshotUrl) || "";
+    if (!avatarUrl || !(avatarUrl.startsWith("http") || avatarUrl.startsWith("/api/media/"))) {
       avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(performerName)}&background=27272a&color=60a5fa`;
     }
 
@@ -305,7 +306,10 @@ export async function getAuditionDeckDataPg(
       status.toLowerCase() === "called back" ||
       Boolean(aud.callbackStatus && aud.callbackStatus.trim().length > 0 && status.toLowerCase() !== "dropped");
 
-    const primaryVideo = aud.auditionVideoUrl || aud.danceVideoUrl || aud.callbackVideoUrl || null;
+    const auditionVideoUrl = toMediaUrl(aud.auditionVideoUrl) || null;
+    const danceVideoUrl = toMediaUrl(aud.danceVideoUrl) || null;
+    const callbackVideoUrl = toMediaUrl(aud.callbackVideoUrl) || null;
+    const primaryVideo = auditionVideoUrl || danceVideoUrl || callbackVideoUrl || null;
 
     return {
       id: extId(aud),
@@ -324,7 +328,7 @@ export async function getAuditionDeckDataPg(
       vocalRange: aud.vocalRange || aud.voiceType || "",
       song: aud.song || "",
       monologue: aud.monologue || "",
-      backingTrack: aud.backingTrackUrl || "",
+      backingTrack: toMediaUrl(aud.backingTrackUrl) || "",
       preferredRoles: aud.preferredRoles || "",
       acceptAnyRole: Boolean(aud.acceptAnyRole),
       stageRomance: Boolean(aud.stageRomance),
@@ -348,9 +352,9 @@ export async function getAuditionDeckDataPg(
       isCheckedIn: Boolean(aud.checkedIn) || session === "Walk-In",
       lobbyNote: aud.lobbyNote || "",
       video: primaryVideo,
-      auditionVideoUrl: aud.auditionVideoUrl || null,
-      danceVideoUrl: aud.danceVideoUrl || null,
-      callbackVideoUrl: aud.callbackVideoUrl || null,
+      auditionVideoUrl,
+      danceVideoUrl,
+      callbackVideoUrl,
       vocal: auditionConsensus.avgVocal || Number(aud.vocalScore ?? 0),
       acting: auditionConsensus.avgActing || Number(aud.actingScore ?? 0),
       dance: auditionConsensus.avgDance || Number(aud.danceScore ?? 0),

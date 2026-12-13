@@ -4,6 +4,7 @@
 
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import {
   buildPerformerInitials,
   buildPlaybillPublicPath,
@@ -294,7 +295,7 @@ async function buildPublicLobbyBundle(
         actorName,
         roleName: sanitizeLobbyText(role?.roleName, 100) || "Ensemble",
         castTrack: normalizeCastTrack(assign.castTrack),
-        headshotUrl: sanitizeLobbyUrl(person.headshotUrl),
+        headshotUrl: sanitizeLobbyUrl(toMediaUrl(person.headshotUrl)),
         initials: buildPerformerInitials(actorName),
       },
     });

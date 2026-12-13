@@ -3,6 +3,7 @@
 
 import { and, asc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { formatTenantDisplayName } from "@/app/lib/tenant-utils";
 import { generateRawResetToken, hashResetToken } from "@/app/lib/phase1-helpers";
 import {
@@ -161,7 +162,7 @@ export async function findUserByEmailPg(tenantSlug: string, email: string) {
       `${person.firstName || ""} ${person.lastName || ""}`.trim() ||
       cleanEmail,
     email: cleanEmail,
-    image: person.headshotUrl || null,
+    image: toMediaUrl(person.headshotUrl) || null,
     role: derivePrimaryAppRole(person.roles || []),
     appPassword: person.passwordHash || null,
   };
@@ -211,7 +212,7 @@ export async function getUserProfilePg(tenantSlug: string, email: string) {
       name: m.fullName || `${m.firstName} ${m.lastName}`.trim() || "Member",
       role: m.roles?.[0] || "Student",
       age: calculateAgeFromDob(m.dateOfBirth),
-      image: m.headshotUrl || null,
+      image: toMediaUrl(m.headshotUrl) || null,
     }));
   }
 
@@ -223,7 +224,7 @@ export async function getUserProfilePg(tenantSlug: string, email: string) {
     address: [person.address, person.city].filter(Boolean).join(", "),
     dateOfBirth: person.dateOfBirth || "",
     role: person.roles?.[0] || "User",
-    image: person.headshotUrl || null,
+    image: toMediaUrl(person.headshotUrl) || null,
     familyMembers,
   };
 }
@@ -271,7 +272,7 @@ export async function getPeoplePg(tenantSlug: string) {
   return rows.map((row) => ({
     id: row.baserowId ?? row.id,
     name: row.fullName || `${row.firstName} ${row.lastName}`.trim() || "Unnamed",
-    headshot: row.headshotUrl || null,
+    headshot: toMediaUrl(row.headshotUrl) || null,
     email: row.email || row.secondaryEmail || "",
     phone: row.phone || "",
     roles: row.roles || [],
@@ -424,7 +425,7 @@ export async function findUserByEmailClientPg(tenantSlug: string, email: string)
     address: `${person.address || ""}, ${person.city || ""}`.replace(/^, |, $/g, ""),
     role: primaryRole,
     tags: roles,
-    image: person.headshotUrl || null,
+    image: toMediaUrl(person.headshotUrl) || null,
     familyId: person.familyId ?? null,
     appPassword: person.passwordHash || null,
   };

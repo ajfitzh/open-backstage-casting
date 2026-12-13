@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import type {
   BlockingBeat,
   BlockingSetPiece,
@@ -524,7 +525,7 @@ export async function getBlockingBoardDataPg(
         existing.roleName = existing.allRoles.join(" / ");
       }
       if (!existing.headshot && row.headshotUrl) {
-        existing.headshot = row.headshotUrl;
+        existing.headshot = toMediaUrl(row.headshotUrl) || null;
       }
     } else {
       const grade = gradeByInternalPersonId.get(row.personId) ?? null;
@@ -550,7 +551,7 @@ export async function getBlockingBoardDataPg(
         name: displayName,
         roleName: roleLabel,
         allRoles: roleLabel ? [roleLabel] : [],
-        headshot: row.headshotUrl || null,
+        headshot: toMediaUrl(row.headshotUrl) || null,
         heightInches: resolvedHeightInches,
         buildType: resolvedBuildType,
         dateOfBirth: row.dateOfBirth || null,

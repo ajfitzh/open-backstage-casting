@@ -244,6 +244,7 @@ export async function isHouseholdOwnedMediaPg(
       auditionVideoUrl: schema.auditions.auditionVideoUrl,
       danceVideoUrl: schema.auditions.danceVideoUrl,
       callbackVideoUrl: schema.auditions.callbackVideoUrl,
+      backingTrackUrl: schema.auditions.backingTrackUrl,
     })
     .from(schema.auditions)
     .where(
@@ -257,7 +258,8 @@ export async function isHouseholdOwnedMediaPg(
     if (
       (row.auditionVideoUrl && parseSpacesMediaRef(row.auditionVideoUrl) === objectKey) ||
       (row.danceVideoUrl && parseSpacesMediaRef(row.danceVideoUrl) === objectKey) ||
-      (row.callbackVideoUrl && parseSpacesMediaRef(row.callbackVideoUrl) === objectKey)
+      (row.callbackVideoUrl && parseSpacesMediaRef(row.callbackVideoUrl) === objectKey) ||
+      (row.backingTrackUrl && parseSpacesMediaRef(row.backingTrackUrl) === objectKey)
     ) {
       return true;
     }

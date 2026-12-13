@@ -34,6 +34,8 @@ import {
   type SponsorListBlock,
   type SubheadingBlock,
 } from "./print-playbill-helpers.ts";
+import { parseSpacesMediaRef } from "./spaces-media.ts";
+import { readPrivateSpacesBinary } from "./spaces-private.ts";
 
 export interface EmbeddedImageAsset {
   bytes: Uint8Array;
@@ -234,16 +236,49 @@ async function tryEmbedImage(
   }
 }
 
+function inferPlaybillImageMime(
+  contentType: string,
+  urlOrKey: string
+): "image/jpeg" | "image/png" | null {
+  const lowerCt = contentType.toLowerCase();
+  if (lowerCt.includes("png")) return "image/png";
+  if (lowerCt.includes("jpeg") || lowerCt.includes("jpg")) return "image/jpeg";
+  const lowerPath = urlOrKey.toLowerCase();
+  if (lowerPath.endsWith(".png")) return "image/png";
+  if (lowerPath.endsWith(".jpg") || lowerPath.endsWith(".jpeg")) return "image/jpeg";
+  return null;
+}
+
 /**
  * Safe remote image fetcher for cover posters and performer headshots.
- * Only allows http(s) URLs, enforces a short timeout and size cap, and returns
- * null on any network/format error so PDF generation never fails.
+ * Reads DigitalOcean Spaces objects (both `/api/media/...` and Spaces URLs) directly
+ * server-side via authenticated `GetObjectCommand`, and falls back to HTTP(S) fetch
+ * for external URLs. Enforces a short timeout and size cap, and returns null on any
+ * network/format error so PDF generation never fails.
  */
 export async function fetchRemotePlaybillImage(
   url: string | null | undefined,
   timeoutMs = 3500
 ): Promise<EmbeddedImageAsset | null> {
-  if (!url || !/^https?:\/\//i.test(url)) return null;
+  if (!url) return null;
+
+  const spacesKey = parseSpacesMediaRef(url);
+  if (spacesKey) {
+    try {
+      const obj = await readPrivateSpacesBinary(spacesKey, {
+        timeoutMs,
+        maxBytes: 5 * 1024 * 1024,
+      });
+      if (!obj) return null;
+      const mime = inferPlaybillImageMime(obj.contentType, spacesKey);
+      if (!mime) return null;
+      return { bytes: obj.bytes, mime };
+    } catch {
+      return null;
+    }
+  }
+
+  if (!/^https?:\/\//i.test(url)) return null;
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -251,12 +286,7 @@ export async function fetchRemotePlaybillImage(
     clearTimeout(timer);
     if (!res.ok) return null;
 
-    const contentType = (res.headers.get("content-type") || "").toLowerCase();
-    const mime: "image/jpeg" | "image/png" | null = contentType.includes("png")
-      ? "image/png"
-      : contentType.includes("jpeg") || contentType.includes("jpg")
-        ? "image/jpeg"
-        : null;
+    const mime = inferPlaybillImageMime(res.headers.get("content-type") || "", url);
     if (!mime) return null;
 
     const buf = new Uint8Array(await res.arrayBuffer());

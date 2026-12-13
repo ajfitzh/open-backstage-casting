@@ -3,6 +3,7 @@
 
 import { and, asc, desc, eq, or } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
@@ -96,7 +97,7 @@ export async function createPersonAdminPg(
       name: created.fullName,
       email: created.email || "",
       phone: created.phone || "",
-      headshot: created.headshotUrl || null,
+      headshot: toMediaUrl(created.headshotUrl) || null,
       roles: created.roles || [],
       dateOfBirth: created.dateOfBirth || "",
       medicalNotes: created.medicalNotes || "",
@@ -170,7 +171,7 @@ export async function updatePersonAdminPg(
       name: updated.fullName,
       email: updated.email || "",
       phone: updated.phone || "",
-      headshot: updated.headshotUrl || null,
+      headshot: toMediaUrl(updated.headshotUrl) || null,
       roles: updated.roles || [],
     },
   };

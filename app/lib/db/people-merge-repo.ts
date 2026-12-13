@@ -4,6 +4,7 @@
 
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import {
   arePeopleSafeToAutoMerge,
@@ -102,7 +103,7 @@ export async function findDuplicatePeopleClustersPg(
       email: p.email,
       secondaryEmail: p.secondaryEmail,
       dateOfBirth: p.dateOfBirth,
-      headshotUrl: p.headshotUrl,
+      headshotUrl: toMediaUrl(p.headshotUrl) ?? null,
       roles: p.roles || [],
       hasPassword: Boolean(p.passwordHash),
       externalUserId: p.externalUserId,
@@ -226,7 +227,7 @@ export async function searchPeopleForMergePg(
         email: p.email,
         secondaryEmail: p.secondaryEmail,
         dateOfBirth: p.dateOfBirth,
-        headshotUrl: p.headshotUrl,
+        headshotUrl: toMediaUrl(p.headshotUrl) ?? null,
         roles: p.roles || [],
         hasPassword: Boolean(p.passwordHash),
         externalUserId: p.externalUserId,
