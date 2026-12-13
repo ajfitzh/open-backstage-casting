@@ -153,10 +153,13 @@ export default function FamilyProfileClient({
         const err = await signRes.json().catch(() => ({}));
         throw new Error(err.error || "Upload request rejected.");
       }
-      const { uploadUrl, publicUrl } = await signRes.json();
+      const { uploadUrl, publicUrl, headers: signedHeaders, acl, contentType } = await signRes.json();
       const putRes = await fetch(uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": file.type || "image/jpeg", "x-amz-acl": "public-read" },
+        headers: signedHeaders || {
+          "Content-Type": contentType || file.type || "image/jpeg",
+          "x-amz-acl": acl || "private",
+        },
         body: file,
       });
       if (!putRes.ok) throw new Error("Failed to upload photo.");

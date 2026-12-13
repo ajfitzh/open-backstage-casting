@@ -11,6 +11,10 @@ import { inferUploadMimeType } from "@/app/lib/audition-workflow-helpers";
 import { extractTenantFromHost } from "@/app/lib/tenant-utils";
 import { validateUploadRequest } from "@/app/lib/upload-validation";
 import { validateUploadSize } from "@/app/lib/upload-policy";
+import {
+  encodeMediaKeyToUrl,
+  isSensitiveUploadFolder,
+} from "@/app/lib/spaces-media";
 
 const rawEndpoint =
   process.env.DO_SPACES_ENDPOINT ||
@@ -217,15 +221,19 @@ export async function POST(
 
     const client = createSpacesClient();
 
+    const isPrivateFolder = isSensitiveUploadFolder(
+      requestedFolder
+    );
+    const acl = isPrivateFolder
+      ? "private"
+      : "public-read";
+
     const command = new PutObjectCommand({
       Bucket: process.env.DO_SPACES_BUCKET,
       Key: objectKey,
       ContentType: validation.contentType,
       ContentLength: sizeValidation.sizeBytes,
-
-      // B2 compatibility mode: current callers store and render public URLs.
-      // Private media delivery is tracked as a separate migration.
-      ACL: "public-read",
+      ACL: acl,
     });
 
     const uploadUrl = await getSignedUrl(
@@ -234,15 +242,23 @@ export async function POST(
       { expiresIn: 600 }
     );
 
-    const publicUrl =
-      `https://${process.env.DO_SPACES_BUCKET}.` +
-      `${cleanEndpoint}/${objectKey}`;
+    const publicUrl = isPrivateFolder
+      ? encodeMediaKeyToUrl(objectKey)
+      : `https://${process.env.DO_SPACES_BUCKET}.` +
+        `${cleanEndpoint}/${objectKey}`;
+
+    const headers: Record<string, string> = {
+      "Content-Type": validation.contentType,
+      "x-amz-acl": acl,
+    };
 
     const response = NextResponse.json({
       method: "PUT",
       uploadUrl,
       publicUrl,
       objectKey,
+      acl,
+      headers,
       contentType: validation.contentType,
       expiresIn: 600,
     });

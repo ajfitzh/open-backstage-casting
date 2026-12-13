@@ -240,7 +240,10 @@ export default function EquipmentInventoryClient({
 
       const putRes = await fetch(signData.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": file.type, "x-amz-acl": "public-read" },
+        headers: signData.headers || {
+          "Content-Type": signData.contentType || file.type,
+          "x-amz-acl": signData.acl || "public-read",
+        },
         body: file,
       });
       if (!putRes.ok) throw new Error("Failed to store photo in DigitalOcean Spaces.");

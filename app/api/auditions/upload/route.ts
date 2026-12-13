@@ -10,6 +10,7 @@ import {
   verifyAuditionUploadIntent,
 } from "@/app/lib/upload-policy";
 import { extractTenantFromHost } from "@/app/lib/tenant-utils";
+import { encodeMediaKeyToUrl } from "@/app/lib/spaces-media";
 
 const rawEndpoint =
   process.env.DO_SPACES_ENDPOINT ||
@@ -187,12 +188,12 @@ export async function POST(
         Key: keyResult.objectKey,
         Expires: 300,
         Fields: {
-          acl: "public-read",
+          acl: "private",
           "Content-Type": keyResult.contentType,
         },
         Conditions: [
           ["eq", "$key", keyResult.objectKey],
-          ["eq", "$acl", "public-read"],
+          ["eq", "$acl", "private"],
           [
             "eq",
             "$Content-Type",
@@ -207,14 +208,15 @@ export async function POST(
       }
     );
 
-    const publicUrl =
-      `https://${process.env.DO_SPACES_BUCKET}.` +
-      `${cleanEndpoint}/${keyResult.objectKey}`;
+    const publicUrl = encodeMediaKeyToUrl(
+      keyResult.objectKey
+    );
 
     const response = NextResponse.json({
       method: "POST",
       uploadUrl: presigned.url,
       fields: presigned.fields,
+      acl: "private",
       publicUrl,
       objectKey: keyResult.objectKey,
       contentType: keyResult.contentType,

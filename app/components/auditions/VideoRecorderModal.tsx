@@ -38,13 +38,14 @@ function uploadWithProgress(
   uploadUrl: string,
   file: Blob,
   contentType: string,
+  acl: string,
   onProgress: (pct: number) => void
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", uploadUrl, true);
     xhr.setRequestHeader("Content-Type", contentType);
-    xhr.setRequestHeader("x-amz-acl", "public-read");
+    xhr.setRequestHeader("x-amz-acl", acl);
 
     xhr.upload.onprogress = (evt) => {
       if (evt.lengthComputable && evt.total > 0) {
@@ -258,6 +259,7 @@ export default function VideoRecorderModal({
         presignData.uploadUrl,
         blob,
         presignData.contentType || mimeType,
+        presignData.acl || "private",
         setUploadPct
       );
 

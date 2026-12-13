@@ -65,7 +65,8 @@ export default function EditAuditionForm({
   const uploadToSpaces = async (
     file: File | Blob,
     filename: string,
-    type: string
+    type: string,
+    folder: "headshots" | "auditions" = "auditions"
   ) => {
     if (productionId && auditionUploadIntent) {
       return uploadPublicAuditionFile(
@@ -80,8 +81,6 @@ export default function EditAuditionForm({
       );
     }
 
-    // Authenticated Family Hub and staff callers continue through the general
-    // upload endpoint. That endpoint is secured in the next bounded turn.
     const response = await fetch("/api/upload", {
       method: "POST",
       headers: {
@@ -91,6 +90,7 @@ export default function EditAuditionForm({
         filename,
         fileType: type,
         tenant,
+        folder,
         sizeBytes: file.size,
       }),
     });
@@ -107,15 +107,20 @@ export default function EditAuditionForm({
       );
     }
 
+    const uploadHeaders: Record<string, string> =
+      data.headers && typeof data.headers === "object"
+        ? data.headers
+        : {
+            "Content-Type": data.contentType || type,
+            "x-amz-acl": data.acl || "private",
+          };
+
     const uploadResponse = await fetch(
       data.uploadUrl,
       {
         method: "PUT",
         body: file,
-        headers: {
-          "Content-Type": type,
-          "x-amz-acl": "public-read",
-        },
+        headers: uploadHeaders,
       }
     );
 
@@ -140,13 +145,13 @@ export default function EditAuditionForm({
       if (formData.headshotUrl && formData.headshotUrl.startsWith('data:')) {
         const res = await fetch(formData.headshotUrl);
         const blob = await res.blob();
-        finalHeadshotUrl = await uploadToSpaces(blob, `headshot-${Date.now()}.jpg`, blob.type || 'image/jpeg');
+        finalHeadshotUrl = await uploadToSpaces(blob, `headshot-${Date.now()}.jpg`, blob.type || 'image/jpeg', 'headshots');
       }
 
       // Only upload new audio if they attached a new local file
       if (!formData.usePresetSong && !formData.trackDeferred) {
         if (audioFile) {
-          finalMusicUrl = await uploadToSpaces(audioFile, audioFile.name, audioFile.type || 'audio/mpeg');
+          finalMusicUrl = await uploadToSpaces(audioFile, audioFile.name, audioFile.type || 'audio/mpeg', 'auditions');
         } else if (formData.musicFileName && /^https?:\/\//i.test(formData.musicFileName.trim())) {
           finalMusicUrl = formData.musicFileName.trim();
         }

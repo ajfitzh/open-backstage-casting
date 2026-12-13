@@ -85,9 +85,9 @@ export default function ShowGallerySection({
 
       const putRes = await fetch(presignData.uploadUrl, {
         method: "PUT",
-        headers: {
-          "Content-Type": file.type || "image/jpeg",
-          "x-amz-acl": "public-read",
+        headers: presignData.headers || {
+          "Content-Type": presignData.contentType || file.type || "image/jpeg",
+          "x-amz-acl": presignData.acl || "public-read",
         },
         body: file,
       });

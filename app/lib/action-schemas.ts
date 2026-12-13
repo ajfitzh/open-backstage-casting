@@ -492,8 +492,18 @@ const ALLOWED_AUDITION_VIDEO_HOST_PATTERNS = [
 ];
 
 export function isValidHttpsAuditionVideoUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith("/api/media/") &&
+    !trimmed.includes("..") &&
+    !trimmed.includes("\\") &&
+    !/[\x00-\x1f\x7f]/.test(trimmed) &&
+    trimmed.length > "/api/media/".length
+  ) {
+    return true;
+  }
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(trimmed);
     if (parsed.protocol !== "https:") return false;
     return ALLOWED_AUDITION_VIDEO_HOST_PATTERNS.some((re) => re.test(parsed.hostname));
   } catch {

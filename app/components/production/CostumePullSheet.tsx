@@ -340,7 +340,10 @@ export default function CostumePullSheet({
 
       const uploadRes = await fetch(presign.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": file.type, "x-amz-acl": "public-read" },
+        headers: presign.headers || {
+          "Content-Type": presign.contentType || file.type,
+          "x-amz-acl": presign.acl || "public-read",
+        },
         body: file,
       });
       if (!uploadRes.ok) throw new Error("Failed to upload photo to storage.");
