@@ -47,7 +47,7 @@ function mapPgShow(row: {
     status,
     type: row.prod.type || "Other",
     isActive: status === "Active",
-    image: row.prod.showImageUrl || null,
+    image: toMediaUrl(row.prod.showImageUrl) || null,
     productionSession: row.prod.sessionLabel || "",
     branch: row.prod.location || "General",
     location: row.prod.location || "General",

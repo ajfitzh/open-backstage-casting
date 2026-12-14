@@ -4,12 +4,15 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 export const MEDIA_ROUTE_PREFIX = "/api/media/";
 export const DEFAULT_MEDIA_SIGNED_URL_TTL_SECONDS = 300;
 
-export const PRIVATE_UPLOAD_FOLDERS = new Set<string>(["headshots", "auditions"]);
+export const PRIVATE_UPLOAD_FOLDERS = new Set<string>([
+  "headshots",
+  "auditions",
+  "uploads",
+  "gallery",
+]);
 
 const ALLOWED_TENANT_PERSONAL_FOLDERS = new Set<string>(["headshots", "auditions"]);
 const ALLOWED_TENANT_PUBLIC_FOLDERS = new Set<string>([
-  "uploads",
-  "gallery",
   "posters",
   "blocking-audio",
   "syllabi",
@@ -40,10 +43,20 @@ export type SpacesMediaKeyClassification =
     }
   | {
       allowed: true;
+      category: "tenant-gallery";
+      folder: "gallery";
+      tenant: string;
+    }
+  | {
+      allowed: true;
+      category: "tenant-uploads";
+      folder: "uploads";
+      tenant: string;
+    }
+  | {
+      allowed: true;
       category: "public-asset";
       folder:
-        | "uploads"
-        | "gallery"
         | "posters"
         | "blocking-audio"
         | "syllabi"
@@ -66,6 +79,8 @@ export interface MediaAccessEvaluationInput {
   viewerHasViewAuditionsPermission: boolean;
   viewerOwnsMedia: boolean;
   viewerHasManageCastingPermission?: boolean;
+  isPublicShowCoverImage?: boolean;
+  viewerHasViewCastListPermission?: boolean;
 }
 
 export type MediaAccessDecision =
@@ -331,13 +346,29 @@ export function classifySpacesMediaKey(objectKey: string): SpacesMediaKeyClassif
         tenant,
       };
     }
+    if (folder === "gallery") {
+      return {
+        allowed: true,
+        category: "tenant-gallery",
+        folder: "gallery",
+        tenant,
+      };
+    }
+
+    if (folder === "uploads") {
+      return {
+        allowed: true,
+        category: "tenant-uploads",
+        folder: "uploads",
+        tenant,
+      };
+    }
+
     if (ALLOWED_TENANT_PUBLIC_FOLDERS.has(folder)) {
       return {
         allowed: true,
         category: "public-asset",
         folder: folder as
-          | "uploads"
-          | "gallery"
           | "posters"
           | "blocking-audio"
           | "syllabi"
@@ -428,6 +459,39 @@ export function evaluateMediaAccess(
       return { allowed: true };
     }
     return { allowed: false, status: 404, reason: "Media not found." };
+  }
+
+  if (classification.category === "tenant-gallery") {
+    if (input.isPublicShowCoverImage) {
+      return { allowed: true };
+    }
+    if (!input.viewerAuthenticated) {
+      return { allowed: false, status: 401, reason: "unauthenticated" };
+    }
+    if (!input.viewerIsTenantMember) {
+      return { allowed: false, status: 404, reason: "not-tenant-member" };
+    }
+    return { allowed: true };
+  }
+
+  if (classification.category === "tenant-uploads") {
+    if (input.isPublicShowCoverImage || input.isPublicPlaybillOrLobbyHeadshot) {
+      return { allowed: true };
+    }
+    if (!input.viewerAuthenticated) {
+      return { allowed: false, status: 401, reason: "unauthenticated" };
+    }
+    if (!input.viewerIsTenantMember) {
+      return { allowed: false, status: 404, reason: "not-tenant-member" };
+    }
+    if (
+      input.viewerHasStaffAccess ||
+      input.viewerHasViewCastListPermission ||
+      input.viewerOwnsMedia
+    ) {
+      return { allowed: true };
+    }
+    return { allowed: false, status: 404, reason: "forbidden" };
   }
 
   // Personal media (headshots, auditions, legacy-root):

@@ -470,7 +470,7 @@ async function buildBundleForProduction(
     venueAddress: venue?.address ?? null,
     openingNight: prod.openingNight ?? null,
     closingNight: prod.closingNight ?? null,
-    showImageUrl: prod.showImageUrl ?? null,
+    showImageUrl: toMediaUrl(prod.showImageUrl) || null,
     performances: perfRows,
     castAssignments,
     crewMembers,

@@ -520,7 +520,7 @@ export async function getProductionAssetsPg(tenantSlug: string, externalProdId?:
   return rows.map((row) => ({
     id: extId(row),
     name: row.name || "Untitled Asset",
-    link: row.url || "#",
+    link: toMediaUrl(row.url) || "#",
     type: row.type || "Prop",
     barcodeSku: row.barcodeSku || null,
   }));
@@ -550,7 +550,7 @@ export async function createProductionAssetPg(
     })
     .returning();
 
-  return { id: extId(inserted), name: inserted.name, link: inserted.url, type: inserted.type };
+  return { id: extId(inserted), name: inserted.name, link: toMediaUrl(inserted.url), type: inserted.type };
 }
 
 export async function getProductionConflictsPg(tenantSlug: string, externalProdId?: number) {

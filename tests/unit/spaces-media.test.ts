@@ -282,9 +282,9 @@ describe("spaces-media URL/key parsing and encoding", () => {
     assert.equal(isSensitiveUploadFolder("headshots"), true);
     assert.equal(isSensitiveUploadFolder("HEADSHOTS"), true);
     assert.equal(isSensitiveUploadFolder("auditions"), true);
+    assert.equal(isSensitiveUploadFolder("gallery"), true);
+    assert.equal(isSensitiveUploadFolder("uploads"), true);
     assert.equal(isSensitiveUploadFolder("posters"), false);
-    assert.equal(isSensitiveUploadFolder("gallery"), false);
-    assert.equal(isSensitiveUploadFolder("uploads"), false);
     assert.equal(isSensitiveUploadFolder("blocking-audio"), false);
   });
 });
@@ -305,9 +305,21 @@ describe("spaces-media key allowlist and access control matrix", () => {
       tenant: "qa",
     });
 
+    assert.deepEqual(classifySpacesMediaKey("tenants/qa/gallery/stage.jpg"), {
+      allowed: true,
+      category: "tenant-gallery",
+      folder: "gallery",
+      tenant: "qa",
+    });
+
+    assert.deepEqual(classifySpacesMediaKey("tenants/qa/uploads/costume.jpg"), {
+      allowed: true,
+      category: "tenant-uploads",
+      folder: "uploads",
+      tenant: "qa",
+    });
+
     for (const folder of [
-      "uploads",
-      "gallery",
       "posters",
       "blocking-audio",
       "syllabi",
@@ -623,21 +635,181 @@ describe("spaces-media key allowlist and access control matrix", () => {
     assert.equal(isSafeMediaOrHttpsUrl("/api/media/../secret.png"), false);
     assert.equal(isSafeMediaOrHttpsUrl("javascript:alert(1)"), false);
   });
+
+  it("enforces access rules for tenant-gallery and tenant-uploads", () => {
+    const qaGallery = classifySpacesMediaKey("tenants/qa/gallery/123-curtain-call.jpg");
+    const qaUpload = classifySpacesMediaKey("tenants/qa/uploads/123-costume.jpg");
+
+    // tenant-gallery: anonymous denied unless public show cover
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaGallery,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        isPublicShowCoverImage: false,
+        viewerAuthenticated: false,
+        viewerIsTenantMember: false,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: false, status: 401, reason: "unauthenticated" }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaGallery,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        isPublicShowCoverImage: true,
+        viewerAuthenticated: false,
+        viewerIsTenantMember: false,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: true }
+    );
+
+    // tenant-gallery: signed-in tenant member allowed, cross-tenant denied
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaGallery,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: true }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaGallery,
+        hostTenant: "other",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: true,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: false, status: 404, reason: "Cross-tenant media access denied." }
+    );
+
+    // tenant-uploads: anonymous denied unless public show cover or playbill headshot
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaUpload,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        isPublicShowCoverImage: false,
+        viewerAuthenticated: false,
+        viewerIsTenantMember: false,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: false, status: 401, reason: "unauthenticated" }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaUpload,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        isPublicShowCoverImage: true,
+        viewerAuthenticated: false,
+        viewerIsTenantMember: false,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: true }
+    );
+
+    // tenant-uploads: plain member denied (404); staff, view_cast_list, or owner allowed
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaUpload,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerHasViewCastListPermission: false,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: false, status: 404, reason: "forbidden" }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaUpload,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerHasViewCastListPermission: true,
+        viewerOwnsMedia: false,
+      }),
+      { allowed: true }
+    );
+
+    assert.deepEqual(
+      evaluateMediaAccess({
+        classification: qaUpload,
+        hostTenant: "qa",
+        isPublicPlaybillOrLobbyHeadshot: false,
+        viewerAuthenticated: true,
+        viewerIsTenantMember: true,
+        viewerHasStaffAccess: false,
+        viewerHasViewAuditionsPermission: false,
+        viewerHasViewCastListPermission: false,
+        viewerOwnsMedia: true,
+      }),
+      { allowed: true }
+    );
+  });
 });
 
 describe("make-media-private ACL migration script", () => {
   it("parses CLI arguments safely with dry-run default", () => {
-    assert.deepEqual(parseMigrationCliArgs([]), { apply: false, prefix: "" });
+    assert.deepEqual(parseMigrationCliArgs([]), {
+      apply: false,
+      prefix: "",
+      scope: "all",
+    });
     assert.deepEqual(parseMigrationCliArgs(["--prefix=/tenants/qa/headshots/"]), {
       apply: false,
       prefix: "tenants/qa/headshots/",
+      scope: "all",
     });
-    assert.deepEqual(parseMigrationCliArgs(["--apply", "--prefix", "headshots/"]), {
-      apply: true,
-      prefix: "headshots/",
-    });
+    assert.deepEqual(
+      parseMigrationCliArgs([
+        "--apply",
+        "--prefix",
+        "headshots/",
+        "--scope=personal",
+        "--limit=10",
+      ]),
+      {
+        apply: true,
+        prefix: "headshots/",
+        scope: "personal",
+        limit: 10,
+      }
+    );
     assert.throws(() => parseMigrationCliArgs(["--unknown-flag"]), /Unknown argument/);
     assert.throws(() => parseMigrationCliArgs(["--prefix"]), /Missing value/);
+    assert.throws(() => parseMigrationCliArgs(["--scope=invalid"]), /Invalid --scope/);
+    assert.throws(() => parseMigrationCliArgs(["--limit=0"]), /Invalid --limit/);
   });
 
   it("classifies sensitive media targets and protects sensitive/public non-target prefixes", () => {
@@ -652,6 +824,26 @@ describe("make-media-private ACL migration script", () => {
     assert.deepEqual(classifyMigrationKey("tenants/cytfred/auditions/115/video/take.mp4"), {
       action: "target",
       category: "tenant-auditions",
+    });
+    assert.deepEqual(classifyMigrationKey("tenants/cytfred/present-slides/123-bg.mp4"), {
+      action: "target",
+      category: "tenant-present-slides",
+    });
+    assert.deepEqual(classifyMigrationKey("tenants/cytfred/uploads/123-costume.jpg"), {
+      action: "target",
+      category: "tenant-uploads",
+    });
+    assert.deepEqual(classifyMigrationKey("tenants/cytfred/gallery/stage.jpg"), {
+      action: "target",
+      category: "tenant-gallery",
+    });
+    assert.deepEqual(classifyMigrationKey("tenants/cytfred/gallery/stage.jpg", "personal"), {
+      action: "skip",
+      category: "non-target:tenants/gallery",
+    });
+    assert.deepEqual(classifyMigrationKey("tenants/cytfred/uploads/123-costume.jpg", "personal"), {
+      action: "skip",
+      category: "non-target:tenants/uploads",
     });
     assert.deepEqual(classifyMigrationKey("1710001234-Final%20Clip.MOV"), {
       action: "target",
@@ -694,10 +886,6 @@ describe("make-media-private ACL migration script", () => {
       action: "skip",
       category: "non-target:tenants/posters",
     });
-    assert.deepEqual(classifyMigrationKey("tenants/cytfred/gallery/stage.jpg"), {
-      action: "skip",
-      category: "non-target:tenants/gallery",
-    });
     assert.deepEqual(classifyMigrationKey("1710001234-readme.txt"), {
       action: "skip",
       category: "non-target:other",
@@ -737,6 +925,9 @@ describe("make-media-private ACL migration script", () => {
             "tenants/qa/auditions/42/video/clip.mp4",
             "1712345678-root-video.webm",
             "tenants/qa/gallery/curtain-call.jpg",
+            "tenants/qa/uploads/costume.jpg",
+            "tenants/qa/present-slides/slide.png",
+            "tenants/qa/posters/show-poster.jpg",
           ],
         },
       ],
@@ -751,6 +942,9 @@ describe("make-media-private ACL migration script", () => {
       ["headshots/legacy-public.png", [ALL_USERS_READ_GRANT]],
       ["tenants/qa/auditions/42/video/clip.mp4", [ALL_USERS_READ_GRANT]],
       ["1712345678-root-video.webm", [ALL_USERS_READ_GRANT]],
+      ["tenants/qa/gallery/curtain-call.jpg", [ALL_USERS_READ_GRANT]],
+      ["tenants/qa/uploads/costume.jpg", [ALL_USERS_READ_GRANT]],
+      ["tenants/qa/present-slides/slide.png", [ALL_USERS_READ_GRANT]],
     ]);
 
     const mockClient = new MockSpacesAclClient(pages, acls);
@@ -764,22 +958,27 @@ describe("make-media-private ACL migration script", () => {
     });
 
     assert.equal(report.apply, false);
+    assert.equal(report.scope, "all");
+    assert.equal(report.limitReached, false);
     assert.equal(report.pagesListed, 2);
-    assert.equal(report.totalScanned, 12);
-    assert.equal(report.targeted, 5);
+    assert.equal(report.totalScanned, 15);
+    assert.equal(report.targeted, 8);
     assert.equal(report.alreadyPrivate, 1);
-    assert.equal(report.needsPrivatizing, 4);
+    assert.equal(report.needsPrivatizing, 7);
     assert.equal(report.updatedToPrivate, 0);
     assert.equal(report.skippedNonTarget, 7);
     assert.equal(mockClient.putAclCalls.length, 0);
 
-    // GetObjectAcl should ONLY have been called for the 5 targeted keys, never for skipped/protected keys
+    // GetObjectAcl should ONLY have been called for the 8 targeted keys, never for skipped/protected keys
     assert.deepEqual(mockClient.getAclKeys, [
       "tenants/qa/headshots/already-private.jpg",
       "tenants/qa/headshots/public-kid.jpg",
       "headshots/legacy-public.png",
       "tenants/qa/auditions/42/video/clip.mp4",
       "1712345678-root-video.webm",
+      "tenants/qa/gallery/curtain-call.jpg",
+      "tenants/qa/uploads/costume.jpg",
+      "tenants/qa/present-slides/slide.png",
     ]);
 
     assert.equal(report.countsByCategory["protected:backups"], 1);
@@ -788,15 +987,18 @@ describe("make-media-private ACL migration script", () => {
     assert.equal(report.countsByCategory["protected:mailbox-private"], 1);
     assert.equal(report.countsByCategory["protected:playbills"], 1);
     assert.equal(report.countsByCategory["protected:equipment"], 1);
-    assert.equal(report.countsByCategory["non-target:tenants/gallery"], 1);
+    assert.equal(report.countsByCategory["non-target:tenants/posters"], 1);
     assert.equal(report.countsByCategory["tenant-headshots"], 2);
     assert.equal(report.countsByCategory["legacy-headshots"], 1);
     assert.equal(report.countsByCategory["tenant-auditions"], 1);
+    assert.equal(report.countsByCategory["tenant-gallery"], 1);
+    assert.equal(report.countsByCategory["tenant-uploads"], 1);
+    assert.equal(report.countsByCategory["tenant-present-slides"], 1);
     assert.equal(report.countsByCategory["legacy-root-media"], 1);
     assert.ok(logs.some((line) => line.includes("DRY-RUN")));
   });
 
-  it("applies ACL: private only to public targeted keys matching --prefix when --apply is set", async () => {
+  it("applies ACL: private only to public targeted keys matching --prefix and honors --limit", async () => {
     const pages = new Map<string, { keys: string[]; nextToken?: string }>([
       [
         "__first__",
@@ -805,6 +1007,7 @@ describe("make-media-private ACL migration script", () => {
             "tenants/qa/headshots/mailbox-private/hidden.jpg",
             "tenants/qa/headshots/already-private.jpg",
             "tenants/qa/headshots/kid-1.jpg",
+            "tenants/qa/headshots/kid-2.jpg",
             "tenants/qa/auditions/9/video/take.mp4",
           ],
         },
@@ -814,6 +1017,7 @@ describe("make-media-private ACL migration script", () => {
     const acls = new Map<string, Grant[]>([
       ["tenants/qa/headshots/already-private.jpg", [OWNER_FULL_CONTROL_GRANT]],
       ["tenants/qa/headshots/kid-1.jpg", [OWNER_FULL_CONTROL_GRANT, ALL_USERS_READ_GRANT]],
+      ["tenants/qa/headshots/kid-2.jpg", [OWNER_FULL_CONTROL_GRANT, ALL_USERS_READ_GRANT]],
     ]);
 
     const mockClient = new MockSpacesAclClient(pages, acls);
@@ -824,10 +1028,12 @@ describe("make-media-private ACL migration script", () => {
       bucket: "cyt-fredericksburg",
       apply: true,
       prefix: "tenants/qa/headshots/",
+      limit: 1,
       log: (line) => logs.push(line),
     });
 
     assert.equal(mockClient.listCalls[0]?.prefix, "tenants/qa/headshots/");
+    assert.equal(report.limitReached, true);
     assert.equal(report.targeted, 2);
     assert.equal(report.alreadyPrivate, 1);
     assert.equal(report.needsPrivatizing, 1);

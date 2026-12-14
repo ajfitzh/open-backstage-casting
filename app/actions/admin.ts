@@ -15,6 +15,7 @@ import { revalidatePath } from "next/cache";
 import { invalidatePeopleCache } from "@/app/lib/baserow";
 import { requireAdminAccess, requireAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
 import { ASSIGNABLE_GLOBAL_ROLES } from "@/app/lib/permissions";
+import { isSafeMediaOrHttpsUrl } from "@/app/lib/spaces-media";
 import {
   assignShowTeamMemberPg,
   createAuditionSlotPg,
@@ -320,7 +321,7 @@ export async function updateProductionImage(
     return { success: false as const, error: "Invalid production ID." };
   }
 
-  if (imageUrl && !/^https?:\/\//i.test(imageUrl.trim())) {
+  if (imageUrl && !isSafeMediaOrHttpsUrl(imageUrl, { allowHttp: true })) {
     return { success: false as const, error: "Image URL must start with http:// or https://." };
   }
 

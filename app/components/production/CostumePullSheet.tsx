@@ -342,7 +342,7 @@ export default function CostumePullSheet({
         method: "PUT",
         headers: presign.headers || {
           "Content-Type": presign.contentType || file.type,
-          "x-amz-acl": presign.acl || "public-read",
+          "x-amz-acl": presign.acl || "private",
         },
         body: file,
       });

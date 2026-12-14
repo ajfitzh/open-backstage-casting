@@ -64,6 +64,9 @@ test.describe("private media delivery and upload ACL privacy", () => {
     const privatePaths = [
       "/api/media/tenants/qa/auditions/1/video/private-audition.mp4",
       "/api/media/tenants/qa/headshots/nonexistent-private-headshot.jpg",
+      "/api/media/tenants/qa/gallery/nonexistent-stage-photo.jpg",
+      "/api/media/tenants/qa/uploads/nonexistent-costume-photo.jpg",
+      "/api/media/tenants/qa/present-slides/nonexistent-slide.png",
     ];
 
     for (const pathname of privatePaths) {
@@ -81,7 +84,7 @@ test.describe("private media delivery and upload ACL privacy", () => {
     }
   });
 
-  test("presigns headshots and auditions as private /api/media URLs while keeping posters public-read", async ({
+  test("presigns headshots, auditions, gallery, and uploads as private /api/media URLs while keeping posters public-read", async ({
     page,
   }) => {
     await loginAsQaAdmin(page);
@@ -133,6 +136,52 @@ test.describe("private media delivery and upload ACL privacy", () => {
     );
     expect(auditionBody.publicUrl).toBe(
       `/api/media/${auditionBody.objectKey}`
+    );
+
+    const galleryRes = await page.request.post(
+      `${QA_ORIGIN}/api/upload`,
+      {
+        data: {
+          tenant: "qa",
+          folder: "gallery",
+          filename: "Stage Photo.jpg",
+          fileType: "image/jpeg",
+          sizeBytes: 2048,
+        },
+      }
+    );
+
+    expect(galleryRes.status()).toBe(200);
+    const galleryBody = await galleryRes.json();
+    expect(galleryBody.acl).toBe("private");
+    expect(galleryBody.headers?.["x-amz-acl"]).toBe(
+      "private"
+    );
+    expect(galleryBody.publicUrl).toBe(
+      `/api/media/${galleryBody.objectKey}`
+    );
+
+    const uploadsRes = await page.request.post(
+      `${QA_ORIGIN}/api/upload`,
+      {
+        data: {
+          tenant: "qa",
+          folder: "uploads",
+          filename: "Costume Ref.jpg",
+          fileType: "image/jpeg",
+          sizeBytes: 2048,
+        },
+      }
+    );
+
+    expect(uploadsRes.status()).toBe(200);
+    const uploadsBody = await uploadsRes.json();
+    expect(uploadsBody.acl).toBe("private");
+    expect(uploadsBody.headers?.["x-amz-acl"]).toBe(
+      "private"
+    );
+    expect(uploadsBody.publicUrl).toBe(
+      `/api/media/${uploadsBody.objectKey}`
     );
 
     const posterRes = await page.request.post(

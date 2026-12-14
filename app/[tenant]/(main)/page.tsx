@@ -496,7 +496,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
   ]);
 
   const galleryItems = (showAssets || [])
-    .filter((a: ShowAssetRow) => a.link && /^https?:\/\//i.test(a.link))
+    .filter(
+      (a: ShowAssetRow) =>
+        a.link && (/^https?:\/\//i.test(a.link) || a.link.startsWith("/api/media/"))
+    )
     .map((a) => ({
       id: Number(a.id),
       name: String(a.name || "Photo"),

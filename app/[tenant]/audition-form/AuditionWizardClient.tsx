@@ -243,7 +243,11 @@ export default function AuditionWizardClient({
       if (!formData.usePresetSong && !formData.trackDeferred) {
         if (audioFile) {
           finalMusicUrl = await uploadToSpaces(audioFile, audioFile.name, audioFile.type || 'audio/mpeg');
-        } else if (formData.musicFileName && /^https?:\/\//i.test(formData.musicFileName.trim())) {
+        } else if (
+      formData.musicFileName &&
+      (/^https?:\/\//i.test(formData.musicFileName.trim()) ||
+        formData.musicFileName.trim().startsWith("/api/media/"))
+    ) {
           finalMusicUrl = formData.musicFileName.trim();
         }
       }

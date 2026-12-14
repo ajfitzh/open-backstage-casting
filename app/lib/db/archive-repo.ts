@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { sortShowsBySession } from "@/app/lib/show-switcher-helpers";
 import { resolveProductionCastSize } from "@/app/lib/cast-size";
@@ -117,7 +118,7 @@ export async function getPublicShowArchivePg(
       status: row.prod.status || "Archived",
       type: row.prod.type || "Main Stage",
       venue: row.venueName || row.prod.location || "",
-      image: row.prod.showImageUrl || null,
+      image: toMediaUrl(row.prod.showImageUrl) || null,
       openingNight: row.prod.openingNight || null,
       closingNight: row.prod.closingNight || null,
       castCount:
@@ -150,7 +151,8 @@ export async function getPublicShowArchivePg(
 
 export async function getPublicShowDetailPg(
   tenantSlug: string,
-  productionId: number
+  productionId: number,
+  options?: { includeMemberGallery?: boolean }
 ): Promise<PublicShowDetail | null> {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
@@ -223,20 +225,38 @@ export async function getPublicShowDetailPg(
       ),
   ]);
 
+  const mappedShowImageUrl = toMediaUrl(prodRow.prod.showImageUrl) || null;
+  const privateGalleryPrefix = `/api/media/tenants/${org.slug.toLowerCase()}/gallery/`;
+  const privateUploadsPrefix = `/api/media/tenants/${org.slug.toLowerCase()}/uploads/`;
+  const includeMemberGallery = Boolean(options?.includeMemberGallery);
+
   const gallery = assetRows
-    .filter((a) => a.url && /^https?:\/\//i.test(a.url))
     .map((a) => ({
       id: a.id,
       name: a.name,
-      url: a.url!,
+      url: toMediaUrl(a.url) || "",
       type: a.type || "Photo",
-    }));
+    }))
+    .filter((a) => {
+      if (!a.url) return false;
+      if (!(/^https?:\/\//i.test(a.url) || a.url.startsWith("/api/media/"))) {
+        return false;
+      }
+      if (
+        !includeMemberGallery &&
+        a.url !== mappedShowImageUrl &&
+        (a.url.startsWith(privateGalleryPrefix) || a.url.startsWith(privateUploadsPrefix))
+      ) {
+        return false;
+      }
+      return true;
+    });
 
-  if (prodRow.prod.showImageUrl && !gallery.some((g) => g.url === prodRow.prod.showImageUrl)) {
+  if (mappedShowImageUrl && !gallery.some((g) => g.url === mappedShowImageUrl)) {
     gallery.unshift({
       id: -1,
       name: `${prodRow.prod.title} — Show Poster`,
-      url: prodRow.prod.showImageUrl,
+      url: mappedShowImageUrl,
       type: "Playbill",
     });
   }
@@ -247,7 +267,7 @@ export async function getPublicShowDetailPg(
     season: prodRow.seasonName || "",
     session: prodRow.prod.sessionLabel || "",
     venue: prodRow.venueName || prodRow.prod.location || "",
-    image: prodRow.prod.showImageUrl || null,
+    image: mappedShowImageUrl,
     openingNight: prodRow.prod.openingNight || null,
     closingNight: prodRow.prod.closingNight || null,
     cast: castRows

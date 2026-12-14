@@ -87,7 +87,7 @@ export default function ShowGallerySection({
         method: "PUT",
         headers: presignData.headers || {
           "Content-Type": presignData.contentType || file.type || "image/jpeg",
-          "x-amz-acl": presignData.acl || "public-read",
+          "x-amz-acl": presignData.acl || "private",
         },
         body: file,
       });

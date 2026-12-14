@@ -61,17 +61,18 @@ npm run spaces:make-media-private -- --prefix=tenants/cytfred/headshots/
 ```
 
 Confirm the dry-run summary:
-- Only `legacy-headshots`, `tenant-headshots`, `tenant-auditions`, and `legacy-root-media` (`<digits>-...` image/video files) appear under `Targeted sensitive`.
-- `backups/`, `scripts/`, `tracks/`, `**/mailbox-private/`, `playbills/`, `equipment/`, and non-sensitive tenant folders (`gallery/`, `posters/`, `uploads/`, `blocking-audio/`, `syllabi/`) are all skipped.
+- With `--scope=personal` (Phase 1 rollout before deploying `present-slides`/`uploads`/`gallery` privatization): only `legacy-headshots`, `tenant-headshots`, `tenant-auditions`, and `legacy-root-media` (`<digits>-...` image/video files) appear under `Targeted sensitive`.
+- With default `--scope=all` (after deploying the full private-media release): `tenant-present-slides`, `tenant-uploads`, and `tenant-gallery` are also targeted.
+- `backups/`, `scripts/`, `tracks/`, `**/mailbox-private/`, `playbills/`, `equipment/`, and intentionally public tenant folders (`posters/`, `blocking-audio/`, `syllabi/`, `playbills/`) are always skipped.
 
 ### 4. Apply Private ACLs Incrementally, Then Bucket-Wide
 
 Save stdout to a local log file outside the repository (do **not** commit logs) so you have the exact list of modified keys in case rollback is ever needed.
 
-First apply to a single tenant headshot folder and spot-check the UI:
+First apply to a small scope (single tenant folder or `--limit=10`) and spot-check the UI:
 
 ```bash
-npm run spaces:make-media-private -- --prefix=tenants/cytfred/headshots/ --apply
+npm run spaces:make-media-private -- --prefix=tenants/cytfred/headshots/ --limit=10 --apply
 ```
 
 Once verified, apply across all targeted sensitive media keys:
@@ -115,17 +116,17 @@ grep '^\[applied\] privatized ' /tmp/make-media-private-applied.log \
 
 ## Folder Privacy Matrix & Operational Caveats
 
-- **Privatized by this change:**
-  - `tenants/<tenant>/headshots/*`
-  - `tenants/<tenant>/auditions/*`
-  - Legacy `headshots/*`
-  - Legacy single-segment root `<digits>-*` image/video files
-- **Folders intentionally kept `public-read` (document & audit note):**
-  - `posters`, `playbills`, `equipment`, `syllabi`, `blocking-audio` — non-personal production/program/curriculum/audio assets.
-  - `uploads` — default folder for [`CostumePullSheet`](../app/components/production/CostumePullSheet.tsx), [`EquipmentInventoryClient`](../app/components/inventory/EquipmentInventoryClient.tsx), and general callers without a `folder` override; may occasionally contain personal reference photos if uploaded via generic upload UI.
-  - `gallery` — production show gallery photos uploaded via [`ShowGallerySection`](../app/components/production/ShowGallerySection.tsx); may depict minors in on-stage photography.
+- **Privatized folders (signed `ACL: "private"`, served via `/api/media/[...key]`):**
+  - `tenants/<tenant>/headshots/*` — staff, `view_auditions`, household owner, or public playbill/lobby exception when enabled.
+  - `tenants/<tenant>/auditions/*` — staff, `view_auditions`, or household owner (never exposed anonymously).
+  - `tenants/<tenant>/present-slides/*` — tenant staff or `manage_casting` (worship presenter slides/videos).
+  - `tenants/<tenant>/gallery/*` — signed-in tenant members, plus anonymous exception only when the image is set as a production's `showImageUrl` cover.
+  - `tenants/<tenant>/uploads/*` — tenant staff, `view_cast_list` (global or production team), household owner, or public show cover / playbill headshot exception.
+  - Legacy `headshots/*` and legacy single-segment root `<digits>-*` image/video files.
+- **Folders intentionally kept `public-read` (non-personal production/program assets):**
+  - `posters`, `playbills`, `equipment`, `syllabi`, `blocking-audio` — public show marketing posters, archived playbill scans, stage equipment reference assets, class syllabi, and rehearsal blocking audio tracks.
 - **Capacitor / iOS Caveat (`capacitor.config.ts`):**
   - [`capacitor.config.ts`](../capacitor.config.ts) sets `server.url` to `process.env.CAPACITOR_SERVER_URL || "https://open-backstage.org"` with `allowNavigation` covering `open-backstage.org` and `*.open-backstage.org`. Relative `/api/media/...` URLs therefore resolve against the active remote tenant origin. If the mobile wrapper is ever switched to bundled local HTML (`capacitor://localhost`), relative `/api/media/...` paths will need an explicit tenant HTTPS origin prefix.
-- **Out-of-scope follow-ups:**
-  - [`app/api/worship-presenter/slides/upload/route.ts`](../app/api/worship-presenter/slides/upload/route.ts) still signs with `ACL: "public-read"`.
-  - [`app/python_scripts/upload_tracks.py`](../app/python_scripts/upload_tracks.py) still sets `'ACL': 'public-read'`.
+- **Closed follow-ups:**
+  - [`app/api/worship-presenter/slides/upload/route.ts`](../app/api/worship-presenter/slides/upload/route.ts) now signs with `ACL: "private"` and serves via `/api/media/tenants/<tenant>/present-slides/...`.
+  - Unreferenced `app/python_scripts/upload_tracks.py` was removed.

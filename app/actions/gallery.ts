@@ -10,6 +10,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { requireStaffAccess } from "@/app/lib/auth-guard";
+import { isSafeMediaOrHttpsUrl, toMediaUrl } from "@/app/lib/spaces-media";
 
 export interface GalleryItem {
   id: number;
@@ -37,7 +38,7 @@ export async function addGalleryPhotoAction(
   const cleanName = payload.name?.trim() || "Production Photo";
   const cleanType = payload.type?.trim() || "Photo";
 
-  if (!cleanUrl || !cleanUrl.startsWith("https://")) {
+  if (!cleanUrl || !isSafeMediaOrHttpsUrl(cleanUrl)) {
     return { ok: false, error: "Invalid image URL." };
   }
 
@@ -101,7 +102,7 @@ export async function addGalleryPhotoAction(
     item: {
       id: inserted.id,
       name: inserted.name,
-      url: inserted.url || cleanUrl,
+      url: toMediaUrl(inserted.url || cleanUrl),
       type: inserted.type || cleanType,
     },
   };
