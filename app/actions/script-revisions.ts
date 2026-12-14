@@ -8,9 +8,10 @@ import { Resend } from "resend";
 import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb, isPostgresEnabled, schema } from "@/db";
-import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
-import { requirePermission } from "@/app/lib/auth-guard";
+import { requireAuthenticatedUser, requirePermission } from "@/app/lib/auth-guard";
+import { authorizeLiveStateReader } from "@/app/lib/p0-auth";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
 import {
   formatZodError,
@@ -35,6 +36,20 @@ export async function getScriptRevisionsPg(
   if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
     return [];
   }
+
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) return [];
+
+  const profile = await getTenantAccessProfilePg(
+    parsed.data.tenant,
+    authResult.user.email
+  ).catch(() => null);
+  const reader = authorizeLiveStateReader({
+    sessionRole: authResult.user.role,
+    tenantRoles: profile?.roles ?? null,
+  });
+  if (!reader.ok) return [];
+
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return [];
 

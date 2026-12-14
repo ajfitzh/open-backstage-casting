@@ -7,6 +7,7 @@ import {
   resolveShowSwitchPath,
   sanitizeRelativeRedirectPath,
 } from '@/app/lib/show-switcher-helpers'
+import { requireAuthenticatedUser } from '@/app/lib/auth-guard'
 
 async function setActiveProductionCookie(productionId: number) {
   const cookieStore = await cookies()
@@ -18,6 +19,11 @@ async function setActiveProductionCookie(productionId: number) {
 }
 
 export async function switchProduction(formData: FormData) {
+  const authResult = await requireAuthenticatedUser()
+  if (!authResult.ok) {
+    redirect('/login')
+  }
+
   const rawId = formData.get('productionId')
   const productionId = Number(rawId)
   const tenant = String(formData.get('tenant') || '')
@@ -41,6 +47,11 @@ export async function switchProductionDirect(
   tenant: string,
   currentPath: string
 ): Promise<{ ok: boolean; targetUrl: string }> {
+  const authResult = await requireAuthenticatedUser()
+  if (!authResult.ok) {
+    return { ok: false, targetUrl: '/login' }
+  }
+
   const safePath = sanitizeRelativeRedirectPath(currentPath)
   if (!Number.isInteger(productionId) || productionId <= 0) {
     return { ok: false, targetUrl: safePath }

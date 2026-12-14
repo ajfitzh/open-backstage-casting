@@ -43,6 +43,13 @@ export async function loadDailyCallBundleInternal(
   const parsed = tenantProductionSchema.safeParse({ tenant, productionId });
   if (!parsed.success) return null;
 
+  const guard = await requirePermission(
+    parsed.data.tenant,
+    "view_cast_list",
+    parsed.data.productionId
+  );
+  if (!guard.ok) return null;
+
   if (!isPostgresEnabled() || !Number.isFinite(productionId) || productionId <= 0) {
     return null;
   }
