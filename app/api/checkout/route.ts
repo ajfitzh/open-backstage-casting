@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { requirePermission } from '@/app/lib/auth-guard';
+import {
+  getAuditionGuardContextPg,
+  householdOwnsExternalPersonPg,
+} from '@/app/lib/db/casting-repo';
 import { getCheckoutDetailsPg } from '@/app/lib/db/operations-repo';
+import { authorizeOwnedOrCasting } from '@/app/lib/p0-auth';
 import {
   buildCheckoutLineItems,
   getStripeClient,
@@ -59,6 +65,23 @@ export async function POST(req: NextRequest) {
         { error: 'Missing or invalid tenant, auditionId, or productionId.' },
         { status: 400 }
       );
+    }
+
+    const guardContext = await getAuditionGuardContextPg(tenant, auditionId);
+    if (!guardContext) {
+      return NextResponse.json({ error: 'Production or audition record not found.' }, { status: 404 });
+    }
+
+    const castingGuard = await requirePermission(tenant, 'manage_casting', productionId);
+    if (!castingGuard.ok) {
+      const userEmail = sessionAuth.user.email?.trim().toLowerCase() || '';
+      const owns = userEmail
+        ? await householdOwnsExternalPersonPg(tenant, userEmail, guardContext.performerId)
+        : false;
+      const access = authorizeOwnedOrCasting({ hasStaffCasting: false, ownsRecord: owns });
+      if (!access.ok) {
+        return NextResponse.json({ error: access.error }, { status: 403 });
+      }
     }
 
     const pgDetails = await getCheckoutDetailsPg(tenant, productionId, auditionId);

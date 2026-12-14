@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { resolveTenant } from "@/app/lib/tenant-server";
-import { requirePermission, requireStaffAccess } from "@/app/lib/auth-guard";
+import { requireAuthenticatedUser, requirePermission, requireStaffAccess } from "@/app/lib/auth-guard";
+import { sanitizeRelativeRedirectPath } from "@/app/lib/show-switcher-helpers";
 import { generateCastingRowsPg } from "@/app/lib/db/casting-repo";
 import {
   clearCastingDataPg,
@@ -38,6 +39,8 @@ export async function handleLogout() {
 export async function getSeasonBoard(seasonId: string, explicitTenant?: string) {
   try {
     const tenant = await resolveTenant(explicitTenant);
+    const guard = await requireStaffAccess(tenant);
+    if (!guard.ok) return null;
     return (await getSeasonBoardPg(tenant, Number(seasonId))) ?? null;
   } catch (error) {
     console.error("Failed to load Season Board:", error);
@@ -259,8 +262,14 @@ export async function toggleWorkflowTag(
 }
 
 export async function switchProduction(formData: FormData) {
+  const authResult = await requireAuthenticatedUser();
+  if (!authResult.ok) {
+    redirect("/login");
+  }
   const productionId = formData.get("productionId")?.toString();
-  const redirectPath = formData.get("redirectPath")?.toString() || "/";
+  const redirectPath = sanitizeRelativeRedirectPath(
+    formData.get("redirectPath")?.toString() || "/"
+  );
 
   if (productionId) {
     (await cookies()).set("active_production_id", productionId, {

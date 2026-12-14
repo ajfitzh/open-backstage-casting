@@ -9,7 +9,7 @@ const STATIC_ASSET_RE =
 
 export default auth((req) => {
   const { nextUrl } = req
-  const isLoggedIn = !!req.auth
+  const isLoggedIn = Boolean(req.auth?.user)
   const pathname = nextUrl.pathname
 
   // 🟢 1. CRITICAL: API & STATIC BYPASS

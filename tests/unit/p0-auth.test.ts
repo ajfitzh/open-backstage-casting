@@ -481,4 +481,69 @@ describe("intercom and route wiring", () => {
     assert.match(guard, /requireStaffAccess\(\s*tenant: string/);
     assert.match(guard, /requireAdminAccess\(\s*tenant: string/);
   });
+
+  it("enforces session and authorization checks in daily-call, script-revisions, actions, and /api/checkout", () => {
+    const dailyCall = readFileSync(
+      fileURLToPath(new URL("../../app/actions/daily-call.ts", import.meta.url)),
+      "utf8"
+    );
+    const dailyCallFn = dailyCall.slice(dailyCall.indexOf("export async function loadDailyCallBundleInternal"));
+    const dailyCallPermIdx = dailyCallFn.indexOf('requirePermission(');
+    const dailyCallOrgIdx = dailyCallFn.indexOf("getOrganizationBySlugPg(");
+    assert.ok(dailyCallPermIdx > -1 && dailyCallOrgIdx > dailyCallPermIdx);
+    assert.match(dailyCallFn, /"view_cast_list"/);
+
+    const scriptRevisions = readFileSync(
+      fileURLToPath(new URL("../../app/actions/script-revisions.ts", import.meta.url)),
+      "utf8"
+    );
+    const revFn = scriptRevisions.slice(
+      scriptRevisions.indexOf("export async function getScriptRevisionsPg"),
+      scriptRevisions.indexOf("export async function publishScriptRevisionAction")
+    );
+    assert.ok(revFn.indexOf("requireAuthenticatedUser()") > -1);
+    assert.ok(revFn.indexOf("authorizeLiveStateReader(") > -1);
+    assert.ok(revFn.indexOf("authorizeLiveStateReader(") < revFn.indexOf("getOrganizationBySlugPg("));
+
+    const libActions = readFileSync(
+      fileURLToPath(new URL("../../app/lib/actions.ts", import.meta.url)),
+      "utf8"
+    );
+    const seasonFn = libActions.slice(
+      libActions.indexOf("export async function getSeasonBoard"),
+      libActions.indexOf("export async function submitProposalAction")
+    );
+    assert.ok(seasonFn.indexOf("requireStaffAccess(tenant)") > -1);
+    assert.ok(seasonFn.indexOf("requireStaffAccess(tenant)") < seasonFn.indexOf("getSeasonBoardPg("));
+
+    const libSwitchFn = libActions.slice(
+      libActions.indexOf("export async function switchProduction"),
+      libActions.indexOf("export async function markStepComplete")
+    );
+    assert.ok(libSwitchFn.indexOf("requireAuthenticatedUser()") > -1);
+    assert.match(libSwitchFn, /sanitizeRelativeRedirectPath/);
+
+    const rootActions = readFileSync(
+      fileURLToPath(new URL("../../app/actions.ts", import.meta.url)),
+      "utf8"
+    );
+    const rootSwitch = rootActions.slice(
+      rootActions.indexOf("export async function switchProduction"),
+      rootActions.indexOf("export async function switchProductionDirect")
+    );
+    const rootSwitchDirect = rootActions.slice(
+      rootActions.indexOf("export async function switchProductionDirect")
+    );
+    assert.ok(rootSwitch.indexOf("requireAuthenticatedUser()") > -1);
+    assert.ok(rootSwitchDirect.indexOf("requireAuthenticatedUser()") > -1);
+
+    const checkout = readFileSync(
+      fileURLToPath(new URL("../../app/api/checkout/route.ts", import.meta.url)),
+      "utf8"
+    );
+    assert.ok(checkout.indexOf("getAuditionGuardContextPg(") < checkout.indexOf("getCheckoutDetailsPg("));
+    assert.ok(checkout.indexOf("requirePermission(tenant, 'manage_casting'") < checkout.indexOf("getCheckoutDetailsPg("));
+    assert.ok(checkout.indexOf("householdOwnsExternalPersonPg(") < checkout.indexOf("getCheckoutDetailsPg("));
+    assert.ok(checkout.indexOf("authorizeOwnedOrCasting(") < checkout.indexOf("getCheckoutDetailsPg("));
+  });
 });
