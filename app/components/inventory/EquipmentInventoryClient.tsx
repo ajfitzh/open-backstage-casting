@@ -242,7 +242,7 @@ export default function EquipmentInventoryClient({
         method: "PUT",
         headers: signData.headers || {
           "Content-Type": signData.contentType || file.type,
-          "x-amz-acl": signData.acl || "public-read",
+          "x-amz-acl": signData.acl || "private",
         },
         body: file,
       });

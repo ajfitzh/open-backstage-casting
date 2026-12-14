@@ -587,17 +587,33 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
     const uploadedSlides: SlideDeckFrameInput[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const formData = new FormData();
-      formData.append("tenant", initialDashboard.tenantSlug);
-      formData.append("file", file);
-
-      const resp = await fetch("/api/worship-presenter/slides/upload", {
+      const presignResp = await fetch("/api/worship-presenter/slides/upload", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tenant: initialDashboard.tenantSlug,
+          filename: file.name,
+          fileType: file.type,
+          sizeBytes: file.size,
+        }),
       });
-      const data = await resp.json().catch(() => null);
-      if (!resp.ok || !data?.url) {
-        notify("err", data?.error || `Failed to upload ${file.name}`);
+      const presignData = await presignResp.json().catch(() => null);
+      if (!presignResp.ok || !presignData?.uploadUrl || !presignData?.url) {
+        notify("err", presignData?.error || `Failed to prepare upload for ${file.name}`);
+        e.target.value = "";
+        return;
+      }
+
+      const putResp = await fetch(presignData.uploadUrl, {
+        method: "PUT",
+        headers: presignData.headers || {
+          "Content-Type": presignData.contentType || file.type,
+          "x-amz-acl": presignData.acl || "private",
+        },
+        body: file,
+      });
+      if (!putResp.ok) {
+        notify("err", `Failed to upload ${file.name} to storage.`);
         e.target.value = "";
         return;
       }
@@ -606,7 +622,7 @@ export default function WorshipPresenterClient({ initialDashboard }: Props) {
         id: generateWorshipId("sld"),
         title: file.name.replace(/\.[^.]+$/, ""),
         bodyLines: [],
-        imageUrl: data.url,
+        imageUrl: presignData.url,
       });
     }
 

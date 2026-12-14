@@ -350,7 +350,7 @@ async function buildPublicLobbyBundle(
     title: sanitizeLobbyText(prod.title, 160) || "Untitled Production",
     venueName: sanitizeLobbyText(venue?.marketingName || venue?.name || prod.location, 140) || null,
     venueAddress: sanitizeLobbyText(venue?.address, 220) || null,
-    showImageUrl: sanitizeLobbyUrl(prod.showImageUrl),
+    showImageUrl: sanitizeLobbyUrl(toMediaUrl(prod.showImageUrl)),
     playbillPublicPath: buildPlaybillPublicPath(requestedProductionId),
     performances,
     selectedPerformanceId,

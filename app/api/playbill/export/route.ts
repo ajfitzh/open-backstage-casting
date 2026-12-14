@@ -24,7 +24,7 @@ async function prefetchHeadshotAssets(
   urls: string[]
 ): Promise<Map<string, EmbeddedImageAsset>> {
   const uniqueUrls = Array.from(
-    new Set(urls.filter((u) => /^https?:\/\//i.test(u)))
+    new Set(urls.filter((u) => /^https?:\/\//i.test(u) || u.startsWith("/api/media/")))
   ).slice(0, MAX_REMOTE_HEADSHOTS);
 
   const results = new Map<string, EmbeddedImageAsset>();

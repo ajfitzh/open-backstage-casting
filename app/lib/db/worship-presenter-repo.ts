@@ -5,6 +5,7 @@
 import { eq } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { revalidateCacheTag, tenantConfigCacheTag } from "@/app/lib/cache-tags";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import {
   DEFAULT_WORSHIP_PRESENTER_STATE,
   deleteServiceFromState,
@@ -69,13 +70,55 @@ async function getProjectedOrgBySlug(tenantSlug: string) {
   return org ?? null;
 }
 
+function mapThemeUrls(theme: Partial<PresenterTheme> | undefined): Partial<PresenterTheme> | undefined {
+  if (!theme) return theme;
+  return {
+    ...theme,
+    ...(theme.logoUrl ? { logoUrl: toMediaUrl(theme.logoUrl) } : {}),
+  };
+}
+
 function readPresenterState(
   settings: Record<string, unknown> | null
 ): OrganizationWorshipPresenterState {
-  if (!settings || settings.worshipPresenter === undefined) {
-    return normalizeWorshipPresenterState(DEFAULT_WORSHIP_PRESENTER_STATE);
-  }
-  return normalizeWorshipPresenterState(settings.worshipPresenter);
+  const normalized =
+    !settings || settings.worshipPresenter === undefined
+      ? normalizeWorshipPresenterState(DEFAULT_WORSHIP_PRESENTER_STATE)
+      : normalizeWorshipPresenterState(settings.worshipPresenter);
+
+  return {
+    ...normalized,
+    defaultTheme: {
+      ...normalized.defaultTheme,
+      ...(normalized.defaultTheme.logoUrl
+        ? { logoUrl: toMediaUrl(normalized.defaultTheme.logoUrl) }
+        : {}),
+    },
+    services: normalized.services.map((service) => ({
+      ...service,
+      ...(service.themeOverride
+        ? { themeOverride: mapThemeUrls(service.themeOverride) }
+        : {}),
+      items: service.items.map((item) => ({
+        ...item,
+        ...(item.videoUrl ? { videoUrl: toMediaUrl(item.videoUrl) } : {}),
+        ...(item.themeOverride
+          ? { themeOverride: mapThemeUrls(item.themeOverride) }
+          : {}),
+        ...(item.slides
+          ? {
+              slides: item.slides.map((slide) => ({
+                ...slide,
+                ...(slide.imageUrl ? { imageUrl: toMediaUrl(slide.imageUrl) } : {}),
+                ...(slide.themeOverride
+                  ? { themeOverride: mapThemeUrls(slide.themeOverride) }
+                  : {}),
+              })),
+            }
+          : {}),
+      })),
+    })),
+  };
 }
 
 async function persistPresenterState(

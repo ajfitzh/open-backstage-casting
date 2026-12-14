@@ -20,7 +20,12 @@ export type MigrationTargetCategory =
   | "legacy-headshots"
   | "tenant-headshots"
   | "tenant-auditions"
+  | "tenant-present-slides"
+  | "tenant-uploads"
+  | "tenant-gallery"
   | "legacy-root-media";
+
+export type MigrationScope = "all" | "personal";
 
 export type MigrationSkipCategory =
   | "invalid"
@@ -48,12 +53,17 @@ export interface RunMakeMediaPrivateOptions {
   bucket: string;
   apply: boolean;
   prefix?: string;
+  scope?: MigrationScope;
+  limit?: number;
   log?: (line: string) => void;
 }
 
 export interface MakeMediaPrivateReport {
   bucket: string;
   prefix: string;
+  scope: MigrationScope;
+  limit?: number;
+  limitReached: boolean;
   apply: boolean;
   pagesListed: number;
   totalScanned: number;
@@ -70,15 +80,19 @@ export interface MakeMediaPrivateReport {
 export interface MigrationCliArgs {
   apply: boolean;
   prefix: string;
+  scope: MigrationScope;
+  limit?: number;
 }
 
 /**
  * Parses CLI flags for `scripts/make-media-private.ts`.
- * Defaults to dry-run (`apply: false`) unless `--apply` is explicitly passed.
+ * Defaults to dry-run (`apply: false`, `scope: "all"`) unless `--apply` is explicitly passed.
  */
 export function parseMigrationCliArgs(argv: readonly string[]): MigrationCliArgs {
   let apply = false;
   let prefix = "";
+  let scope: MigrationScope = "all";
+  let limit: number | undefined;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -93,22 +107,56 @@ export function parseMigrationCliArgs(argv: readonly string[]): MigrationCliArgs
       }
       prefix = next.replace(/^\/+/, "");
       i += 1;
+    } else if (arg.startsWith("--scope=")) {
+      const rawScope = arg.slice("--scope=".length).trim().toLowerCase();
+      if (rawScope !== "all" && rawScope !== "personal") {
+        throw new Error(`Invalid --scope value: ${rawScope}. Expected "all" or "personal".`);
+      }
+      scope = rawScope;
+    } else if (arg === "--scope") {
+      const next = argv[i + 1]?.trim().toLowerCase();
+      if (next !== "all" && next !== "personal") {
+        throw new Error(`Invalid --scope value: ${next || "<missing>"}. Expected "all" or "personal".`);
+      }
+      scope = next;
+      i += 1;
+    } else if (arg.startsWith("--limit=")) {
+      const parsed = Number(arg.slice("--limit=".length).trim());
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        throw new Error(`Invalid --limit value: ${arg.slice("--limit=".length)}. Expected a positive integer.`);
+      }
+      limit = parsed;
+    } else if (arg === "--limit") {
+      const next = argv[i + 1];
+      const parsed = Number(next?.trim());
+      if (!next || !Number.isInteger(parsed) || parsed <= 0) {
+        throw new Error(`Invalid --limit value: ${next || "<missing>"}. Expected a positive integer.`);
+      }
+      limit = parsed;
+      i += 1;
     } else {
-      throw new Error(`Unknown argument: ${arg}. Supported flags: --apply, --prefix=<prefix>`);
+      throw new Error(
+        `Unknown argument: ${arg}. Supported flags: --apply, --prefix=<prefix>, --scope=all|personal, --limit=<n>`
+      );
     }
   }
 
-  return { apply, prefix };
+  return { apply, prefix, scope, ...(limit !== undefined ? { limit } : {}) };
 }
 
 /**
  * Classifies a Spaces object key for ACL migration.
  * Protected prefixes (`backups/`, `scripts/`, `tracks/`, `**\/mailbox-private/`,
  * `playbills/`, `tenants/*\/playbills/`, `equipment/`) are always skipped, even if `--prefix=` matches.
- * Only sensitive personal media (`headshots/`, `tenants/*\/headshots/`,
+ * In `scope="personal"`, only sensitive personal media (`headshots/`, `tenants/*\/headshots/`,
  * `tenants/*\/auditions/`, and legacy root `<digits>-...` image/video files) is targeted.
+ * In `scope="all"` (default), `tenants/*\/present-slides/`, `tenants/*\/uploads/`, and
+ * `tenants/*\/gallery/` are also targeted.
  */
-export function classifyMigrationKey(objectKey: string): MigrationKeyClassification {
+export function classifyMigrationKey(
+  objectKey: string,
+  scope: MigrationScope = "all"
+): MigrationKeyClassification {
   if (!objectKey || CONTROL_CHAR_RE.test(objectKey) || objectKey.includes("\\")) {
     return { action: "skip", category: "invalid" };
   }
@@ -159,6 +207,17 @@ export function classifyMigrationKey(objectKey: string): MigrationKeyClassificat
       if (folder === "auditions") {
         return { action: "target", category: "tenant-auditions" };
       }
+      if (scope === "all") {
+        if (folder === "present-slides") {
+          return { action: "target", category: "tenant-present-slides" };
+        }
+        if (folder === "uploads") {
+          return { action: "target", category: "tenant-uploads" };
+        }
+        if (folder === "gallery") {
+          return { action: "target", category: "tenant-gallery" };
+        }
+      }
       return { action: "skip", category: `non-target:tenants/${folder}` };
     }
   }
@@ -195,7 +254,15 @@ function incrementCategoryCount(counts: Record<string, number>, category: string
 export async function runMakeMediaPrivate(
   options: RunMakeMediaPrivateOptions
 ): Promise<MakeMediaPrivateReport> {
-  const { client, bucket, apply, prefix = "", log = console.log } = options;
+  const {
+    client,
+    bucket,
+    apply,
+    prefix = "",
+    scope = "all",
+    limit,
+    log = console.log,
+  } = options;
 
   const countsByCategory: Record<string, number> = {};
   const targetedKeys: string[] = [];
@@ -208,13 +275,16 @@ export async function runMakeMediaPrivate(
   let needsPrivatizing = 0;
   let updatedToPrivate = 0;
   let skippedNonTarget = 0;
+  let limitReached = false;
 
   let continuationToken: string | undefined;
 
   log(
     `[make-media-private] Starting scan (mode=${
       apply ? "APPLY" : "DRY-RUN"
-    }, bucket=${bucket}, prefix=${prefix || "<all>"})`
+    }, bucket=${bucket}, scope=${scope}, prefix=${prefix || "<all>"}, limit=${
+      limit !== undefined ? String(limit) : "<none>"
+    })`
   );
 
   do {
@@ -234,7 +304,7 @@ export async function runMakeMediaPrivate(
       if (!key) continue;
 
       totalScanned += 1;
-      const classification = classifyMigrationKey(key);
+      const classification = classifyMigrationKey(key, scope);
       incrementCategoryCount(countsByCategory, classification.category);
 
       if (classification.action === "skip") {
@@ -262,19 +332,28 @@ export async function runMakeMediaPrivate(
 
       if (!apply) {
         log(`[dry-run] would privatize (${classification.category}) ${key}`);
-        continue;
+      } else {
+        await client.send(
+          new PutObjectAclCommand({
+            Bucket: bucket,
+            Key: key,
+            ACL: "private",
+          })
+        );
+        updatedToPrivate += 1;
+        updatedKeys.push(key);
+        log(`[applied] privatized (${classification.category}) ${key}`);
       }
 
-      await client.send(
-        new PutObjectAclCommand({
-          Bucket: bucket,
-          Key: key,
-          ACL: "private",
-        })
-      );
-      updatedToPrivate += 1;
-      updatedKeys.push(key);
-      log(`[applied] privatized (${classification.category}) ${key}`);
+      if (limit !== undefined && needsPrivatizing >= limit) {
+        limitReached = true;
+        log(`[make-media-private] Reached --limit=${limit}; stopping early.`);
+        break;
+      }
+    }
+
+    if (limitReached) {
+      break;
     }
 
     continuationToken = listOut.IsTruncated ? listOut.NextContinuationToken : undefined;
@@ -283,7 +362,9 @@ export async function runMakeMediaPrivate(
   log("");
   log("[make-media-private] Summary:");
   log(`  Mode:               ${apply ? "APPLIED" : "DRY-RUN (no changes written)"}`);
+  log(`  Scope:              ${scope}`);
   log(`  Prefix filter:      ${prefix || "<all>"}`);
+  log(`  Limit:              ${limit !== undefined ? String(limit) : "<none>"}`);
   log(`  Pages listed:       ${pagesListed}`);
   log(`  Total objects:      ${totalScanned}`);
   log(`  Targeted sensitive: ${targeted}`);
@@ -299,6 +380,9 @@ export async function runMakeMediaPrivate(
   return {
     bucket,
     prefix,
+    scope,
+    ...(limit !== undefined ? { limit } : {}),
+    limitReached,
     apply,
     pagesListed,
     totalScanned,
@@ -347,6 +431,8 @@ async function main(): Promise<void> {
     bucket,
     apply: args.apply,
     prefix: args.prefix,
+    scope: args.scope,
+    limit: args.limit,
   });
 }
 

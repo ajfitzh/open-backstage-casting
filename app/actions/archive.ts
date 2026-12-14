@@ -5,6 +5,8 @@ import {
 import { formatZodError } from "@/app/lib/action-schemas";
 
 import { isPostgresEnabled } from "@/db";
+import { getAuthenticatedUser } from "@/app/lib/auth-guard";
+import { getUserProfile } from "@/app/lib/baserow";
 import {
   getPublicShowDetailPg,
   type PublicShowDetail,
@@ -25,7 +27,13 @@ export async function getPublicShowDetailAction(
   }
 
   try {
-    const detail = await getPublicShowDetailPg(tenant, productionId);
+    const user = await getAuthenticatedUser().catch(() => null);
+    const membership = user
+      ? await getUserProfile(tenant, user.email).catch(() => null)
+      : null;
+    const detail = await getPublicShowDetailPg(tenant, productionId, {
+      includeMemberGallery: Boolean(membership),
+    });
     return { ok: true, detail };
   } catch (err) {
     console.error("[Archive] Failed to load show detail:", err);

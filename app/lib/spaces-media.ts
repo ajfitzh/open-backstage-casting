@@ -4,12 +4,15 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 export const MEDIA_ROUTE_PREFIX = "/api/media/";
 export const DEFAULT_MEDIA_SIGNED_URL_TTL_SECONDS = 300;
 
-export const PRIVATE_UPLOAD_FOLDERS = new Set<string>(["headshots", "auditions"]);
+export const PRIVATE_UPLOAD_FOLDERS = new Set<string>([
+  "headshots",
+  "auditions",
+  "uploads",
+  "gallery",
+]);
 
 const ALLOWED_TENANT_PERSONAL_FOLDERS = new Set<string>(["headshots", "auditions"]);
 const ALLOWED_TENANT_PUBLIC_FOLDERS = new Set<string>([
-  "uploads",
-  "gallery",
   "posters",
   "blocking-audio",
   "syllabi",
@@ -34,10 +37,26 @@ export type SpacesMediaKeyClassification =
     }
   | {
       allowed: true;
+      category: "worship-slides";
+      folder: "present-slides";
+      tenant: string;
+    }
+  | {
+      allowed: true;
+      category: "tenant-gallery";
+      folder: "gallery";
+      tenant: string;
+    }
+  | {
+      allowed: true;
+      category: "tenant-uploads";
+      folder: "uploads";
+      tenant: string;
+    }
+  | {
+      allowed: true;
       category: "public-asset";
       folder:
-        | "uploads"
-        | "gallery"
         | "posters"
         | "blocking-audio"
         | "syllabi"
@@ -59,6 +78,9 @@ export interface MediaAccessEvaluationInput {
   viewerHasStaffAccess: boolean;
   viewerHasViewAuditionsPermission: boolean;
   viewerOwnsMedia: boolean;
+  viewerHasManageCastingPermission?: boolean;
+  isPublicShowCoverImage?: boolean;
+  viewerHasViewCastListPermission?: boolean;
 }
 
 export type MediaAccessDecision =
@@ -316,13 +338,37 @@ export function classifySpacesMediaKey(objectKey: string): SpacesMediaKeyClassif
         tenant,
       };
     }
+    if (folder === "present-slides") {
+      return {
+        allowed: true,
+        category: "worship-slides",
+        folder: "present-slides",
+        tenant,
+      };
+    }
+    if (folder === "gallery") {
+      return {
+        allowed: true,
+        category: "tenant-gallery",
+        folder: "gallery",
+        tenant,
+      };
+    }
+
+    if (folder === "uploads") {
+      return {
+        allowed: true,
+        category: "tenant-uploads",
+        folder: "uploads",
+        tenant,
+      };
+    }
+
     if (ALLOWED_TENANT_PUBLIC_FOLDERS.has(folder)) {
       return {
         allowed: true,
         category: "public-asset",
         folder: folder as
-          | "uploads"
-          | "gallery"
           | "posters"
           | "blocking-audio"
           | "syllabi"
@@ -399,6 +445,55 @@ export function evaluateMediaAccess(
     return { allowed: true };
   }
 
+  if (classification.category === "worship-slides") {
+    if (!input.viewerAuthenticated) {
+      return { allowed: false, status: 401, reason: "Authentication required." };
+    }
+    if (!input.viewerIsTenantMember) {
+      return { allowed: false, status: 404, reason: "Media not found." };
+    }
+    if (
+      input.viewerHasStaffAccess ||
+      Boolean(input.viewerHasManageCastingPermission)
+    ) {
+      return { allowed: true };
+    }
+    return { allowed: false, status: 404, reason: "Media not found." };
+  }
+
+  if (classification.category === "tenant-gallery") {
+    if (input.isPublicShowCoverImage) {
+      return { allowed: true };
+    }
+    if (!input.viewerAuthenticated) {
+      return { allowed: false, status: 401, reason: "unauthenticated" };
+    }
+    if (!input.viewerIsTenantMember) {
+      return { allowed: false, status: 404, reason: "not-tenant-member" };
+    }
+    return { allowed: true };
+  }
+
+  if (classification.category === "tenant-uploads") {
+    if (input.isPublicShowCoverImage || input.isPublicPlaybillOrLobbyHeadshot) {
+      return { allowed: true };
+    }
+    if (!input.viewerAuthenticated) {
+      return { allowed: false, status: 401, reason: "unauthenticated" };
+    }
+    if (!input.viewerIsTenantMember) {
+      return { allowed: false, status: 404, reason: "not-tenant-member" };
+    }
+    if (
+      input.viewerHasStaffAccess ||
+      input.viewerHasViewCastListPermission ||
+      input.viewerOwnsMedia
+    ) {
+      return { allowed: true };
+    }
+    return { allowed: false, status: 404, reason: "forbidden" };
+  }
+
   // Personal media (headshots, auditions, legacy-root):
   // Public playbill / lobby TV exception applies ONLY to headshots / legacy-root, never auditions.
   if (
@@ -430,6 +525,30 @@ export function evaluateMediaAccess(
 
 export function isSensitiveUploadFolder(folder: string): boolean {
   return PRIVATE_UPLOAD_FOLDERS.has(folder.trim().toLowerCase());
+}
+
+/**
+ * Validates that a URL is either a safe app media route (`/api/media/...`) or an external `https://` URL.
+ */
+export function isSafeMediaOrHttpsUrl(
+  raw: string,
+  options?: { allowHttp?: boolean }
+): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) return false;
+
+  if (trimmed.startsWith(MEDIA_ROUTE_PREFIX)) {
+    const withoutQuery = trimmed.slice(MEDIA_ROUTE_PREFIX.length).split(/[?#]/, 1)[0] ?? "";
+    return decodeAndValidateMediaKeyPath(withoutQuery) !== null;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") return true;
+    return Boolean(options?.allowHttp) && parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 let cachedPresignClient: S3Client | null = null;

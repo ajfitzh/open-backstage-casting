@@ -4,6 +4,7 @@
 
 import { and, asc, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
+import { toMediaUrl } from "@/app/lib/spaces-media";
 import { getOrganizationBySlugPg } from "./core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
 import {
@@ -130,7 +131,7 @@ export async function listPublicBoxOfficePg(tenantSlug: string) {
         internalProductionId: prod.id,
         title: prod.title,
         location: prod.location || org.name,
-        image: prod.showImageUrl || null,
+        image: toMediaUrl(prod.showImageUrl) || null,
         defaultPrice: Number(prod.ticketPriceStandard ?? 15),
         performances: [],
       });

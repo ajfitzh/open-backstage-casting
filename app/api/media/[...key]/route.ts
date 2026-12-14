@@ -13,8 +13,10 @@ import {
   validateDecodedMediaSegments,
 } from "@/app/lib/spaces-media";
 import {
+  hasProductionCastListAccessPg,
   isHouseholdOwnedMediaPg,
   isPublicPlaybillOrLobbyHeadshotPg,
+  isPublicShowCoverImagePg,
 } from "@/app/lib/db/media-access-repo";
 
 function jsonNoStore(body: Record<string, string>, status: number): NextResponse {
@@ -63,17 +65,34 @@ export async function GET(
       return response;
     }
 
-    // Personal media: check public playbill/lobby exception first for headshots & legacy-root
+    // Private media: check public exceptions before requiring auth
     const effectiveTenant = hostTenant ? hostTenant.toLowerCase() : null;
     let isPublicPlaybillOrLobbyHeadshot = false;
-    if (classification.folder !== "auditions" && effectiveTenant) {
-      isPublicPlaybillOrLobbyHeadshot = await isPublicPlaybillOrLobbyHeadshotPg(
-        effectiveTenant,
-        objectKey
-      ).catch(() => false);
+    let isPublicShowCoverImage = false;
+    if (effectiveTenant) {
+      if (
+        (classification.category === "personal" && classification.folder !== "auditions") ||
+        classification.category === "tenant-uploads"
+      ) {
+        isPublicPlaybillOrLobbyHeadshot = await isPublicPlaybillOrLobbyHeadshotPg(
+          effectiveTenant,
+          objectKey
+        ).catch(() => false);
+      }
+
+      if (
+        !isPublicPlaybillOrLobbyHeadshot &&
+        (classification.category === "tenant-gallery" ||
+          classification.category === "tenant-uploads")
+      ) {
+        isPublicShowCoverImage = await isPublicShowCoverImagePg(
+          effectiveTenant,
+          objectKey
+        ).catch(() => false);
+      }
     }
 
-    if (isPublicPlaybillOrLobbyHeadshot) {
+    if (isPublicPlaybillOrLobbyHeadshot || isPublicShowCoverImage) {
       const signedUrl = await createPresignedMediaGetUrl(objectKey);
       const response = NextResponse.redirect(signedUrl, { status: 302 });
       response.headers.set("Cache-Control", "no-store, private");
@@ -94,25 +113,70 @@ export async function GET(
 
     let viewerHasStaffAccess = false;
     let viewerHasViewAuditionsPermission = false;
+    let viewerHasManageCastingPermission = false;
+    let viewerHasViewCastListPermission = false;
     let viewerOwnsMedia = false;
 
-    if (viewerIsTenantMember) {
-      const [staffResult, auditionPermResult] = await Promise.all([
-        requireStaffAccess(effectiveTenant).catch(() => ({ ok: false as const, error: "" })),
-        requirePermission(effectiveTenant, "view_auditions").catch(() => ({
-          ok: false as const,
-          error: "",
-        })),
-      ]);
+    if (viewerIsTenantMember && classification.category !== "tenant-gallery") {
+      const [staffResult, auditionPermResult, manageCastingResult, castListPermResult] =
+        await Promise.all([
+          requireStaffAccess(effectiveTenant).catch(() => ({ ok: false as const, error: "" })),
+          classification.category === "personal"
+            ? requirePermission(effectiveTenant, "view_auditions").catch(() => ({
+                ok: false as const,
+                error: "",
+              }))
+            : Promise.resolve({ ok: false as const, error: "" }),
+          classification.category === "worship-slides"
+            ? requirePermission(effectiveTenant, "manage_casting").catch(() => ({
+                ok: false as const,
+                error: "",
+              }))
+            : Promise.resolve({ ok: false as const, error: "" }),
+          classification.category === "tenant-uploads"
+            ? requirePermission(effectiveTenant, "view_cast_list").catch(() => ({
+                ok: false as const,
+                error: "",
+              }))
+            : Promise.resolve({ ok: false as const, error: "" }),
+        ]);
       viewerHasStaffAccess = staffResult.ok;
       viewerHasViewAuditionsPermission = auditionPermResult.ok;
+      viewerHasManageCastingPermission = manageCastingResult.ok;
+      viewerHasViewCastListPermission = castListPermResult.ok;
 
-      if (!viewerHasStaffAccess && !viewerHasViewAuditionsPermission) {
+      if (
+        classification.category === "tenant-uploads" &&
+        !viewerHasStaffAccess &&
+        !viewerHasViewCastListPermission
+      ) {
+        viewerHasViewCastListPermission = await hasProductionCastListAccessPg(
+          effectiveTenant,
+          user.email
+        ).catch(() => false);
+      }
+
+      if (
+        classification.category === "personal" &&
+        !viewerHasStaffAccess &&
+        !viewerHasViewAuditionsPermission
+      ) {
         viewerOwnsMedia = await isHouseholdOwnedMediaPg(
           effectiveTenant,
           user.email,
           objectKey,
           classification.folder
+        ).catch(() => false);
+      } else if (
+        classification.category === "tenant-uploads" &&
+        !viewerHasStaffAccess &&
+        !viewerHasViewCastListPermission
+      ) {
+        viewerOwnsMedia = await isHouseholdOwnedMediaPg(
+          effectiveTenant,
+          user.email,
+          objectKey,
+          "uploads"
         ).catch(() => false);
       }
     }
@@ -121,11 +185,14 @@ export async function GET(
       classification,
       hostTenant: effectiveTenant,
       isPublicPlaybillOrLobbyHeadshot,
+      isPublicShowCoverImage,
       viewerAuthenticated: true,
       viewerIsTenantMember,
       viewerHasStaffAccess,
       viewerHasViewAuditionsPermission,
       viewerOwnsMedia,
+      viewerHasManageCastingPermission,
+      viewerHasViewCastListPermission,
     });
 
     if (!decision.allowed) {

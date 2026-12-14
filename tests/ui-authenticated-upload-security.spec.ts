@@ -104,6 +104,9 @@ test.describe(
         "image/jpeg"
       );
 
+      expect(body.acl).toBe("private");
+      expect(body.headers?.["x-amz-acl"]).toBe("private");
+
       expect(body.objectKey).toMatch(
         /^tenants\/qa\/gallery\/[0-9]+-[a-f0-9]{16}-Production-Photo\.jpg$/
       );
@@ -112,8 +115,8 @@ test.describe(
         ".."
       );
 
-      expect(body.publicUrl).toContain(
-        body.objectKey
+      expect(body.publicUrl).toBe(
+        `/api/media/${body.objectKey}`
       );
     });
   }

@@ -9,35 +9,9 @@ import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { getPlaybillDataPg } from "@/app/lib/db/operations-repo";
 import { generatePlaybillPdf } from "@/app/lib/playbill-pdf";
+import { fetchRemotePlaybillImage } from "@/app/lib/print-playbill-pdf";
 
 export const dynamic = "force-dynamic";
-
-async function fetchPosterImageBytes(
-  url: string | null | undefined
-): Promise<{ bytes: Uint8Array; mime: "image/jpeg" | "image/png" } | null> {
-  if (!url || !/^https?:\/\//i.test(url)) return null;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-
-    const contentType = (res.headers.get("content-type") || "").toLowerCase();
-    const mime: "image/jpeg" | "image/png" | null = contentType.includes("png")
-      ? "image/png"
-      : contentType.includes("jpeg") || contentType.includes("jpg")
-        ? "image/jpeg"
-        : null;
-    if (!mime) return null;
-
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.byteLength === 0 || buf.byteLength > 6 * 1024 * 1024) return null;
-    return { bytes: buf, mime };
-  } catch {
-    return null;
-  }
-}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -82,7 +56,7 @@ export async function GET(req: NextRequest) {
 
     const [castData, poster] = await Promise.all([
       getPlaybillDataPg(tenant, productionId),
-      fetchPosterImageBytes(prod.showImageUrl),
+      fetchRemotePlaybillImage(prod.showImageUrl, 4000),
     ]);
 
     const datesLabel =

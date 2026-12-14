@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { normalizeDigitalPlaybillConfig } from "@/app/lib/digital-playbill-helpers";
 import {
@@ -6,6 +6,7 @@ import {
   normalizeFohLobbyConfig,
 } from "@/app/lib/foh-lobby-helpers";
 import { getFamilyMembersPg } from "@/app/lib/db/casting-repo";
+import { hasPermission } from "@/app/lib/permissions";
 import {
   buildCandidateMediaRefs,
   parseSpacesMediaRef,
@@ -20,6 +21,105 @@ function readShowSettingsMap(
     return {};
   }
   return raw as Record<string, unknown>;
+}
+
+/**
+ * Returns true if `objectKey` is used as a production's `showImageUrl` (cover poster/artwork)
+ * for `tenantSlug`, allowing public/anonymous rendering on tickets, playbills, lobby, and archive.
+ */
+export async function isPublicShowCoverImagePg(
+  tenantSlug: string,
+  objectKey: string
+): Promise<boolean> {
+  if (!isPostgresEnabled()) return false;
+  const cleanSlug = tenantSlug.trim().toLowerCase();
+  if (!cleanSlug || !objectKey) return false;
+
+  const db = getDb();
+  const [org] = await db
+    .select({ id: schema.organizations.id })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.slug, cleanSlug))
+    .limit(1);
+
+  if (!org) return false;
+
+  const candidates = buildCandidateMediaRefs(objectKey);
+  const [match] = await db
+    .select({ id: schema.productions.id })
+    .from(schema.productions)
+    .where(
+      and(
+        eq(schema.productions.organizationId, org.id),
+        inArray(schema.productions.showImageUrl, candidates)
+      )
+    )
+    .limit(1);
+
+  return Boolean(match);
+}
+
+/**
+ * Returns true if `userEmail` holds any active production role (`showTeam`) in `tenantSlug`
+ * that grants `view_cast_list` (e.g., Stage Manager, Producer, Director, Choreographer, Music Director).
+ */
+export async function hasProductionCastListAccessPg(
+  tenantSlug: string,
+  userEmail: string
+): Promise<boolean> {
+  if (!isPostgresEnabled()) return false;
+  const cleanSlug = tenantSlug.trim().toLowerCase();
+  const cleanEmail = userEmail.trim().toLowerCase();
+  if (!cleanSlug || !cleanEmail) return false;
+
+  const db = getDb();
+  const [org] = await db
+    .select({ id: schema.organizations.id })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.slug, cleanSlug))
+    .limit(1);
+  if (!org) return false;
+
+  const matchingPeople = await db
+    .select({ id: schema.people.id })
+    .from(schema.people)
+    .where(
+      and(
+        eq(schema.people.organizationId, org.id),
+        or(
+          eq(schema.people.email, cleanEmail),
+          eq(schema.people.secondaryEmail, cleanEmail)
+        )
+      )
+    );
+  if (matchingPeople.length === 0) return false;
+
+  const rows = await db
+    .select({
+      status: schema.showTeam.status,
+      roleName: schema.staffPositions.roleName,
+    })
+    .from(schema.showTeam)
+    .leftJoin(
+      schema.staffPositions,
+      eq(schema.showTeam.positionId, schema.staffPositions.id)
+    )
+    .where(
+      and(
+        eq(schema.showTeam.organizationId, org.id),
+        inArray(
+          schema.showTeam.personId,
+          matchingPeople.map((p) => p.id)
+        )
+      )
+    );
+
+  return rows.some(
+    (row) =>
+      (row.status || "").toLowerCase() !== "inactive" &&
+      Boolean(row.roleName) &&
+      hasPermission("", row.roleName, "view_cast_list")
+  );
 }
 
 /**
@@ -176,7 +276,7 @@ export async function isHouseholdOwnedMediaPg(
   tenantSlug: string,
   userEmail: string,
   objectKey: string,
-  folder: "headshots" | "auditions" | "legacy-root"
+  folder: "headshots" | "auditions" | "legacy-root" | "uploads"
 ): Promise<boolean> {
   if (!isPostgresEnabled()) return false;
   const cleanSlug = tenantSlug.trim().toLowerCase();
@@ -187,7 +287,7 @@ export async function isHouseholdOwnedMediaPg(
   if (members.length === 0) return false;
 
   // Check household headshots first
-  if (folder === "headshots" || folder === "legacy-root") {
+  if (folder === "headshots" || folder === "legacy-root" || folder === "uploads") {
     for (const member of members) {
       if (member.headshot && parseSpacesMediaRef(member.headshot) === objectKey) {
         return true;
