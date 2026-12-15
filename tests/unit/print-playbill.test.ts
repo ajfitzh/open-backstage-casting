@@ -17,7 +17,11 @@ import {
   type BioCardBlock,
 } from "../../app/lib/print-playbill-helpers.ts";
 import {
+  fetchRemotePlaybillImage,
   generatePrintPlaybillPdf,
+  isAllowedUrlStructure,
+  isDisallowedIp,
+  matchesImageMagicBytes,
   sanitizePrintPdfText,
 } from "../../app/lib/print-playbill-pdf.ts";
 
@@ -533,5 +537,76 @@ describe("Print-Ready PDF Playbill Export (Milestone F2)", () => {
       guardIdx < loadIdx,
       "requirePermission must execute before loading production data"
     );
+  });
+
+  it("hardens remote playbill image fetching with strict SSRF controls, magic bytes, and stream bounding", async () => {
+    // 1. IP and Host checks
+    assert.equal(isDisallowedIp("127.0.0.1"), true);
+    assert.equal(isDisallowedIp("10.0.0.1"), true);
+    assert.equal(isDisallowedIp("172.16.0.1"), true);
+    assert.equal(isDisallowedIp("192.168.1.1"), true);
+    assert.equal(isDisallowedIp("169.254.169.254"), true); // AWS metadata
+    assert.equal(isDisallowedIp("::1"), true);
+    assert.equal(isDisallowedIp("::ffff:127.0.0.1"), true);
+    assert.equal(isDisallowedIp("fe80::1"), true);
+    assert.equal(isDisallowedIp("93.184.216.34"), false); // Public IP
+
+    // 2. URL structure validation
+    assert.equal(isAllowedUrlStructure(new URL("http://localhost/test.jpg")), false);
+    assert.equal(isAllowedUrlStructure(new URL("http://internal.local/test.jpg")), false);
+    assert.equal(isAllowedUrlStructure(new URL("http://user:pass@example.com/test.jpg")), false);
+    assert.equal(isAllowedUrlStructure(new URL("http://example.com:8080/test.jpg")), false);
+    assert.equal(isAllowedUrlStructure(new URL("https://example.com/test.jpg")), true);
+
+    // 3. Magic bytes
+    const pngHeader = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    const jpgHeader = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00]);
+    const fakeText = new TextEncoder().encode("<html>not an image</html>");
+    assert.equal(matchesImageMagicBytes(pngHeader, "image/png"), true);
+    assert.equal(matchesImageMagicBytes(jpgHeader, "image/jpeg"), true);
+    assert.equal(matchesImageMagicBytes(fakeText, "image/png"), false);
+    assert.equal(matchesImageMagicBytes(fakeText, "image/jpeg"), false);
+
+    // 4. Safe remote fetcher rejects private destinations and non-images
+    const privateResult = await fetchRemotePlaybillImage("http://127.0.0.1:80/secret.png");
+    assert.equal(privateResult, null);
+
+    const metadataResult = await fetchRemotePlaybillImage("http://169.254.169.254/latest/meta-data");
+    assert.equal(metadataResult, null);
+
+    // 5. Safe fetcher with simulated lookup and fetch
+    const mockLookup = async () => [{ address: "93.184.216.34", family: 4 }];
+    const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const mockFetch = async () =>
+      new Response(validPng, {
+        status: 200,
+        headers: { "content-type": "image/png" },
+      });
+
+    const successResult = await fetchRemotePlaybillImage("https://cdn.example.org/photo.png", {
+      lookupFn: mockLookup,
+      fetchFn: mockFetch as unknown as typeof fetch,
+    });
+    assert.ok(successResult);
+    assert.equal(successResult.mime, "image/png");
+    assert.deepEqual(successResult.bytes, validPng);
+
+    // 6. Safe fetcher rejects redirect to private IP
+    let callNum = 0;
+    const redirectFetch = async () => {
+      callNum++;
+      if (callNum === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: "http://127.0.0.1/evil.png" },
+        });
+      }
+      return new Response(validPng, { status: 200 });
+    };
+    const redirectResult = await fetchRemotePlaybillImage("https://cdn.example.org/redirect", {
+      lookupFn: mockLookup,
+      fetchFn: redirectFetch as unknown as typeof fetch,
+    });
+    assert.equal(redirectResult, null);
   });
 });

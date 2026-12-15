@@ -5,6 +5,8 @@
 //   - Sequential standard pages (5.5"x8.5" Half-Letter or 8.5"x11" US Letter), or
 //   - Saddle-stitch imposed 2-up US Letter Landscape (11"x8.5") booklets.
 
+import * as dns from "node:dns/promises";
+import * as net from "node:net";
 import {
   PDFDocument,
   StandardFonts,
@@ -249,25 +251,297 @@ function inferPlaybillImageMime(
   return null;
 }
 
+export function isDisallowedIpv4(ip: string): boolean {
+  const parts = ip.split(".").map(Number);
+  if (parts.length !== 4) return true;
+  const [b0, b1, b2, b3] = parts;
+  if (parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return true;
+  // 0.0.0.0/8 (Current network)
+  if (b0 === 0) return true;
+  // 10.0.0.0/8 (RFC 1918 Private)
+  if (b0 === 10) return true;
+  // 100.64.0.0/10 (Shared address space / Carrier-grade NAT)
+  if (b0 === 100 && (b1 & 0xc0) === 64) return true;
+  // 127.0.0.0/8 (Loopback)
+  if (b0 === 127) return true;
+  // 169.254.0.0/16 (Link-local & cloud metadata e.g. 169.254.169.254)
+  if (b0 === 169 && b1 === 254) return true;
+  // 172.16.0.0/12 (RFC 1918 Private)
+  if (b0 === 172 && (b1 & 0xf0) === 16) return true;
+  // 192.0.0.0/24 (IETF protocol assignments)
+  if (b0 === 192 && b1 === 0 && b2 === 0) return true;
+  // 192.0.2.0/24 (TEST-NET-1)
+  if (b0 === 192 && b1 === 0 && b2 === 2) return true;
+  // 192.88.99.0/24 (6to4 Relay Anycast)
+  if (b0 === 192 && b1 === 88 && b2 === 99) return true;
+  // 192.168.0.0/16 (RFC 1918 Private)
+  if (b0 === 192 && b1 === 168) return true;
+  // 198.18.0.0/15 (Network benchmark tests)
+  if (b0 === 198 && (b1 & 0xfe) === 18) return true;
+  // 198.51.100.0/24 (TEST-NET-2)
+  if (b0 === 198 && b1 === 51 && b2 === 100) return true;
+  // 203.0.113.0/24 (TEST-NET-3)
+  if (b0 === 203 && b1 === 0 && b2 === 113) return true;
+  // 224.0.0.0/4 (Multicast)
+  if ((b0 & 0xf0) === 224) return true;
+  // 240.0.0.0/4 (Reserved) & 255.255.255.255 (Broadcast)
+  if ((b0 & 0xf0) === 240) return true;
+  return false;
+}
+
+export function parseIpv6(ip: string): number[] | null {
+  let clean = ip.trim();
+  if (clean.startsWith("[") && clean.endsWith("]")) {
+    clean = clean.slice(1, -1);
+  }
+  // Handle IPv4-mapped IPv6 suffix like ::ffff:192.0.2.128
+  const lastColon = clean.lastIndexOf(":");
+  if (lastColon !== -1) {
+    const afterColon = clean.slice(lastColon + 1);
+    if (/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.test(afterColon)) {
+      const parts = afterColon.split(".").map(Number);
+      if (parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) return null;
+      const hex =
+        ((parts[0] << 8) | parts[1]).toString(16) +
+        ":" +
+        ((parts[2] << 8) | parts[3]).toString(16);
+      clean = clean.slice(0, lastColon) + ":" + hex;
+    }
+  }
+
+  const doubleColonParts = clean.split("::");
+  if (doubleColonParts.length > 2) return null;
+
+  let head: number[] = [];
+  let tail: number[] = [];
+  if (doubleColonParts.length === 2) {
+    if (doubleColonParts[0]) {
+      head = doubleColonParts[0].split(":").map((s) => parseInt(s, 16));
+    }
+    if (doubleColonParts[1]) {
+      tail = doubleColonParts[1].split(":").map((s) => parseInt(s, 16));
+    }
+    const missing = 8 - (head.length + tail.length);
+    if (missing < 0) return null;
+    return [...head, ...Array(missing).fill(0), ...tail];
+  } else {
+    const words = clean.split(":").map((s) => parseInt(s, 16));
+    if (words.length !== 8) return null;
+    return words;
+  }
+}
+
+export function isDisallowedIpv6(ip: string): boolean {
+  const words = parseIpv6(ip);
+  if (!words || words.some((w) => Number.isNaN(w) || w < 0 || w > 0xffff)) {
+    return true;
+  }
+
+  // ::/128 (Unspecified)
+  if (words.every((w) => w === 0)) return true;
+  // ::1/128 (Loopback)
+  if (words.slice(0, 7).every((w) => w === 0) && words[7] === 1) return true;
+
+  // ::ffff:0:0/96 (IPv4-mapped IPv6)
+  if (words.slice(0, 5).every((w) => w === 0) && words[5] === 0xffff) {
+    const b0 = (words[6] >> 8) & 0xff;
+    const b1 = words[6] & 0xff;
+    const b2 = (words[7] >> 8) & 0xff;
+    const b3 = words[7] & 0xff;
+    return isDisallowedIpv4(`${b0}.${b1}.${b2}.${b3}`);
+  }
+
+  const [w0, w1] = words;
+  // 64:ff9b::/96 (IPv4/IPv6 translation)
+  if (w0 === 0x64 && w1 === 0xff9b) return true;
+  // 100::/64 (Discard-only)
+  if (w0 === 0x100) return true;
+  // 2001::/32 (Teredo)
+  if (w0 === 0x2001 && w1 === 0) return true;
+  // 2001:db8::/32 (Documentation)
+  if (w0 === 0x2001 && w1 === 0xdb8) return true;
+  // 2002::/16 (6to4)
+  if (w0 === 0x2002) return true;
+  // fc00::/7 (Unique local / private address)
+  if ((w0 & 0xfe00) === 0xfc00) return true;
+  // fe80::/10 (Link-local unicast)
+  if ((w0 & 0xffc0) === 0xfe80) return true;
+  // ff00::/8 (Multicast)
+  if ((w0 & 0xff00) === 0xff00) return true;
+
+  return false;
+}
+
+export function isDisallowedIp(ip: string): boolean {
+  const clean = ip.trim();
+  const raw = clean.startsWith("[") && clean.endsWith("]") ? clean.slice(1, -1) : clean;
+  const v = net.isIP(raw);
+  if (v === 4) return isDisallowedIpv4(raw);
+  if (v === 6) return isDisallowedIpv6(raw);
+  return true;
+}
+
+export function isAllowedUrlStructure(urlObj: URL): boolean {
+  if (urlObj.protocol !== "http:" && urlObj.protocol !== "https:") {
+    return false;
+  }
+  if (urlObj.username !== "" || urlObj.password !== "") {
+    return false;
+  }
+  if (urlObj.port !== "") {
+    if (urlObj.protocol === "http:" && urlObj.port !== "80") return false;
+    if (urlObj.protocol === "https:" && urlObj.port !== "443") return false;
+  }
+  const hostname = urlObj.hostname.toLowerCase();
+  if (!hostname) return false;
+  if (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export async function validateDestinationAddress(
+  hostname: string,
+  lookupFn?: (hostname: string) => Promise<Array<{ address: string; family: number }>>
+): Promise<boolean> {
+  const cleanHost = hostname.toLowerCase();
+  const rawIp = cleanHost.startsWith("[") && cleanHost.endsWith("]")
+    ? cleanHost.slice(1, -1)
+    : cleanHost;
+
+  if (net.isIP(rawIp)) {
+    return !isDisallowedIp(rawIp);
+  }
+
+  try {
+    const lookup = lookupFn ?? (async (h: string) => dns.lookup(h, { all: true }));
+    const addresses = await lookup(cleanHost);
+    if (!addresses || addresses.length === 0) return false;
+    for (const record of addresses) {
+      if (isDisallowedIp(record.address)) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function matchesImageMagicBytes(
+  bytes: Uint8Array,
+  mime: "image/jpeg" | "image/png"
+): boolean {
+  if (mime === "image/png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+  if (mime === "image/jpeg") {
+    return (
+      bytes.length >= 3 &&
+      bytes[0] === 0xff &&
+      bytes[1] === 0xd8 &&
+      bytes[2] === 0xff
+    );
+  }
+  return false;
+}
+
+export async function readBoundedStream(
+  stream: ReadableStream<Uint8Array>,
+  maxBytes: number
+): Promise<Uint8Array | null> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength > 0) {
+        totalBytes += value.byteLength;
+        if (totalBytes > maxBytes) {
+          try {
+            await reader.cancel();
+          } catch {
+            // Ignore cancel errors
+          }
+          return null;
+        }
+        chunks.push(value);
+      }
+    }
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0 || totalBytes > maxBytes) return null;
+
+  const result = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
+export interface SafeFetchRemoteImageOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+  maxRedirects?: number;
+  lookupFn?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+  fetchFn?: typeof fetch;
+}
+
 /**
  * Safe remote image fetcher for cover posters and performer headshots.
  * Reads DigitalOcean Spaces objects (both `/api/media/...` and Spaces URLs) directly
  * server-side via authenticated `GetObjectCommand`, and falls back to HTTP(S) fetch
- * for external URLs. Enforces a short timeout and size cap, and returns null on any
- * network/format error so PDF generation never fails.
+ * for external URLs with strict SSRF controls, redirect re-validation, content-type
+ * validation, and streaming byte limits. Returns null on any failure so PDF generation
+ * never fails.
  */
 export async function fetchRemotePlaybillImage(
   url: string | null | undefined,
-  timeoutMs = 3500
+  timeoutMsOrOptions: number | SafeFetchRemoteImageOptions = 3500
 ): Promise<EmbeddedImageAsset | null> {
   if (!url) return null;
+
+  const options: SafeFetchRemoteImageOptions =
+    typeof timeoutMsOrOptions === "number"
+      ? { timeoutMs: timeoutMsOrOptions }
+      : (timeoutMsOrOptions ?? {});
+
+  const timeoutMs = options.timeoutMs ?? 3500;
+  const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
+  const maxRedirects = options.maxRedirects ?? 3;
+  const lookupFn = options.lookupFn;
+  const fetchFn = options.fetchFn ?? fetch;
 
   const spacesKey = parseSpacesMediaRef(url);
   if (spacesKey) {
     try {
       const obj = await readPrivateSpacesBinary(spacesKey, {
         timeoutMs,
-        maxBytes: 5 * 1024 * 1024,
+        maxBytes,
       });
       if (!obj) return null;
       const mime = inferPlaybillImageMime(obj.contentType, spacesKey);
@@ -278,22 +552,109 @@ export async function fetchRemotePlaybillImage(
     }
   }
 
-  if (!/^https?:\/\//i.test(url)) return null;
+  let currentUrl = url;
+  let redirectCount = 0;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
-    clearTimeout(timer);
-    if (!res.ok) return null;
+    while (true) {
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(currentUrl);
+      } catch {
+        return null;
+      }
 
-    const mime = inferPlaybillImageMime(res.headers.get("content-type") || "", url);
-    if (!mime) return null;
+      if (!isAllowedUrlStructure(parsedUrl)) {
+        return null;
+      }
 
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.byteLength === 0 || buf.byteLength > 5 * 1024 * 1024) return null;
-    return { bytes: buf, mime };
+      const isSafeAddress = await validateDestinationAddress(parsedUrl.hostname, lookupFn);
+      if (!isSafeAddress) {
+        return null;
+      }
+
+      let res: Response;
+      try {
+        res = await fetchFn(currentUrl, {
+          signal: controller.signal,
+          cache: "no-store",
+          redirect: "manual",
+          headers: {
+            Accept: "image/png,image/jpeg,image/*;q=0.9",
+          },
+        });
+      } catch {
+        return null;
+      }
+
+      // Re-validate every redirect hop against SSRF rules
+      if ([301, 302, 303, 307, 308].includes(res.status)) {
+        redirectCount += 1;
+        if (redirectCount > maxRedirects) {
+          return null;
+        }
+        const location = res.headers.get("location");
+        if (!location) {
+          return null;
+        }
+        try {
+          currentUrl = new URL(location, currentUrl).toString();
+        } catch {
+          return null;
+        }
+        continue;
+      }
+
+      if (!res.ok) {
+        return null;
+      }
+
+      const rawContentType = (res.headers.get("content-type") || "").toLowerCase().trim();
+      const mediaType = rawContentType.split(";")[0].trim();
+      let mime: "image/jpeg" | "image/png" | null = null;
+      if (mediaType === "image/png") {
+        mime = "image/png";
+      } else if (mediaType === "image/jpeg" || mediaType === "image/jpg") {
+        mime = "image/jpeg";
+      } else {
+        return null;
+      }
+
+      const clHeader = res.headers.get("content-length");
+      if (clHeader) {
+        const cl = Number(clHeader);
+        if (Number.isFinite(cl) && (cl <= 0 || cl > maxBytes)) {
+          return null;
+        }
+      }
+
+      let bytes: Uint8Array | null = null;
+      if (res.body && typeof res.body.getReader === "function") {
+        bytes = await readBoundedStream(res.body, maxBytes);
+      } else {
+        const arrayBuf = await res.arrayBuffer();
+        if (arrayBuf.byteLength > 0 && arrayBuf.byteLength <= maxBytes) {
+          bytes = new Uint8Array(arrayBuf);
+        }
+      }
+
+      if (!bytes || bytes.byteLength === 0 || bytes.byteLength > maxBytes) {
+        return null;
+      }
+
+      if (!matchesImageMagicBytes(bytes, mime)) {
+        return null;
+      }
+
+      return { bytes, mime };
+    }
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 

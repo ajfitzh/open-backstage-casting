@@ -14,7 +14,12 @@ import {
 } from '@/app/lib/stripe-helpers';
 
 export async function POST(req: NextRequest) {
-  const sessionAuth = await auth();
+  let sessionAuth = null;
+  try {
+    sessionAuth = await auth();
+  } catch {
+    sessionAuth = null;
+  }
   const sandboxCookie = req.cookies.get('sandbox_access')?.value;
   const hasSandboxAccess =
     Boolean(process.env.SANDBOX_PASSWORD) && sandboxCookie === process.env.SANDBOX_PASSWORD;

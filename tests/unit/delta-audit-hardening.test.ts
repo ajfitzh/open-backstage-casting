@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { NextRequest } from "next/server";
+import { NextRequest } from "next/server.js";
 import {
   buildAuditionConfirmationEmail,
   buildRoleAcceptanceEmail,
