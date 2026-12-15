@@ -16,6 +16,7 @@ import {
   isGuestOnlyAccount,
   resolveActorEmail,
   resolveIntercomTenantRole,
+  resolveTenantWorkspaceAdmission,
   isPasswordResetCompletionPurpose,
   type PasswordTokenProof,
 } from "../../app/lib/p0-auth.ts";
@@ -545,5 +546,104 @@ describe("intercom and route wiring", () => {
     assert.ok(checkout.indexOf("requirePermission(tenant, 'manage_casting'") < checkout.indexOf("getCheckoutDetailsPg("));
     assert.ok(checkout.indexOf("householdOwnsExternalPersonPg(") < checkout.indexOf("getCheckoutDetailsPg("));
     assert.ok(checkout.indexOf("authorizeOwnedOrCasting(") < checkout.indexOf("getCheckoutDetailsPg("));
+  });
+});
+
+describe("tenant workspace admission", () => {
+  it("denies an ordinary signed-in user when the tenant profile is missing", () => {
+    for (const sessionRole of ["Parent/Guardian", "Student", "User", "Guest", null, ""]) {
+      assert.deepEqual(
+        resolveTenantWorkspaceAdmission({
+          sessionRole,
+          profileRole: null,
+        }),
+        { ok: false }
+      );
+    }
+  });
+
+  it("denies a Staff-like or Admin session role from another tenant when the tenant profile is missing", () => {
+    for (const sessionRole of [
+      "Staff",
+      "Director",
+      "Production Coordinator",
+      "Stage Manager",
+      "Teacher",
+      "Volunteer",
+      "Admin",
+      "Executive Director",
+    ]) {
+      assert.deepEqual(
+        resolveTenantWorkspaceAdmission({
+          sessionRole,
+          profileRole: null,
+        }),
+        { ok: false }
+      );
+    }
+  });
+
+  it("admits a user with a requested-tenant profile using the tenant profile role, including Guest", () => {
+    assert.deepEqual(
+      resolveTenantWorkspaceAdmission({
+        sessionRole: "Staff",
+        profileRole: "Parent/Guardian",
+      }),
+      { ok: true, role: "Parent/Guardian" }
+    );
+    assert.deepEqual(
+      resolveTenantWorkspaceAdmission({
+        sessionRole: "Admin",
+        profileRole: "Guest",
+      }),
+      { ok: true, role: "Guest" }
+    );
+    assert.deepEqual(
+      resolveTenantWorkspaceAdmission({
+        sessionRole: "Parent/Guardian",
+        profileRole: "Director",
+      }),
+      { ok: true, role: "Director" }
+    );
+  });
+
+  it("admits a legitimate platform SuperAdmin even when the tenant profile is missing", () => {
+    assert.deepEqual(
+      resolveTenantWorkspaceAdmission({
+        sessionRole: "SuperAdmin",
+        profileRole: null,
+      }),
+      { ok: true, role: "SuperAdmin" }
+    );
+    assert.deepEqual(
+      resolveTenantWorkspaceAdmission({
+        sessionRole: ["Parent/Guardian", "SuperAdmin"],
+        profileRole: null,
+      }),
+      { ok: true, role: "SuperAdmin" }
+    );
+  });
+
+  it("enforces tenant admission in MainLayout before loading tenant mailbox or production data", () => {
+    const layout = readFileSync(
+      fileURLToPath(new URL("../../app/[tenant]/(main)/layout.tsx", import.meta.url)),
+      "utf8"
+    );
+    const loginIdx = layout.indexOf('redirect("/login")');
+    const orgNotFoundIdx = layout.indexOf("notFound()");
+    const profileIdx = layout.indexOf("getUserProfile(currentTenant, email)");
+    const admissionIdx = layout.indexOf("resolveTenantWorkspaceAdmission(");
+    const deniedIdx = layout.indexOf("<PermissionDenied");
+    const mailboxIdx = layout.indexOf("getUnreadMailboxCountPg(currentTenant, email)");
+    const prodIdx = layout.indexOf("getSelectedProduction(currentTenant)");
+
+    assert.ok(loginIdx > -1);
+    assert.ok(orgNotFoundIdx > loginIdx);
+    assert.ok(profileIdx > orgNotFoundIdx);
+    assert.ok(admissionIdx > profileIdx);
+    assert.ok(deniedIdx > admissionIdx);
+    assert.ok(mailboxIdx > deniedIdx);
+    assert.ok(prodIdx > deniedIdx);
+    assert.equal(layout.includes("preserveNonAdminSessionRole"), false);
   });
 });

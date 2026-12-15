@@ -13,7 +13,12 @@ import { getUnreadMailboxCountPg } from "@/app/lib/db/messaging-repo";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { canAccessIntercom, canPageDownstairs, isStaffRole } from "@/app/lib/permissions";
-import { canSimulateInTenant, resolveTenantScopedRole } from "@/app/lib/p0-auth";
+import { PermissionDenied } from "@/app/lib/page-access";
+import {
+  canSimulateInTenant,
+  resolveTenantScopedRole,
+  resolveTenantWorkspaceAdmission,
+} from "@/app/lib/p0-auth";
 import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulation-cookies";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
@@ -50,19 +55,31 @@ export default async function MainLayout({
   if (!org) {
     notFound();
   }
-  
-  // 1. Resolve User Identity & Unread Mailbox Count
-  const [userProfile, unreadMailboxCount] = await Promise.all([
-    getUserProfile(currentTenant, email).catch(() => null),
-    getUnreadMailboxCountPg(currentTenant, email).catch(() => 0),
-  ]);
 
-  // Resolve selected production from active_production_id cookie, falling back to active show
-  const { show: selectedProduction } = await getSelectedProduction(currentTenant).catch(() => ({
-    show: null,
-    defaultActiveShow: null,
-    isViewingHistorical: false,
-  }));
+  const sessionRole = (session?.user as { role?: string } | undefined)?.role;
+  const userProfile = await getUserProfile(currentTenant, email).catch(() => null);
+  const admission = resolveTenantWorkspaceAdmission({
+    sessionRole,
+    profileRole: userProfile?.role,
+  });
+  if (!admission.ok) {
+    return (
+      <PermissionDenied
+        title="Workspace Access Restricted"
+        message="You do not have a member profile in this organization workspace."
+      />
+    );
+  }
+
+  // 1. Resolve Unread Mailbox Count & Selected Production
+  const [unreadMailboxCount, { show: selectedProduction }] = await Promise.all([
+    getUnreadMailboxCountPg(currentTenant, email).catch(() => 0),
+    getSelectedProduction(currentTenant).catch(() => ({
+      show: null,
+      defaultActiveShow: null,
+      isViewingHistorical: false,
+    })),
+  ]);
   const activeId = selectedProduction?.id;
   
   // 3. Resolve Production-Specific Role
@@ -71,12 +88,9 @@ export default async function MainLayout({
       productionRole = await getUserProductionRole(currentTenant, Number(userProfile.id), activeId).catch(() => null);
   }
 
-  const sessionRole = (session?.user as { role?: string } | undefined)?.role;
   const globalRole = resolveTenantScopedRole({
     sessionRole,
     profileRole: userProfile?.role,
-    preserveNonAdminSessionRole: true,
-    fallback: "Student",
   });
         const rawGroups = (session?.user as { groups?: string } | undefined)?.groups || "";
   const userGroups = typeof rawGroups === 'string' 

@@ -328,3 +328,20 @@ export function resolveIntercomTenantRole(input: {
   if (!role) return { ok: false };
   return { ok: true, role };
 }
+
+/**
+ * Workspace admission decision for a tenant layout.
+ * Requires a profile in the requested tenant unless the caller is a platform
+ * SuperAdmin. Never preserves a non-admin session role from another tenant.
+ */
+export function resolveTenantWorkspaceAdmission(input: {
+  sessionRole: string | string[] | null | undefined;
+  profileRole: string | string[] | null | undefined;
+}): { ok: true; role: string } | { ok: false } {
+  const role = resolveTenantScopedRole({
+    sessionRole: input.sessionRole,
+    profileRole: input.profileRole,
+  });
+  if (!role) return { ok: false };
+  return { ok: true, role };
+}
