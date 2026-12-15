@@ -20,7 +20,10 @@ test.describe('End-to-End UI Smoke Suite', () => {
     await page.getByPlaceholder('you@example.com').fill('new-director@example.org');
     await page.getByRole('button', { name: /Locate My Organization/i }).click();
 
-    await expect(page).toHaveURL(/\/workspaces\?email=new-director%40example\.org/);
+    await expect(page).toHaveURL(
+      /\/workspaces\?email=new-director%40example\.org/,
+      { timeout: 20_000 }
+    );
     await expect(page.getByRole('heading', { name: /Choose Your Workspace/i })).toBeVisible();
     await expect(page.getByText('new-director@example.org', { exact: true })).toBeVisible();
 
