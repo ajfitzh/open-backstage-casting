@@ -230,14 +230,10 @@ export async function POST(
         });
       } catch (err) {
         console.error(
-          `POST /api/productions/${productionId}/script/upload error:`,
+          `[Script Upload] Error (productionId=${productionId}):`,
           err
         );
-        const message =
-          err instanceof Error
-            ? err.message
-            : "Unexpected error while parsing script PDF.";
-        sendSse("error", { error: message });
+        sendSse("error", { error: "Script processing failed." });
       } finally {
         if (!closed) {
           closed = true;

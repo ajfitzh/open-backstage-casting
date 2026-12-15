@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     console.error("[Org Billing Portal] Error:", error);
     return NextResponse.json(
-      { error: error instanceof Error && error.message ? error.message : "Unable to open Stripe billing portal." },
+      { error: "Unable to open the billing portal." },
       { status: 500 }
     );
   }

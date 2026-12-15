@@ -188,7 +188,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: conflict.error }, { status: 409 });
     }
     console.error("[Tickets Apple Pay Intent] Error:", err);
-    const message = err instanceof Error ? err.message : "Unable to initialize Apple Pay checkout.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Unable to prepare Apple Pay." },
+      { status: 500 }
+    );
   }
 }

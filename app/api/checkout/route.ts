@@ -136,9 +136,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ url: session.url });
   } catch (error: unknown) {
-    console.error('Error creating Stripe checkout session:', error);
+    console.error('[Production Checkout] Error:', error);
     return NextResponse.json(
-      { error: error instanceof Error && error.message ? error.message : 'Unable to start Stripe checkout.' },
+      { error: 'Unable to start checkout.' },
       { status: 500 }
     );
   }

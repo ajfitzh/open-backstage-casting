@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     console.error("[Classes Checkout] Error:", err);
     return NextResponse.json(
-      { error: err instanceof Error && err.message ? err.message : "Unable to complete class registration." },
+      { error: "Unable to complete class registration." },
       { status: 500 }
     );
   }
