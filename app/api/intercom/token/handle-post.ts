@@ -6,9 +6,11 @@ import {
   canPublishLiveFeed,
   canWatchLiveFeed,
   isValidFeedKey,
+  LIVE_FEED_CHANNELS,
   type FeedKey,
 } from "../../../lib/permissions.ts";
 import { resolveIntercomTenantRole } from "../../../lib/p0-auth.ts";
+import { validateHostBoundTenant } from "../../../lib/tenant-server.ts";
 
 /**
  * Behavior for POST /api/intercom/token.
@@ -87,10 +89,6 @@ export function readLiveKitServerConfig(
   return { url, apiKey, apiSecret };
 }
 
-function isValidTenantSlug(slug: string): boolean {
-  return /^[a-z0-9][a-z0-9-]{0,62}$/.test(slug);
-}
-
 function jsonError(error: string, status: number): Response {
   return Response.json({ error }, { status });
 }
@@ -116,16 +114,16 @@ export async function handleIntercomTokenPost(
     return jsonError("Invalid JSON body.", 400);
   }
 
-  const tenantSlug =
-    typeof body.tenantSlug === "string" ? body.tenantSlug.trim().toLowerCase() : "";
+  const tenantBinding = validateHostBoundTenant(request, body.tenantSlug);
+  if (!tenantBinding.ok) {
+    return jsonError(tenantBinding.error, tenantBinding.status);
+  }
+  const tenantSlug = tenantBinding.tenantSlug;
+
   const channel =
     typeof body.channel === "string"
       ? (body.channel.trim() as IntercomChannel)
       : ("" as IntercomChannel);
-
-  if (!isValidTenantSlug(tenantSlug)) {
-    return jsonError("Invalid tenantSlug.", 400);
-  }
 
   if (!VALID_CHANNELS.has(channel)) {
     return jsonError("Invalid intercom channel.", 400);
@@ -285,4 +283,127 @@ export async function handleIntercomTokenPost(
     },
     { status: 200 }
   );
+}
+
+export interface IntercomFeedsRoomSummary {
+  name: string;
+  numPublishers?: number;
+  numParticipants: number;
+}
+
+export interface IntercomFeedsDeps {
+  getLiveKitConfig: () => LiveKitServerConfig | null;
+  getAuthenticatedUser: () => Promise<IntercomTokenUser | null>;
+  getOrganizationBySlug: (tenantSlug: string) => Promise<{ id: number } | null>;
+  getUserProfile: (
+    tenantSlug: string,
+    email: string
+  ) => Promise<IntercomTokenProfile | null>;
+  listRooms: (
+    httpUrl: string,
+    apiKey: string,
+    apiSecret: string,
+    roomNames: string[]
+  ) => Promise<IntercomFeedsRoomSummary[]>;
+}
+
+export function toHttpLiveKitUrl(livekitUrl: string): string | null {
+  const trimmed = livekitUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("wss://")) {
+    return `https://${trimmed.slice("wss://".length)}`;
+  }
+  if (trimmed.startsWith("ws://")) {
+    return `http://${trimmed.slice("ws://".length)}`;
+  }
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
+  }
+  return null;
+}
+
+export async function handleIntercomFeedsGet(
+  request: Request,
+  deps: IntercomFeedsDeps
+): Promise<Response> {
+  let rawTenantSlug = "";
+  try {
+    rawTenantSlug = new URL(request.url).searchParams.get("tenantSlug") ?? "";
+  } catch {
+    return jsonError("Invalid request URL.", 400);
+  }
+
+  const tenantBinding = validateHostBoundTenant(request, rawTenantSlug);
+  if (!tenantBinding.ok) {
+    return jsonError(tenantBinding.error, tenantBinding.status);
+  }
+  const tenantSlug = tenantBinding.tenantSlug;
+
+  const user = await deps.getAuthenticatedUser().catch(() => null);
+  if (!user) {
+    return jsonError("Forbidden", 403);
+  }
+
+  const org = await deps.getOrganizationBySlug(tenantSlug).catch(() => null);
+  if (!org) {
+    return jsonError("Tenant not found.", 404);
+  }
+
+  const userProfile = user.email
+    ? await deps.getUserProfile(tenantSlug, user.email).catch(() => null)
+    : null;
+
+  const tenantRole = resolveIntercomTenantRole({
+    sessionRole: user.role,
+    profileRole: userProfile?.role,
+  });
+  if (!tenantRole.ok) {
+    return jsonError("Forbidden", 403);
+  }
+
+  const liveKit = deps.getLiveKitConfig();
+  if (!liveKit) {
+    return Response.json({ activeFeeds: [] as FeedKey[] }, { status: 200 });
+  }
+
+  const httpUrl = toHttpLiveKitUrl(liveKit.url);
+  if (!httpUrl) {
+    return Response.json({ activeFeeds: [] as FeedKey[] }, { status: 200 });
+  }
+
+  try {
+    const roomNameToKey = new Map<string, FeedKey>();
+    const targetRooms: string[] = [];
+
+    for (const key of LIVE_FEED_CHANNELS) {
+      const roomName = `${tenantSlug}-feed-${key}`;
+      roomNameToKey.set(roomName, key);
+      targetRooms.push(roomName);
+    }
+
+    const rooms = await deps.listRooms(
+      httpUrl,
+      liveKit.apiKey,
+      liveKit.apiSecret,
+      targetRooms
+    );
+    const activeSet = new Set<FeedKey>();
+
+    for (const room of rooms) {
+      const feedKey = roomNameToKey.get(room.name);
+      if (!feedKey) continue;
+      const hasPublisher =
+        typeof room.numPublishers === "number"
+          ? room.numPublishers > 0
+          : room.numParticipants > 0;
+      if (hasPublisher) {
+        activeSet.add(feedKey);
+      }
+    }
+
+    const activeFeeds: FeedKey[] = LIVE_FEED_CHANNELS.filter((k) => activeSet.has(k));
+    return Response.json({ activeFeeds }, { status: 200 });
+  } catch {
+    return Response.json({ activeFeeds: [] as FeedKey[] }, { status: 200 });
+  }
 }
