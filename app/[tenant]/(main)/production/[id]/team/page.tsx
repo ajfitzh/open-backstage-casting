@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function TeamListPage({
   params,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
+  params: Promise<{ tenant: string; id: string }>;
 }) {
   const { tenant, id } = await params;
   const productionId = parseInt(id, 10);

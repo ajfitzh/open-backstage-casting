@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function DailyCallPage({
   params,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
+  params: Promise<{ tenant: string; id: string }>;
 }) {
   const { tenant, id } = await params;
   const showId = Number(id);

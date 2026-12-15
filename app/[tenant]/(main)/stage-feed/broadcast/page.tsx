@@ -20,11 +20,11 @@ export default async function StageFeedBroadcastPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
-  searchParams: Promise<{ feed?: string }> | { feed?: string };
+  params: Promise<{ tenant: string }>;
+  searchParams?: Promise<{ feed?: string }>;
 }) {
   const { tenant } = await params;
-  const resolvedSearch = await searchParams;
+  const resolvedSearch = searchParams ? await searchParams : {};
   const rawFeed = typeof resolvedSearch?.feed === "string"
     ? resolvedSearch.feed.trim().toLowerCase()
     : "";

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function MailboxPage({
   params,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }) {
   const resolved = await params;
   const tenant = resolved.tenant;

@@ -282,7 +282,7 @@ export async function fetchRemotePlaybillImage(
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetch(url, { signal: controller.signal, cache: "no-store" });
     clearTimeout(timer);
     if (!res.ok) return null;
 

@@ -9,8 +9,8 @@ export default async function PropInventoryPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
-  searchParams?: Promise<{ item?: string }> | { item?: string };
+  params: Promise<{ tenant: string }>;
+  searchParams?: Promise<{ item?: string }>;
 }) {
   const { tenant } = await params;
   const sp = searchParams ? await searchParams : {};

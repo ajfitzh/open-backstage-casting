@@ -22,13 +22,14 @@ import PlatformAdminPanel from "@/app/components/settings/PlatformAdminPanel";
 import DuplicatePeoplePanel from "@/app/components/settings/DuplicatePeoplePanel";
 
 // 🟢 FIX 1: Add `params` to the component signature
-export default async function SettingsPage({ 
-  params 
-}: { 
-  params: { tenant: string } 
-}) {
+export default async function SettingsPage(
+  props: { 
+    params: Promise<{ tenant: string }> 
+  }
+) {
+  const params = await props.params;
   const session = await auth();
-  
+
   if (!session?.user?.email) {
     redirect("/login");
   }

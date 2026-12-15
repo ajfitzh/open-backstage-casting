@@ -27,7 +27,7 @@ function jsonNoStore(body: Record<string, string>, status: number): NextResponse
 
 export async function GET(
   request: NextRequest,
-  context: { params: Promise<{ key: string[] }> | { key: string[] } }
+  context: { params: Promise<{ key: string[] }> }
 ): Promise<NextResponse> {
   try {
     if (

@@ -77,7 +77,7 @@ function parseLegacySales(jsonString: string | null | undefined) {
 export default async function AnalyticsPage({
   params,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }) {
   const { tenant } = await params;
   const productionId = await resolveProductionIdForGuard(tenant);

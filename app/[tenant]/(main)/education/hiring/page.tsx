@@ -5,7 +5,8 @@ import HiringKanban from "@/app/components/education/HiringKanban";
 export const dynamic = "force-dynamic";
 
 // 🟢 1. Add params to the page signature
-export default async function HiringPage({ params }: { params: { tenant: string } }) {
+export default async function HiringPage(props: { params: Promise<{ tenant: string }> }) {
+  const params = await props.params;
   // 🟢 2. Extract the tenant
   const tenant = params.tenant;
   const productionId = await resolveProductionIdForGuard(tenant);

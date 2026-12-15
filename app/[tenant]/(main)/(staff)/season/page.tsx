@@ -3,7 +3,7 @@ import { getActiveProduction, getShowById, getAssignments, getPeople, getComplia
 import { enforcePagePermission } from '@/app/lib/page-access';
 import StaffClient from '@/app/components/staff/StaffClient';
 
-export default async function StaffPage({ params }: { params: Promise<{ tenant: string }> | { tenant: string } }) {
+export default async function StaffPage({ params }: { params: Promise<{ tenant: string }> }) {
   const { tenant } = await params;
   const cookieStore = await cookies();
   const cookieId = Number(cookieStore.get('active_production_id')?.value);

@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function TicketOrderConfirmationPage({
   params,
 }: {
-  params: Promise<{ tenant: string; sessionId: string }> | { tenant: string; sessionId: string };
+  params: Promise<{ tenant: string; sessionId: string }>;
 }) {
   const { tenant, sessionId } = await params;
 

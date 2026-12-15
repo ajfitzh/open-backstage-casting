@@ -24,7 +24,7 @@ async function getCommitteeReports(tenant: string, productionId: number) {
 export default async function CommitteesDashboardPage({
   params,
 }: {
-  params: Promise<{ tenant: string; id?: string }> | { tenant: string; id?: string };
+  params: Promise<{ tenant: string; id?: string }>;
 }) {
   const { tenant, id } = await params;
 

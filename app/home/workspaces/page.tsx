@@ -6,11 +6,12 @@ import WorkspacePickerClient, { type PickerWorkspace } from "./WorkspacePickerCl
 
 export const dynamic = "force-dynamic";
 
-export default async function WorkspacesPage({
-  searchParams,
-}: {
-  searchParams: { email?: string; choose?: string };
-}) {
+export default async function WorkspacesPage(
+  props: {
+    searchParams?: Promise<{ email?: string; choose?: string }>;
+  }
+) {
+  const searchParams = props.searchParams ? await props.searchParams : undefined;
   const session = await auth();
   const headerList = await headers();
   const host = headerList.get("host") || "localhost:3001";

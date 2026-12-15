@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
  * Serves Apple Pay domain verification file for Stripe Express Checkout across
  * open-backstage.org and all tenant subdomains (*.open-backstage.org).
  */
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const association = (process.env.STRIPE_APPLE_PAY_DOMAIN_ASSOCIATION || "").trim();
   if (!association) {

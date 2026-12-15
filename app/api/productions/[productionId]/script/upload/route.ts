@@ -23,7 +23,7 @@ const ALLOWED_GEMINI_MODELS = new Set([
 export async function POST(
   req: NextRequest,
   context: {
-    params: Promise<{ productionId: string }> | { productionId: string };
+    params: Promise<{ productionId: string }>;
   }
 ) {
   const { productionId: rawProductionId } = await context.params;

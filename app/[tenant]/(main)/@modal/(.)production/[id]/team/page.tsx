@@ -13,7 +13,7 @@ import ClickablePeopleGrid from '@/app/components/ClickablePeopleGrid';
 export default async function InterceptedTeamPage({
   params,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
+  params: Promise<{ tenant: string; id: string }>;
 }) {
   const { tenant, id } = await params;
   const productionId = parseInt(id, 10);

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(
   req: NextRequest,
-  context: { params: Promise<{ productionId: string }> | { productionId: string } }
+  context: { params: Promise<{ productionId: string }> }
 ) {
   const { productionId: rawId } = await context.params;
   const productionId = Number(rawId);

@@ -7,7 +7,8 @@ import TeacherPortalClient from "@/app/components/education/TeacherPortalClient"
 export const dynamic = "force-dynamic";
 
 // 🟢 1. Add params to the page signature
-export default async function TeacherPortalPage({ params }: { params: { tenant: string } }) {
+export default async function TeacherPortalPage(props: { params: Promise<{ tenant: string }> }) {
+    const params = await props.params;
     // 🟢 2. Extract the tenant
     const tenant = params.tenant;
 
@@ -25,13 +26,13 @@ export default async function TeacherPortalPage({ params }: { params: { tenant: 
     }
 
     const teacherName = session.user.name || "Unknown Teacher";
-    
+
     // 🟢 3. Pass the tenant string to fetch ALL classes cleanly
     const allClasses = await BaserowClient.getAllClasses(tenant);
 
     // 3. Filter them for this specific teacher
     const myClasses = allClasses.filter((c) => c.teacher === teacherName);
-    
+
     // 4. Filter them for Open Bounties
     const bounties = allClasses.filter((c) => c.status === "Seeking Instructor" && c.teacher === "TBA");
 

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function ShowScriptPage({
   params,
 }: {
-  params: Promise<{ tenant: string; slug: string }> | { tenant: string; slug: string };
+  params: Promise<{ tenant: string; slug: string }>;
 }) {
   const { tenant, slug } = await params;
   const result = await loadShowScriptPageData(tenant, slug);

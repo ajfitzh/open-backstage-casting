@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function AnalysisPage({ 
   params 
 }: { 
-  params: { tenant: string; id: string } 
+  params: Promise<{ tenant: string; id: string }>;
 }) {
   const { tenant, id } = await params; // Next.js 15 pattern
   const showId = parseInt(id);

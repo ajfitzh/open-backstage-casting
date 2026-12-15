@@ -21,7 +21,7 @@ import ShowCallerDrawer from '@/app/components/show-week/ShowCallerDrawer';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ProductionHubPage({ params }: { params: Promise<{ tenant: string }> | { tenant: string } }) {
+export default async function ProductionHubPage({ params }: { params: Promise<{ tenant: string }> }) {
   const { tenant } = await params;
 
   const { show: production } = await getSelectedProduction(tenant);

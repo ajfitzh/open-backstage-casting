@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function SeasonPlannerPage({
   params,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }) {
   const { tenant } = await params;
   const productionId = await resolveProductionIdForGuard(tenant);

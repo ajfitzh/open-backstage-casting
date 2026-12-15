@@ -7,12 +7,13 @@ import { requirePermission } from '@/app/lib/auth-guard';
 import { redirect } from 'next/navigation';
 
 // 🟢 1. Add params to the page signature
-export default async function CastingPage({ params }: { params: { tenant: string; id?: string } }) {
+export default async function CastingPage(props: { params: Promise<{ tenant: string; id?: string }> }) {
+  const params = await props.params;
   // 🟢 2. Extract the tenant
   const tenant = params.tenant;
-  
+
   const cookieStore = await cookies(); // Note: cookies() should be awaited in Next.js 15+
-  
+
   // Prefer route [id] if numeric, then cookie, then the tenant's active production
   const routeShowId = params.id ? parseInt(params.id, 10) : NaN;
   const savedShowId = cookieStore.get('active_production_id')?.value;

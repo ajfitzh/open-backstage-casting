@@ -22,8 +22,8 @@ export default async function StageClockPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
-  searchParams?: Promise<{ kiosk?: string }> | { kiosk?: string };
+  params: Promise<{ tenant: string }>;
+  searchParams?: Promise<{ kiosk?: string }>;
 }) {
   const { tenant } = await params;
   const resolvedSearch = searchParams ? await searchParams : {};

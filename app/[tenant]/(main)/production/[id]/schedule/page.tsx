@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'; // 🟢 Ensure Next.js never statically 
 export default async function SchedulePage({
   params,
 }: {
-  params: Promise<{ tenant: string; id?: string }> | { tenant: string; id?: string };
+  params: Promise<{ tenant: string; id?: string }>;
 }) {
   const resolvedParams = await params;
   const tenant = resolvedParams.tenant;

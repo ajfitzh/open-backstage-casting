@@ -21,8 +21,8 @@ export default async function StageFeedMonitorPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
-  searchParams?: Promise<{ kiosk?: string; feed?: string }> | { kiosk?: string; feed?: string };
+  params: Promise<{ tenant: string }>;
+  searchParams?: Promise<{ kiosk?: string; feed?: string }>;
 }) {
   const { tenant } = await params;
   const resolvedSearch = searchParams ? await searchParams : {};

@@ -9,7 +9,8 @@ import { enforcePagePermission } from '@/app/lib/page-access';
 
 export const dynamic = 'force-dynamic';
 
-export default async function NightlyReportPage({ params }: { params: { tenant: string, id: string } }) {
+export default async function NightlyReportPage(props: { params: Promise<{ tenant: string, id: string }> }) {
+    const params = await props.params;
     const { tenant, id } = params;
     const showId = Number(id);
     if (!Number.isFinite(showId)) {

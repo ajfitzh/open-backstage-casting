@@ -33,22 +33,14 @@ export default async function BlockingBoardPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string; id?: string }> | { tenant: string; id?: string };
-  searchParams?:
-    | Promise<{
-        studentId?: QueryParamValue;
-        scene?: QueryParamValue;
-        view?: QueryParamValue;
-        beat?: QueryParamValue;
-        harness?: QueryParamValue;
-      }>
-    | {
-        studentId?: QueryParamValue;
-        scene?: QueryParamValue;
-        view?: QueryParamValue;
-        beat?: QueryParamValue;
-        harness?: QueryParamValue;
-      };
+  params: Promise<{ tenant: string; id?: string }>;
+  searchParams?: Promise<{
+    studentId?: QueryParamValue;
+    scene?: QueryParamValue;
+    view?: QueryParamValue;
+    beat?: QueryParamValue;
+    harness?: QueryParamValue;
+  }>;
 }) {
   const resolvedParams = await params;
   const resolvedSearchParams = searchParams ? await searchParams : {};

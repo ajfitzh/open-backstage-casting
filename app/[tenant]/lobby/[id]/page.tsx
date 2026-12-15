@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
+  params: Promise<{ tenant: string; id: string }>;
 }): Promise<Metadata> {
   const { tenant, id } = await params;
   const productionId = Number(id);
@@ -30,10 +30,8 @@ export default async function PublicLobbyDisplayPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
-  searchParams?:
-    | Promise<{ performanceId?: string }>
-    | { performanceId?: string };
+  params: Promise<{ tenant: string; id: string }>;
+  searchParams?: Promise<{ performanceId?: string }>;
 }) {
   const { tenant, id } = await params;
   const sp = searchParams ? await searchParams : {};

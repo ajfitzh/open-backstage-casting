@@ -25,7 +25,7 @@ function resolveTenantFromRequest(req: NextRequest): string {
 
 export async function GET(
   req: NextRequest,
-  context: { params: Promise<{ slug: string; assetId: string }> | { slug: string; assetId: string } }
+  context: { params: Promise<{ slug: string; assetId: string }> }
 ) {
   const { slug, assetId } = await context.params;
   const tenant = resolveTenantFromRequest(req);

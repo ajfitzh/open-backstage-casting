@@ -5,7 +5,8 @@ import ProposalsClient from "@/app/components/education/ProposalsClient";
 export const dynamic = "force-dynamic";
 
 // 🟢 1. Add params to the page signature
-export default async function ProposalsPage({ params }: { params: { tenant: string } }) {
+export default async function ProposalsPage(props: { params: Promise<{ tenant: string }> }) {
+  const params = await props.params;
   // 🟢 2. Extract the tenant
   const tenant = params.tenant;
   const productionId = await resolveProductionIdForGuard(tenant);

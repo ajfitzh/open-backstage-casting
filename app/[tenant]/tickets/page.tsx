@@ -10,8 +10,8 @@ export default async function PublicTicketsPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
-  searchParams?: Promise<{ canceled?: string; show?: string }> | { canceled?: string; show?: string };
+  params: Promise<{ tenant: string }>;
+  searchParams?: Promise<{ canceled?: string; show?: string }>;
 }) {
   const { tenant } = await params;
   const resolvedSearch = searchParams ? await searchParams : {};

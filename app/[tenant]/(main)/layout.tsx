@@ -35,7 +35,7 @@ export default async function MainLayout({
 }: { 
   children: React.ReactNode,
   modal: React.ReactNode, 
-  params: Promise<{ tenant: string }> | { tenant: string } 
+  params: Promise<{ tenant: string }> 
 }) {
   const resolvedParams = await params;
   const currentTenant = resolvedParams.tenant;

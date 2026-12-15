@@ -19,7 +19,7 @@ async function getPlaybillData(tenant: string, showId: number) {
 export default async function PlaybillPage({
     params,
 }: {
-    params: Promise<{ tenant: string }> | { tenant: string };
+    params: Promise<{ tenant: string }>;
 }) {
     const { tenant } = await params;
 

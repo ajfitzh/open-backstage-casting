@@ -4,13 +4,14 @@ import { getAuditionProduction, getAuditionSlots, getExistingAuditions } from '@
 import AuditionWizardClient from './AuditionWizardClient';
 import { createAuditionUploadIntent } from '@/app/lib/upload-policy';
 
-export default async function PublicAuditionPage({ params }: { params: { tenant: string } }) {
+export default async function PublicAuditionPage(props: { params: Promise<{ tenant: string }> }) {
+  const params = await props.params;
   const tenant = params.tenant;
-  
+
   // 1. Grab User Identity & Role
   const session = await auth();
   const userEmail = session?.user?.email || "";
-    const userRole = (session?.user as { role?: string } | undefined)?.role || "Guest";
+  const userRole = (session?.user as { role?: string } | undefined)?.role || "Guest";
   const isGuest = userRole === "Guest"; // True if they need a password!
 
   // 2. ALWAYS lock the form to the Upcoming show

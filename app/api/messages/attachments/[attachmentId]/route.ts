@@ -21,7 +21,7 @@ function createSpacesClient() {
 
 export async function GET(
   request: Request,
-  context: { params: Promise<{ attachmentId: string }> | { attachmentId: string } }
+  context: { params: Promise<{ attachmentId: string }> }
 ) {
   try {
     const authResult = await requireAuthenticatedUser();

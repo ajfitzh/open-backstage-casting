@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }): Promise<Metadata> {
   const { tenant } = await params;
   if (!isPostgresEnabled()) {
@@ -28,7 +28,7 @@ export async function generateMetadata({
 export default async function ActivePublicDigitalPlaybillPage({
   params,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }) {
   const { tenant } = await params;
 

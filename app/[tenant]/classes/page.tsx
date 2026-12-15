@@ -11,7 +11,7 @@ export default async function PublicClassesPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
   searchParams?: Promise<{ enrolled?: string; class?: string; canceled?: string }>;
 }) {
   const { tenant } = await params;

@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { registerUser } from '@/app/actions/auth';
 import { UserPlus, ArrowRight, AlertTriangle } from 'lucide-react';
 
-export default function SignUpPage({ params }: { params: { tenant: string } }) {
+export default function SignUpPage(props: { params: Promise<{ tenant: string }> }) {
+    const params = use(props.params);
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState(false);
-    
+
     const [formData, setFormData] = useState({
         firstName: "",
         lastName: "",

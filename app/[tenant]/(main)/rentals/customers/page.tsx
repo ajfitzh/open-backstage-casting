@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function RentalCustomersPage({
   params,
 }: {
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }) {
   const { tenant } = await params;
 

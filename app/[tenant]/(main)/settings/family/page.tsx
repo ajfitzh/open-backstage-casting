@@ -2,24 +2,25 @@ import { auth } from "@/auth";
 import { getFamilyMembers } from "@/app/actions/family";
 import FamilyProfileClient from "@/app/components/settings/FamilyProfileClient";
 
-export default async function FamilySettingsPage({ params }: { params: { tenant: string } }) {
-  const session = await auth();
-  const userEmail = session?.user?.email;
+export default async function FamilySettingsPage(props: { params: Promise<{ tenant: string }> }) {
+   const params = await props.params;
+   const session = await auth();
+   const userEmail = session?.user?.email;
 
-  if (!userEmail) return <div>Please log in.</div>;
+   if (!userEmail) return <div>Please log in.</div>;
 
-  const familyMembers = await getFamilyMembers(params.tenant, userEmail);
+   const familyMembers = await getFamilyMembers(params.tenant, userEmail);
 
-  return (
-     <div
-       data-theme-surface="parent"
-       className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white p-4 sm:p-6 pb-20"
-     >
-        <FamilyProfileClient 
-           tenant={params.tenant} 
-           initialFamily={familyMembers} 
-           userEmail={userEmail} 
-        />
-     </div>
-  );
+   return (
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white p-4 sm:p-6 pb-20"
+      >
+         <FamilyProfileClient 
+            tenant={params.tenant} 
+            initialFamily={familyMembers} 
+            userEmail={userEmail} 
+         />
+      </div>
+   );
 }

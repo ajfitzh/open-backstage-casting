@@ -128,7 +128,7 @@ function readWorkflowTag(tag: unknown): string | undefined {
   return undefined;
 }
 
-export default async function DashboardPage({ params }: { params: Promise<{ tenant: string }> | { tenant: string } }) {
+export default async function DashboardPage({ params }: { params: Promise<{ tenant: string }> }) {
   // Handle Next.js 15 params promise (safely unwrapping if needed)
   const resolvedParams = await params;
   const tenant = resolvedParams.tenant; 

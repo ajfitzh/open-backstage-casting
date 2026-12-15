@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
+  params: Promise<{ tenant: string; id: string }>;
 }): Promise<Metadata> {
   const { tenant, id } = await params;
   const productionId = Number(id);
@@ -30,7 +30,7 @@ export async function generateMetadata({
 export default async function PublicDigitalPlaybillPage({
   params,
 }: {
-  params: Promise<{ tenant: string; id: string }> | { tenant: string; id: string };
+  params: Promise<{ tenant: string; id: string }>;
 }) {
   const { tenant, id } = await params;
   const productionId = Number(id);

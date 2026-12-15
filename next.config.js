@@ -1,10 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
-  experimental: {
-    instrumentationHook: true,
-    serverComponentsExternalPackages: ['pdfjs-dist'],
-  },
+  serverExternalPackages: ['pdfjs-dist'],
   typescript: {
     tsconfigPath:
       process.env.NEXT_TSCONFIG_PATH || 'tsconfig.json',

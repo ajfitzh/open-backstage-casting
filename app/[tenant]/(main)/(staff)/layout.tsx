@@ -8,7 +8,7 @@ export default async function StaffLayout({
   params,
 }: {
   children: React.ReactNode;
-  params: Promise<{ tenant: string }> | { tenant: string };
+  params: Promise<{ tenant: string }>;
 }) {
   const { tenant } = await params;
   const guard = await requireStaffAccess(tenant);
