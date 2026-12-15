@@ -1,4 +1,6 @@
+import net from "node:net";
 import path from "node:path";
+import { randomBytes } from "node:crypto";
 
 export interface ShardCommandOptions {
   shards: number;
@@ -360,4 +362,615 @@ export function createShardPlan(
   }
 
   return plans;
+}
+
+export const FORBIDDEN_FIXED_PORTS: ReadonlySet<number> = new Set([
+  3000,
+  3001,
+  3101,
+  5432,
+  55432,
+]);
+
+export const LOCAL_SMOKE_TESTS: readonly string[] = [
+  "tests/ui-smoke.spec.ts",
+  "tests/ui-rbac-tenant-matrix.spec.ts",
+];
+
+export interface LocalSmokeCommandOptions {
+  workers: number;
+  project: string;
+  runtime: "podman" | "docker" | null;
+  dryRun: boolean;
+  list: boolean;
+  keepArtifactsOnSuccess: boolean;
+  help: boolean;
+}
+
+export interface LocalSmokePlan {
+  runId: string;
+  project: string;
+  workers: number;
+  selectedTests: readonly string[];
+  appPort: number;
+  dbPort: number;
+  origin: string;
+  containerName: string;
+  databaseName: string;
+  nextDistDir: string;
+  tsconfigPath: string;
+  runDirectory: string;
+  outputDir: string;
+  htmlReportDir: string;
+  migrateLogFile: string;
+  seedLogFile: string;
+  playwrightLogFile: string;
+  summaryFile: string;
+}
+
+const DEFAULT_LOCAL_OPTIONS: LocalSmokeCommandOptions = {
+  workers: 1,
+  project: "smoke",
+  runtime: null,
+  dryRun: false,
+  list: false,
+  keepArtifactsOnSuccess: false,
+  help: false,
+};
+
+export function createRunId(
+  now: Date = new Date(),
+  pid: number = process.pid,
+  randomSuffix: string = randomBytes(4).toString("hex")
+): string {
+  const timestamp = now
+    .toISOString()
+    .replace(/[-:.]/g, "")
+    .replace("T", "t")
+    .replace("Z", "z")
+    .toLowerCase();
+  const suffix = randomSuffix.toLowerCase();
+  const runId = `${timestamp}${pid}${suffix}`;
+  validateRunId(runId);
+  return runId;
+}
+
+export function parseLocalSmokeArguments(
+  args: readonly string[]
+): LocalSmokeCommandOptions {
+  const options: LocalSmokeCommandOptions = {
+    ...DEFAULT_LOCAL_OPTIONS,
+  };
+
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+
+    if (!argument.startsWith("--") && argument !== "-h") {
+      throw new Error(`Unexpected positional argument: ${argument}`);
+    }
+
+    const equalsIndex = argument.indexOf("=");
+    const name =
+      equalsIndex === -1 ? argument : argument.slice(0, equalsIndex);
+    const inlineValue =
+      equalsIndex === -1 ? undefined : argument.slice(equalsIndex + 1);
+
+    switch (name) {
+      case "--workers": {
+        const parsed = optionValue(
+          args,
+          index,
+          inlineValue,
+          "--workers"
+        );
+        options.workers = parseInteger(
+          parsed.value,
+          "--workers",
+          1,
+          16
+        );
+        index = parsed.nextIndex;
+        break;
+      }
+
+      case "--project": {
+        const parsed = optionValue(
+          args,
+          index,
+          inlineValue,
+          "--project"
+        );
+        if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(parsed.value)) {
+          throw new Error(
+            "--project may contain only letters, numbers, underscores, and hyphens."
+          );
+        }
+        if (parsed.value === "e2e-smoke") {
+          throw new Error(
+            "Local smoke mode refuses remote project e2e-smoke."
+          );
+        }
+        options.project = parsed.value;
+        index = parsed.nextIndex;
+        break;
+      }
+
+      case "--runtime": {
+        const parsed = optionValue(
+          args,
+          index,
+          inlineValue,
+          "--runtime"
+        );
+        const normalized = parsed.value.trim().toLowerCase();
+        if (normalized !== "podman" && normalized !== "docker") {
+          throw new Error("--runtime must be podman or docker.");
+        }
+        options.runtime = normalized;
+        index = parsed.nextIndex;
+        break;
+      }
+
+      case "--keep-artifacts-on-success":
+        if (inlineValue !== undefined) {
+          throw new Error(
+            "--keep-artifacts-on-success does not accept a value."
+          );
+        }
+        options.keepArtifactsOnSuccess = true;
+        break;
+
+      case "--dry-run":
+        if (inlineValue !== undefined) {
+          throw new Error("--dry-run does not accept a value.");
+        }
+        options.dryRun = true;
+        break;
+
+      case "--list":
+        if (inlineValue !== undefined) {
+          throw new Error("--list does not accept a value.");
+        }
+        options.list = true;
+        break;
+
+      case "--help":
+      case "-h":
+        options.help = true;
+        break;
+
+      default:
+        throw new Error(`Unknown option: ${name}`);
+    }
+  }
+
+  return options;
+}
+
+export function isAllowedRandomPort(
+  port: number,
+  excludedPorts: ReadonlySet<number> = FORBIDDEN_FIXED_PORTS
+): boolean {
+  if (
+    !Number.isSafeInteger(port) ||
+    port < 1024 ||
+    port > 65_535
+  ) {
+    return false;
+  }
+  return !excludedPorts.has(port);
+}
+
+export async function allocateRandomLoopbackPort(
+  excludedPorts: ReadonlySet<number> = FORBIDDEN_FIXED_PORTS,
+  maxAttempts = 25
+): Promise<number> {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const port = await new Promise<number>((resolve, reject) => {
+      const server = net.createServer();
+      server.unref();
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => {
+        const address = server.address();
+        if (!address || typeof address === "string") {
+          server.close(() =>
+            reject(new Error("Failed to resolve bound port."))
+          );
+          return;
+        }
+        const assignedPort = address.port;
+        server.close((closeErr) => {
+          if (closeErr) reject(closeErr);
+          else resolve(assignedPort);
+        });
+      });
+    });
+
+    if (isAllowedRandomPort(port, excludedPorts)) {
+      return port;
+    }
+  }
+
+  throw new Error(
+    "Unable to allocate an available non-forbidden loopback port."
+  );
+}
+
+export async function allocateLocalSmokePorts(
+  additionalExcluded: readonly number[] = []
+): Promise<{ appPort: number; dbPort: number }> {
+  const excluded = new Set<number>([
+    ...FORBIDDEN_FIXED_PORTS,
+    ...additionalExcluded,
+  ]);
+  const dbPort = await allocateRandomLoopbackPort(excluded);
+  excluded.add(dbPort);
+  const appPort = await allocateRandomLoopbackPort(excluded);
+  return { appPort, dbPort };
+}
+
+export function generatedLocalContainerName(runId: string): string {
+  validateRunId(runId);
+  const name = `staged-pw-local-pg-${runId}`;
+  if (!isSafeLocalContainerName(name, runId)) {
+    throw new Error(`Unsafe generated container name: ${name}`);
+  }
+  return name;
+}
+
+export function isSafeLocalContainerName(
+  name: string,
+  expectedRunId?: string
+): boolean {
+  const match = /^staged-pw-local-pg-([a-z0-9]+)$/.exec(name);
+  if (!match) return false;
+  if (name.length > 63) return false;
+  if (expectedRunId && match[1] !== expectedRunId) return false;
+  return true;
+}
+
+export function generatedLocalDatabaseName(runId: string): string {
+  validateRunId(runId);
+  const name = `staged_pw_local_${runId}`;
+  if (name.length > 63) {
+    throw new Error("Generated database name exceeds PostgreSQL's limit.");
+  }
+  if (!isSafeLocalDatabaseName(name, runId)) {
+    throw new Error(`Unsafe generated local database name: ${name}`);
+  }
+  return name;
+}
+
+export function isSafeLocalDatabaseName(
+  name: string,
+  expectedRunId?: string
+): boolean {
+  const match = /^staged_pw_local_([a-z0-9]+)$/.exec(name);
+  if (!match) return false;
+  if (name.length > 63) return false;
+  if (expectedRunId && match[1] !== expectedRunId) return false;
+  return true;
+}
+
+export function assertLoopbackDatabaseUrl(
+  connectionString: string
+): URL {
+  if (!connectionString || !connectionString.trim()) {
+    throw new Error("DATABASE_URL is required.");
+  }
+
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error("DATABASE_URL must be a valid URL.");
+  }
+
+  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") {
+    throw new Error("DATABASE_URL must use postgres or postgresql.");
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  const loopbackHosts = new Set([
+    "127.0.0.1",
+    "localhost",
+    "::1",
+    "[::1]",
+  ]);
+
+  if (!hostname || !loopbackHosts.has(hostname)) {
+    throw new Error(
+      `Refusing non-loopback database target (${hostname || "empty"}). Hermetic local smoke requires 127.0.0.1 or localhost.`
+    );
+  }
+
+  const dbName = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+  if (!dbName || dbName === "staged_dev" || dbName === "neondb" || dbName === "production") {
+    throw new Error(
+      `Refusing protected or non-disposable database name: ${dbName || "empty"}.`
+    );
+  }
+
+  return url;
+}
+
+export function assertLocalEnvironmentSafety(
+  env: Readonly<Record<string, string | undefined>>
+): void {
+  const configuredBaseUrl = env.PLAYWRIGHT_BASE_URL?.trim();
+  if (configuredBaseUrl) {
+    let parsed: URL;
+    try {
+      parsed = new URL(configuredBaseUrl);
+    } catch {
+      throw new Error("PLAYWRIGHT_BASE_URL is invalid.");
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host !== "localhost" &&
+      host !== "127.0.0.1" &&
+      !host.endsWith(".localhost")
+    ) {
+      throw new Error(
+        `Refusing remote PLAYWRIGHT_BASE_URL (${host}) in hermetic local mode.`
+      );
+    }
+  }
+
+  for (const key of [
+    "PLAYWRIGHT_LOCAL_DATABASE_URL",
+    "DATABASE_URL",
+    "DATABASE_URL_UNPOOLED",
+  ] as const) {
+    const rawValue = env[key]?.trim();
+    if (!rawValue) continue;
+
+    let parsed: URL;
+    try {
+      parsed = new URL(rawValue);
+    } catch {
+      throw new Error(`${key} must be a valid URL.`);
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const loopbackHosts = new Set([
+      "127.0.0.1",
+      "localhost",
+      "::1",
+      "[::1]",
+    ]);
+
+    if (!host || !loopbackHosts.has(host)) {
+      throw new Error(
+        `Refusing non-loopback ${key} target (${host || "empty"}) in hermetic local mode.`
+      );
+    }
+
+    if (key === "PLAYWRIGHT_LOCAL_DATABASE_URL") {
+      assertLoopbackDatabaseUrl(rawValue);
+    }
+  }
+}
+
+export function createLocalSmokePlan(
+  options: LocalSmokeCommandOptions,
+  runId: string,
+  ports: { appPort: number; dbPort: number },
+  tmpRoot = "/tmp"
+): LocalSmokePlan {
+  validateRunId(runId);
+
+  if (!isAllowedRandomPort(ports.appPort)) {
+    throw new Error(
+      `App port ${ports.appPort} is not an allowed non-fixed port.`
+    );
+  }
+  if (!isAllowedRandomPort(ports.dbPort)) {
+    throw new Error(
+      `Database port ${ports.dbPort} is not an allowed non-fixed port.`
+    );
+  }
+  if (ports.appPort === ports.dbPort) {
+    throw new Error("App port and database port must be distinct.");
+  }
+
+  const normalizedTmpRoot = path.resolve(tmpRoot);
+  if (
+    normalizedTmpRoot !== "/tmp" &&
+    !normalizedTmpRoot.startsWith("/tmp/")
+  ) {
+    throw new Error(
+      `Playwright local output root must reside under /tmp (received ${normalizedTmpRoot}).`
+    );
+  }
+
+  const runDirectory = path.join(
+    normalizedTmpRoot,
+    `staged-playwright-local-${runId}`
+  );
+
+  return {
+    runId,
+    project: options.project,
+    workers: options.workers,
+    selectedTests: [...LOCAL_SMOKE_TESTS],
+    appPort: ports.appPort,
+    dbPort: ports.dbPort,
+    origin: `http://localhost:${ports.appPort}`,
+    containerName: generatedLocalContainerName(runId),
+    databaseName: generatedLocalDatabaseName(runId),
+    nextDistDir: path.posix.join(
+      ".next-playwright",
+      `local-${runId}`
+    ),
+    tsconfigPath: `.tsconfig-playwright-local-${runId}.json`,
+    runDirectory,
+    outputDir: path.join(runDirectory, "test-results"),
+    htmlReportDir: path.join(runDirectory, "playwright-report"),
+    migrateLogFile: path.join(runDirectory, "migrate.log"),
+    seedLogFile: path.join(runDirectory, "seed-qa.log"),
+    playwrightLogFile: path.join(runDirectory, "playwright.log"),
+    summaryFile: path.join(runDirectory, "summary.txt"),
+  };
+}
+
+export function sanitizeSecrets(
+  text: string,
+  secrets: readonly (string | undefined | null)[]
+): string {
+  let sanitized = text;
+  for (const secret of secrets) {
+    if (secret && secret.length > 0) {
+      sanitized = sanitized.split(secret).join("[REDACTED]");
+    }
+  }
+  sanitized = sanitized.replace(
+    /postgres(?:ql)?:\/\/[^\s"']+/gi,
+    "postgresql://[REDACTED]"
+  );
+  sanitized = sanitized.replace(
+    /(session-token|__Secure-authjs\.session-token|authjs\.session-token)=[^;\s"']+/gi,
+    "$1=[REDACTED]"
+  );
+  return sanitized;
+}
+
+export interface LocalCleanupItem {
+  name: string;
+  run: () => Promise<void> | void;
+}
+
+export class LocalCleanupRegistry {
+  private readonly items: LocalCleanupItem[] = [];
+  private executed = false;
+
+  register(name: string, run: () => Promise<void> | void): void {
+    this.items.push({ name, run });
+  }
+
+  registeredNames(): string[] {
+    return this.items.map((item) => item.name);
+  }
+
+  async runAll(): Promise<{
+    ok: boolean;
+    completed: string[];
+    errors: Array<{ name: string; error: string }>;
+  }> {
+    if (this.executed) {
+      return {
+        ok: true,
+        completed: this.registeredNames(),
+        errors: [],
+      };
+    }
+    this.executed = true;
+
+    const completed: string[] = [];
+    const errors: Array<{ name: string; error: string }> = [];
+
+    for (const item of [...this.items].reverse()) {
+      try {
+        await item.run();
+        completed.push(item.name);
+      } catch (error) {
+        errors.push({
+          name: item.name,
+          error:
+            error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    return {
+      ok: errors.length === 0,
+      completed,
+      errors,
+    };
+  }
+}
+
+export interface ChromiumCheckResult {
+  installed: boolean;
+  executablePath: string;
+  revision: string;
+  browserVersion: string;
+  message: string;
+}
+
+export function evaluateChromiumInstallation(params: {
+  executablePath: string;
+  exists: boolean;
+  revision: string;
+  browserVersion: string;
+}): ChromiumCheckResult {
+  const { executablePath, exists, revision, browserVersion } =
+    params;
+
+  if (executablePath && exists) {
+    return {
+      installed: true,
+      executablePath,
+      revision,
+      browserVersion,
+      message: `Playwright Chromium revision ${revision} (${browserVersion}) found at ${executablePath}`,
+    };
+  }
+
+  return {
+    installed: false,
+    executablePath,
+    revision,
+    browserVersion,
+    message:
+      `Playwright Chromium revision ${revision} (browser ${browserVersion}) is not installed at ${executablePath || "expected cache path"}. ` +
+      "Automatic downloads and system Chrome fallbacks are disabled. " +
+      "Run manually: ./node_modules/.bin/playwright install chromium",
+  };
+}
+
+export interface LocalSmokeSummaryInput {
+  plan: LocalSmokePlan;
+  runtime: string;
+  passed: boolean;
+  exitCode: number;
+  durationMs: number;
+  cleanupResult: string;
+  retainedEvidencePaths: readonly string[];
+  errorMessage?: string | null;
+  secrets?: readonly (string | undefined | null)[];
+}
+
+export function formatLocalSmokeSummary(
+  input: LocalSmokeSummaryInput
+): string {
+  const rawLines = [
+    "PLAYWRIGHT LOCAL HERMETIC SMOKE SUMMARY",
+    `run_id=${input.plan.runId}`,
+    `result=${input.passed ? "PASS" : "FAIL"}`,
+    `exit_code=${input.exitCode}`,
+    `project=${input.plan.project}`,
+    `selected_tests=${input.plan.selectedTests.join(",")}`,
+    `container_runtime=${input.runtime}`,
+    `container_name=${input.plan.containerName}`,
+    `database_name=${input.plan.databaseName}`,
+    `app_port=${input.plan.appPort}`,
+    `db_port=${input.plan.dbPort}`,
+    `origin=${input.plan.origin}`,
+    `duration_ms=${input.durationMs}`,
+    `retained_evidence=${
+      input.retainedEvidencePaths.length > 0
+        ? input.retainedEvidencePaths.join(",")
+        : "none"
+    }`,
+    `cleanup_result=${input.cleanupResult}`,
+    ...(input.errorMessage
+      ? [`error=${input.errorMessage}`]
+      : []),
+  ];
+
+  return `${sanitizeSecrets(
+    rawLines.join("\n"),
+    input.secrets ?? []
+  )}\n`;
 }

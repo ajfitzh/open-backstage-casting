@@ -97,7 +97,7 @@ export default defineConfig({
       ],
   use: {
     baseURL: isRemoteSmokeRun ? smokeBaseUrl : E2E_ORIGIN,
-    trace: "on-first-retry",
+    trace: isolated ? "retain-on-failure" : "on-first-retry",
   },
   projects: [
     {

@@ -1,5 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
 import {
   CYTFRED_ORIGIN,
   originPattern,
@@ -8,12 +11,29 @@ import {
   tenantOrigin,
 } from "../helpers/playwright-origin.ts";
 import {
+  allocateLocalSmokePorts,
+  assertLocalEnvironmentSafety,
+  assertLoopbackDatabaseUrl,
+  createLocalSmokePlan,
+  createRunId,
   createShardPlan,
+  evaluateChromiumInstallation,
+  FORBIDDEN_FIXED_PORTS,
+  formatLocalSmokeSummary,
   generatedDatabaseName,
+  generatedLocalContainerName,
+  generatedLocalDatabaseName,
+  isAllowedRandomPort,
   isNextDevCommandForPort,
   isSafeGeneratedDatabaseName,
+  isSafeLocalContainerName,
+  isSafeLocalDatabaseName,
+  LOCAL_SMOKE_TESTS,
+  LocalCleanupRegistry,
+  parseLocalSmokeArguments,
   parseShardArguments,
   resolveFullyParallel,
+  sanitizeSecrets,
 } from "../../scripts/playwright-shards-lib.ts";
 
 describe("Playwright origin construction", () => {
@@ -256,5 +276,305 @@ describe("shard resource uniqueness", () => {
         `${field} must be unique`
       );
     }
+  });
+});
+
+describe("hermetic local Playwright smoke harness", () => {
+  it("rejects remote, non-loopback, and protected database URLs", () => {
+    for (const remoteUrl of [
+      "postgresql://user:pass@ep-cool-meadow-123456.us-east-2.aws.neon.tech/neondb?sslmode=require",
+      "postgresql://postgres:secret@qa.open-backstage.org:5432/staged_pw_local_123",
+      "postgresql://postgres:secret@192.168.1.25:5432/staged_pw_local_123",
+      "postgresql://postgres:secret@10.0.0.10:5432/staged_pw_local_123",
+      "https://127.0.0.1:5432/staged_pw_local_123",
+      "postgresql://postgres:secret@127.0.0.1:5432/staged_dev",
+      "postgresql://postgres:secret@127.0.0.1:5432/neondb",
+      "postgresql://postgres:secret@127.0.0.1:5432/production",
+    ]) {
+      assert.throws(
+        () => assertLoopbackDatabaseUrl(remoteUrl),
+        /Refusing|must use postgres/,
+        `Expected ${remoteUrl} to be rejected`
+      );
+    }
+
+    const accepted = assertLoopbackDatabaseUrl(
+      "postgresql://postgres:ephemeral@127.0.0.1:43210/staged_pw_local_run123abc"
+    );
+    assert.equal(accepted.hostname, "127.0.0.1");
+    assert.equal(accepted.port, "43210");
+  });
+
+  it("refuses remote PLAYWRIGHT_BASE_URL or remote project in local mode", () => {
+    assert.throws(
+      () =>
+        assertLocalEnvironmentSafety({
+          PLAYWRIGHT_BASE_URL: "https://qa.open-backstage.org",
+        }),
+      /Refusing remote PLAYWRIGHT_BASE_URL/
+    );
+
+    assert.throws(
+      () =>
+        assertLocalEnvironmentSafety({
+          PLAYWRIGHT_LOCAL_DATABASE_URL:
+            "postgresql://user:pass@db.neon.tech/staged_pw_local_1",
+        }),
+      /Refusing non-loopback/
+    );
+
+    assert.throws(
+      () =>
+        assertLocalEnvironmentSafety({
+          DATABASE_URL:
+            "postgresql://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb",
+        }),
+      /Refusing non-loopback DATABASE_URL target/
+    );
+
+    assert.throws(
+      () =>
+        assertLocalEnvironmentSafety({
+          DATABASE_URL_UNPOOLED:
+            "postgresql://user:pass@qa.open-backstage.org:5432/postgres",
+        }),
+      /Refusing non-loopback DATABASE_URL_UNPOOLED target/
+    );
+
+    assert.doesNotThrow(() =>
+      assertLocalEnvironmentSafety({
+        PLAYWRIGHT_BASE_URL: "http://localhost:41234",
+        DATABASE_URL: "postgresql://postgres:local@127.0.0.1:5432/staged_dev",
+      })
+    );
+
+    assert.throws(
+      () => parseLocalSmokeArguments(["--project", "e2e-smoke"]),
+      /refuses remote project e2e-smoke/
+    );
+  });
+
+  it("generates unique run, container, and database names and rejects fixed names", () => {
+    const runA = createRunId(
+      new Date("2026-12-15T12:00:00.000Z"),
+      1001,
+      "a1b2c3d4"
+    );
+    const runB = createRunId(
+      new Date("2026-12-15T12:00:00.000Z"),
+      1001,
+      "e5f60718"
+    );
+    assert.notEqual(runA, runB);
+
+    const containerA = generatedLocalContainerName(runA);
+    const containerB = generatedLocalContainerName(runB);
+    assert.notEqual(containerA, containerB);
+    assert.equal(isSafeLocalContainerName(containerA, runA), true);
+    assert.equal(isSafeLocalContainerName(containerA, runB), false);
+    assert.equal(isSafeLocalContainerName("staged-postgres"), false);
+
+    const dbA = generatedLocalDatabaseName(runA);
+    const dbB = generatedLocalDatabaseName(runB);
+    assert.notEqual(dbA, dbB);
+    assert.equal(isSafeLocalDatabaseName(dbA, runA), true);
+    assert.equal(isSafeLocalDatabaseName(dbA, runB), false);
+    assert.equal(isSafeLocalDatabaseName("staged_dev"), false);
+  });
+
+  it("allocates random ports excluding fixed ports 3000, 3001, 3101, 5432, and 55432", async () => {
+    for (const fixedPort of [3000, 3001, 3101, 5432, 55432]) {
+      assert.equal(FORBIDDEN_FIXED_PORTS.has(fixedPort), true);
+      assert.equal(isAllowedRandomPort(fixedPort), false);
+    }
+
+    const { appPort, dbPort } = await allocateLocalSmokePorts();
+    assert.notEqual(appPort, dbPort);
+    assert.equal(isAllowedRandomPort(appPort), true);
+    assert.equal(isAllowedRandomPort(dbPort), true);
+
+    assert.throws(
+      () =>
+        createLocalSmokePlan(
+          parseLocalSmokeArguments([]),
+          "run123abc",
+          { appPort: 3001, dbPort: 45000 }
+        ),
+      /not an allowed non-fixed port/
+    );
+
+    assert.throws(
+      () =>
+        createLocalSmokePlan(
+          parseLocalSmokeArguments([]),
+          "run123abc",
+          { appPort: 45000, dbPort: 5432 }
+        ),
+      /not an allowed non-fixed port/
+    );
+  });
+
+  it("builds a hermetic local plan under /tmp with no fixed production or QA URL", () => {
+    const options = parseLocalSmokeArguments(["--workers", "2"]);
+    const plan = createLocalSmokePlan(options, "run123abc", {
+      appPort: 42111,
+      dbPort: 42112,
+    });
+
+    assert.deepEqual(plan.selectedTests, LOCAL_SMOKE_TESTS);
+    assert.equal(plan.origin, "http://localhost:42111");
+    assert.equal(plan.origin.includes("open-backstage.org"), false);
+    assert.match(plan.runDirectory, /^\/tmp\/staged-playwright-local-run123abc$/);
+    assert.match(plan.outputDir, /^\/tmp\/staged-playwright-local-run123abc\/test-results$/);
+    assert.equal(plan.nextDistDir, ".next-playwright/local-run123abc");
+    assert.equal(plan.tsconfigPath, ".tsconfig-playwright-local-run123abc.json");
+  });
+
+  it("executes registered cleanup callbacks in reverse order and survives individual failures", async () => {
+    const order: string[] = [];
+    const registry = new LocalCleanupRegistry();
+
+    registry.register("first-resource", () => {
+      order.push("first-resource");
+    });
+    registry.register("failing-resource", () => {
+      order.push("failing-resource");
+      throw new Error("simulated cleanup error");
+    });
+    registry.register("last-resource", () => {
+      order.push("last-resource");
+    });
+
+    const outcome = await registry.runAll();
+    assert.deepEqual(order, [
+      "last-resource",
+      "failing-resource",
+      "first-resource",
+    ]);
+    assert.equal(outcome.ok, false);
+    assert.deepEqual(outcome.completed, [
+      "last-resource",
+      "first-resource",
+    ]);
+    assert.equal(outcome.errors.length, 1);
+    assert.equal(outcome.errors[0]?.name, "failing-resource");
+  });
+
+  it("redacts secrets, passwords, connection strings, and session cookies from summary output", () => {
+    const options = parseLocalSmokeArguments([]);
+    const plan = createLocalSmokePlan(options, "runsecret99", {
+      appPort: 44101,
+      dbPort: 44102,
+    });
+
+    const secretPassword = "super-secret-db-password-999";
+    const secretAuth = "ephemeral-auth-secret-token-888";
+    const connUrl = `postgresql://postgres:${secretPassword}@127.0.0.1:44102/${plan.databaseName}`;
+
+    const summary = formatLocalSmokeSummary({
+      plan,
+      runtime: "podman",
+      passed: false,
+      exitCode: 1,
+      durationMs: 1234,
+      cleanupResult: "ok (postgres-container,temporary-tsconfig)",
+      retainedEvidencePaths: [plan.runDirectory],
+      errorMessage: `Failed connecting to ${connUrl} with auth ${secretAuth} and cookie session-token=secretcookievalue123`,
+      secrets: [secretPassword, secretAuth, connUrl],
+    });
+
+    assert.equal(summary.includes(secretPassword), false);
+    assert.equal(summary.includes(secretAuth), false);
+    assert.equal(summary.includes("secretcookievalue123"), false);
+    assert.equal(summary.includes("127.0.0.1:44102/staged_pw_local"), false);
+    assert.match(summary, /run_id=runsecret99/);
+    assert.match(summary, /app_port=44101/);
+    assert.match(summary, /db_port=44102/);
+    assert.match(summary, /result=FAIL/);
+  });
+
+  it("dry-run performs no container, database, browser, or file mutations", () => {
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/run-playwright-local.ts", "--dry-run"],
+      {
+        cwd: process.cwd(),
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PLAYWRIGHT_BASE_URL: "",
+        },
+        timeout: 15_000,
+      }
+    );
+
+    assert.equal(result.status, 0, result.stderr);
+    const payload = JSON.parse(result.stdout) as {
+      mode: string;
+      runId: string;
+      selectedTests: string[];
+      databaseBindHost: string;
+      appPort: number;
+      dbPort: number;
+      origin: string;
+      runDirectory: string;
+      actionsPerformed: string;
+    };
+
+    assert.equal(payload.mode, "dry-run");
+    assert.equal(payload.actionsPerformed, "none");
+    assert.equal(payload.databaseBindHost, "127.0.0.1");
+    assert.deepEqual(payload.selectedTests, LOCAL_SMOKE_TESTS);
+    assert.equal(isAllowedRandomPort(payload.appPort), true);
+    assert.equal(isAllowedRandomPort(payload.dbPort), true);
+    assert.notEqual(payload.appPort, payload.dbPort);
+    assert.equal(payload.origin, `http://localhost:${payload.appPort}`);
+  });
+
+  it("preserves existing remote test:e2e:smoke script behavior", () => {
+    const pkgRaw = readFileSync(
+      path.resolve(process.cwd(), "package.json"),
+      "utf8"
+    );
+    const pkg = JSON.parse(pkgRaw) as {
+      scripts?: Record<string, string>;
+    };
+
+    assert.equal(
+      pkg.scripts?.["test:e2e:smoke"],
+      "playwright test tests/e2e/smoke.spec.ts"
+    );
+    assert.equal(
+      pkg.scripts?.["test:e2e:local"],
+      "node scripts/run-playwright-local.ts"
+    );
+  });
+
+  it("checks Playwright Chromium installation and reports manual install command when missing", () => {
+    const missing = evaluateChromiumInstallation({
+      executablePath:
+        "/home/opencode/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome",
+      exists: false,
+      revision: "1217",
+      browserVersion: "147.0.7727.15",
+    });
+    assert.equal(missing.installed, false);
+    assert.match(
+      missing.message,
+      /Playwright Chromium revision 1217/
+    );
+    assert.match(
+      missing.message,
+      /\.\/node_modules\/\.bin\/playwright install chromium/
+    );
+
+    const present = evaluateChromiumInstallation({
+      executablePath:
+        "/home/opencode/.cache/ms-playwright/chromium-1217/chrome-linux64/chrome",
+      exists: true,
+      revision: "1217",
+      browserVersion: "147.0.7727.15",
+    });
+    assert.equal(present.installed, true);
   });
 });
