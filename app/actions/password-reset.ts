@@ -22,6 +22,7 @@ import {
   hashResetToken,
   validateNewPassword,
 } from "@/app/lib/phase1-helpers";
+import { checkRateLimit, recordFailedAttempt } from "@/app/lib/auth-rate-limit";
 
 async function buildTenantOrigin(): Promise<string> {
   const h = await headers();
@@ -85,6 +86,33 @@ export async function requestPasswordResetAction(tenant: string, email: string) 
     return { success: false, error: "Please enter a valid email address." };
   }
 
+  const h = await headers();
+  const clientIp =
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    h.get("x-real-ip") ||
+    "unknown-ip";
+
+  const emailAbuseKey = `reset:email:${tenant}:${cleanEmail}`;
+  const ipAbuseKey = `reset:ip:${clientIp}`;
+
+  const [emailLimit, ipLimit] = await Promise.all([
+    checkRateLimit(emailAbuseKey, 3, 60 * 60 * 1000),
+    checkRateLimit(ipAbuseKey, 5, 60 * 60 * 1000),
+  ]);
+
+  if (!emailLimit.allowed || !ipLimit.allowed) {
+    console.warn(`[PasswordReset] Throttled request for tenant: ${tenant}`);
+    return {
+      success: true,
+      message: "If an account matches that email, we sent a password reset link.",
+    };
+  }
+
+  await Promise.all([
+    recordFailedAttempt(emailAbuseKey, 3, 60 * 60 * 1000, 60 * 60 * 1000),
+    recordFailedAttempt(ipAbuseKey, 5, 60 * 60 * 1000, 60 * 60 * 1000),
+  ]);
+
   if (!isPostgresEnabled()) {
     return { success: false, error: "Password reset requires PostgreSQL." };
   }
@@ -142,7 +170,10 @@ export async function requestPasswordResetAction(tenant: string, email: string) 
       purpose: "reset",
     });
   } catch (err) {
-    console.error("[PasswordReset] Email send failed:", err);
+    console.error(
+      "[PasswordReset] Email send failed:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
   }
 
   return {
@@ -214,7 +245,10 @@ export async function sendAdminInviteAction(
     });
     emailSent = res.sent;
   } catch (err) {
-    console.error("[AdminInvite] Email failed:", err);
+    console.error(
+      "[AdminInvite] Email failed:",
+      err instanceof Error ? err.message : "Unknown error"
+    );
   }
 
   return {

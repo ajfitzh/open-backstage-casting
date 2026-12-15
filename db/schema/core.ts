@@ -249,3 +249,23 @@ export const auditLogs = pgTable(
     index("audit_logs_org_action_idx").on(table.organizationId, table.action),
   ]
 );
+
+export const authRateLimits = pgTable(
+  "auth_rate_limits",
+  {
+    id: serial("id").primaryKey(),
+    key: text("key").notNull(),
+    attempts: integer("attempts").default(1).notNull(),
+    firstAttemptAt: timestamp("first_attempt_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    blockedUntil: timestamp("blocked_until", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("auth_rate_limits_key_uidx").on(table.key),
+    index("auth_rate_limits_blocked_until_idx").on(table.blockedUntil),
+  ]
+);

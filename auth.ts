@@ -96,7 +96,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const rawPassword = credentials.password as string;
         
         console.log(`\n🔐 --- LOGIN ATTEMPT ---`);
-        console.log(`📧 Email: "${email}"`);
+        console.log(`📧 Email: [REDACTED]`);
 
         // Await the async tenant context
         const tenant = await getTenantContext();
@@ -141,7 +141,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // --- NORMAL PROD LOGIN ---
         if (user) {
-            console.log(`✅ Success! Found user in Baserow: ${user.name}`);
+            console.log(`✅ Success! Found user in Baserow.`);
             
             // SECURITY FIX: Actually check the password!
             if (!user.appPassword) {
@@ -185,7 +185,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return true; 
         } else {
           try {
-            console.log(`🆕 New ${account.provider} User: ${email}. Auto-registering to ${tenant}...`);
+            console.log(`🆕 New ${account.provider} User. Auto-registering to ${tenant}...`);
             await createGoogleUser(tenant, {
               ...user,
               name: user.name || email.split("@")[0] || "Member",
