@@ -1,0 +1,51 @@
+# All-A Quality Campaign Ledger
+
+## Builder Standard Operating Procedure (SOP)
+1. Claim the first task below with `Status: pending`.
+2. Extract `useState`, `useMemo`, `useCallback`, `useRef`, and handlers into an adjacent `use<ComponentName>State.ts` hook.
+3. Split JSX into 2–4 presentation subcomponents in an adjacent `parts/` directory; wrap heavy 3D/audio/PDF subtrees in `next/dynamic(..., { ssr: false })` where applicable.
+4. Keep the entry component **under 250 LOC** and preserve 100% of existing props and named/default exports.
+5. Run the task's exact **Verification** command. Fix any errors before proceeding.
+6. Update the task's `Status` to `completed`, create one local Git commit using the **Commit** message (do NOT push unless explicitly instructed by the user), and **STOP IMMEDIATELY**.
+
+---
+
+### [TASK-002] Refactor WorshipPresenterClient (Hit List #2 — ~1,420 LOC)
+- **Target File**: `app/[tenant]/(main)/(staff)/present/plan/WorshipPresenterClient.tsx`
+- **Exports to Preserve**: `default function WorshipPresenterClient({ initialDashboard }: Props)`
+- **Action**: Extract liturgy builder, CCLI tracking, and dual-display state into `useWorshipPresenterState.ts`; split plan editor, CCLI tracker, and preview panes into `./parts/`. Keep root `<250 LOC`.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/worship-presenter-h1.test.ts tests/unit/worship-presenter-h2.test.ts tests/unit/worship-presenter-h3.test.ts tests/unit/worship-presenter-h4.test.ts`
+- **Commit**: `refactor(present): decompose WorshipPresenterClient into hook and parts`
+- **Status**: pending
+
+### [TASK-003] Refactor ComplianceDashboard (Hit List #3 — 1,341 LOC)
+- **Target File**: `app/components/ComplianceDashboard.tsx`
+- **Exports to Preserve**: `export interface AdultVolunteerClearance`, `export interface Student`, and `default function ComplianceDashboard`
+- **Action**: Move types to `complianceTypes.ts` (re-exporting `AdultVolunteerClearance` and `Student` from `ComplianceDashboard.tsx`), extract filter/modal state to `useComplianceDashboardState.ts`, and split tables/modals into `./parts/`. Keep root `<250 LOC`.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/committee-compliance-budgets.test.ts`
+- **Commit**: `refactor(compliance): decompose ComplianceDashboard into hook and parts`
+- **Status**: pending
+
+### [TASK-004] Refactor SeasonPlannerClient (Hit List #4 — ~1,280 LOC)
+- **Target File**: `app/[tenant]/(main)/(staff)/season-planner/SeasonPlannerClient.tsx`
+- **Exports to Preserve**: `default function SeasonPlannerClient`
+- **Action**: Extract calendar, venue lease conflict solver, and budget state into `useSeasonPlannerState.ts`; split calendar view, conflict panel, and budget calculator into `./parts/`. Keep root `<250 LOC`.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/season-planner.test.ts`
+- **Commit**: `refactor(season-planner): decompose SeasonPlannerClient into hook and parts`
+- **Status**: pending
+
+### [TASK-005] Refactor RentalCustomersClient (Hit List #5 — 1,127 LOC)
+- **Target File**: `app/[tenant]/(main)/rentals/customers/RentalCustomersClient.tsx`
+- **Exports to Preserve**: `default function RentalCustomersClient`
+- **Action**: Extract CRM filters, billing balances, deposit state, and contract handlers into `useRentalCustomersState.ts`; split customer table, balance drawer, and contract views into `./parts/`. Keep root `<250 LOC`.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/rental-crm.test.ts tests/unit/rental-billing.test.ts tests/unit/rental-orders.test.ts`
+- **Commit**: `refactor(rentals): decompose RentalCustomersClient into hook and parts`
+- **Status**: pending
+
+### [TASK-006] Refactor BlockingStage2D (Hit List #6 — 1,025 LOC)
+- **Target File**: `app/[tenant]/(main)/production/[id]/blocking/BlockingStage2D.tsx`
+- **Exports to Preserve**: `default function BlockingStage2D`
+- **Action**: Extract SVG performer drag math and keyframe interpolation state into `useBlockingStage2DState.ts`; split stage SVG canvas, performer nodes, and toolbar overlays into `./parts/`. Keep root `<250 LOC`.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/blocking-math.test.ts tests/unit/blocking-script.test.ts tests/unit/blocking-export.test.ts`
+- **Commit**: `refactor(blocking): decompose BlockingStage2D into hook and parts`
+- **Status**: pending
