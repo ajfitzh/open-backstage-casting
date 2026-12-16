@@ -10,6 +10,7 @@ import { authConfig } from "@/auth.config"
 // Use the updated standalone functions from our refactored baserow.ts
 import { findUserByEmail, createGoogleUser } from "@/app/lib/baserow"
 import { verifyHandoffToken } from "@/app/lib/workspace-handoff"
+import { resolveAuthTenantFromHost } from "@/app/lib/tenant-utils"
 import {
   createSyntheticDevelopmentAdmin,
   createUnresolvedHandoffIdentity,
@@ -21,27 +22,9 @@ import { resolveAppleClientSecret } from "@/app/lib/apple-auth"
 // --- TENANT HELPER ---
 // Dynamically extracts the tenant so auth knows which database to query
 async function getTenantContext() {
-  const hostList = await headers(); 
+  const hostList = await headers();
   const host = hostList.get("host") || "";
-
-  if (process.env.NODE_ENV === "development" && host.includes("localhost")) {
-    const currentHost = host.split(":")[0]; // Strips the port
-    if (currentHost !== "localhost") {
-        return currentHost.replace(".localhost", ""); // Extracts 'e2e'
-    }
-    return "cytfred"; // Fallback for your normal localhost:3000 work
-  }
-
-  // Prod extraction
-  const mainDomain = process.env.NODE_ENV === "production" ? "open-backstage.org" : "localhost:3000";
-  const currentHost = host.split(":")[0];
-  const baseHost = mainDomain.split(":")[0];
-
-  if (currentHost === baseHost || currentHost === `www.${baseHost}`) {
-    return null; // They are on the marketing site
-  }
-
-  return currentHost.replace(`.${baseHost}`, "");
+  return resolveAuthTenantFromHost(host);
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({

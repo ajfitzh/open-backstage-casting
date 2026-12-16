@@ -1,17 +1,109 @@
 // app/lib/tenant-utils.ts
 // Pure, client-safe and test-safe tenant helpers (no next/headers dependency)
 
+export type HostRouting =
+  | { kind: 'marketing'; tenant: null }
+  | { kind: 'tenant'; tenant: string }
+  | { kind: 'unknown'; tenant: null };
+
+/**
+ * Playwright CI serves `next start` over http://*.localhost. That build must
+ * opt in with PLAYWRIGHT_HTTP_ORIGIN=1. Deployed production leaves it unset,
+ * so localhost hosts stay unrecognized there.
+ */
+export function isPlaywrightLocalHttpOrigin(
+  playwrightHttpOrigin: string | undefined
+): boolean {
+  return playwrightHttpOrigin === '1';
+}
+
+function allowsLocalhostHosts(
+  nodeEnv: string,
+  playwrightHttpOrigin: string | undefined
+): boolean {
+  return nodeEnv !== 'production' || isPlaywrightLocalHttpOrigin(playwrightHttpOrigin);
+}
+
+function routeAgainstBase(currentHost: string, baseHost: string): HostRouting | null {
+  if (!currentHost || !baseHost) return null;
+  if (currentHost === baseHost || currentHost === `www.${baseHost}`) {
+    return { kind: 'marketing', tenant: null };
+  }
+  if (currentHost.endsWith(`.${baseHost}`) && currentHost !== `www.${baseHost}`) {
+    const tenant = currentHost.replace(`.${baseHost}`, '');
+    if (tenant) return { kind: 'tenant', tenant };
+  }
+  return null;
+}
+
+export function resolveHostRouting(
+  host: string,
+  nodeEnv: string = process.env.NODE_ENV || 'development',
+  playwrightHttpOrigin: string | undefined = process.env.PLAYWRIGHT_HTTP_ORIGIN
+): HostRouting {
+  const currentHost = (host || '').split(':')[0].trim().toLowerCase();
+  if (!currentHost) return { kind: 'unknown', tenant: null };
+
+  if (nodeEnv === 'production') {
+    const productionRoute = routeAgainstBase(currentHost, 'open-backstage.org');
+    if (productionRoute) return productionRoute;
+  }
+
+  if (allowsLocalhostHosts(nodeEnv, playwrightHttpOrigin)) {
+    const localRoute = routeAgainstBase(currentHost, 'localhost');
+    if (localRoute) return localRoute;
+  }
+
+  return { kind: 'unknown', tenant: null };
+}
+
+/**
+ * Login tenant for a request host. Bare localhost keeps the historical
+ * cytfred fallback. Production localhost hosts are recognized only when
+ * PLAYWRIGHT_HTTP_ORIGIN=1.
+ */
+export function resolveAuthTenantFromHost(
+  host: string,
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+  playwrightHttpOrigin: string | undefined = process.env.PLAYWRIGHT_HTTP_ORIGIN
+): string | null {
+  const allowLocalhost =
+    nodeEnv === 'development' || isPlaywrightLocalHttpOrigin(playwrightHttpOrigin);
+
+  if (allowLocalhost && host.includes('localhost')) {
+    const currentHost = host.split(':')[0];
+    if (currentHost !== 'localhost') {
+      return currentHost.replace('.localhost', '');
+    }
+    return 'cytfred';
+  }
+
+  const mainDomain = nodeEnv === 'production' ? 'open-backstage.org' : 'localhost:3000';
+  const currentHost = host.split(':')[0];
+  const baseHost = mainDomain.split(':')[0];
+
+  if (currentHost === baseHost || currentHost === `www.${baseHost}`) {
+    return null;
+  }
+
+  return currentHost.replace(`.${baseHost}`, '');
+}
+
 export function extractTenantFromHost(
   host: string,
-  nodeEnv: string = process.env.NODE_ENV || 'development'
+  nodeEnv: string = process.env.NODE_ENV || 'development',
+  playwrightHttpOrigin: string | undefined = process.env.PLAYWRIGHT_HTTP_ORIGIN
 ): string | null {
   if (!host) return null;
 
   const currentHost = host.split(':')[0].trim().toLowerCase();
   if (!currentHost) return null;
 
-  if (nodeEnv !== 'production' && (currentHost === 'localhost' || currentHost.endsWith('.localhost'))) {
-    if (currentHost === 'localhost') {
+  if (
+    allowsLocalhostHosts(nodeEnv, playwrightHttpOrigin) &&
+    (currentHost === 'localhost' || currentHost.endsWith('.localhost'))
+  ) {
+    if (currentHost === 'localhost' || currentHost === 'www.localhost') {
       return null;
     }
     const sub = currentHost.slice(0, -'.localhost'.length);

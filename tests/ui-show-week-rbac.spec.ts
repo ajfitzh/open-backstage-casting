@@ -5,19 +5,6 @@ import {
   QA_ORIGIN,
 } from "./helpers/playwright-origin.ts";
 
-async function loginAsDevAdmin(page: Page) {
-  await page.goto(`${TENANT_ORIGIN}/login`, { waitUntil: "networkidle" });
-  const emailInput = page.getByPlaceholder(/Email or Username|Email Address/i);
-  const passwordInput = page.getByPlaceholder(/Password/i);
-  const submitBtn = page.getByRole("button", { name: /Enter Dashboard/i });
-
-  await emailInput.fill("e2e-ui-admin@open-backstage.org");
-  await passwordInput.fill("dev-mode-bypass");
-  await expect(submitBtn).toBeEnabled({ timeout: 10000 });
-  await submitBtn.click();
-  await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 15000 });
-}
-
 async function loginAsQaAdmin(page: Page) {
   await page.goto(`${QA_ORIGIN}/login`, { waitUntil: "networkidle" });
   const emailInput = page.getByPlaceholder(/Email or Username|Email Address/i);
@@ -80,18 +67,18 @@ test.describe("Show-Week RBAC, Kiosk Chrome Gate & Mobile Overflow Smoke Tests",
     context,
   }) => {
     test.setTimeout(45000);
-    await loginAsDevAdmin(page);
+    await loginAsQaAdmin(page);
 
-    // Simulate Parent/Guardian via role-simulation cookie
+    // Simulate Parent/Guardian via role-simulation cookie on the seeded QA admin.
     await context.addCookies([
       {
         name: "sim_global_role",
         value: "Parent%2FGuardian",
-        url: TENANT_ORIGIN,
+        url: QA_ORIGIN,
       },
     ]);
 
-    await page.goto(`${TENANT_ORIGIN}/stage-feed`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${QA_ORIGIN}/stage-feed`, { waitUntil: "domcontentloaded" });
 
     // Parent/Guardian must not see Broadcast Camera CTA or Lobby/Exterior tabs
     await expect(page.getByRole("link", { name: /Broadcast Camera/i })).toHaveCount(0);

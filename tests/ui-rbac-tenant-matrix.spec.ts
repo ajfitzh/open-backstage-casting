@@ -11,6 +11,11 @@ import {
 import { CYTFRED_ORIGIN } from "./helpers/playwright-origin.ts";
 const QA_MARKERS = [/She Stoops to Conquer/i, /Sam Tester/, /Maya Tester/, /I vow, Mr\. Hardcastle/i];
 
+/** Layout admission denies the workspace before any page-level copy can render. */
+function foreignWorkspaceDenial(pageSpecific: string): RegExp {
+  return new RegExp(`Workspace Access Restricted|${pageSpecific}`, "i");
+}
+
 interface RouteCase {
   name: string;
   path: (productionId: string) => string;
@@ -429,7 +434,9 @@ test.describe("Live RBAC and tenant isolation", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(foreignPage).not.toHaveURL(/\/login/);
-      await expect(foreignPage.getByText(/Roster Access Restricted/i)).toBeVisible();
+      await expect(
+        foreignPage.getByText(foreignWorkspaceDenial("Roster Access Restricted"))
+      ).toBeVisible();
       await expect(foreignPage.getByText(/Master Roster/i)).toHaveCount(0);
 
       await foreignPage.goto(`${CYTFRED_ORIGIN}/production/${productionId}/auditions`, {
@@ -438,7 +445,9 @@ test.describe("Live RBAC and tenant isolation", () => {
       await expect(foreignPage).not.toHaveURL(/\/login/);
       await expect(
         foreignPage.getByText(
-          new RegExp(`Audition Deck Access Restricted|Production #${productionId} not found`, "i")
+          foreignWorkspaceDenial(
+            `Audition Deck Access Restricted|Production #${productionId} not found`
+          )
         )
       ).toBeVisible();
       await expect(foreignPage.getByRole("heading", { name: /Audition Deck/i })).toHaveCount(0);
@@ -448,14 +457,20 @@ test.describe("Live RBAC and tenant isolation", () => {
         waitUntil: "domcontentloaded",
       });
       await expect(
-        foreignPage.getByText(/Callbacks Room Access Restricted|Production Not Found/i)
+        foreignPage.getByText(
+          foreignWorkspaceDenial("Callbacks Room Access Restricted|Production Not Found")
+        )
       ).toBeVisible();
       await expect(foreignPage.getByRole("button", { name: /Add to Callbacks/i })).toHaveCount(0);
 
       await foreignPage.goto(`${CYTFRED_ORIGIN}/production/${productionId}/casting`, {
         waitUntil: "domcontentloaded",
       });
-      await expect(foreignPage.getByRole("heading", { name: "Casting Access Restricted" })).toBeVisible();
+      await expect(
+        foreignPage.getByRole("heading", {
+          name: foreignWorkspaceDenial("Casting Access Restricted"),
+        })
+      ).toBeVisible();
       await expect(foreignPage.getByRole("heading", { name: /Casting Dashboard/i })).toHaveCount(0);
       await expect(foreignPage.getByText("Tony Lumpkin", { exact: true })).toHaveCount(0);
 

@@ -132,7 +132,17 @@ test.describe("Ticket and class purchase flow", () => {
   }) => {
     test.setTimeout(60_000);
 
+    // The reserved-seating heading is chosen only after the client seat-map
+    // request resolves. domcontentloaded still shows the fallback title.
+    const seatMapLoaded = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/tickets/seats") &&
+        response.request().method() === "GET" &&
+        response.ok(),
+      { timeout: 15_000 }
+    );
     await page.goto(`${QA_ORIGIN}/tickets`, { waitUntil: "domcontentloaded" });
+    await seatMapLoaded;
     await expect(page.getByRole("heading", { name: /Reserved & Admission Tickets/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: "QA Box Office Evening" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "QA General Admission" })).toBeVisible();

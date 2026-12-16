@@ -24,6 +24,8 @@ import {
   generatedLocalContainerName,
   generatedLocalDatabaseName,
   isAllowedRandomPort,
+  CI_PLAYWRIGHT_WORKERS,
+  CI_WEB_SERVER_TIMEOUT_MS,
   isNextDevCommandForPort,
   isSafeGeneratedDatabaseName,
   isSafeLocalContainerName,
@@ -33,6 +35,7 @@ import {
   parseLocalSmokeArguments,
   parseShardArguments,
   resolveFullyParallel,
+  resolvePlaywrightWebServer,
   sanitizeSecrets,
 } from "../../scripts/playwright-shards-lib.ts";
 
@@ -209,6 +212,63 @@ describe("shard Next.js process matching", () => {
         3141
       ),
       false
+    );
+  });
+});
+
+describe("Playwright web server selection", () => {
+  it("uses next dev locally and for the hermetic harness", () => {
+    const local = resolvePlaywrightWebServer({
+      ci: false,
+      isolated: false,
+      port: 3001,
+    });
+    assert.equal(local.mode, "dev");
+    assert.equal(
+      local.command,
+      "./node_modules/.bin/next dev --port 3001"
+    );
+    assert.equal(local.timeout, undefined);
+    assert.equal(isNextDevCommandForPort(local.command, 3001), true);
+
+    const harness = resolvePlaywrightWebServer({
+      ci: true,
+      isolated: true,
+      port: 42111,
+    });
+    assert.equal(harness.mode, "dev");
+    assert.equal(
+      harness.command,
+      "./node_modules/.bin/next dev --port 42111"
+    );
+    assert.equal(isNextDevCommandForPort(harness.command, 42111), true);
+  });
+
+  it("uses next start with a bounded boot timeout in CI", () => {
+    const ci = resolvePlaywrightWebServer({
+      ci: true,
+      isolated: false,
+      port: 3001,
+    });
+    assert.equal(ci.mode, "production");
+    assert.equal(
+      ci.command,
+      "./node_modules/.bin/next start --port 3001"
+    );
+    assert.equal(ci.timeout, CI_WEB_SERVER_TIMEOUT_MS);
+    assert.equal(CI_PLAYWRIGHT_WORKERS, 2);
+    assert.equal(isNextDevCommandForPort(ci.command, 3001), false);
+  });
+
+  it("rejects an invalid web server port", () => {
+    assert.throws(
+      () =>
+        resolvePlaywrightWebServer({
+          ci: true,
+          isolated: false,
+          port: 0,
+        }),
+      /port must be between/
     );
   });
 });

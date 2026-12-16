@@ -4,6 +4,8 @@ import {
   extractTenantFromHost,
   formatTenantDisplayName,
   buildTenantUrl,
+  resolveAuthTenantFromHost,
+  resolveHostRouting,
 } from '../../app/lib/tenant-utils.ts';
 
 describe('extractTenantFromHost', () => {
@@ -23,7 +25,96 @@ describe('extractTenantFromHost', () => {
 
   it('returns null for empty or unrelated hosts', () => {
     assert.equal(extractTenantFromHost('', 'production'), null);
-    assert.equal(extractTenantFromHost('example.com', 'production'), null);
+    assert.equal(extractTenantFromHost('example.com', 'production', ''), null);
+  });
+
+  it('keeps localhost hosts off deployed production unless Playwright opts in', () => {
+    assert.equal(extractTenantFromHost('qa.localhost:3001', 'production', ''), null);
+    assert.equal(extractTenantFromHost('localhost:3001', 'production', ''), null);
+    assert.equal(extractTenantFromHost('qa.localhost:3001', 'production', '1'), 'qa');
+    assert.equal(extractTenantFromHost('localhost:3001', 'production', '1'), null);
+    assert.equal(
+      extractTenantFromHost('cytfred.open-backstage.org', 'production', '1'),
+      'cytfred'
+    );
+  });
+});
+
+describe('resolveHostRouting', () => {
+  it('matches the deployed production host map and rejects localhost', () => {
+    assert.deepEqual(resolveHostRouting('open-backstage.org', 'production', ''), {
+      kind: 'marketing',
+      tenant: null,
+    });
+    assert.deepEqual(resolveHostRouting('www.open-backstage.org', 'production', ''), {
+      kind: 'marketing',
+      tenant: null,
+    });
+    assert.deepEqual(resolveHostRouting('cytfred.open-backstage.org', 'production', ''), {
+      kind: 'tenant',
+      tenant: 'cytfred',
+    });
+    assert.deepEqual(resolveHostRouting('qa.localhost:3001', 'production', ''), {
+      kind: 'unknown',
+      tenant: null,
+    });
+    assert.deepEqual(resolveHostRouting('example.com', 'production', ''), {
+      kind: 'unknown',
+      tenant: null,
+    });
+  });
+
+  it('accepts http localhost tenants only for the Playwright production server', () => {
+    assert.deepEqual(resolveHostRouting('localhost:3001', 'production', '1'), {
+      kind: 'marketing',
+      tenant: null,
+    });
+    assert.deepEqual(resolveHostRouting('qa.localhost:3001', 'production', '1'), {
+      kind: 'tenant',
+      tenant: 'qa',
+    });
+    assert.deepEqual(resolveHostRouting('cytfred.open-backstage.org', 'production', '1'), {
+      kind: 'tenant',
+      tenant: 'cytfred',
+    });
+  });
+
+  it('keeps development routing on localhost', () => {
+    assert.deepEqual(resolveHostRouting('localhost:3001', 'development', ''), {
+      kind: 'marketing',
+      tenant: null,
+    });
+    assert.deepEqual(resolveHostRouting('e2e.localhost:3001', 'development', ''), {
+      kind: 'tenant',
+      tenant: 'e2e',
+    });
+    assert.deepEqual(resolveHostRouting('cytfred.open-backstage.org', 'development', ''), {
+      kind: 'unknown',
+      tenant: null,
+    });
+  });
+});
+
+describe('resolveAuthTenantFromHost', () => {
+  it('preserves the development localhost fallback and production domain parsing', () => {
+    assert.equal(resolveAuthTenantFromHost('qa.localhost:3001', 'development', ''), 'qa');
+    assert.equal(resolveAuthTenantFromHost('localhost:3001', 'development', ''), 'cytfred');
+    assert.equal(
+      resolveAuthTenantFromHost('cytfred.open-backstage.org', 'production', ''),
+      'cytfred'
+    );
+    assert.equal(resolveAuthTenantFromHost('open-backstage.org', 'production', ''), null);
+    assert.equal(resolveAuthTenantFromHost('www.open-backstage.org', 'production', ''), null);
+    assert.equal(resolveAuthTenantFromHost('qa.localhost:3001', 'production', ''), 'qa.localhost');
+  });
+
+  it('uses localhost tenant rules for the Playwright production server', () => {
+    assert.equal(resolveAuthTenantFromHost('qa.localhost:3001', 'production', '1'), 'qa');
+    assert.equal(resolveAuthTenantFromHost('localhost:3001', 'production', '1'), 'cytfred');
+    assert.equal(
+      resolveAuthTenantFromHost('cytfred.open-backstage.org', 'production', '1'),
+      'cytfred'
+    );
   });
 });
 
