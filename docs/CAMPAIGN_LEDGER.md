@@ -63,3 +63,20 @@
 - **Acceptance Criteria**: Only the two scoped files change. Existing tests pass unchanged. In the She Stoops demo, an actor who crossed into a beat and has no explicit facing keeps the incoming heading at the start of the next transition in both 2D and 3D. Paused facing on that beat matches the first playback frame.
 - **Verification**: `npm run typecheck && node --import tsx --test tests/unit/blocking-math.test.ts tests/unit/blocking-script.test.ts tests/unit/blocking-export.test.ts tests/unit/choreo-motion-d4.test.ts`
 - **Commit**: `fix(blocking): keep incoming travel facing at beat boundaries during playback`
+
+### [TASK-010] Stop beat audio on script navigation and resume from the playhead
+- **Status**: pending
+- **Ralph Scope**: `app/[tenant]/(main)/production/[id]/blocking/hooks/useBlockingPlayback.ts`
+- **Action**: Pause beat audio when timeline playback stops, including on script-line or cue selection. On playback start or resume, use the nonnegative offset from the active beat's timeline start rather than resetting the clip to zero. Preserve mute and seek-stop behavior. Keep effect dependencies correct without restarting audio on every playhead tick.
+- **Acceptance Criteria**: With a beat that has audio, clicking a script line or cue silences it; pausing and resuming mid-beat continues from the paused offset; seeking still stops audio. Only the scoped file changes.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/blocking-math.test.ts tests/unit/blocking-script.test.ts tests/unit/blocking-export.test.ts`
+- **Commit**: `fix(blocking): stop beat audio on script navigation and resume from playhead offset`
+
+### [TASK-012] Drive dance timing from the timeline playhead
+- **Status**: pending
+- **Depends On**: TASK-007, TASK-010
+- **Ralph Scope**: `app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts`, `app/[tenant]/(main)/production/[id]/blocking/hooks/useBlockingChoreoAndMusic.ts`
+- **Action**: Add the pure exported `resolvePhraseBeatAtPlayhead` helper. Sum elapsed seconds per beat times `clampChoreoBpm(beat.bpm) / 60`, clamped to the timeline. During timeline playback, derive the mannequin phase and dance count from the playhead. Sync the paused pose on seek or scrub, without repeatedly resetting the standalone preview clock. Preserve existing math exports and the standalone preview's free-running behavior.
+- **Acceptance Criteria**: The dance count and pose match the new timeline position after seeking. Pause and resume keep the count continuous. Standalone choreography still animates with the timeline paused. Only the two scoped files change.
+- **Verification**: `npm run typecheck && node --import tsx --test tests/unit/choreo-motion-d4.test.ts tests/unit/blocking-math.test.ts`
+- **Commit**: `fix(blocking): derive dance count from timeline playhead during playback`
