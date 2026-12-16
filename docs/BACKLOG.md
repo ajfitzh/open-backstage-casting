@@ -1,53 +1,94 @@
-# Open Backstage — Product Backlog (Back Burner)
+# Open Backstage — Engineering & Architecture Backlog
 
-> **AGENT / DEVELOPER GUARDRAIL:** All items in this backlog are **DEFERRED** while we harden existing production features (Live Show-Week Control Plane, Multi-Cam LiveKit Feeds, Line-by-Line Blocking Board, Crew Intercom, and Offline Check-In). Do **not** implement items from this file unless explicitly instructed to promote a specific item.
-
----
-
-## Priority Tier 1: High-Impact Post-Hardening Features
-*Items that directly save director/volunteer time or build on existing schemas without cluttering the sidebar.*
-
-### 1. Native iOS Feel, Haptics & Test Speed Guardrails
-- **Scope:** Install `@capacitor/haptics` (`app/lib/haptics.ts`) for subtle tactile feedback on PTT press, Check-In taps, and Blocking cue snaps; lock `overscroll-behavior-y: none` and `select-none` on interactive controls; add route `loading.tsx` skeletons; add `performance.now()` timing logs and soft latency budgets to `npm test`.
-- **Why Deferred:** Execute immediately as our primary hardening pass.
-
-### 2. Automated Nightly Rehearsal & Show Reports
-- **Scope:** One-click **"Generate Nightly Report"** button in Show Caller / Check-In that auto-compiles tonight's attendance/late arrivals, scenes run (`currentSceneLabel` / `onDeckSceneLabel` history), and tech/runner notes into a clean email/summary sent via Resend to Director, Music Director, Production Coordinator, and Executive Director.
-- **Competitive Gap:** Matches CueCall's standout stage-management feature using data we already capture.
-
-### 3. Season Planner: Versioned Script Library & Past-Show Archive
-- **Scope:** Add a `[ Season Grid | Script Library & Archives ]` sub-tab inside Season Planner (zero new sidebar links). Store versioned scripts (`script_works`, `script_versions`, `script_version_lines` — e.g., `v1.0 (1972 Original)`, `v1.1 - Rehearsal Cuts`), export formatted `.txt` / printable PDF contractor copies immediately upon licensing, and archive past production runtimes, structured Props & Sets lists, and reusable blocking snapshots.
-
-### 4. Cast "My Script" Line-Study Browser & Practice Mode
-- **Scope:** Read-only drawer on `FamilyHubStudentCard.tsx` (gated by `productions.castScriptAccessEnabled`) highlighting the student's assigned character lines, flagging the immediately preceding cue line (`CUE`), displaying `Stage Move` badges where blocking keyframes exist, and providing a tap-to-reveal **Practice Mode** (plus optional zero-cloud-storage browser TTS cue reader and local `IndexedDB` self-recording clips).
+> **DEVELOPER DIRECTIVE:** Work items are prioritized based on the platform architecture audit. Complete jobs sequentially within each phase. Ensure all automated tests (`npm run test`) and typechecks (`npm run typecheck`) pass before promoting any task.
 
 ---
 
-## Priority Tier 2: Nice-to-Have Operational Enhancements
-*Useful improvements once Tier 1 is shipped and battle-tested.*
+## 🏆 Current Architecture Scorecard & Benchmarks
 
-### 5. Lobby Audition Queue Display (TV / Holding Room View)
-- **Scope:** Public/lobby-safe read-only monitor showing `NOW IN SANCTUARY: Group X` and `ON DECK AT DOOR: Group Y` using First Name + Last Initial only (explicitly **omitting** headshots to reduce performer anxiety in the room).
-
-### 6. UDM Pro / UniFi Protect RTSP-to-LiveKit Bridge Script
-- **Scope:** Lightweight FFmpeg / Node ingest script running on the booth M1 MacBook Pro to pipe permanent UDM Pro UniFi Protect RTSP streams (`Lobby` and `Exterior` doors) into `${tenantSlug}-feed-lobby` and `${tenantSlug}-feed-exterior` without needing spare iPads.
-
-### 7. Rehearsal Reference Track Links on Lyric Lines
-- **Scope:** Allow Music Director to attach an unlisted YouTube or DigitalOcean Spaces MP3 reference link to `lyric` lines in `scene_script_lines` so cast can hear vocal parts in `CastScriptDrawer` without per-student audio uploads.
-
-### 8. New Works & Staged Reading / Table Read Mode (One-Act Play Festival)
-- **Scope:** Extend `scene_script_lines` and `production_live_state` to support live table reads and staged readings of original student/local one-act plays:
-  - **Live "Follow the Room" Sync:** Stage manager or playwright taps **Next Line** on their controller and every cast member's music-stand tablet/phone auto-scrolls to the active line with their character highlighted so performers never lose their place.
-  - **Rainbow-Page Revision Badges (`REV 2`):** Highlight lines changed since the previous script version in soft blue so actors see rewrites immediately without reprinting binders.
-  - **Stage Directions Reader Flag:** Mark stage directions as **`Read Aloud`** (for a designated narrator/stage manager) vs. **`Silent / Actor Note`** so performers never stumble over whether to speak parentheticals.
-  - **Line-Anchored Playwright Notes:** Tap any line during a table read to record a timestamped pacing/rewrite note and export a clean revision summary afterward.
-  - **Festival Weekend Anthology Grouping:** Group 4–6 short one-act plays sharing one weekend, check-in desk, and overlapping cast so **Show Caller** rolls seamlessly from one play to the next.
+| Pillar | Focus Domain | Initial Grade | Baseline GPA | Target Grade | Target GPA |
+|---|---|---|---|---|---|
+| 1 | Multi-Tenant Routing & Isolation | B | 2.80 | A | 3.80 |
+| 2 | Data Layer & Query Architecture | B- | 2.70 | A- | 3.70 |
+| 3 | Auth & Access Security | B- | 2.70 | A | 3.80 |
+| 4 | Type Safety & Schema Drift | C- | 1.80 | A- | 3.70 |
+| 5 | Component Hierarchy & State | D | 1.10 | B+ | 3.30 |
+| 6 | Capacitor & Native iOS Support | B- | 2.70 | A- | 3.70 |
+| 7 | Media, Real-Time & Audio Engines | B- | 2.70 | A- | 3.70 |
+| 8 | Test Coverage & CI Operability | B+ | 3.20 | A+ | 4.00 |
 
 ---
 
-## Priority Tier 3: Icebox / Explicitly Out of Scope (For Now)
-*Avoid building unless organizational needs change:*
-- **Full Client-Side SQLite Sync Engine:** Unnecessary complexity and multi-user conflict risk; lightweight `localStorage` + `IndexedDB` + optimistic React updates cover all offline church-basement needs.
-- **Unmonitored Cast Direct Messaging:** Youth safety / COPPA risk; keep communications parent-linked and broadcast-oriented.
-- **Full Production Accounting / Receipt Tracking:** Already handled externally by organizational accounting.
-- **3D / CAD Stage Lighting Plots:** Over-engineered for youth/community theater workflows.
+## 🔴 Phase 1: Critical Stability & Decoupling (P0)
+
+### Job 1.1: Component Decomposition & Modularization
+| Attribute | Details |
+|---|---|
+| Status | **ACTIVE (In Progress)** |
+| Goal | Break down monolithic pages (`director-deck`, `master-roster`) exceeding 800 lines into modular atoms and custom hooks |
+| Action Items | Extract `useDirectorDeckState` hook; create isolated UI components; dynamically load WebGL/audio engines with `next/dynamic` |
+| Acceptance | No single client file exceeds 250 LOC; bundle parse time reduced by >30%; all existing Playwright unit tests pass |
+
+### Job 1.2: Type Safety & Zod Schema Validation
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Eradicate runtime type drift within PostgreSQL JSONB properties |
+| Action Items | Implement strict Zod schemas for `OrganizationSettings`; validate all incoming updates in server actions before writing |
+| Acceptance | All JSONB reads/writes guarded by Zod schemas; strict schema parity validated without loose `as` assertions |
+
+### Job 1.3: Data Layer Normalization
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Extract high-velocity maps out of `organizations.settings` into relational Drizzle schemas |
+| Action Items | Create relational tables for `production_mic_plots`, `rental_customer_meta`, and `family_ledgers`; generate migration scripts |
+| Acceptance | Granular row-level writes eliminate concurrent JSONB overwrite conflicts; zero schema migration errors |
+
+---
+
+## 🟡 Phase 2: Security & Multi-Tenant Hardening (P1)
+
+### Job 2.1: Authentication & Sandbox Access Lockdown
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Eliminate plaintext password cookie checks in middleware and server actions |
+| Action Items | Replace `SANDBOX_PASSWORD` cookie check with signed HMAC sessions; enforce rate-limiting on sensitive credential mutations |
+| Acceptance | Automated penetration smoke test passes; no plaintext credentials accepted |
+
+### Job 2.2: Multi-Tenant Database Guardrails
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Prevent accidental data leakage between tenant organizations |
+| Action Items | Wrap database transactions in tenant context helpers; evaluate PostgreSQL RLS rules for `organizationId` matching |
+| Acceptance | Zero possibility of cross-tenant query execution even if manual `where(eq(...))` is omitted |
+
+---
+
+## 🟢 Phase 3: Mobile Native & Real-Time Polish (P2)
+
+### Job 3.1: Offline Resilience & Capacitor Cache
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Prevent blank screens in theater basements when internet connectivity drops |
+| Action Items | Bundle local service worker shell in `capacitor-web/index.html`; queue check-ins and ticket scans in local IndexedDB |
+| Acceptance | Barcode scanner functions offline and syncs automatically when connection is restored |
+
+### Job 3.2: Audio & Real-Time Stage Management Reliability
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Guarantee zero-latency sound cues and resilient WebRTC / OSC feeds |
+| Action Items | Implement memory pre-buffering for sound cues; add exponential reconnect backoff to OSC relay scripts |
+| Acceptance | LiveKit audio and OSC triggers reconnect seamlessly within 1.5 seconds of simulated packet loss |
+
+### Job 3.3: Visual Regression & Ephemeral Database Testing
+| Attribute | Details |
+|---|---|
+| Status | **QUEUED** |
+| Goal | Protect mobile responsive stage views and simplify CI pipelines |
+| Action Items | Add Playwright screenshot comparisons for mobile call sheets; containerize Postgres for deterministic integration runs |
+| Acceptance | CI executes in <4 minutes with automated visual regression diff alerts |
