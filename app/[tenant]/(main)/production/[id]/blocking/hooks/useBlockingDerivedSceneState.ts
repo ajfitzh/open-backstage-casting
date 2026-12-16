@@ -126,10 +126,12 @@ export function useBlockingDerivedSceneState({
 
   const interpolatedBeatFrame = useMemo(() => {
     if (!isContinuousTimelineActive || beats.length <= 1) return null;
+    const sampleBeatIndex = timelineSample.beatIndex;
     return interpolateBlockingFrame(
-      beats[timelineSample.beatIndex] ?? null,
+      beats[sampleBeatIndex] ?? null,
       beats[timelineSample.nextBeatIndex] ?? null,
-      timelineSample.progress
+      timelineSample.progress,
+      resolveIncomingFacingHints(beats, sampleBeatIndex)
     );
   }, [isContinuousTimelineActive, beats, timelineSample]);
 

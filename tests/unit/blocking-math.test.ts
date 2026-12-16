@@ -40,6 +40,7 @@ import {
   parseAndValidateVenueLightingRigJson,
   parseHeightInches,
   resolveBeatDurationSec,
+  resolveIncomingFacingHints,
   resolveVenueRigFixtures,
   resolveVenueStageProfile,
   sampleTimelineAtTime,
@@ -49,6 +50,7 @@ import {
   venueStageProfileToArchitectureMeters,
   worldMetersToNormalized,
 } from "../../app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts";
+import type { BlockingFrameLike } from "../../app/[tenant]/(main)/production/[id]/blocking/blocking-types.ts";
 import { createSheStoopsDemoFixture } from "../../app/[tenant]/(main)/production/[id]/blocking/demo-she-stoops.ts";
 import {
   parseAndValidateBlockingJson,
@@ -315,6 +317,103 @@ describe("interpolateBlockingFrame and shortest-angle rotation", () => {
     const nullPrev = interpolateBlockingFrame(null, nextBeat, 0.5);
     assert.equal(nullPrev.actors["1"].opacity, 0.5);
     assert.equal(nullPrev.actors["3"].opacity, 0.5);
+  });
+
+  it("keeps a three-argument call on the zero fallback when previous facing is unset", () => {
+    const prevBeat = { positions: { "1": { x: 20, y: 50 } } };
+    const nextBeat = { positions: { "1": { x: 80, y: 10 } } };
+    const start = interpolateBlockingFrame(prevBeat, nextBeat, 0);
+    assert.equal(start.facingAngles["1"], 0);
+    assert.equal(start.positions["1"].facingDeg, 0);
+  });
+});
+
+describe("resolveIncomingFacingHints at beat boundaries", () => {
+  const beats: BlockingFrameLike[] = [
+    {
+      positions: {
+        cross: { x: 20, y: 50 },
+        exit: { x: 15, y: 40 },
+        held: { x: 10, y: 10 },
+        nudge: { x: 40, y: 40 },
+        still: { x: 55, y: 55 },
+      },
+    },
+    {
+      positions: {
+        cross: { x: 80, y: 50 },
+        exit: { x: 75, y: 40 },
+        held: { x: 70, y: 80, facingDeg: 0 },
+        nudge: { x: 42, y: 40 },
+        still: { x: 56.5, y: 55 },
+        arrive: { x: 30, y: 30 },
+      },
+    },
+  ];
+
+  it("uses the prior travel heading only for unmarked actors who actually moved", () => {
+    assert.deepEqual(resolveIncomingFacingHints(beats, 0), {});
+    assert.deepEqual(resolveIncomingFacingHints(beats, 2), {});
+    assert.deepEqual(resolveIncomingFacingHints([], 1), {});
+
+    const hints = resolveIncomingFacingHints(beats, 1);
+    assert.equal(
+      hints.cross,
+      computeFacingAngleDeg({ x: 0.2, z: 0.5 }, { x: 0.8, z: 0.5 })
+    );
+    assert.equal(hints.cross, 270);
+    assert.equal(
+      hints.exit,
+      computeFacingAngleDeg({ x: 0.15, z: 0.4 }, { x: 0.75, z: 0.4 })
+    );
+    assert.equal(hints.nudge, computeFacingAngleDeg({ x: 0.4, z: 0.4 }, { x: 0.42, z: 0.4 }));
+    assert.equal(hints.held, undefined);
+    assert.equal(hints.still, undefined);
+    assert.equal(hints.arrive, undefined);
+  });
+
+  it("uses an incoming hint at t=0 before falling back to 0, without overriding an explicit facing", () => {
+    const prevBeat = beats[1];
+    const nextBeat = {
+      positions: {
+        cross: { x: 80, y: 10 },
+        held: { x: 70, y: 20, facingDeg: 180 },
+      },
+    };
+    const hints = resolveIncomingFacingHints(beats, 1);
+
+    const wired = interpolateBlockingFrame(prevBeat, nextBeat, 0, hints);
+    const unwired = interpolateBlockingFrame(prevBeat, nextBeat, 0);
+    assert.equal(wired.facingAngles.cross, 270);
+    assert.equal(wired.actors.cross.facingDeg, 270);
+    assert.equal(wired.positions.cross.facingDeg, 270);
+    assert.equal(unwired.facingAngles.cross, 0);
+    assert.equal(wired.facingAngles.held, 0);
+    assert.equal(wired.actors.exit.facingDeg, hints.exit);
+    assert.equal(unwired.facingAngles.exit, 0);
+
+    const explicitPrev = {
+      positions: { cross: { x: 80, y: 50, facingDeg: 15 } },
+    };
+    const explicit = interpolateBlockingFrame(explicitPrev, nextBeat, 0, { cross: 270 });
+    assert.equal(explicit.facingAngles.cross, 15);
+
+    const normalizedHint = interpolateBlockingFrame(
+      { positions: { cross: { x: 80, y: 50 } } },
+      { positions: { cross: { x: 80, y: 50 } } },
+      0,
+      { cross: -90 }
+    );
+    assert.equal(normalizedHint.facingAngles.cross, 270);
+
+    const exitOnly = interpolateBlockingFrame(
+      { positions: { exit: { x: 75, y: 40 } } },
+      { positions: {} },
+      0,
+      { exit: 450 }
+    );
+    assert.equal(exitOnly.facingAngles.exit, 90);
+    assert.equal(exitOnly.actors.exit.opacity, 1);
   });
 });
 
