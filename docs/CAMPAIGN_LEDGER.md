@@ -74,6 +74,7 @@
 - **Commit**: `fix(blocking): stop beat audio on script navigation and resume from playhead offset`
 
 ### [TASK-012] Drive dance timing from the timeline playhead
+- **Debugging brief**: Inspect the SceneTimeline type and the existing clock effect first; do not repeat a repo-wide scan. The hook already receives playheadRef, clampedPlayheadSec, and sceneTimeline, and already imports clampChoreoBpm. During timeline playback derive phase from playheadRef.current without multiplying by playback speed again. On a paused seek sync the pose and displayed count without continually resetting standalone preview. Keep all edits in the two scoped files. If a local check fails, spend one focused pass diagnosing and correcting it within scope. Stop on a real or uncertain permission blocker; do not change tools, configuration, or permissions to get around it.
 - **Status**: pending
 - **Depends On**: TASK-007, TASK-010
 - **Ralph Scope**: `app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts`, `app/[tenant]/(main)/production/[id]/blocking/hooks/useBlockingChoreoAndMusic.ts`
