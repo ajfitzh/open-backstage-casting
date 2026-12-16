@@ -51,4 +51,5 @@
 - **Action**: Extract SVG performer drag math and keyframe interpolation state into `useBlockingStage2DState.ts`; split stage SVG canvas, performer nodes, and toolbar overlays into `./parts/`. Keep root `<250 LOC`.
 - **Verification**: `npm run typecheck && node --import tsx --test tests/unit/blocking-math.test.ts tests/unit/blocking-script.test.ts tests/unit/blocking-export.test.ts`
 - **Commit**: `refactor(blocking): decompose BlockingStage2D into hook and parts`
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `87a9c7001a0a3b7b7c7deecf176df6e5b5e479fb`; 2 ledger verification commands passed in `/workspace` at `d6c6ac6d7078ef319ae71ce6c4c74085e8a08509`.
