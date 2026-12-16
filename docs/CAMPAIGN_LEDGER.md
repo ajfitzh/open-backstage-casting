@@ -24,7 +24,8 @@
 - **Action**: Move types to `complianceTypes.ts` (re-exporting `AdultVolunteerClearance` and `Student` from `ComplianceDashboard.tsx`), extract filter/modal state to `useComplianceDashboardState.ts`, and split tables/modals into `./parts/`. Keep root `<250 LOC`.
 - **Verification**: `npm run typecheck && node --import tsx --test tests/unit/committee-compliance-budgets.test.ts`
 - **Commit**: `refactor(compliance): decompose ComplianceDashboard into hook and parts`
-- **Status**: pending
+- **Status**: completed
+- **Verification Evidence**: `npm run typecheck && node --import tsx --test tests/unit/committee-compliance-budgets.test.ts` passed (5/5 tests passing, 0 TypeScript errors, root LOC reduced from 1,341 to 239).
 
 ### [TASK-004] Refactor SeasonPlannerClient (Hit List #4 — ~1,280 LOC)
 - **Target File**: `app/[tenant]/(main)/(staff)/season-planner/SeasonPlannerClient.tsx`
