@@ -30,6 +30,7 @@
 - [x] **C4. Rental Invoices, Deposits & Return Inspection:** Automated Stripe/invoice billing, deposit hold/release, and return condition check-in.
 
 ## Track D: Director & Choreography Creative Tools
+- [x] **D0. Audition Deck Filtering, Callback Compare & Promotion (J07):** Multi-role audition deck filtering, side-by-side callback comparisons, and candidate promotion workflows (`/auditions`, `/callbacks`).
 - [ ] **D1. 3D Actor Eye-Level POV ("Sightline Check"):** Camera toggle in `BlockingStage3D` at actor height (`people.heightInches`) or front-row house seats.
 - [ ] **D2. MusicXML Measure-to-Script & Rehearsal Track Sync:** Link MusicXML scores and vocal guide tracks to musical-number beats in Script Reader.
 - [ ] **D3. Traffic-Flow Heatmaps & Collision Warnings:** Movement path overlays across consecutive beats in 2D/3D Blocking.

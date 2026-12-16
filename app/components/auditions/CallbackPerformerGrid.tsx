@@ -137,7 +137,7 @@ export function CallbackPerformerGrid({
                   {person.height !== "N/A" && <span>• {person.height}</span>}
                   {person.vocalRange && <span>• {person.vocalRange}</span>}
                 </div>
-                <div className="flex flex-wrap gap-2 pt-0.5 text-[10px] font-bold">
+                <div className="flex flex-wrap gap-2 pt-0.5 text-[10px] font-bold items-center">
                   <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
                     Initial:{" "}
                     {person.auditionConsensus.overallAverage > 0
@@ -150,6 +150,15 @@ export function CallbackPerformerGrid({
                       ? `${person.callbackConsensus.overallAverage.toFixed(1)} (${person.callbackConsensus.judgeCount}j)`
                       : "Not scored"}
                   </span>
+                  {((person.callbackConsensus.judgeCount > 0 && person.callbackConsensus.judgeCount < 2) ||
+                    (person.callbackConsensus.judgeCount === 0 && person.auditionConsensus.judgeCount === 1)) && (
+                    <span
+                      title="Preliminary consensus: fewer than 2 panel ballots submitted."
+                      className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[9px] font-black uppercase tracking-wider"
+                    >
+                      Prelim (&lt;2 ballots)
+                    </span>
+                  )}
                 </div>
               </button>
 
