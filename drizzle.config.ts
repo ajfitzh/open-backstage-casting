@@ -9,7 +9,7 @@ export default defineConfig({
   schema: "./db/schema/index.ts",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || "",
+    url: process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED || "",
   },
   strict: true,
   verbose: true,

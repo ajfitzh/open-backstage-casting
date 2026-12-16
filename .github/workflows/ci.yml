@@ -38,10 +38,12 @@ jobs:
       - name: Unit test coverage
         run: |
           npm run test:coverage | tee /tmp/unit-coverage.txt
+          npm run test:coverage:check -- /tmp/unit-coverage.txt
           {
             echo "## Unit test coverage"
             echo
-            echo "Reported for \`app/\`. Excludes \`tests/\`, \`.next/\`, \`node_modules/\`, declaration files, \`coverage/\`, and \`drizzle/\` output. No coverage threshold is enforced."
+            echo "Reported for \`app/\`. Excludes \`tests/\`, \`.next/\`, \`node_modules/\`, declaration files, \`coverage/\`, and \`drizzle/\` output."
+            echo "Automated coverage floor enforced: Lines >= 80%, Branches >= 65%, Functions >= 75%."
             echo
             awk -F'|' '/all files/ {
               line=$2; branch=$3; funcs=$4

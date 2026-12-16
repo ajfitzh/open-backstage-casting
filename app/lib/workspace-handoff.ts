@@ -112,12 +112,37 @@ export function verifyHandoffToken(
   }
 }
 
+export function computeCredentialFingerprint(
+  passwordHash: string | null | undefined
+): string {
+  if (!passwordHash) return "no-pwd";
+  return crypto
+    .createHash("sha256")
+    .update(passwordHash)
+    .digest("hex")
+    .slice(0, 16);
+}
+
 export function createBiometricToken(
   input: { email: string; name?: string | null; tenant: string },
-  options?: { secret?: string; ttlSeconds?: number; nowMs?: number }
+  options?: {
+    secret?: string;
+    ttlSeconds?: number;
+    nowMs?: number;
+    passwordHash?: string | null;
+  }
 ): string {
+  const pwdFingerprint =
+    options && "passwordHash" in options && options.passwordHash !== undefined
+      ? computeCredentialFingerprint(options.passwordHash)
+      : undefined;
+
   return createHandoffToken(
-    { ...input, purpose: "biometric" },
+    {
+      ...input,
+      purpose: "biometric",
+      ...(pwdFingerprint !== undefined ? { pwdFingerprint } : {}),
+    },
     {
       secret: options?.secret,
       ttlSeconds: options?.ttlSeconds ?? BIOMETRIC_TTL_SECONDS,

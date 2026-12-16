@@ -71,7 +71,11 @@ const smokeBaseUrl =
   process.env.PLAYWRIGHT_BASE_URL?.trim() || "https://qa.open-backstage.org";
 const isRemoteSmokeRun =
   Boolean(process.env.PLAYWRIGHT_BASE_URL?.trim()) ||
-  process.argv.some((arg) => arg.includes("e2e/smoke.spec.ts"));
+  process.argv.some(
+    (arg) =>
+      arg.includes("e2e/smoke.spec.ts") ||
+      arg.includes("e2e-smoke")
+  );
 
 export default defineConfig({
   testDir: "./tests",
@@ -110,6 +114,24 @@ export default defineConfig({
       },
     },
     {
+      name: "e2e-smoke-firefox",
+      testMatch: /e2e\/smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Firefox"],
+        baseURL: smokeBaseUrl,
+        trace: "on-first-retry",
+      },
+    },
+    {
+      name: "e2e-smoke-webkit",
+      testMatch: /e2e\/smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Safari"],
+        baseURL: smokeBaseUrl,
+        trace: "on-first-retry",
+      },
+    },
+    {
       name: "smoke",
       testMatch: /ui-.*\.spec\.ts/,
       use: {
@@ -117,6 +139,30 @@ export default defineConfig({
         ...(process.env.CI || isolated
           ? {}
           : { channel: "chrome" as const }),
+        baseURL: origin,
+      },
+    },
+    {
+      name: "smoke-chromium",
+      testMatch: /ui-smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: origin,
+      },
+    },
+    {
+      name: "smoke-firefox",
+      testMatch: /ui-smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Firefox"],
+        baseURL: origin,
+      },
+    },
+    {
+      name: "smoke-webkit",
+      testMatch: /ui-smoke\.spec\.ts/,
+      use: {
+        ...devices["Desktop Safari"],
         baseURL: origin,
       },
     },
