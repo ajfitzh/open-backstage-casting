@@ -28,6 +28,7 @@ import {
   getStagePresetById,
   interpolateBlockingFrame,
   resolveBeatDurationSec,
+  resolveIncomingFacingHints,
   sampleTimelineAtTime,
   setPieceToNormalized,
   venueStageProfileToArchitectureMeters,

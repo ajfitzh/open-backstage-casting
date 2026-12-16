@@ -536,10 +536,47 @@ export function formatFacingReadout(facingDeg: number): string {
   return `${rounded}° ${FACING_CARDINAL_LABELS[sector]}`;
 }
 
+/**
+ * Resolves incoming travel facing hints for actors on the current beat who do not
+ * have an explicit facing angle. If an actor moved at least 0.018 normalized units
+ * from the prior beat, computes the clockwise facing angle along that travel vector.
+ */
+export function resolveIncomingFacingHints(
+  beats: ReadonlyArray<BlockingFrameLike>,
+  beatIndex: number
+): Record<string, number> {
+  if (beatIndex <= 0 || beatIndex >= beats.length) {
+    return {};
+  }
+  const currentBeat = beats[beatIndex];
+  const priorBeat = beats[beatIndex - 1];
+  if (!currentBeat?.positions || !priorBeat?.positions) {
+    return {};
+  }
+
+  const hints: Record<string, number> = {};
+  for (const [personId, currentPos] of Object.entries(currentBeat.positions)) {
+    if (currentPos.facingDeg !== undefined) {
+      continue;
+    }
+    const priorPos = priorBeat.positions[personId];
+    if (!priorPos) {
+      continue;
+    }
+    const normalizedPrev = percentToNormalized(priorPos);
+    const normalizedCur = percentToNormalized(currentPos);
+    if (computeNormalizedDistance(normalizedPrev, normalizedCur) >= 0.018) {
+      hints[personId] = computeFacingAngleDeg(normalizedPrev, normalizedCur);
+    }
+  }
+  return hints;
+}
+
 export function interpolateBlockingFrame(
   prevBeat: BlockingFrameLike | null | undefined,
   nextBeat: BlockingFrameLike | null | undefined,
-  progress: number
+  progress: number,
+  fromFacingHints?: Readonly<Record<string, number>> | null
 ): InterpolatedBlockingFrame {
   const t = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
   const prevPositions = prevBeat?.positions ?? {};
@@ -564,9 +601,12 @@ export function interpolateBlockingFrame(
       const coord = interpolateNormalizedCoord(fromNorm, toNorm, t);
       const moved = computeNormalizedDistance(fromNorm, toNorm) >= 0.018;
       const travelHeading = moved ? computeFacingAngleDeg(fromNorm, toNorm) : 0;
+      const hintFacing = fromFacingHints?.[personId];
       const fromFacing =
         prevPos.facingDeg !== undefined
           ? normalizeAngleDeg(prevPos.facingDeg)
+          : hintFacing !== undefined
+          ? normalizeAngleDeg(hintFacing)
           : 0;
       const toFacing =
         nextPos.facingDeg !== undefined
@@ -594,9 +634,12 @@ export function interpolateBlockingFrame(
     } else if (prevPos) {
       if (t >= 1) continue;
       const coord = percentToNormalized(prevPos);
+      const hintFacing = fromFacingHints?.[personId];
       const facingDeg =
         prevPos.facingDeg !== undefined
           ? normalizeAngleDeg(prevPos.facingDeg)
+          : hintFacing !== undefined
+          ? normalizeAngleDeg(hintFacing)
           : 0;
       const opacity = roundToThousandth(1 - t);
 
