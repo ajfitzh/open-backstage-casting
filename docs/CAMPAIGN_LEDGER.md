@@ -41,7 +41,8 @@
 - **Action**: Extract CRM filters, billing balances, deposit state, and contract handlers into `useRentalCustomersState.ts`; split customer table, balance drawer, and contract views into `./parts/`. Keep root `<250 LOC`.
 - **Verification**: `npm run typecheck && node --import tsx --test tests/unit/rental-crm.test.ts tests/unit/rental-billing.test.ts tests/unit/rental-orders.test.ts`
 - **Commit**: `refactor(rentals): decompose RentalCustomersClient into hook and parts`
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `4c6792ca2977c48d1d0a6efc5c74f295e83d76c0`; 2 ledger verification commands passed in `/workspace` at `7262ae86a6637c98afad68fdf0612d3c7cd1b61d`.
 
 ### [TASK-006] Refactor BlockingStage2D (Hit List #6 — 1,025 LOC)
 - **Target File**: `app/[tenant]/(main)/production/[id]/blocking/BlockingStage2D.tsx`
