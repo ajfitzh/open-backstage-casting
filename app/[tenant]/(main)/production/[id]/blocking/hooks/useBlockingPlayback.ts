@@ -496,6 +496,8 @@ export function useBlockingPlayback({
     resetPlayhead,
   ]);
 
+  const beatAudioStartSec = sceneTimeline.beats[safeBeatIndex]?.startTimeSec ?? 0;
+
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
@@ -503,7 +505,7 @@ export function useBlockingPlayback({
     const beatAudio = currentBeat?.audioUrl?.trim() || "";
 
     if (!isPlaying || isMuted) {
-      if (!el.paused && isPlaying) {
+      if (!el.paused) {
         el.pause();
       }
       return;
@@ -513,14 +515,14 @@ export function useBlockingPlayback({
       if (el.src !== beatAudio) {
         el.src = beatAudio;
       }
-      el.currentTime = 0;
+      el.currentTime = Math.max(0, playheadRef.current - beatAudioStartSec);
       el.play()
         .then(() => setAudioPlayingUrl(beatAudio))
         .catch(() => {
           // Autoplay may be blocked until user gesture; ignore gracefully
         });
     }
-  }, [isPlaying, isMuted, safeBeatIndex, currentBeat?.audioUrl, audioRef, setAudioPlayingUrl]);
+  }, [isPlaying, isMuted, safeBeatIndex, currentBeat?.audioUrl, audioRef, setAudioPlayingUrl, playheadRef, beatAudioStartSec]);
 
   useEffect(() => {
     if (!saveToast) return;
