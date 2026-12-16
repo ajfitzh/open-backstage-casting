@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { extractTenantFromHost, formatTenantDisplayName } from "@/app/lib/tenant-utils";
 import { createBiometricToken } from "@/app/lib/workspace-handoff";
+import { findUserByEmail } from "@/app/lib/baserow";
 
 /**
  * Mints a 90-day HMAC-signed biometric device token for the currently authenticated
@@ -24,11 +25,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const token = createBiometricToken({
-    email,
-    name: session?.user?.name || email,
-    tenant,
-  });
+  const member = await findUserByEmail(tenant, email);
+  const passwordHash = member?.appPassword || null;
+
+  const token = createBiometricToken(
+    {
+      email,
+      name: session?.user?.name || email,
+      tenant,
+    },
+    { passwordHash }
+  );
 
   return NextResponse.json(
     {

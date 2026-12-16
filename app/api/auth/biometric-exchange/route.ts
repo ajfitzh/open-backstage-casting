@@ -4,6 +4,7 @@ import { buildTenantUrl } from "@/app/lib/tenant-utils";
 import {
   createHandoffToken,
   verifyBiometricToken,
+  computeCredentialFingerprint,
 } from "@/app/lib/workspace-handoff";
 
 function sanitizeTenant(raw: unknown): string {
@@ -74,6 +75,23 @@ export async function POST(req: NextRequest) {
         { error: "Account is no longer active in this workspace." },
         { status: 403, headers }
       );
+    }
+
+    // Verify credential fingerprint (revoked if password changed).
+    // Tokens with a pwdFingerprint must match the current password hash fingerprint.
+    // Legacy tokens without pwdFingerprint continue to verify until rotated.
+    // Accounts without passwords (e.g. OAuth-only) match the 'no-pwd' sentinel.
+    if (verified.pwdFingerprint !== undefined) {
+      const currentFingerprint = computeCredentialFingerprint(member.appPassword);
+      if (verified.pwdFingerprint !== currentFingerprint) {
+        return NextResponse.json(
+          {
+            error:
+              "Saved Face ID session has been revoked following a password update. Please sign in again.",
+          },
+          { status: 401, headers }
+        );
+      }
     }
 
     const shortLivedHandoff = createHandoffToken(

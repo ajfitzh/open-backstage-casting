@@ -6,6 +6,7 @@ export interface HandoffPayload {
   tenant: string;
   exp: number;
   purpose?: "handoff" | "biometric";
+  pwdFingerprint?: string;
 }
 
 const DEFAULT_TTL_SECONDS = 60;
@@ -27,7 +28,13 @@ function signPayload(encodedPayload: string, secret: string): string {
 }
 
 export function createHandoffToken(
-  input: { email: string; name?: string | null; tenant: string; purpose?: "handoff" | "biometric" },
+  input: {
+    email: string;
+    name?: string | null;
+    tenant: string;
+    purpose?: "handoff" | "biometric";
+    pwdFingerprint?: string;
+  },
   options?: { secret?: string; ttlSeconds?: number; nowMs?: number }
 ): string {
   const secret = options?.secret ?? getHandoffSecret();
@@ -40,6 +47,7 @@ export function createHandoffToken(
     tenant: input.tenant.trim().toLowerCase(),
     exp: Math.floor(nowMs / 1000) + ttlSeconds,
     ...(input.purpose ? { purpose: input.purpose } : {}),
+    ...(input.pwdFingerprint ? { pwdFingerprint: input.pwdFingerprint } : {}),
   };
 
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
