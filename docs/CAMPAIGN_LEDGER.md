@@ -16,7 +16,7 @@
 - **Action**: Extract liturgy builder, CCLI tracking, and dual-display state into `useWorshipPresenterState.ts`; split plan editor, CCLI tracker, and preview panes into `./parts/`. Keep root `<250 LOC`.
 - **Verification**: `npm run typecheck && node --import tsx --test tests/unit/worship-presenter-h1.test.ts tests/unit/worship-presenter-h2.test.ts tests/unit/worship-presenter-h3.test.ts tests/unit/worship-presenter-h4.test.ts`
 - **Commit**: `refactor(present): decompose WorshipPresenterClient into hook and parts`
-- **Status**: pending
+- **Status**: completed
 
 ### [TASK-003] Refactor ComplianceDashboard (Hit List #3 — 1,341 LOC)
 - **Target File**: `app/components/ComplianceDashboard.tsx`
