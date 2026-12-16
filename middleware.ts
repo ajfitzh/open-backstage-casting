@@ -1,6 +1,7 @@
 import NextAuth from "next-auth"
 import { authConfig } from "@/auth.config"
 import { NextResponse } from "next/server"
+import { resolveHostRouting } from "@/app/lib/tenant-utils"
 
 const { auth } = NextAuth(authConfig)
 
@@ -53,32 +54,24 @@ export default auth((req) => {
   // 3. DOMAIN & TENANT EXTRACTION
   // ==========================================
   const hostname = req.headers.get('host') || '';
-  
-  // On Vercel, use your actual production domain
-  const mainDomain = process.env.NODE_ENV === 'production' 
-    ? 'open-backstage.org' 
-    : 'localhost:3000';
-
-  const currentHost = hostname.split(':')[0].toLowerCase();
-  const baseHost = mainDomain.split(':')[0].toLowerCase();
-
-  const isMainDomain = currentHost === baseHost || currentHost === `www.${baseHost}`;
-  
-  const tenant = currentHost.endsWith(`.${baseHost}`) && currentHost !== `www.${baseHost}`
-    ? currentHost.replace(`.${baseHost}`, '')
-    : null;
+  const routing = resolveHostRouting(
+    hostname,
+    process.env.NODE_ENV,
+    process.env.PLAYWRIGHT_HTTP_ORIGIN
+  );
 
   // ==========================================
   // 4. PUBLIC MARKETING SITE LOGIC
   // ==========================================
-  if (isMainDomain) {
+  if (routing.kind === "marketing") {
     return NextResponse.rewrite(new URL(`/home${pathname}${nextUrl.search}`, req.url));
   }
 
   // ==========================================
   // 5. TENANT DASHBOARD LOGIC (cytfred.open-backstage.org)
   // ==========================================
-  if (tenant) {
+  if (routing.kind === "tenant") {
+    const tenant = routing.tenant;
     const isOnLoginPage = pathname.startsWith("/login");
     const isPublicTenantRoute =
       pathname.startsWith("/audition-form") ||

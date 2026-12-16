@@ -6,7 +6,11 @@ import {
   resolvePlaywrightOrigin,
   resolvePlaywrightPort,
 } from "./tests/helpers/playwright-origin.ts";
-import { resolveFullyParallel } from "./scripts/playwright-shards-lib.ts";
+import {
+  CI_PLAYWRIGHT_WORKERS,
+  resolveFullyParallel,
+  resolvePlaywrightWebServer,
+} from "./scripts/playwright-shards-lib.ts";
 
 dotenv.config({
   path: path.resolve(__dirname, ".env.local"),
@@ -36,11 +40,16 @@ const fullyParallel = resolveFullyParallel(
   isolated,
   process.env.PLAYWRIGHT_FULLY_PARALLEL
 );
+const webServerPlan = resolvePlaywrightWebServer({
+  ci: Boolean(process.env.CI),
+  isolated,
+  port,
+});
 const configuredWorkers = process.env.PLAYWRIGHT_WORKERS?.trim();
 const workers = configuredWorkers
   ? Number.parseInt(configuredWorkers, 10)
   : process.env.CI
-    ? 1
+    ? CI_PLAYWRIGHT_WORKERS
     : undefined;
 
 if (
@@ -192,9 +201,17 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          command: `./node_modules/.bin/next dev --port ${port}`,
+          command: webServerPlan.command,
           url: origin,
-          env: serverEnvironment,
+          ...(webServerPlan.timeout
+            ? { timeout: webServerPlan.timeout }
+            : {}),
+          env: {
+            ...serverEnvironment,
+            ...(webServerPlan.mode === "production"
+              ? { PLAYWRIGHT_HTTP_ORIGIN: "1" }
+              : {}),
+          },
           reuseExistingServer: !isolated && !process.env.CI,
         },
       }),

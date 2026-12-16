@@ -36,6 +36,10 @@ jobs:
       STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET || 'whsec_ci_playwright_dummy_secret' }}
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/openbackstage
       DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/openbackstage
+      # Production server over http://*.localhost. Read at `next build`
+      # (middleware inlines it) and at `next start` (auth cookies and tenant
+      # host parsing). Do not set this on a deployed environment.
+      PLAYWRIGHT_HTTP_ORIGIN: "1"
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -50,6 +54,8 @@ jobs:
       run: npm run db:migrate
     - name: Seed QA tenant fixture
       run: npm run db:seed-qa
+    - name: Production build for Playwright
+      run: npm run build
     - name: Run Playwright Suite against local CI Postgres
       run: npx playwright test --project=smoke --reporter=list
     - uses: actions/upload-artifact@v4

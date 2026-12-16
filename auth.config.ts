@@ -1,8 +1,29 @@
 import type { NextAuthConfig } from "next-auth";
+import { isPlaywrightLocalHttpOrigin } from "./app/lib/tenant-utils";
 
-const useSecureCookies = process.env.NODE_ENV === "production";
+/**
+ * Deployed production uses Secure cookies scoped to .open-backstage.org.
+ * Playwright CI runs `next start` on http://*.localhost, which cannot store
+ * those cookies. PLAYWRIGHT_HTTP_ORIGIN=1 selects the local http policy.
+ * Leave it unset on any deployed host.
+ */
+export function resolveAuthCookiePolicy(
+  env: {
+    NODE_ENV?: string;
+    PLAYWRIGHT_HTTP_ORIGIN?: string;
+  } = process.env
+): { useSecureCookies: boolean; sharedDomain: string | undefined } {
+  const secureProductionCookies =
+    env.NODE_ENV === "production" &&
+    !isPlaywrightLocalHttpOrigin(env.PLAYWRIGHT_HTTP_ORIGIN);
+  return {
+    useSecureCookies: secureProductionCookies,
+    sharedDomain: secureProductionCookies ? ".open-backstage.org" : undefined,
+  };
+}
+
+const { useSecureCookies, sharedDomain } = resolveAuthCookiePolicy();
 const cookiePrefix = useSecureCookies ? "__Secure-" : "";
-const sharedDomain = process.env.NODE_ENV === "production" ? ".open-backstage.org" : undefined;
 
 // Edge-safe NextAuth config used by middleware.ts (no bcryptjs or Node-only imports)
 export const authConfig = {

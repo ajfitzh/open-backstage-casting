@@ -257,6 +257,48 @@ export function parseShardArguments(
   return options;
 }
 
+export const CI_PLAYWRIGHT_WORKERS = 2;
+export const CI_WEB_SERVER_TIMEOUT_MS = 120_000;
+
+export interface PlaywrightWebServerPlan {
+  mode: "dev" | "production";
+  command: string;
+  timeout?: number;
+}
+
+/**
+ * CI serves the production build (`next build` in the workflow, then
+ * `next start`) so the first hit of a route does not compile on demand.
+ * The hermetic local harness stays on `next dev` even if CI is set, because
+ * its cleanup matches that command and it uses an isolated dist directory.
+ */
+export function resolvePlaywrightWebServer(input: {
+  ci: boolean;
+  isolated: boolean;
+  port: number;
+}): PlaywrightWebServerPlan {
+  if (
+    !Number.isSafeInteger(input.port) ||
+    input.port < 1 ||
+    input.port > 65_535
+  ) {
+    throw new Error(
+      "Playwright web server port must be between 1 and 65535."
+    );
+  }
+
+  const devCommand = `./node_modules/.bin/next dev --port ${input.port}`;
+  if (!input.ci || input.isolated) {
+    return { mode: "dev", command: devCommand };
+  }
+
+  return {
+    mode: "production",
+    command: `./node_modules/.bin/next start --port ${input.port}`,
+    timeout: CI_WEB_SERVER_TIMEOUT_MS,
+  };
+}
+
 export function isNextDevCommandForPort(
   command: string,
   port: number

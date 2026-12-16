@@ -6,6 +6,7 @@ import {
   hasConfiguredDatabase,
   isDevelopmentPasswordBypass,
 } from "../../app/lib/auth-policy.ts";
+import { resolveAuthCookiePolicy } from "../../auth.config.ts";
 
 describe("development credential policy", () => {
   it("allows only the explicit bypass password in development", () => {
@@ -99,5 +100,43 @@ describe("handoff authorization policy", () => {
     );
 
     assert.equal(identity.role, "User");
+  });
+});
+
+describe("auth cookie policy", () => {
+  it("keeps deployed production cookies secure and parent-domain scoped", () => {
+    assert.deepEqual(
+      resolveAuthCookiePolicy({
+        NODE_ENV: "production",
+        PLAYWRIGHT_HTTP_ORIGIN: "",
+      }),
+      {
+        useSecureCookies: true,
+        sharedDomain: ".open-backstage.org",
+      }
+    );
+  });
+
+  it("uses host-only http cookies for the Playwright production server", () => {
+    assert.deepEqual(
+      resolveAuthCookiePolicy({
+        NODE_ENV: "production",
+        PLAYWRIGHT_HTTP_ORIGIN: "1",
+      }),
+      {
+        useSecureCookies: false,
+        sharedDomain: undefined,
+      }
+    );
+  });
+
+  it("keeps development cookies host-only", () => {
+    assert.deepEqual(
+      resolveAuthCookiePolicy({ NODE_ENV: "development" }),
+      {
+        useSecureCookies: false,
+        sharedDomain: undefined,
+      }
+    );
   });
 });
