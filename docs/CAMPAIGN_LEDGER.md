@@ -65,7 +65,8 @@
 - **Commit**: `fix(blocking): keep incoming travel facing at beat boundaries during playback`
 
 ### [TASK-010] Stop beat audio on script navigation and resume from the playhead
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `9610df5223152addd5974f1370d48a9e74dd6941`; 2 ledger verification commands passed in `/workspace` at `9610df5223152addd5974f1370d48a9e74dd6941`. Operator confirmed applicable manual acceptance checks.
 - **Ralph Scope**: `app/[tenant]/(main)/production/[id]/blocking/hooks/useBlockingPlayback.ts`
 - **Action**: Pause beat audio when timeline playback stops, including on script-line or cue selection. On playback start or resume, use the nonnegative offset from the active beat's timeline start rather than resetting the clip to zero. Preserve mute and seek-stop behavior. Keep effect dependencies correct without restarting audio on every playhead tick.
 - **Acceptance Criteria**: With a beat that has audio, clicking a script line or cue silences it; pausing and resuming mid-beat continues from the paused offset; seeking still stops audio. Only the scoped file changes.
