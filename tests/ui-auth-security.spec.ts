@@ -56,7 +56,7 @@ test.describe("Staged authentication security", () => {
     ).toBeVisible();
   });
 
-  test("retains the explicitly development-gated bypass", async ({
+  test("gates the dev-mode password bypass to the development server", async ({
     page,
   }) => {
     await enterCredentials(
@@ -65,6 +65,19 @@ test.describe("Staged authentication security", () => {
       "e2e-ui-admin@open-backstage.org",
       "dev-mode-bypass"
     );
+
+    const productionServer =
+      Boolean(process.env.CI) && process.env.PLAYWRIGHT_ISOLATED !== "1";
+
+    if (productionServer) {
+      await expect(
+        page.getByText(
+          /Invalid credentials.*check your email and password/i
+        )
+      ).toBeVisible();
+      await expect(page).toHaveURL(/\/login/);
+      return;
+    }
 
     await page.waitForURL(
       (url) => !url.pathname.includes("/login"),

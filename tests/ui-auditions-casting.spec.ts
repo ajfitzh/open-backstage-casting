@@ -107,7 +107,7 @@ test.describe("Auditions and casting", () => {
     const productionId = await resolveActiveProductionId(page);
 
     await page.goto(`${QA_ORIGIN}/production/${productionId}/callbacks`, {
-      waitUntil: "networkidle",
+      waitUntil: "domcontentloaded",
     });
 
     await expect(page.getByText("Callback Room")).toBeVisible();
