@@ -36,6 +36,7 @@ import {
   buildStageActorMarkers,
   clamp,
   interpolateBlockingFrame,
+  resolvePhraseBeatAtPlayhead,
   sampleTimelineAtTime,
 } from "../blocking-math";
 
@@ -321,12 +322,19 @@ export function useBlockingChoreoAndMusic({
     let rafId = 0;
     let lastTime = performance.now();
     let lastCount: 1 | 2 | 3 | 4 = getMusicalCountNumber(choreoBeatRef.current);
-    const speedMultiplier = isPlaying ? playbackSpeed : 1;
 
     const tick = (now: number) => {
       const dtSec = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
-      choreoBeatRef.current += dtSec * ((activeBeatBpm * speedMultiplier) / 60);
+      if (isPlaying) {
+        choreoBeatRef.current = resolvePhraseBeatAtPlayhead(
+          beats,
+          sceneTimeline,
+          playheadRef.current
+        );
+      } else {
+        choreoBeatRef.current += dtSec * (activeBeatBpm / 60);
+      }
       const nextCount = getMusicalCountNumber(choreoBeatRef.current);
       if (nextCount !== lastCount) {
         lastCount = nextCount;
@@ -337,7 +345,38 @@ export function useBlockingChoreoAndMusic({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [effectiveChoreoPlaying, activeBeatBpm, isPlaying, playbackSpeed]);
+  }, [
+    effectiveChoreoPlaying,
+    isPlaying,
+    activeBeatBpm,
+    beats,
+    sceneTimeline,
+    playheadRef,
+    choreoBeatRef,
+    setChoreoActiveCount,
+  ]);
+
+  // While timeline is not playing, keep choreo phase and displayed count in sync with playhead seeks/scrubs
+  useEffect(() => {
+    if (isPlaying) return;
+    if (choreoIsPlaying && !isScrubbingTimeline) return;
+    choreoBeatRef.current = resolvePhraseBeatAtPlayhead(
+      beats,
+      sceneTimeline,
+      clampedPlayheadSec
+    );
+    const nextCount = getMusicalCountNumber(choreoBeatRef.current);
+    setChoreoActiveCount(nextCount);
+  }, [
+    isPlaying,
+    choreoIsPlaying,
+    isScrubbingTimeline,
+    clampedPlayheadSec,
+    beats,
+    sceneTimeline,
+    choreoBeatRef,
+    setChoreoActiveCount,
+  ]);
 
   const handleToggleChoreoActorId = useCallback((personId: string) => {
     setSelectedChoreoActorIds((prev) =>

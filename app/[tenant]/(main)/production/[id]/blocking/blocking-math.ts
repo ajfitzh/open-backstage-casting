@@ -3,6 +3,7 @@ import {
   sanitizeVenueLightingRig,
   stripJsonCodeFences,
 } from "../../../../../lib/blocking-export.ts";
+import { clampChoreoBpm } from "../../../../../lib/choreo-motion-helpers.ts";
 import type {
   ActorBuildType,
   ActorFootprintSvg,
@@ -3129,6 +3130,43 @@ export function resolveInitialBlockingSelection(
     activeLineIndex,
     playheadSec,
   };
+}
+
+/**
+ * Resolves the continuous ensemble choreography phrase beat at a given timeline playhead position.
+ * Sums elapsed seconds per beat times clampChoreoBpm(beat.bpm) / 60, clamped to the timeline.
+ */
+export function resolvePhraseBeatAtPlayhead(
+  beats: readonly Partial<Pick<BlockingBeat, "id" | "bpm">>[],
+  timeline: SceneTimeline,
+  playheadSec: number
+): number {
+  const totalDuration = timeline.totalDurationSec;
+  if (!timeline.beats || timeline.beats.length === 0 || totalDuration <= 0) {
+    return 0;
+  }
+
+  const clampedPlayhead = clamp(playheadSec, 0, totalDuration);
+  let totalPhraseBeats = 0;
+
+  for (let i = 0; i < timeline.beats.length; i += 1) {
+    const timing = timeline.beats[i]!;
+    if (clampedPlayhead <= timing.startTimeSec) {
+      break;
+    }
+
+    const elapsedSec = clamp(clampedPlayhead - timing.startTimeSec, 0, timing.durationSec);
+    if (elapsedSec > 0) {
+      const beat =
+        beats[i]?.id === timing.beatId
+          ? beats[i]
+          : (beats.find((b) => b?.id === timing.beatId) ?? beats[i]);
+      const bpm = clampChoreoBpm(beat?.bpm);
+      totalPhraseBeats += elapsedSec * (bpm / 60);
+    }
+  }
+
+  return totalPhraseBeats;
 }
 
 
