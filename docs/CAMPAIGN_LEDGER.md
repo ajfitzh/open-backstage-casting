@@ -55,7 +55,8 @@
 - **Ralph Evidence**: implementation `87a9c7001a0a3b7b7c7deecf176df6e5b5e479fb`; 2 ledger verification commands passed in `/workspace` at `d6c6ac6d7078ef319ae71ce6c4c74085e8a08509`.
 
 ### [TASK-007] Keep incoming travel facing at beat boundaries during playback
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `226f7dfb538805eb7a3ece5aff67a839b5cd22c4`; 2 ledger verification commands passed in `/workspace` at `226f7dfb538805eb7a3ece5aff67a839b5cd22c4`. Operator confirmed applicable manual acceptance checks.
 - **Ralph Scope**: `app/[tenant]/(main)/production/[id]/blocking/blocking-math.ts`, `app/[tenant]/(main)/production/[id]/blocking/hooks/useBlockingDerivedSceneState.ts`
 - **Action**: Add an optional fourth `fromFacingHints` parameter to `interpolateBlockingFrame`. In both the prev-and-next and exit branches, prefer explicit previous facing, then a normalized hint, then the existing zero fallback. Preserve all existing exports and identical behavior for three-argument calls.
   Add the pure exported `resolveIncomingFacingHints(beats, beatIndex)` helper. For an actor with no explicit facing on the current beat, use `computeFacingAngleDeg` from the prior position only if that actor exists in both beats and moved at least 0.018 normalized units. Omit other actors. Pass the hints into the `interpolatedBeatFrame` memo using `timelineSample.beatIndex`.
