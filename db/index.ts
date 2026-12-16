@@ -75,7 +75,16 @@ export function getDb(): OpenBackstageDb {
         : 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    statement_timeout:
+      Number.isFinite(Number.parseInt(process.env.POSTGRES_STATEMENT_TIMEOUT_MS || "", 10)) &&
+      Number.parseInt(process.env.POSTGRES_STATEMENT_TIMEOUT_MS || "", 10) > 0
+        ? Number.parseInt(process.env.POSTGRES_STATEMENT_TIMEOUT_MS || "", 10)
+        : 15_000,
     allowExitOnIdle: process.env.NODE_ENV !== "production",
+  });
+
+  pool.on("error", (err) => {
+    console.error("[PostgreSQL Pool] Unexpected error on idle client:", err);
   });
 
   const db = drizzle({

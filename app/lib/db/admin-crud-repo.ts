@@ -242,10 +242,7 @@ export async function updateShowTeamMemberPg(
     .where(
       and(
         eq(schema.showTeam.organizationId, orgId),
-        or(
-          eq(schema.showTeam.baserowId, assignmentExternalId),
-          eq(schema.showTeam.id, assignmentExternalId)
-        )
+        eq(schema.showTeam.id, assignmentExternalId)
       )
     )
     .limit(1);
@@ -441,10 +438,7 @@ export async function addWalkInAuditionPg(
       .where(
         and(
           eq(schema.auditionSlots.organizationId, orgId),
-          or(
-            eq(schema.auditionSlots.baserowId, input.slotId),
-            eq(schema.auditionSlots.id, input.slotId)
-          )
+          eq(schema.auditionSlots.id, input.slotId)
         )
       )
       .limit(1);
@@ -527,10 +521,7 @@ export async function updateAuditionAdminPg(
     .where(
       and(
         eq(schema.auditions.organizationId, orgId),
-        or(
-          eq(schema.auditions.baserowId, auditionExternalId),
-          eq(schema.auditions.id, auditionExternalId)
-        )
+        eq(schema.auditions.id, auditionExternalId)
       )
     )
     .limit(1);
@@ -570,10 +561,7 @@ export async function updateAuditionAdminPg(
         .where(
           and(
             eq(schema.auditionSlots.organizationId, orgId),
-            or(
-              eq(schema.auditionSlots.baserowId, input.slotId),
-              eq(schema.auditionSlots.id, input.slotId)
-            )
+            eq(schema.auditionSlots.id, input.slotId)
           )
         )
         .limit(1);
@@ -825,7 +813,7 @@ export async function updateProductionDetailsPg(
         .where(
           and(
             eq(schema.seasons.organizationId, orgId),
-            or(eq(schema.seasons.baserowId, input.seasonId), eq(schema.seasons.id, input.seasonId))
+            eq(schema.seasons.id, input.seasonId)
           )
         )
         .limit(1);

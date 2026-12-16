@@ -90,6 +90,7 @@ describe("primary-key-first ID resolution", () => {
       "app/lib/db/reporting-repo.ts",
       "app/lib/db/show-week-repo.ts",
       "app/lib/db/wardrobe-academy-repo.ts",
+      "app/lib/db/admin-crud-repo.ts",
       "app/actions/phase2-ops.ts",
       "app/actions/password-reset.ts",
       "app/actions/cast-publishing.ts",

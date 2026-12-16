@@ -1,23 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { loadShowScriptPageData } from "@/app/lib/script-page-loader";
 import { resolveMusicXmlAsset, sanitizeMusicAssetId } from "@/app/lib/script-loader";
+import { extractTenantFromHost } from "@/app/lib/tenant-utils";
 
 export const dynamic = "force-dynamic";
 
 function resolveTenantFromRequest(req: NextRequest): string {
-  const queryTenant = req.nextUrl.searchParams.get("tenant")?.trim();
-  if (queryTenant && /^[a-z0-9-]+$/i.test(queryTenant)) {
-    return queryTenant.toLowerCase();
-  }
-
-  const host = (req.headers.get("host") || "").split(":")[0].toLowerCase();
-  if (host.endsWith(".open-backstage.org")) {
-    const sub = host.replace(".open-backstage.org", "");
-    if (sub && sub !== "www") return sub;
-  }
-  if (host.endsWith(".localhost")) {
-    const sub = host.replace(".localhost", "");
-    if (sub && sub !== "www") return sub;
+  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
+  const extracted = extractTenantFromHost(host);
+  if (extracted) {
+    return extracted;
   }
 
   return "cytfred";
