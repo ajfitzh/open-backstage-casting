@@ -33,7 +33,8 @@
 - **Action**: Extract calendar, venue lease conflict solver, and budget state into `useSeasonPlannerState.ts`; split calendar view, conflict panel, and budget calculator into `./parts/`. Keep root `<250 LOC`.
 - **Verification**: `npm run typecheck && node --import tsx --test tests/unit/season-planner.test.ts`
 - **Commit**: `refactor(season-planner): decompose SeasonPlannerClient into hook and parts`
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `7262ae86a6637c98afad68fdf0612d3c7cd1b61d`; 2 ledger verification commands passed in `/workspace` at `e14999f86a35bac5821076962bf4b5ed393cf653`.
 
 ### [TASK-005] Refactor RentalCustomersClient (Hit List #5 — 1,127 LOC)
 - **Target File**: `app/[tenant]/(main)/rentals/customers/RentalCustomersClient.tsx`
