@@ -1,0 +1,40 @@
+{
+  "path": "/api/v1/mailbox/1",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "thread": {
+      "id": 1,
+      "kind": "direct",
+      "replyPolicy": "open",
+      "subject": "Call",
+      "productionId": 1,
+      "productionTitle": "Show",
+      "isUnread": true,
+      "lastMessageAt": "2026-12-17T00:00:00.000Z",
+      "lastMessagePreview": "See you at 6",
+      "createdByName": "Stage Manager",
+      "hasSignupSheet": false,
+      "signupFilledCount": 0,
+      "signupTotalCapacity": 0
+    },
+    "messages": [
+      {
+        "id": 1,
+        "senderName": "Stage Manager",
+        "body": "See you at 6",
+        "createdAt": "2026-12-17T00:00:00.000Z"
+      }
+    ],
+    "signupSheets": [
+      {
+        "id": 1,
+        "title": "Snacks",
+        "slots": [{ "id": 1, "label": "Act I", "filled": false }]
+      }
+    ],
+    "canReply": true,
+    "replyDisabledReason": null
+  }
+}

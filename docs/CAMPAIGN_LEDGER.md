@@ -222,7 +222,7 @@
 - **Commit**: `feat(api): add mailbox and script JSON for mobile tokens`
 
 ### [TASK-038] Freeze v1 parent and actor JSON contracts
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-037
 - **Runtime**: Ubuntu TypeScript. Swift is not required. This ticket writes fixtures only.
 - **Ralph Scope**: `docs/api-contracts/v1-auth.json`, `docs/api-contracts/v1-family-hub.json`, `docs/api-contracts/v1-schedule.json`, `docs/api-contracts/v1-family-conflicts.json`, `docs/api-contracts/v1-mailbox.json`, `docs/api-contracts/v1-mailbox-thread.json`, `docs/api-contracts/v1-script.json`
