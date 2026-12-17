@@ -1,0 +1,22 @@
+{
+  "startPath": "/api/v1/tv/pair/start",
+  "startMethod": "POST",
+  "pollPath": "/api/v1/tv/pair/poll",
+  "pollMethod": "GET",
+  "approvePath": "/api/v1/tv/pair/approve",
+  "approveMethod": "POST",
+  "startResponse": {
+    "code": "123456",
+    "pollToken": "string",
+    "expiresAt": "2026-12-17T00:05:00.000Z"
+  },
+  "pollApprovedResponse": {
+    "status": "approved",
+    "accessToken": "string",
+    "expiresIn": 43200,
+    "tokenType": "Bearer",
+    "tenant": "cytfred",
+    "productionId": 1,
+    "scope": "display"
+  }
+}

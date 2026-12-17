@@ -92,6 +92,13 @@
       "when": 1796435363000,
       "tag": "0012_production_live_captions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797601200000,
+      "tag": "0014_tv_device_pairings",
+      "breakpoints": true
     }
   ]
 }
