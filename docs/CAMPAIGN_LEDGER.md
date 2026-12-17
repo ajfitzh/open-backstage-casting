@@ -212,7 +212,7 @@
 - **Commit**: `feat(api): add family hub and schedule JSON for mobile tokens`
 
 ### [TASK-037] JSON Mailbox and Script Viewer for parent and actor tokens
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-036
 - **Runtime**: Ubuntu TypeScript. Swift is not required.
 - **Ralph Scope**: `app/lib/mobile-mailbox.ts`, `app/lib/mobile-script.ts`, `app/api/v1/mailbox/route.ts`, `app/api/v1/mailbox/[threadId]/route.ts`, `app/api/v1/mailbox/[threadId]/reply/route.ts`, `app/api/v1/mailbox/slots/[slotId]/claim/route.ts`, `app/api/v1/mailbox/slots/[slotId]/unclaim/route.ts`, `app/api/v1/scripts/[productionId]/route.ts`

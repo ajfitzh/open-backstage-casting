@@ -1,0 +1,145 @@
+import { and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
+import {
+  getProductionScriptDocumentPg,
+  getUserProductionRolePg,
+} from "@/app/lib/db/productions-repo";
+import { canAccessShowScript } from "@/app/lib/permissions";
+import type {
+  ScriptElement,
+  ScriptLicenseStatus,
+  ScriptScene,
+} from "@/src/types/script";
+
+export interface MobileScriptCharacter {
+  id: string;
+  scriptName: string;
+}
+
+export interface MobileScriptElement {
+  id: string;
+  type: ScriptElement["type"];
+  text: string;
+  characterIds: string[];
+}
+
+export interface MobileScriptScene {
+  id: string;
+  act: number;
+  sceneNumber: number;
+  title: string;
+  elements: MobileScriptElement[];
+}
+
+export interface MobileScriptDocument {
+  productionId: number;
+  showTitle: string;
+  licenseStatus: ScriptLicenseStatus;
+  characters: MobileScriptCharacter[];
+  scenes: MobileScriptScene[];
+}
+
+export type MobileScriptResult =
+  | { ok: true; script: MobileScriptDocument }
+  | { ok: false; status: 403 | 404; error: string };
+
+function mapElement(element: ScriptElement): MobileScriptElement {
+  return {
+    id: element.id,
+    type: element.type,
+    text: element.text,
+    characterIds: Array.isArray(element.characterIds) ? element.characterIds : [],
+  };
+}
+
+function mapScene(scene: ScriptScene): MobileScriptScene {
+  return {
+    id: scene.id,
+    act: scene.act,
+    sceneNumber: scene.sceneNumber,
+    title: scene.title,
+    elements: Array.isArray(scene.elements) ? scene.elements.map(mapElement) : [],
+  };
+}
+
+async function isCastForProduction(
+  organizationId: number,
+  personExternalId: number,
+  productionExternalId: number
+): Promise<boolean> {
+  const db = getDb();
+  const [person, production] = await Promise.all([
+    resolveOrgRowByPkThenBaserowId(db, schema.people, organizationId, personExternalId),
+    resolveOrgRowByPkThenBaserowId(db, schema.productions, organizationId, productionExternalId),
+  ]);
+  if (!person || !production) return false;
+
+  const [assignment] = await db
+    .select({ id: schema.assignments.id })
+    .from(schema.assignments)
+    .where(
+      and(
+        eq(schema.assignments.organizationId, organizationId),
+        eq(schema.assignments.personId, person.id),
+        eq(schema.assignments.productionId, production.id)
+      )
+    )
+    .limit(1);
+
+  return Boolean(assignment);
+}
+
+export async function loadMobileScript(
+  tenant: string,
+  email: string,
+  productionId: number
+): Promise<MobileScriptResult> {
+  const profile = await getTenantAccessProfilePg(tenant, email);
+  const personId = Number(profile?.id);
+  const hasPerson = Boolean(profile) && Number.isInteger(personId) && personId > 0;
+  const org = await getOrganizationBySlugPg(tenant);
+
+  const [productionRole, castMember] = await Promise.all([
+    hasPerson ? getUserProductionRolePg(tenant, personId, productionId) : Promise.resolve(null),
+    hasPerson && org
+      ? isCastForProduction(org.id, personId, productionId)
+      : Promise.resolve(false),
+  ]);
+
+  const allowed = canAccessShowScript({
+    isAuthenticated: Boolean(profile),
+    globalRole: profile?.roles ?? null,
+    productionRole,
+    isOnShowTeam: Boolean(productionRole),
+    isCastForProduction: castMember,
+  });
+
+  if (!allowed) {
+    return {
+      ok: false,
+      status: 403,
+      error: "You do not have access to this script.",
+    };
+  }
+
+  const document = await getProductionScriptDocumentPg(tenant, productionId);
+  if (!document) {
+    return { ok: false, status: 404, error: "Script not found." };
+  }
+
+  return {
+    ok: true,
+    script: {
+      productionId,
+      showTitle: document.showTitle,
+      licenseStatus: document.licenseStatus,
+      characters: (document.characters ?? []).map((character) => ({
+        id: character.id,
+        scriptName: character.scriptName,
+      })),
+      scenes: (document.scenes ?? []).map(mapScene),
+    },
+  };
+}
