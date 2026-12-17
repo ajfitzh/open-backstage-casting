@@ -202,7 +202,7 @@
 - **Commit**: `feat(api): add scoped bearer exchange and refresh for native clients`
 
 ### [TASK-036] JSON Family Hub and Schedule / Call Board for parent and actor tokens
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-035
 - **Runtime**: Ubuntu TypeScript. Swift is not required.
 - **Ralph Scope**: `app/lib/mobile-family.ts`, `app/api/v1/family/hub/route.ts`, `app/api/v1/family/conflicts/route.ts`, `app/api/v1/schedule/route.ts`
