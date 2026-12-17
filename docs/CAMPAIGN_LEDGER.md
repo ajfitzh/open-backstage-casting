@@ -232,7 +232,7 @@
 - **Commit**: `docs(api): freeze mobile v1 JSON contracts`
 
 ### [TASK-039] Six-digit Apple TV pairing and staff approval
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-038
 - **Runtime**: Ubuntu TypeScript. Swift is not required.
 - **Ralph Scope**: `db/schema/operations.ts`, `drizzle/0014_tv_device_pairings.sql`, `drizzle/meta/_journal.json`, `app/lib/db/tv-pairing-repo.ts`, `app/api/v1/tv/pair/start/route.ts`, `app/api/v1/tv/pair/poll/route.ts`, `app/api/v1/tv/pair/approve/route.ts`, `app/[tenant]/(main)/(staff)/tv-pair/page.tsx`, `app/[tenant]/(main)/(staff)/tv-pair/TvPairApproveClient.tsx`, `app/lib/nav-helpers.ts`, `docs/api-contracts/v1-tv-pair.json`

@@ -552,3 +552,27 @@ export const productionRunTimings = pgTable(
   ]
 );
 
+/**
+ * Apple TV pairing codes. `organization_id` and `production_id` stay null until
+ * a staff member approves the code. Only the SHA-256 hex of the poll token is stored.
+ */
+export const tvDevicePairings = pgTable(
+  "tv_device_pairings",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    organizationId: integer("organization_id"),
+    productionId: integer("production_id"),
+    status: text("status")
+      .$type<"pending" | "approved" | "consumed" | "expired">()
+      .notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    approvedByEmail: text("approved_by_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("tv_device_pairings_code_status_idx").on(table.code, table.status),
+  ]
+);
+

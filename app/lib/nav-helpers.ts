@@ -544,6 +544,14 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
         keywords: ["run of show", "countdown", "timer", "show week"],
       },
       {
+        id: "live-tv-pair",
+        label: "Apple TV Pairing",
+        href: "/tv-pair",
+        icon: "tv",
+        gate: { requiresShowWeekControl: true },
+        keywords: ["apple tv", "green room", "pairing"],
+      },
+      {
         id: "live-monitors",
         label: "Live Monitors",
         href: "/stage-feed",
