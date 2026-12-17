@@ -6,6 +6,7 @@ import {
   fulfillTicketOrderPg,
   getTicketOrderBySessionIdPg,
 } from "@/app/lib/db/tickets-repo";
+import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import { getStripeClient } from "@/app/lib/stripe-helpers";
 import { sendTicketConfirmationEmail } from "@/app/lib/ticket-email";
 import OrderTicketsClient from "@/app/components/tickets/OrderTicketsClient";
@@ -21,24 +22,34 @@ export default async function TicketOrderConfirmationPage({
 
   if (!isPostgresEnabled() || !sessionId) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8"
+      >
         Unable to load ticket order.
       </div>
     );
   }
 
-  let data = await getTicketOrderBySessionIdPg(tenant, sessionId);
+  const [initialData, branding] = await Promise.all([
+    getTicketOrderBySessionIdPg(tenant, sessionId),
+    getOrganizationBrandingPg(tenant),
+  ]);
+  let data = initialData;
   let conflictMessage: string | null = null;
   if (!data) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center p-8 text-center space-y-4">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white flex flex-col items-center justify-center p-8 text-center space-y-4"
+      >
         <h1 className="text-2xl font-black">Order Not Found</h1>
-        <p className="text-sm text-zinc-400 max-w-md">
+        <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-md">
           We couldn&apos;t find a ticket order matching this confirmation link.
         </p>
         <Link
           href="/tickets"
-          className="px-5 py-2.5 rounded-xl bg-blue-600 text-xs font-black uppercase tracking-widest"
+          className="px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-black uppercase tracking-widest"
         >
           Back to Box Office
         </Link>
@@ -118,19 +129,23 @@ export default async function TicketOrderConfirmationPage({
   );
 
   return (
-    <OrderTicketsClient
-      orgName={data.orgName}
-      orderId={data.order.id}
-      status={data.order.status}
-      buyerName={data.order.buyerName}
-      buyerEmail={data.order.buyerEmail}
-      totalCents={data.order.totalCents}
-      productionTitle={data.productionTitle}
-      productionLocation={data.productionLocation}
-      performanceLabel={data.performanceLabel}
-      performanceDate={data.performanceDate}
-      tickets={ticketsWithQr}
-      conflictMessage={conflictMessage}
-    />
+    <div data-theme-surface="parent">
+      <OrderTicketsClient
+        orgName={data.orgName}
+        orderId={data.order.id}
+        status={data.order.status}
+        buyerName={data.order.buyerName}
+        buyerEmail={data.order.buyerEmail}
+        totalCents={data.order.totalCents}
+        productionTitle={data.productionTitle}
+        productionLocation={data.productionLocation}
+        performanceLabel={data.performanceLabel}
+        performanceDate={data.performanceDate}
+        tickets={ticketsWithQr}
+        conflictMessage={conflictMessage}
+        logoUrl={branding?.logoUrl || ""}
+        primaryColor={branding?.primaryColor || ""}
+      />
+    </div>
   );
 }
