@@ -242,7 +242,7 @@
 - **Commit**: `feat(api): add six-digit Apple TV pairing and staff approval`
 
 ### [TASK-040] Unified Green Room live endpoint for display tokens
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-039
 - **Runtime**: Ubuntu TypeScript. Swift is not required.
 - **Ralph Scope**: `app/lib/green-room-projection.ts`, `app/api/v1/tv/green-room/route.ts`, `docs/api-contracts/v1-tv-green-room.json`
