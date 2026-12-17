@@ -1,0 +1,94 @@
+name: Apple
+
+"on":
+  push:
+    paths:
+      - "apple/**"
+      - ".github/workflows/apple-build.yml"
+  pull_request:
+    paths:
+      - "apple/**"
+      - ".github/workflows/apple-build.yml"
+  workflow_dispatch:
+
+jobs:
+  apple-build:
+    name: SwiftPM and simulator builds
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Apple targets
+        id: detect
+        run: |
+          set -euo pipefail
+          package=0
+          project=0
+          if [[ -f apple/Packages/OpenBackstageCore/Package.swift ]]; then
+            package=1
+          fi
+          if [[ -f apple/project.yml ]]; then
+            project=1
+          fi
+          echo "package=${package}" >> "$GITHUB_OUTPUT"
+          echo "project=${project}" >> "$GITHUB_OUTPUT"
+          if [[ "${package}" == "0" && "${project}" == "0" ]]; then
+            echo "Neither apple/Packages/OpenBackstageCore/Package.swift nor apple/project.yml exists yet."
+            echo "Apple targets are not scaffolded. Nothing to compile. Exiting successfully."
+          fi
+
+      - name: Swift package tests
+        if: steps.detect.outputs.package == '1'
+        working-directory: apple/Packages/OpenBackstageCore
+        run: swift test
+
+      - name: Generate Xcode project and build simulator shells
+        if: steps.detect.outputs.project == '1'
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          (cd apple && xcodegen generate)
+          project="apple/OpenBackstage.xcodeproj"
+          if [[ ! -d "${project}" ]]; then
+            echo "xcodegen did not create ${project}" >&2
+            exit 1
+          fi
+          schemes_file="$(mktemp)"
+          xcodebuild -list -project "${project}" | awk '
+            $1 == "Schemes:" { in_schemes = 1; next }
+            in_schemes && NF == 0 { exit }
+            in_schemes {
+              gsub(/^[[:space:]]+/, "", $0)
+              print
+            }
+          ' > "${schemes_file}"
+          if [[ ! -s "${schemes_file}" ]]; then
+            echo "No schemes in ${project}." >&2
+            exit 1
+          fi
+          built=0
+          while IFS= read -r scheme; do
+            [[ -z "${scheme}" ]] && continue
+            lower="$(printf '%s' "${scheme}" | tr '[:upper:]' '[:lower:]')"
+            if [[ "${lower}" == *tvos* ]]; then
+              destination="generic/platform=tvOS Simulator"
+            elif [[ "${lower}" == *ios* ]]; then
+              destination="generic/platform=iOS Simulator"
+            else
+              echo "Skipping scheme ${scheme} (name has neither iOS nor tvOS)."
+              continue
+            fi
+            echo "Building ${scheme} for ${destination}"
+            xcodebuild build \
+              -project "${project}" \
+              -scheme "${scheme}" \
+              -destination "${destination}" \
+              CODE_SIGNING_ALLOWED=NO
+            built=$((built + 1))
+          done < "${schemes_file}"
+          if [[ "${built}" -eq 0 ]]; then
+            echo "apple/project.yml produced schemes, and none were iOS or tvOS simulator schemes." >&2
+            exit 1
+          fi
