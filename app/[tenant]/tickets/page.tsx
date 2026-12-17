@@ -2,6 +2,7 @@
 import { cookies } from "next/headers";
 import { isPostgresEnabled } from "@/db";
 import { listPublicBoxOfficePg } from "@/app/lib/db/tickets-repo";
+import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import PublicBoxOfficeClient from "@/app/components/tickets/PublicBoxOfficeClient";
 
 export const dynamic = "force-dynamic";
@@ -24,28 +25,42 @@ export default async function PublicTicketsPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+      >
         Box office ticketing is temporarily unavailable.
       </div>
     );
   }
 
-  const data = await listPublicBoxOfficePg(tenant);
+  const [data, branding] = await Promise.all([
+    listPublicBoxOfficePg(tenant),
+    getOrganizationBrandingPg(tenant),
+  ]);
+
   if (!data) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+      >
         Organization not found.
       </div>
     );
   }
 
   return (
-    <PublicBoxOfficeClient
-      tenant={tenant}
-      orgName={data.orgName}
-      shows={data.shows}
-      initialProductionId={initialProductionId}
-      wasCanceled={resolvedSearch?.canceled === "1"}
-    />
+    <div data-theme-surface="parent">
+      <PublicBoxOfficeClient
+        tenant={tenant}
+        orgName={data.orgName}
+        shows={data.shows}
+        initialProductionId={initialProductionId}
+        wasCanceled={resolvedSearch?.canceled === "1"}
+        logoUrl={branding?.logoUrl || ""}
+        primaryColor={branding?.primaryColor || ""}
+      />
+    </div>
   );
 }
