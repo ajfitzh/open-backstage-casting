@@ -25,6 +25,7 @@ import {
   SeatConflictError,
   ticketingConflictFromError,
 } from "../ticketing-integrity";
+import { orgTimezoneFromSettings } from "../performance-date";
 import {
   evaluateConflictEditability,
   type FamilyConflictRecord,
@@ -189,6 +190,7 @@ export async function sellDoorTicketsPg(
     totalCents,
     performanceLabel: perf.label || "Performance",
     performanceDate: perf.performanceDate || "",
+    orgTimezone: orgTimezoneFromSettings(org.settings),
     orgName: org.name,
     tickets: createdTickets.map((t) => ({ id: t.id, code: t.code })),
   };
@@ -275,6 +277,7 @@ export async function getOrderForResendPg(tenantSlug: string, orderId: number) {
     productionTitle: prod[0]?.title || "Production",
     performanceLabel: perf[0]?.label || "Performance",
     performanceDate: perf[0]?.performanceDate || "",
+    orgTimezone: orgTimezoneFromSettings(org.settings),
     codes: ticketRows.filter((t) => t.status !== "void").map((t) => t.code),
   };
 }

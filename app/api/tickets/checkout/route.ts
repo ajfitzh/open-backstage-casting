@@ -22,6 +22,10 @@ import {
   validateRequestedSeats,
 } from "@/app/lib/seat-picker-helpers";
 import { ticketingConflictFromError } from "@/app/lib/ticketing-integrity";
+import {
+  formatPerformanceCalendarDate,
+  orgTimezoneFromSettings,
+} from "@/app/lib/performance-date";
 
 const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
 
@@ -205,7 +209,12 @@ export async function POST(req: NextRequest) {
             product_data: {
               name: `${perfContext.production.title} — ${perfContext.performance.label || "General Admission"}`,
               description: [
-                perfContext.performance.performanceDate || null,
+                perfContext.performance.performanceDate?.trim()
+                  ? formatPerformanceCalendarDate(
+                      perfContext.performance.performanceDate,
+                      orgTimezoneFromSettings(perfContext.org.settings)
+                    )
+                  : null,
                 perfContext.production.location || perfContext.org.name,
                 seatSummaryTags.length > 0 ? `Reserved Seats: ${seatSummaryTags.join(", ")}` : null,
                 appliedPromo ? `Promo ${appliedPromo.code} applied` : seatSummaryTags.length > 0 ? "Reserved QR Ticket" : "General Admission QR Ticket",

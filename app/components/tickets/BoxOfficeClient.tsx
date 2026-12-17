@@ -31,6 +31,7 @@ import BoxOfficeOpsPanel from "./BoxOfficeOpsPanel";
 import SeatingMapBuilder from "./SeatingMapBuilder";
 import CameraQrScanner from "@/app/components/production/CameraQrScanner";
 import type { PerformanceSummary } from "@/app/lib/db/tickets-repo";
+import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 
 interface OrderSummary {
   id: number;
@@ -51,22 +52,6 @@ interface ScanResultBanner {
   timestamp: string;
 }
 
-function formatPerformanceDate(raw: string): string {
-  if (!raw) return "Date TBA";
-  if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
-    const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
-    }
-  }
-  return raw;
-}
-
 export default function BoxOfficeClient({
   tenant,
   productionId,
@@ -77,6 +62,7 @@ export default function BoxOfficeClient({
   initialPerformances,
   initialStats,
   initialOrders,
+  timeZone = "",
 }: {
   tenant: string;
   productionId: number;
@@ -95,6 +81,7 @@ export default function BoxOfficeClient({
     paidOrderCount: number;
   };
   initialOrders: OrderSummary[];
+  timeZone?: string;
 }) {
   const [performances, setPerformances] = useState<PerformanceSummary[]>(initialPerformances);
   const [checkedInTotal, setCheckedInTotal] = useState(initialStats.totalCheckedIn);
@@ -461,7 +448,7 @@ export default function BoxOfficeClient({
                     <div>
                       <h3 className="text-base font-black text-white">{perf.label}</h3>
                       <p className="text-xs text-zinc-400">
-                        {formatPerformanceDate(perf.performanceDate)} • ${perf.ticketPrice.toFixed(2)} GA
+                        {formatPerformanceCalendarDate(perf.performanceDate, timeZone)} • ${perf.ticketPrice.toFixed(2)} GA
                       </p>
                     </div>
                     <button
@@ -598,6 +585,7 @@ export default function BoxOfficeClient({
       <BoxOfficeOpsPanel
         tenant={tenant}
         productionId={productionId}
+        timeZone={timeZone}
         performances={performances.map((p) => ({
           id: p.id,
           label: p.label,

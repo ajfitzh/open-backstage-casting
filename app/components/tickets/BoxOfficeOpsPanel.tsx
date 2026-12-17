@@ -10,6 +10,7 @@ import {
   togglePromoCodeAction,
 } from "@/app/actions/phase2-ops";
 import type { PromoDiscountType } from "@/app/lib/phase2-helpers";
+import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 
 interface SimplePerformance {
   id: number;
@@ -34,11 +35,13 @@ export default function BoxOfficeOpsPanel({
   productionId,
   performances,
   onOrderCreated,
+  timeZone = "",
 }: {
   tenant: string;
   productionId?: number;
   performances: SimplePerformance[];
   onOrderCreated?: () => void;
+  timeZone?: string;
 }) {
   // Walk-up sale state
   const [perfId, setPerfId] = useState<number>(performances[0]?.id || 0);
@@ -143,13 +146,7 @@ export default function BoxOfficeOpsPanel({
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-3 py-2.5 text-white"
             >
               {performances.map((p) => {
-                const dateDisplay = /^\d{4}-\d{2}-\d{2}T/.test(p.date)
-                  ? new Date(p.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })
-                  : p.date;
+                const dateDisplay = formatPerformanceCalendarDate(p.date, timeZone);
                 return (
                   <option key={p.id} value={p.id}>
                     {p.label} ({dateDisplay}) — ${p.price} · {p.remaining} left

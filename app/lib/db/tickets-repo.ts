@@ -25,6 +25,7 @@ import {
   SeatConflictError,
   ticketingConflictFromError,
 } from "@/app/lib/ticketing-integrity";
+import { orgTimezoneFromSettings } from "@/app/lib/performance-date";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -872,6 +873,7 @@ export async function fulfillTicketOrderPg(
     productionLocation: prod?.location || org.name,
     performanceLabel: perf?.label || "General Admission",
     performanceDate: perf?.performanceDate || "",
+    orgTimezone: orgTimezoneFromSettings(org.settings),
     tickets: mintedTickets,
   };
 }

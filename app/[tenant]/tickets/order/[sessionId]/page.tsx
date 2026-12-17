@@ -9,6 +9,7 @@ import {
 import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import { getStripeClient } from "@/app/lib/stripe-helpers";
 import { sendTicketConfirmationEmail } from "@/app/lib/ticket-email";
+import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 import OrderTicketsClient from "@/app/components/tickets/OrderTicketsClient";
 
 export const dynamic = "force-dynamic";
@@ -96,6 +97,7 @@ export default async function TicketOrderConfirmationPage({
               productionLocation: fulfilled.productionLocation,
               performanceLabel: fulfilled.performanceLabel,
               performanceDate: fulfilled.performanceDate,
+              timeZone: branding?.timezone,
               buyerName: fulfilled.order.buyerName,
               buyerEmail: fulfilled.order.buyerEmail,
               totalCents: fulfilled.order.totalCents,
@@ -140,7 +142,7 @@ export default async function TicketOrderConfirmationPage({
         productionTitle={data.productionTitle}
         productionLocation={data.productionLocation}
         performanceLabel={data.performanceLabel}
-        performanceDate={data.performanceDate}
+        performanceDate={formatPerformanceCalendarDate(data.performanceDate, branding?.timezone)}
         tickets={ticketsWithQr}
         conflictMessage={conflictMessage}
         logoUrl={branding?.logoUrl || ""}

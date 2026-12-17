@@ -60,6 +60,7 @@ export default async function PublicTicketsPage({
         wasCanceled={resolvedSearch?.canceled === "1"}
         logoUrl={branding?.logoUrl || ""}
         primaryColor={branding?.primaryColor || ""}
+        timeZone={branding?.timezone || ""}
       />
     </div>
   );
