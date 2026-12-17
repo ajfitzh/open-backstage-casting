@@ -3,6 +3,7 @@
 
 import { Resend } from "resend";
 import { markTicketOrderEmailSentPg } from "@/app/lib/db/tickets-repo";
+import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 
 export interface TicketEmailPayload {
   orderId: number;
@@ -12,6 +13,7 @@ export interface TicketEmailPayload {
   productionLocation: string;
   performanceLabel: string;
   performanceDate: string;
+  timeZone?: string | null;
   buyerName: string;
   buyerEmail: string;
   totalCents: number;
@@ -46,6 +48,9 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload) {
     ? buildTenantOrderUrl(payload.orgSlug, payload.stripeSessionId)
     : null;
 
+  const performanceDateLabel = payload.performanceDate?.trim()
+    ? formatPerformanceCalendarDate(payload.performanceDate, payload.timeZone)
+    : "";
   const totalFormatted = `$${(payload.totalCents / 100).toFixed(2)}`;
   const ticketListHtml = payload.tickets
     .map(
@@ -71,7 +76,7 @@ export async function sendTicketConfirmationEmail(payload: TicketEmailPayload) {
         ${payload.productionTitle}
       </h1>
       <p style="margin: 0 0 18px; font-size: 14px; color: #4b5563;">
-        <strong>${payload.performanceLabel}</strong>${payload.performanceDate ? ` • ${payload.performanceDate}` : ""}<br/>
+        <strong>${payload.performanceLabel}</strong>${performanceDateLabel ? ` • ${performanceDateLabel}` : ""}<br/>
         ${payload.productionLocation}
       </p>
 

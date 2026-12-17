@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { getActiveProduction, getShowById } from "@/app/lib/baserow";
 import { isPostgresEnabled } from "@/db";
 import { getBoxOfficeDashboardPg } from "@/app/lib/db/tickets-repo";
+import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import { enforcePagePermission } from "@/app/lib/page-access";
 import BoxOfficeClient from "@/app/components/tickets/BoxOfficeClient";
 
@@ -42,7 +43,10 @@ export default async function BoxOfficePage({
   });
   if (!access.ok) return access.denied;
 
-  const dashboard = await getBoxOfficeDashboardPg(tenant, Number(show.id));
+  const [dashboard, branding] = await Promise.all([
+    getBoxOfficeDashboardPg(tenant, Number(show.id)),
+    getOrganizationBrandingPg(tenant),
+  ]);
   if (!dashboard) {
     return (
       <div className="p-20 text-center text-zinc-500 font-bold">
@@ -63,6 +67,7 @@ export default async function BoxOfficePage({
         initialPerformances={dashboard.performances}
         initialStats={dashboard.stats}
         initialOrders={dashboard.orders}
+        timeZone={branding?.timezone || ""}
       />
     </main>
   );

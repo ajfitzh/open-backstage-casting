@@ -13,6 +13,7 @@ import {
   Ticket,
   Users,
 } from "lucide-react";
+import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 import { MAX_TICKETS_PER_ORDER } from "@/app/lib/ticketing-helpers";
 import {
   formatShortSeatTag,
@@ -49,22 +50,6 @@ interface SeatMapState {
   seats: PublicSeatItem[];
 }
 
-function formatStorefrontDate(raw: string): string {
-  if (!raw) return "Date TBA";
-  if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
-    const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed.toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
-    }
-  }
-  return raw;
-}
-
 function cleanPerfLabel(label: string): string {
   if (!label) return "General Admission";
   return label
@@ -80,6 +65,7 @@ export default function PublicBoxOfficeClient({
   wasCanceled,
   logoUrl = "",
   primaryColor = "",
+  timeZone = "",
 }: {
   tenant: string;
   orgName: string;
@@ -88,6 +74,7 @@ export default function PublicBoxOfficeClient({
   wasCanceled?: boolean;
   logoUrl?: string;
   primaryColor?: string;
+  timeZone?: string;
 }) {
   const orderedShows = useMemo(() => {
     if (!initialProductionId) return shows;
@@ -356,7 +343,7 @@ export default function PublicBoxOfficeClient({
                             </p>
                             <p className="text-xs text-slate-600 dark:text-zinc-400 flex items-center gap-2 mt-0.5">
                               <Calendar size={12} className="text-blue-600 dark:text-blue-400 shrink-0" />
-                              {formatStorefrontDate(perf.performanceDate)}
+                              {formatPerformanceCalendarDate(perf.performanceDate, timeZone)}
                               {perf.doorsOpenAt ? ` • Doors ${perf.doorsOpenAt}` : ""}
                             </p>
                           </div>
@@ -416,7 +403,7 @@ export default function PublicBoxOfficeClient({
                     <p className="text-xs text-slate-600 dark:text-zinc-400">
                       {cleanPerfLabel(selectedPerf.perf.label)}
                       {selectedPerf.perf.performanceDate
-                        ? ` • ${formatStorefrontDate(selectedPerf.perf.performanceDate)}`
+                        ? ` • ${formatPerformanceCalendarDate(selectedPerf.perf.performanceDate, timeZone)}`
                         : ""}
                     </p>
                     <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 pt-1">

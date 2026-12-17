@@ -25,6 +25,7 @@ import {
   validatePromoCodePg,
   withdrawFamilyConflictPg,
 } from "@/app/lib/db/phase2-repo";
+import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 import {
   buildRehearsalReportEmailHtml,
   type PromoDiscountType,
@@ -80,7 +81,7 @@ export async function sellDoorTicketsAction(
         html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e4e4e7;border-radius:12px;">
           <h2 style="margin:0 0 10px;">Your Box Office Tickets</h2>
           <p>Hi ${parsed.data.input.buyerName || "Guest"},</p>
-          <p>Here are your ticket code(s) for <strong>${res.performanceLabel}</strong> (${res.performanceDate}):</p>
+          <p>Here are your ticket code(s) for <strong>${res.performanceLabel}</strong> (${formatPerformanceCalendarDate(res.performanceDate, res.orgTimezone)}):</p>
           <ul style="font-family:monospace;font-size:15px;">
             ${res.tickets.map((t) => `<li>${t.code}</li>`).join("")}
           </ul>
@@ -142,7 +143,7 @@ export async function resendTicketOrderEmailAction(tenant: string, orderId: numb
       html: `<div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e4e4e7;border-radius:12px;">
         <h2 style="margin:0 0 10px;">Your Tickets for ${order.productionTitle}</h2>
         <p>Hi ${order.buyerName},</p>
-        <p>Here are your active ticket code(s) for <strong>${order.performanceLabel}</strong> (${order.performanceDate}):</p>
+        <p>Here are your active ticket code(s) for <strong>${order.performanceLabel}</strong> (${formatPerformanceCalendarDate(order.performanceDate, order.orgTimezone)}):</p>
         <ul style="font-family:monospace;font-size:15px;">
           ${order.codes.map((c) => `<li>${c}</li>`).join("")}
         </ul>
