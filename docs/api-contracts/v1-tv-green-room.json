@@ -1,0 +1,45 @@
+{
+  "path": "/api/v1/tv/green-room",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["display", "staff"],
+  "response": {
+    "tenant": "cytfred",
+    "productionId": 1,
+    "productionTitle": "Show",
+    "asOf": "2026-12-17T00:00:00.000Z",
+    "live": {
+      "currentSceneLabel": "Act I",
+      "onDeckSceneLabel": "Act I Scene 2",
+      "onDeckCastNames": ["Ada"],
+      "stageClock": null,
+      "rehearsalDismissed": false,
+      "updatedAt": null
+    },
+    "callBoard": {
+      "date": "2026-12-17",
+      "calls": [
+        {
+          "id": 1,
+          "eventType": "Performance",
+          "startTime": "19:00",
+          "endTime": "22:00",
+          "location": "Mainstage",
+          "notes": ""
+        }
+      ]
+    },
+    "announcements": {
+      "lobby": ["House opens at 6:30"],
+      "greenRoom": {
+        "message": "Places",
+        "urgency": "urgent",
+        "createdAt": "2026-12-17T00:00:00.000Z"
+      }
+    },
+    "stageFeed": {
+      "watchEnabled": false,
+      "liveKit": null
+    }
+  }
+}
