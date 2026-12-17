@@ -1,0 +1,21 @@
+{
+  "path": "/api/v1/scripts/1",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "productionId": 1,
+    "showTitle": "Show",
+    "licenseStatus": "pending",
+    "characters": [{ "id": "c1", "scriptName": "Kate" }],
+    "scenes": [
+      {
+        "id": "s1",
+        "act": 1,
+        "sceneNumber": 1,
+        "title": "Scene",
+        "elements": [{ "id": "e1", "type": "dialogue", "text": "Hello", "characterIds": ["c1"] }]
+      }
+    ]
+  }
+}

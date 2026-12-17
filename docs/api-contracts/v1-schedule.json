@@ -1,0 +1,23 @@
+{
+  "path": "/api/v1/schedule",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "cytfred",
+    "productionId": null,
+    "items": [
+      {
+        "eventId": 1,
+        "productionId": 1,
+        "productionTitle": "Show",
+        "eventDate": "2026-12-17",
+        "startTime": "18:00",
+        "endTime": "21:00",
+        "eventType": "Rehearsal",
+        "location": "Studio",
+        "calledStudents": [{ "studentId": 1, "studentName": "Student", "roleName": "Role" }]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "path": "/api/v1/family/conflicts",
+  "method": "POST",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "ok": true,
+    "conflictId": 1
+  }
+}

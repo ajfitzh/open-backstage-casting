@@ -1,0 +1,45 @@
+{
+  "path": "/api/v1/family/hub",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "cytfred",
+    "orgName": "string",
+    "viewer": {
+      "email": "parent@example.com",
+      "name": "Parent",
+      "role": "Parent",
+      "scope": "parent"
+    },
+    "members": [{ "id": 1, "name": "Student", "roles": ["Student"] }],
+    "rehearsals": [
+      {
+        "eventId": 1,
+        "productionId": 1,
+        "productionTitle": "Show",
+        "eventDate": "2026-12-17",
+        "startTime": "18:00",
+        "endTime": "21:00",
+        "eventType": "Rehearsal",
+        "location": "Studio",
+        "calledStudents": [{ "studentId": 1, "studentName": "Student", "roleName": "Role" }]
+      }
+    ],
+    "conflicts": [
+      {
+        "id": 1,
+        "productionId": 1,
+        "productionTitle": "Show",
+        "studentId": 1,
+        "studentName": "Student",
+        "eventId": 1,
+        "eventDate": "2026-12-17",
+        "conflictType": "Absent",
+        "notes": "",
+        "submittedVia": "Family Hub",
+        "createdAtIso": "2026-12-17T00:00:00.000Z"
+      }
+    ]
+  }
+}

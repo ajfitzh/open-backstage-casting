@@ -1,0 +1,28 @@
+{
+  "path": "/api/v1/mailbox",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "cytfred",
+    "orgName": "string",
+    "unreadCount": 0,
+    "threads": [
+      {
+        "id": 1,
+        "kind": "direct",
+        "replyPolicy": "open",
+        "subject": "Call",
+        "productionId": 1,
+        "productionTitle": "Show",
+        "isUnread": true,
+        "lastMessageAt": "2026-12-17T00:00:00.000Z",
+        "lastMessagePreview": "See you at 6",
+        "createdByName": "Stage Manager",
+        "hasSignupSheet": false,
+        "signupFilledCount": 0,
+        "signupTotalCapacity": 0
+      }
+    ]
+  }
+}
