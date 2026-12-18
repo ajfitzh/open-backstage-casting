@@ -1,0 +1,45 @@
+{
+  "name": "Auto-merge owner pull requests",
+  "on": {
+    "pull_request": {
+      "branches": [
+        "main"
+      ],
+      "types": [
+        "opened",
+        "reopened",
+        "ready_for_review",
+        "synchronize"
+      ]
+    }
+  },
+  "permissions": {},
+  "concurrency": {
+    "group": "owner-auto-merge-${{ github.event.pull_request.number }}",
+    "cancel-in-progress": true
+  },
+  "jobs": {
+    "arm-auto-merge": {
+      "name": "Arm auto-merge for an eligible owner PR",
+      "if": "${{ github.repository == 'ajfitzh/open-backstage-casting' && github.actor == 'ajfitzh' && github.event.pull_request.user.login == 'ajfitzh' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'main' && github.event.pull_request.draft == false && github.event.pull_request.head.ref != 'review/owner-pr-auto-merge' }}",
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 5,
+      "permissions": {
+        "contents": "write",
+        "pull-requests": "write"
+      },
+      "steps": [
+        {
+          "name": "Require protected CI and authorize the matching PR",
+          "shell": "bash",
+          "env": {
+            "GH_TOKEN": "${{ github.token }}",
+            "PR_NUMBER": "${{ github.event.pull_request.number }}",
+            "EVENT_HEAD": "${{ github.event.pull_request.head.sha }}"
+          },
+          "run": "set -euo pipefail\nreadonly repo='ajfitzh/open-backstage-casting'\n[[ ${GITHUB_REPOSITORY:-} == \"$repo\" ]] || { echo 'Unexpected repository.' >&2; exit 1; }\n[[ ${PR_NUMBER:-} =~ ^[1-9][0-9]*$ && ${EVENT_HEAD:-} =~ ^[0-9a-f]{40}$ ]] || {\n  echo 'Invalid PR identity.' >&2; exit 1;\n}\n\n# Require named, active checks on main. Do not modify rules or infer protection\n# from the fact that a job appears in the PR UI. No CI names are guessed.\ngh api --paginate --slurp \"repos/$repo/rules/branches/main?per_page=100\" |\n  python3 -c '\nimport json, sys\npages = json.load(sys.stdin)\nif not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):\n    sys.exit(\"Stop: main ruleset could not be verified.\")\nactive_checks = [check for page in pages for rule in page\n                 if rule.get(\"type\") == \"required_status_checks\"\n                 for check in rule.get(\"parameters\", {}).get(\"required_status_checks\", [])\n                 if isinstance(check, dict) and isinstance(check.get(\"context\"), str)\n                 and check[\"context\"].strip()]\nif not active_checks:\n    sys.exit(\"Stop: no named required checks in an active main ruleset. No merge authorized.\")\nprint(f\"Required status check entries on main: {len(active_checks)}.\")\n'\n\n# Check live metadata after the rules lookup. Never run application code from\n# the PR. Draft status represents manual acceptance not yet done.\nmatch_pr() {\n  gh api \"repos/$repo/pulls/$PR_NUMBER\" | python3 -c '\nimport json, sys\nrepo, number, expected_sha = sys.argv[1:]\npr = json.load(sys.stdin)\nhead = pr.get(\"head\") or {}\nbase = pr.get(\"base\") or {}\nif (pr.get(\"number\") != int(number) or pr.get(\"state\") != \"open\"\n        or pr.get(\"draft\") is not False or pr.get(\"merged\") is not False\n        or (pr.get(\"user\") or {}).get(\"login\") != \"ajfitzh\"\n        or (head.get(\"repo\") or {}).get(\"full_name\") != repo\n        or (base.get(\"repo\") or {}).get(\"full_name\") != repo\n        or base.get(\"ref\") != \"main\" or head.get(\"sha\") != expected_sha):\n    sys.exit(\"Stop: PR no longer matches the ready same-repo owner event. No merge authorized.\")\ncount = pr.get(\"changed_files\")\nif type(count) is not int or not 1 <= count <= 3000:\n    sys.exit(\"Stop: PR file list cannot be fully checked. No merge authorized.\")\nprint(count)\n' \"$repo\" \"$PR_NUMBER\" \"$EVENT_HEAD\"\n}\n\ncount=$(match_pr)\n# Keep changes to the automation and CI workflows on a manual merge path.\n# This includes the one-time setup PR that adds this file.\ngh api --paginate --slurp \"repos/$repo/pulls/$PR_NUMBER/files?per_page=100\" |\n  python3 -c '\nimport json, sys\npages = json.load(sys.stdin)\nif not isinstance(pages, list) or not all(isinstance(page, list) for page in pages):\n    sys.exit(\"Stop: PR file list is not verifiable. No merge authorized.\")\nfiles = [file for page in pages for file in page]\nif len(files) != int(sys.argv[1]) or any(not isinstance(f, dict) or not f.get(\"filename\") for f in files):\n    sys.exit(\"Stop: PR file list is incomplete. No merge authorized.\")\nif any(str(f.get(key, \"\")).startswith(\".github/workflows/\")\n       for f in files for key in (\"filename\", \"previous_filename\")):\n    sys.exit(\"Stop: workflow changes require manual merge. No merge authorized.\")\n' \"$count\"\n\nstate=$(gh pr view \"$PR_NUMBER\" --repo \"$repo\" --json headRefOid,autoMergeRequest)\narmed=$(python3 -c '\nimport json, sys\nstate = json.load(sys.stdin)\nif state.get(\"headRefOid\") != sys.argv[1] or \"autoMergeRequest\" not in state:\n    sys.exit(\"Stop: PR head changed or auto-merge status could not be read.\")\nprint(\"yes\" if state[\"autoMergeRequest\"] is not None else \"no\")\n' \"$EVENT_HEAD\" <<< \"$state\")\nif [[ $armed == yes ]]; then\n  echo 'Auto-merge is already enabled for this PR.'\n  exit 0\nfi\n[[ $(match_pr) == \"$count\" ]] || { echo 'PR changed during preflight.' >&2; exit 1; }\n\n# If all requirements already pass, GitHub may merge immediately. Never bypass\n# protections, post an approval, or update/force-push the PR branch.\ngh pr merge \"$PR_NUMBER\" --repo \"$repo\" --merge --auto --match-head-commit \"$EVENT_HEAD\"\n"
+        }
+      ]
+    }
+  }
+}
