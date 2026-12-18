@@ -65,14 +65,14 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
 
   return (
     <div className="space-y-8 sm:space-y-12 animate-in slide-in-from-right-8 duration-500">
-      <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">The Performance</h2>
+      <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">The Performance</h2>
       
       {/* --- BACKING TRACK SECTION --- */}
       <div className="flex bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-2 rounded-[1.5rem] sm:rounded-[2rem]">
         <button 
           type="button" 
           onClick={() => { updateForm({ usePresetSong: false, songTitle: "", musicFileName: "", trackDeferred: false }); scrollToNext('field-songTitle'); }} 
-          className={`flex-1 py-4 sm:py-6 rounded-xl sm:rounded-[1.5rem] font-black uppercase tracking-widest text-[10px] sm:text-sm transition-all flex flex-col items-center gap-2 ${!formData.usePresetSong ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-200'}`}
+          className={`flex-1 py-4 sm:py-6 rounded-xl sm:rounded-[1.5rem] text-sm font-semibold transition-all flex flex-col items-center gap-2 ${!formData.usePresetSong ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-200'}`}
         >
           <UploadCloud size={24} className={!formData.usePresetSong ? "text-white" : "opacity-60"} /> Upload My Own
         </button>
@@ -83,7 +83,7 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
             updateForm({ usePresetSong: true, songTitle: "", musicFileName: "", trackDeferred: false }); 
             scrollToNext('field-songTitle');
           }} 
-          className={`flex-1 py-4 sm:py-6 rounded-xl sm:rounded-[1.5rem] font-black uppercase tracking-widest text-[10px] sm:text-sm transition-all flex flex-col items-center gap-2 ${formData.usePresetSong ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-200'}`}
+          className={`flex-1 py-4 sm:py-6 rounded-xl sm:rounded-[1.5rem] text-sm font-semibold transition-all flex flex-col items-center gap-2 ${formData.usePresetSong ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-950 dark:text-zinc-400 dark:hover:text-zinc-200'}`}
         >
           <Sparkles size={24} className={formData.usePresetSong ? "text-white" : "opacity-60"} /> Easy-Start / House Track
         </button>
@@ -122,7 +122,7 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
                       <Volume2 size={16} />
                     </button>
                   ) : (
-                    <span className={`absolute top-4 right-4 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${isSelected ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700"}`}>
+                    <span className={`absolute top-4 right-4 px-2.5 py-1 rounded-full text-sm font-semibold ${isSelected ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700"}`}>
                       No MP3
                     </span>
                   )}
@@ -134,11 +134,11 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
       ) : (
         <div className="space-y-4 animate-in slide-in-from-top-4">
             <div id="field-songTitle" className="scroll-mt-24">
-              <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">
+              <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-2">
                 Song Title {formData.trackDeferred ? "(Optional for now)" : ""}
               </label>
               <input type="text" required={!formData.trackDeferred} value={formData.songTitle} onChange={(e) => updateForm({ songTitle: e.target.value })} className={`w-full rounded-xl border bg-white dark:bg-zinc-950 p-6 sm:p-8 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 font-black text-xl sm:text-3xl italic outline-none shadow-xs transition-colors ${errors.songTitle ? "border-red-500 focus:ring-2 focus:ring-red-200" : "border-slate-300 dark:border-zinc-700 focus:border-blue-600"}`} placeholder="E.g. On My Own (or leave blank if undecided)" />
-              {errors.songTitle && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.songTitle}</p>}
+              {errors.songTitle && <p className="text-red-700 dark:text-red-400 text-sm font-semibold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.songTitle}</p>}
             </div>
 
             {/* DEFERRED TRACK / BRINGING ACCOMPANIMENT FALLBACK */}
@@ -191,7 +191,7 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
                 {musicInputMode === "file" && formData.musicFileName ? (
                   <><FileAudio size={48} /><span className="font-black text-sm sm:text-2xl italic">{formData.musicFileName}</span></>
                 ) : (
-                  <><UploadCloud size={32} /><span className="font-black uppercase tracking-widest text-[10px] sm:text-xl text-center">Upload MP3 Backing Track</span></>
+                  <><UploadCloud size={32} /><span className="text-sm font-semibold text-center">Upload MP3 Backing Track</span></>
                 )}
                 <input type="file" ref={fileInputRef} className="hidden" onChange={(e) => { 
                   if (e.target.files?.[0]) { 
@@ -202,17 +202,17 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
                   } 
                 }} accept="*/*" />
               </button>
-              {errors.musicFile && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-4 text-center flex justify-center items-center gap-1"><AlertCircle size={12}/>{errors.musicFile}</p>}
+              {errors.musicFile && <p className="text-red-700 dark:text-red-400 text-sm font-semibold mt-4 text-center flex justify-center items-center gap-1"><AlertCircle size={12}/>{errors.musicFile}</p>}
 
               <div className="mt-6 flex items-center gap-4 w-full">
                 <div className="h-px bg-slate-200 dark:bg-zinc-800 flex-1" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-zinc-400">OR</span>
+                <span className="text-sm font-semibold text-slate-500 dark:text-zinc-400">OR</span>
                 <div className="h-px bg-slate-200 dark:bg-zinc-800 flex-1" />
               </div>
 
               <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-2 flex items-center gap-2">
+                  <label className="text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-2 flex items-center gap-2">
                     Paste a Link Instead
                   </label>
                   <input 
@@ -228,7 +228,7 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-2 flex items-center gap-2">
+                  <label className="text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-2 flex items-center gap-2">
                     Start Time (Cue Point)
                   </label>
                   <input 
@@ -249,13 +249,13 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
 
       {/* LIVE VOCAL RANGE FINDER SECTION */}
       <div id="field-vocalRange" className="pt-8 sm:pt-12 border-t border-slate-200 dark:border-zinc-800 animate-in slide-in-from-bottom-4 scroll-mt-24">
-        <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter mb-6 flex items-center gap-3">
+        <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white mb-6 flex items-center gap-3">
            <Mic2 className="text-blue-600 dark:text-blue-500" /> Vocal Range
         </h3>
         
         {/* Manual Text Input */}
         <div className="mb-8">
-          <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">Write in your Voice Part or Range</label>
+          <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-2">Write in your Voice Part or Range</label>
           <input 
             type="text" 
             required
@@ -271,7 +271,7 @@ export function Step3Performance({ formData, updateForm, errors, setAudioFile }:
             <div className="w-full border-t border-slate-200 dark:border-zinc-800" />
           </div>
           <div className="relative flex justify-center">
-            <span className="bg-white dark:bg-zinc-900 px-3 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-zinc-400">Or use our interactive tool</span>
+            <span className="bg-white dark:bg-zinc-900 px-3 text-sm font-semibold text-slate-500 dark:text-zinc-400">Or use our interactive tool</span>
           </div>
         </div>
 

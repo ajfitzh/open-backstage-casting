@@ -21,13 +21,13 @@ export function Step2CastingDetails({ formData, updateForm, errors }: Props) {
 
   return (
     <div className="space-y-8 sm:space-y-12 animate-in slide-in-from-right-8 duration-500">
-      <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">Casting Details</h2>
+      <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Casting Details</h2>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-10">
         
         {/* --- HEIGHT --- */}
         <div id="field-height" className={`bg-slate-50 dark:bg-zinc-950 p-6 sm:p-8 rounded-[1.5rem] sm:rounded-[2.5rem] border space-y-6 transition-colors ${errors.height ? "border-red-500 bg-red-50/50 dark:bg-red-950/20" : "border-slate-200 dark:border-zinc-800"}`}>
-          <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-4 flex items-center gap-2"><Ruler size={16} /> Height</label>
+          <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-4 flex items-center gap-2"><Ruler size={16} /> Height</label>
           <div className="flex gap-2 sm:gap-4">
             {["4","5","6"].map(ft => (
               <button key={ft} type="button" onClick={() => updateForm({ heightFt: ft })} className={`flex-1 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black text-lg border transition-all ${formData.heightFt === ft ? "bg-blue-600 border-blue-600 text-white shadow-sm" : "bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"}`}>{ft}&apos;</button>
@@ -38,18 +38,18 @@ export function Step2CastingDetails({ formData, updateForm, errors }: Props) {
               <button key={inch} type="button" onClick={() => { updateForm({ heightIn: inch }); scrollToNext('field-hairColor'); }} className={`py-2 rounded-lg font-black text-[10px] border transition-all ${formData.heightIn === inch ? "bg-blue-600 border-blue-600 text-white shadow-xs" : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800"}`}>{inch}&quot;</button>
             ))}
           </div>
-          {errors.height && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.height}</p>}
+          {errors.height && <p className="text-red-700 dark:text-red-400 text-sm font-semibold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.height}</p>}
         </div>
 
         {/* --- HAIR COLOR --- */}
         <div id="field-hairColor" className="space-y-6 scroll-mt-24">
-            <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-4">Hair Color</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-4">Hair Color</label>
             <div className={`grid grid-cols-2 gap-2 p-2 rounded-2xl ${errors.hairColor ? "bg-red-50 dark:bg-red-950/20 border border-red-300 dark:border-red-800" : ""}`}>
               {HAIR_COLORS.map(c => (
-                <button key={c} type="button" onClick={() => { updateForm({ hairColor: c }); scrollToNext('field-roles'); }} className={`py-3 sm:py-4 rounded-xl font-black text-[9px] uppercase border transition-all ${formData.hairColor === c ? "bg-blue-600 border-blue-600 text-white shadow-sm" : "bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"}`}>{c}</button>
+                <button key={c} type="button" onClick={() => { updateForm({ hairColor: c }); scrollToNext('field-roles'); }} className={`py-3 sm:py-4 rounded-xl text-sm font-semibold border transition-all ${formData.hairColor === c ? "bg-blue-600 border-blue-600 text-white shadow-sm" : "bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-700 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800"}`}>{c}</button>
               ))}
             </div>
-            {errors.hairColor && <p className="text-red-700 dark:text-red-400 text-[10px] uppercase font-bold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.hairColor}</p>}
+            {errors.hairColor && <p className="text-red-700 dark:text-red-400 text-sm font-semibold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.hairColor}</p>}
         </div>
 
         {/* --- PREFERRED ROLES (REDESIGNED TO POP) --- */}
@@ -57,7 +57,7 @@ export function Step2CastingDetails({ formData, updateForm, errors }: Props) {
           
           <div className="bg-blue-50 dark:bg-blue-900/10 border-2 border-blue-200 dark:border-blue-800 p-6 sm:p-8 rounded-[1.5rem] space-y-6">
             <div className="space-y-2">
-              <label className="block text-[10px] font-black uppercase text-blue-900 dark:text-blue-300 tracking-widest mb-2">What role do you want?</label>
+              <label className="block text-sm font-semibold text-blue-900 dark:text-blue-300 mb-2">What role do you want?</label>
               <input 
                 type="text" 
                 required
@@ -145,7 +145,7 @@ export function Step2CastingDetails({ formData, updateForm, errors }: Props) {
           </div>
 
           <div className="space-y-2 pt-4">
-              <label className="block text-[10px] font-black uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2 flex items-center gap-2"><Sparkles size={14} /> Other Talents (Optional)</label>
+              <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-2 flex items-center gap-2"><Sparkles size={14} /> Other Talents (Optional)</label>
               <textarea 
                 placeholder="Acrobatics, juggling, plays guitar, stage combat, etc." 
                 value={formData.otherTalents || ''} 
