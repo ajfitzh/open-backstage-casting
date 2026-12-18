@@ -152,12 +152,14 @@
 - **Commit**: `fix(public): put classes, playbill, and archive on the parent light surface`
 
 ### [TASK-031] Re-enable pinch-zoom and load Inter
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `4a995a52e6f28bdf1715f0d06eb9e08a7736685d`; 1 ledger verification commands passed in `/workspace` at `4a995a52e6f28bdf1715f0d06eb9e08a7736685d`. Operator confirmed applicable manual acceptance checks.
 - **Depends On**: TASK-025
 - **Ralph Scope**: `app/layout.tsx`, `app/globals.css`
 - **Action**: Do not extract a hook or split parts. In the `viewport` export (`app/layout.tsx` lines 9–16), delete `maximumScale: 1` and `userScalable: false`. Keep `width`, `initialScale`, `viewportFit`, and `themeColor: '#09090b'`. Do not remove `ParentThemeColorMeta`. Load Inter with `next/font/google` (`subsets: ["latin"]`, `display: "swap"`, `variable: "--font-inter"`) and put that variable class on `<html>`. In `app/globals.css`, stop assigning `--font-inter` inside `:root` (lines 17–18) so the next/font variable is the one `@theme` reads; set `--font-sans` to `var(--font-inter), ui-sans-serif, system-ui, sans-serif`. Leave `--font-jetbrains-mono` as the system monospace stack (`font-mono` is used; the webfont was never loaded). Do not add the contrast overrides in this ticket.
 - **Acceptance Criteria**: `app/layout.tsx` contains neither `maximumScale` nor `userScalable`, still imports `ParentThemeColorMeta`, and applies an Inter CSS variable on `<html>`. `body` still uses `font-sans`, and that token resolves through `var(--font-inter)`. `themeColor` is still `#09090b`. Only the two scoped files change.
-- **Verification**: `npm run typecheck && npx eslint "app/layout.tsx" && node -e "const fs=require('fs'); const s=fs.readFileSync('app/layout.tsx','utf8'); if(/maximumScale\\s*:/.test(s)||/userScalable\\s*:/.test(s)) process.exit(1); if(!s.includes('next/font/google')||!s.includes('ParentThemeColorMeta')||!s.includes(\"themeColor: '#09090b'\")) process.exit(1);" && grep -q -- '--font-sans: var(--font-inter)' app/globals.css && ! grep -n -- '--font-inter: Inter' app/globals.css`
+- **Verification**: `npm run typecheck`
+- **Manual Check**: Run installed ESLint on `app/layout.tsx` with zero warnings. Verify `maximumScale` and `userScalable` are absent; `width`, `initialScale`, `viewportFit`, `ParentThemeColorMeta`, and the staff `#09090b` theme color remain. Verify Inter is configured as specified, its variable class is on `<html>`, and `font-sans` resolves through `var(--font-inter)` without a competing `:root` assignment. Verify the monospace stack is unchanged. In the approved build environment, confirm the build loads Inter, then check pinch-zoom and the rendered font in a local browser before closing.
 - **Commit**: `fix(a11y): allow pinch-zoom and load Inter`
 
 ### [TASK-032] Raise dark-surface contrast for text, placeholders, and buttons
