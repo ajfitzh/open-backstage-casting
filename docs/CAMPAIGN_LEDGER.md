@@ -347,7 +347,8 @@
 - **Commit**: `feat(api): add a subscribe-only stage feed token for Apple TV`
 
 ### [TASK-048] OpenBackstageCore contracts for batch 2
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: Implementation `d1a66c8472ae3d068178ef00667ee12c388bdf56`; verified at `a21c01f0e8d6b7e208f2735f0df41b32709c21a1` with Swift 6.4.3 on Linux. Source checks and `swift build` passed; `swift test` passed 16/16 with the committed API contract fixtures mounted read-only. No iOS or tvOS app build performed.
 - **Depends On**: TASK-047
 - **Runtime**: Ubuntu Swift. Verification is `swift build && swift test` inside `apple/Packages/OpenBackstageCore`. macOS CI also runs `swift test` (`.github/workflows/apple-build.yml`). Do not add a dependency to `Package.swift`.
 - **Ralph Scope**: `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/APIClient.swift`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/PracticeCompanion.swift`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/OfflineStore.swift`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/PracticeCompanionTests.swift`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/OfflineStoreTests.swift`
