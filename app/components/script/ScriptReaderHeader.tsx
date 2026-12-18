@@ -45,12 +45,12 @@ export default function ScriptReaderHeader({
   onSceneChange,
 }: ScriptReaderHeaderProps) {
   return (
-    <header className="bg-zinc-900/90 border border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
+    <header className="bg-white/80 dark:bg-zinc-900/90 border border-slate-200 dark:border-white/10 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-zinc-400">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-zinc-400">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             <ArrowLeft size={14} />
             Show Hub
@@ -58,24 +58,24 @@ export default function ScriptReaderHeader({
 
           {productionId && (
             <>
-              <span className="text-zinc-700">
+              <span className="text-slate-300 dark:text-zinc-700">
                 •
               </span>
 
               <Link
                 href={`/production/${productionId}/cast`}
-                className="hover:text-white transition-colors"
+                className="hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 Cast
               </Link>
 
-              <span className="text-zinc-700">
+              <span className="text-slate-300 dark:text-zinc-700">
                 •
               </span>
 
               <Link
                 href={`/production/${productionId}/team`}
-                className="hover:text-white transition-colors"
+                className="hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 Team
               </Link>
@@ -83,7 +83,7 @@ export default function ScriptReaderHeader({
           )}
         </div>
 
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[10px] font-black uppercase tracking-widest">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase tracking-widest">
           <BookOpen size={11} />
 
           {script.licenseStatus ===
@@ -95,12 +95,12 @@ export default function ScriptReaderHeader({
 
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
             {script.showTitle ||
               productionTitle}
           </h1>
 
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-slate-600 dark:text-zinc-400">
             Hover or tap any character name or
             dialogue line to inspect assigned cast
             members.
@@ -110,7 +110,7 @@ export default function ScriptReaderHeader({
         <div
           role="tablist"
           aria-label="Script view mode"
-          className="inline-flex p-1 rounded-2xl bg-zinc-950 border border-white/10 shrink-0 self-start sm:self-auto"
+          className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 shrink-0 self-start sm:self-auto"
         >
           <button
             type="button"
@@ -124,7 +124,7 @@ export default function ScriptReaderHeader({
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
               viewMode === "full"
                 ? "bg-blue-600 text-white shadow-lg"
-                : "text-zinc-400 hover:text-white"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             <FileText size={13} />
@@ -143,7 +143,7 @@ export default function ScriptReaderHeader({
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
               viewMode === "my_lines"
                 ? "bg-amber-500 text-zinc-950 shadow-lg"
-                : "text-zinc-400 hover:text-white"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             <Sparkles size={13} />
@@ -158,8 +158,8 @@ export default function ScriptReaderHeader({
           onClick={() => onSceneChange("all")}
           className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors border ${
             activeSceneId === "all"
-              ? "bg-white text-zinc-950 border-white"
-              : "bg-zinc-950/70 text-zinc-400 border-white/10 hover:text-white"
+              ? "bg-slate-900 dark:bg-white text-white dark:text-zinc-950 border-slate-900 dark:border-white"
+              : "bg-slate-100 dark:bg-zinc-950/70 text-slate-700 dark:text-zinc-400 border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
           All Scenes ({script.scenes.length})
@@ -175,7 +175,7 @@ export default function ScriptReaderHeader({
             className={`px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-colors border ${
               activeSceneId === scene.id
                 ? "bg-blue-600 text-white border-blue-500"
-                : "bg-zinc-950/70 text-zinc-400 border-white/10 hover:text-white"
+                : "bg-slate-100 dark:bg-zinc-950/70 text-slate-700 dark:text-zinc-400 border-slate-200 dark:border-white/10 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             Act {scene.act}, Sc{" "}

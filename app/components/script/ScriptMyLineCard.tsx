@@ -56,16 +56,16 @@ export default function ScriptMyLineCard({
   return (
     <article
       data-testid={`my-line-card-${entry.element.id}`}
-      className={`bg-zinc-900 border rounded-3xl overflow-hidden shadow-xl ${
+      className={`bg-white dark:bg-zinc-900 border rounded-3xl overflow-hidden shadow-xl ${
         mastery === "got_it"
           ? "border-emerald-500/40"
           : mastery === "needs_work"
           ? "border-amber-500/45"
-          : "border-white/10"
+          : "border-slate-200 dark:border-white/10"
       }`}
     >
-      <div className="px-4 sm:px-5 py-2.5 bg-zinc-950/80 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
+      <div className="px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-zinc-950/80 border-b border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400">
           Act {entry.act}, Sc{" "}
           {entry.sceneNumber} —{" "}
           {entry.sceneTitle}
@@ -73,14 +73,14 @@ export default function ScriptMyLineCard({
 
         {entry.element.pageNumber !==
           undefined && (
-          <span className="text-[10px] font-bold text-zinc-500">
+          <span className="text-[10px] font-bold text-slate-500 dark:text-zinc-500">
             Page {entry.element.pageNumber}
           </span>
         )}
       </div>
 
       <div className="px-4 sm:px-5 py-3.5 bg-amber-500/8 border-b border-amber-500/20 space-y-1.5">
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
           Cue Line
         </p>
 
@@ -92,7 +92,7 @@ export default function ScriptMyLineCard({
             attributionMap={attributionMap}
           />
         ) : (
-          <p className="text-xs italic text-zinc-500">
+          <p className="text-xs italic text-slate-500 dark:text-zinc-500">
             Top of scene — you have the
             opening line.
           </p>
@@ -128,7 +128,7 @@ export default function ScriptMyLineCard({
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
                     mastery === "got_it"
                       ? "bg-emerald-500 text-zinc-950 border-emerald-400"
-                      : "bg-zinc-950 text-zinc-300 border-white/10 hover:text-emerald-300"
+                      : "bg-slate-100 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10 hover:text-emerald-700 dark:hover:text-emerald-300"
                   }`}
                 >
                   <CheckCircle2 size={12} />
@@ -142,7 +142,7 @@ export default function ScriptMyLineCard({
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
                     mastery === "needs_work"
                       ? "bg-amber-500 text-zinc-950 border-amber-400"
-                      : "bg-zinc-950 text-zinc-300 border-white/10 hover:text-amber-300"
+                      : "bg-slate-100 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-white/10 hover:text-amber-700 dark:hover:text-amber-300"
                   }`}
                 >
                   <RotateCcw size={12} />
@@ -155,7 +155,7 @@ export default function ScriptMyLineCard({
               type="button"
               data-stop-popover="true"
               onClick={onToggleVisibility}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-950 hover:bg-slate-200 dark:hover:bg-zinc-800 border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               {isHidden || showProgressiveMask ? (
                 <Eye size={12} />
@@ -171,14 +171,14 @@ export default function ScriptMyLineCard({
         </div>
 
         {entry.element.parenthetical && (
-          <p className="text-xs italic text-zinc-400">
+          <p className="text-xs italic text-slate-600 dark:text-zinc-400">
             ({entry.element.parenthetical})
           </p>
         )}
 
         {showProgressiveMask && maskedLine ? (
-          <div className="rounded-2xl bg-zinc-950/90 border border-dashed border-amber-500/35 px-4 py-4">
-            <p className="text-base sm:text-lg font-medium text-white leading-relaxed">
+          <div className="rounded-2xl bg-slate-50 dark:bg-zinc-950/90 border border-dashed border-amber-500/35 px-4 py-4">
+            <p className="text-base sm:text-lg font-medium text-slate-900 dark:text-white leading-relaxed">
               {maskedLine.tokens.map((token, idx) =>
                 token.kind === "whitespace" ? (
                   <React.Fragment key={`ws-${idx}`}>
@@ -190,7 +190,7 @@ export default function ScriptMyLineCard({
                     type="button"
                     data-stop-popover="true"
                     onClick={() => onToggleWordPeek?.(token.index)}
-                    className="inline rounded px-0.5 font-mono text-amber-200 bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 transition-colors cursor-pointer"
+                    className="inline rounded px-0.5 font-mono text-amber-700 dark:text-amber-200 bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 transition-colors cursor-pointer"
                     title="Tap to peek this word"
                   >
                     {token.masked}
@@ -205,15 +205,15 @@ export default function ScriptMyLineCard({
           <button
             type="button"
             onClick={onReveal}
-            className="w-full text-left rounded-2xl bg-zinc-950/90 border border-dashed border-amber-500/35 px-4 py-4 hover:bg-zinc-950 transition-colors"
+            className="w-full text-left rounded-2xl bg-slate-50 dark:bg-zinc-950/90 border border-dashed border-amber-500/35 px-4 py-4 hover:bg-slate-100 dark:hover:bg-zinc-950 transition-colors"
           >
-            <p className="text-xs font-black uppercase tracking-widest text-amber-400 mb-1">
+            <p className="text-xs font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 mb-1">
               Line Hidden — Tap to Reveal
             </p>
 
             <p
               aria-hidden="true"
-              className="text-sm text-zinc-600 blur-sm select-none"
+              className="text-sm text-slate-400 dark:text-zinc-600 blur-sm select-none"
             >
               {entry.element.text}
             </p>
@@ -223,7 +223,7 @@ export default function ScriptMyLineCard({
             characterIds={characterIds}
             attributionMap={attributionMap}
           >
-            <p className="text-base sm:text-lg font-medium text-white leading-relaxed">
+            <p className="text-base sm:text-lg font-medium text-slate-900 dark:text-white leading-relaxed">
               {entry.element.text}
             </p>
           </CastAttributionPopover>

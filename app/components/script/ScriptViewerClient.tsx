@@ -275,7 +275,7 @@ export default function ScriptViewerClient({
         }
       }}
       data-testid="script-viewer-root"
-      className={`min-h-screen bg-zinc-950 text-white p-4 sm:p-6 ${
+      className={`min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white p-4 sm:p-6 ${
         isStaff && callerModeEnabled && viewMode === "full"
           ? "pb-[calc(env(safe-area-inset-bottom)+8rem)]"
           : "pb-[calc(env(safe-area-inset-bottom)+5.5rem)]"
