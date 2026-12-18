@@ -1,14 +1,56 @@
 import OpenBackstageCore
 import SwiftUI
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 
 struct MailboxView: View {
     @ObservedObject var model: AppModel
+    var targetThreadId: Int?
+    var onConsumedTargetThread: () -> Void = {}
 
     @State private var mailbox: Mailbox?
     @State private var errorMessage: String?
     @State private var isLoading = false
+    @State private var isShowingCompose = false
+    @State private var navigationPath: [Int] = []
 
     var body: some View {
+        NavigationStack(path: $navigationPath) {
+            mailboxList
+                .navigationTitle("Mailbox")
+                .navigationDestination(for: Int.self) { threadId in
+                    MailboxThreadScreen(model: model, threadId: threadId)
+                }
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        Button {
+                            isShowingCompose = true
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                        }
+                    }
+                }
+                .stagedSignOut(model: model)
+                .refreshable { await reload() }
+                .task { await reload() }
+        }
+        .badge(mailbox?.unreadCount ?? 0)
+        .sheet(isPresented: $isShowingCompose) {
+            ComposeMailboxSheet(model: model) {
+                Task { await reload() }
+            }
+        }
+        .onAppear {
+            openTargetThread(targetThreadId)
+        }
+        .onChange(of: targetThreadId) { _, newThreadId in
+            openTargetThread(newThreadId)
+        }
+    }
+
+    @ViewBuilder
+    private var mailboxList: some View {
         Group {
             if let mailbox {
                 List {
@@ -38,9 +80,6 @@ struct MailboxView: View {
                         }
                     }
                 }
-                .navigationDestination(for: Int.self) { threadId in
-                    MailboxThreadScreen(model: model, threadId: threadId)
-                }
             } else if isLoading {
                 ProgressView("Loading mailbox")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,10 +95,17 @@ struct MailboxView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("Mailbox")
-        .stagedSignOut(model: model)
-        .refreshable { await reload() }
-        .task { await reload() }
+    }
+
+    /// Opens a push or `openbackstage-native://mailbox/<id>` target, then clears it
+    /// so a back swipe returns to the inbox instead of pushing the same thread again.
+    private func openTargetThread(_ threadId: Int?) {
+        guard let threadId, threadId > 0 else { return }
+        if navigationPath != [threadId] {
+            navigationPath = [threadId]
+        }
+        guard targetThreadId == threadId else { return }
+        onConsumedTargetThread()
     }
 
     @MainActor
@@ -75,6 +121,10 @@ struct MailboxView: View {
             guard !Task.isCancelled else { return }
             mailbox = loaded
             errorMessage = nil
+
+            #if canImport(UserNotifications)
+            try? await UNUserNotificationCenter.current().setBadgeCount(loaded.unreadCount)
+            #endif
         } catch is CancellationError {
             return
         } catch {
