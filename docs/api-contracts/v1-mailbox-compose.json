@@ -1,0 +1,10 @@
+{
+  "path": "/api/v1/mailbox/threads",
+  "method": "POST",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "ok": true,
+    "threadId": 1
+  }
+}

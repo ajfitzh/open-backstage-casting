@@ -310,7 +310,7 @@
 - **Commit**: `feat(api): dispatch APNs for mailbox, call board, and conflicts`
 
 ### [TASK-046] JSON mailbox compose and recipient lookup
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-045
 - **Runtime**: Ubuntu TypeScript, then `swift test` in `apple/Packages/OpenBackstageCore`.
 - **Ralph Scope**: `app/lib/mobile-mailbox.ts`, `app/api/v1/mailbox/recipients/route.ts`, `app/api/v1/mailbox/threads/route.ts`, `docs/api-contracts/v1-mailbox-recipients.json`, `docs/api-contracts/v1-mailbox-compose.json`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/Models.swift`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/ContractDecodingTests.swift`

@@ -137,6 +137,38 @@ public struct ReplyResult: Codable, Sendable, Equatable {
     public var messageId: Int
 }
 
+public struct ThreadCreated: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var threadId: Int
+}
+
+public struct MailboxComposeViewer: Codable, Sendable, Equatable {
+    public var id: Int
+    public var name: String
+    public var persona: String
+}
+
+public struct MailboxComposeRecipient: Codable, Sendable, Equatable {
+    public var id: Int
+    public var name: String
+    public var persona: String
+    public var title: String
+}
+
+public struct MailboxComposeProduction: Codable, Sendable, Equatable {
+    public var id: Int
+    public var title: String
+    public var status: String?
+}
+
+public struct MailboxRecipients: Codable, Sendable, Equatable {
+    public var viewer: MailboxComposeViewer
+    public var canCompose: Bool
+    public var composeBlockedReason: String?
+    public var recipients: [MailboxComposeRecipient]
+    public var productions: [MailboxComposeProduction]
+}
+
 public struct SlotResult: Codable, Sendable, Equatable {
     public var ok: Bool
     public var slotId: Int
