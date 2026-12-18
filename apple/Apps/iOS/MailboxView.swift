@@ -1,12 +1,18 @@
 import OpenBackstageCore
 import SwiftUI
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 
 struct MailboxView: View {
     @ObservedObject var model: AppModel
+    var targetThreadId: Int?
 
     @State private var mailbox: Mailbox?
     @State private var errorMessage: String?
     @State private var isLoading = false
+    @State private var isShowingCompose = false
+    @State private var selectedThreadId: Int?
 
     var body: some View {
         Group {
@@ -57,7 +63,22 @@ struct MailboxView: View {
             }
         }
         .navigationTitle("Mailbox")
+        .badge(mailbox?.unreadCount ?? 0)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarLeading) {
+                Button {
+                    isShowingCompose = true
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                }
+            }
+        }
         .stagedSignOut(model: model)
+        .sheet(isPresented: $isShowingCompose) {
+            ComposeMailboxSheet(model: model) {
+                Task { await reload() }
+            }
+        }
         .refreshable { await reload() }
         .task { await reload() }
     }
@@ -75,6 +96,10 @@ struct MailboxView: View {
             guard !Task.isCancelled else { return }
             mailbox = loaded
             errorMessage = nil
+
+            #if canImport(UserNotifications)
+            try? await UNUserNotificationCenter.current().setBadgeCount(loaded.unreadCount)
+            #endif
         } catch is CancellationError {
             return
         } catch {

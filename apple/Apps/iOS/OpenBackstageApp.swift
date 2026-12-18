@@ -1,10 +1,82 @@
 import Foundation
 import OpenBackstageCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
+
+#if canImport(UIKit) && canImport(UserNotifications)
+final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    static var appModel: AppModel?
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        if let model = Self.appModel {
+            Task { @MainActor in
+                await NotificationRouter.shared.handleDeviceToken(deviceToken, client: model.client)
+            }
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        Task { @MainActor in
+            let handled = NotificationRouter.shared.handleNotification(userInfo: userInfo)
+            completionHandler(handled ? .newData : .noData)
+        }
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let userInfo = response.notification.request.content.userInfo
+        Task { @MainActor in
+            _ = NotificationRouter.shared.handleNotification(userInfo: userInfo)
+            completionHandler()
+        }
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .badge, .sound])
+    }
+}
+#endif
 
 @main
 struct OpenBackstageApp: App {
+    #if canImport(UIKit) && canImport(UserNotifications)
+    @UIApplicationDelegateAdaptor(OpenBackstageAppDelegate.self) private var appDelegate
+    #endif
+
     @StateObject private var model = AppModel()
+
+    init() {
+        #if canImport(UIKit) && canImport(UserNotifications)
+        OpenBackstageAppDelegate.appModel = model
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -17,7 +89,13 @@ struct OpenBackstageApp: App {
                     RootView(model: model)
                 }
             }
+            .onOpenURL { url in
+                NotificationRouter.shared.handleURL(url)
+            }
             .task {
+                #if canImport(UIKit) && canImport(UserNotifications)
+                OpenBackstageAppDelegate.appModel = model
+                #endif
                 await model.restore()
             }
         }
@@ -53,6 +131,7 @@ final class AppModel: ObservableObject {
 
     @MainActor
     func signOut() async {
+        await NotificationRouter.shared.unregisterCurrentDevice(client: client)
         await tokens.clear()
         session = nil
     }
