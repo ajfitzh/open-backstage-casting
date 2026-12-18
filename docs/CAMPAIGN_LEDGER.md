@@ -262,7 +262,7 @@
 - **Commit**: `feat(apple): scaffold OpenBackstageCore for Ubuntu swift test`
 
 ### [TASK-042] XcodeGen iOS shell for Sign in with Apple, Face ID, and the v1 tabs
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-041
 - **Runtime**: Ubuntu structural check only. The iOS Simulator compile is `.github/workflows/apple-build.yml` on `macos-15` (`xcodegen` plus `xcodebuild` with `CODE_SIGNING_ALLOWED=NO` and `generic/platform=iOS Simulator`). Do not run `xcodebuild` on Ubuntu. Do not commit `OpenBackstage.xcodeproj`.
 - **Ralph Scope**: `apple/.gitignore`, `apple/project.yml`, `apple/Apps/iOS/OpenBackstageApp.swift`, `apple/Apps/iOS/RootView.swift`, `apple/Apps/iOS/SignInView.swift`, `apple/Apps/iOS/FamilyHubView.swift`, `apple/Apps/iOS/ScheduleView.swift`, `apple/Apps/iOS/MailboxView.swift`, `apple/Apps/iOS/ScriptViewerView.swift`, `apple/Apps/iOS/KeychainTokenStore.swift`, `apple/Apps/iOS/Info.plist`, `apple/Apps/iOS/OpenBackstage.entitlements`
