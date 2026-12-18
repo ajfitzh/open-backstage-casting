@@ -272,7 +272,7 @@
 - **Commit**: `feat(apple): add the XcodeGen iOS shell for the v1 parent flows`
 
 ### [TASK-043] tvOS Green Room shell with six-digit pairing
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-042
 - **Runtime**: Ubuntu structural check only. The tvOS Simulator compile is `.github/workflows/apple-build.yml` on `macos-15` (`generic/platform=tvOS Simulator`, `CODE_SIGNING_ALLOWED=NO`). Do not run `xcodebuild` on Ubuntu. Do not commit `OpenBackstage.xcodeproj`.
 - **Ralph Scope**: `apple/project.yml`, `apple/Apps/tvOS/OpenBackstageTVApp.swift`, `apple/Apps/tvOS/PairingView.swift`, `apple/Apps/tvOS/GreenRoomView.swift`, `apple/Apps/tvOS/Info.plist`

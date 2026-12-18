@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: org.openbackstage
   deploymentTarget:
     iOS: "17.0"
+    tvOS: "17.0"
   createIntermediateGroups: true
   groupSortPosition: top
 settings:
@@ -43,11 +44,47 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Apps/iOS/OpenBackstage.entitlements
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
+  OpenBackstagetvOS:
+    type: application
+    platform: tvOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Apps/tvOS
+        excludes:
+          - Info.plist
+          - "*.plist"
+    dependencies:
+      - package: OpenBackstageCore
+        product: OpenBackstageCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.openbackstage.tvos
+        PRODUCT_NAME: OpenBackstageTV
+        INFOPLIST_KEY_CFBundleDisplayName: "Staged TV"
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.9"
+        TVOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "3"
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: Apps/tvOS/Info.plist
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
 schemes:
   OpenBackstageiOS:
     build:
       targets:
         OpenBackstageiOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+    management:
+      shared: true
+      isShown: true
+  OpenBackstagetvOS:
+    build:
+      targets:
+        OpenBackstagetvOS: all
     run:
       config: Debug
     archive:
