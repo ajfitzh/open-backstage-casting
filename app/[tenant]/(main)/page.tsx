@@ -367,7 +367,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
 
               <div className="space-y-4">
                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2.5">
-                   <h2 className="text-[11px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-wider">My Students</h2>
+                   <h2 className="text-sm font-semibold text-slate-600 dark:text-zinc-400 tracking-wider">My Students</h2>
                  </div>
                  
                  {myAuditions.length === 0 ? (
@@ -443,7 +443,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                          </div>
                        )}
                        <div>
-                         <h3 className="text-xs font-semibold tracking-[0.2em] text-blue-700 dark:text-blue-400 mb-1 flex items-center gap-2">
+                         <h3 className="text-sm font-semibold text-blue-700 dark:text-blue-400 mb-1 flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-500 animate-ping"></span> Upcoming Auditions
                          </h3>
                          <h2 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white italic tracking-tighter">{upcomingShow.title}</h2>
@@ -571,7 +571,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       {isViewingHistorical && (
         <div className="bg-blue-950/50 border border-blue-500/30 rounded-2xl px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="px-2.5 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-xs font-semibold tracking-widest text-blue-300 shrink-0">
+            <span className="px-2.5 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-sm font-semibold text-blue-300 shrink-0">
               Historical Archive
             </span>
             <p className="text-xs text-zinc-300 truncate">
@@ -586,7 +586,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
               <input type="hidden" name="redirectPath" value="/" />
               <button
                 type="submit"
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-wider transition-colors"
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold tracking-wider transition-colors"
               >
                 Return to {defaultActiveShow.title}
               </button>
@@ -616,13 +616,13 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 max-w-6xl">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3 mb-2.5">
-                <span className={`text-xs font-semibold tracking-[0.2em] transition-colors duration-1000 ${isViewingHistorical ? 'text-blue-400' : theme.accent}`}>
+                <span className={`text-sm font-semibold transition-colors duration-1000 ${isViewingHistorical ? 'text-blue-400' : theme.accent}`}>
                   {isViewingHistorical ? 'Historical Production' : show?.status === 'Upcoming' ? 'Upcoming Production' : 'Active Production'}
                 </span>
                 <span className="w-1 h-1 rounded-full bg-white/20"></span>
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">{show?.season}</span>
+                <span className="text-sm font-semibold text-zinc-400">{show?.season}</span>
             </div>
-            <h1 className="text-3xl md:text-5xl font-black uppercase italic tracking-tighter text-white mb-5 drop-shadow-2xl max-w-3xl leading-[0.95]">{show?.title}</h1>
+            <h1 className="text-3xl md:text-5xl font-semibold tracking-tight text-white mb-5 drop-shadow-2xl max-w-3xl leading-[0.95]">{show?.title}</h1>
             <div className="flex flex-col xl:flex-row xl:items-center gap-4 xl:gap-6">
                 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -747,7 +747,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold tracking-widest text-zinc-400 group-hover:text-white transition-colors shrink-0">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-zinc-400 group-hover:text-white transition-colors shrink-0">
               <span className="group-open:hidden">View Tasks</span>
               <span className="hidden group-open:inline">Hide</span>
               <ChevronRight size={14} className="transition-transform duration-200 group-open:rotate-90" />
@@ -756,7 +756,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
 
           <div className="px-5 pb-5 pt-3 border-t border-white/5 space-y-5 bg-zinc-950/40">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              <p className="text-sm font-semibold tracking-wider text-zinc-400">
                 Household Cast &amp; Audition Tasks
               </p>
             </div>
@@ -824,7 +824,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                 </div>
               )}
               <div className="min-w-0">
-                 <div className="text-xs font-semibold tracking-[0.2em] text-blue-400 flex items-center gap-1.5">
+                 <div className="text-sm font-semibold text-blue-400 flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-ping"></span> Upcoming Auditions
                  </div>
                  <h2 className="text-base md:text-lg font-black text-white italic tracking-tight truncate">{upcomingShow.title}</h2>
@@ -838,7 +838,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
            
            <Link 
                href="/audition-form"
-               className="relative z-10 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-white text-blue-950 rounded-xl font-black uppercase tracking-wider shadow hover:bg-blue-50 transition-all w-full sm:w-auto text-[11px] shrink-0"
+               className="relative z-10 inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-white text-blue-950 rounded-xl text-sm font-semibold tracking-wider shadow hover:bg-blue-50 transition-all w-full sm:w-auto shrink-0"
            >
                Sign Up <ChevronRight size={14} />
            </Link>
@@ -847,17 +847,17 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="space-y-2.5">
-             <h3 className="text-xs font-semibold tracking-widest text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-blue-500" /> Daily Workspace</h3>
+             <h3 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-blue-500" /> Daily Workspace</h3>
              <ActionCard href={`/production/${show.id}/schedule`} title="Rehearsal Schedule" desc="View and create calls, times, and conflicts" icon={<Calendar size={18} className="text-blue-400"/>} color="bg-blue-400"/>
              <ActionCard href={`/production/${show.id}/casting`} title="Casting & Auditions" desc="Manage auditions, callbacks and cast grid" icon={<Users size={18} className="text-indigo-400"/>} color="bg-indigo-400"/>
         </div>
         <div className="space-y-2.5">
-            <h3 className="text-xs font-semibold tracking-widest text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-emerald-500" /> Logistics &amp; Wardrobe</h3>
+            <h3 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-emerald-500" /> Logistics &amp; Wardrobe</h3>
             <ActionCard href={`/production/${show.id}/roster`} title="Master Roster" desc="Contact info, compliance and status tracker" icon={<Users size={18} className="text-emerald-400"/>} color="bg-emerald-400"/>
             <ActionCard href={`/production/${show.id}/costumes`} title="Wardrobe & QR Inventory" desc="Measurements, garment stock, QR labels & scanner" icon={<Scissors size={18} className="text-pink-400"/>} color="bg-pink-400"/>
         </div>
         <div className="space-y-2.5">
-             <h3 className="text-xs font-semibold tracking-widest text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-amber-500" /> Academy &amp; Season</h3>
+             <h3 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-amber-500" /> Academy &amp; Season</h3>
              <ActionCard href="/education" title="Class Manager" desc="Weekly attendance status and enrollment" icon={<GraduationCap size={18} className="text-pink-400"/>} color="bg-pink-400"/>
              <ActionCard href="/season-planner" title="Season Planner" desc="Plan multi-show seasons, staffing & reports" icon={<LayoutGrid size={18} className="text-purple-400"/>} color="bg-purple-400"/>
         </div>
@@ -883,10 +883,10 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       />
 
       <div className="pt-6 border-t border-white/5 flex flex-col items-center gap-3">
-          <div className="text-xs font-semibold tracking-[0.5em] text-zinc-700">Staged</div>
+          <div className="text-sm font-semibold tracking-[0.5em] text-zinc-700">Staged</div>
           <div className="flex gap-2">
-            <div className="px-3 py-1 bg-zinc-900 border border-white/5 rounded-full text-[9px] text-zinc-500 font-black uppercase tracking-widest">{tenantDisplayName}</div>
-            <div className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-[9px] text-blue-500 font-black uppercase tracking-widest">{effectiveGlobalRole}</div>
+            <div className="px-3 py-1 bg-zinc-900 border border-white/5 rounded-full text-sm font-semibold text-zinc-500">{tenantDisplayName}</div>
+            <div className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 rounded-full text-sm font-semibold text-blue-500">{effectiveGlobalRole}</div>
           </div>
       </div>
     </div>

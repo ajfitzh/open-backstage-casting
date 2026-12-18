@@ -222,7 +222,7 @@ export default function FamilyProfileClient({
       
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-[2rem] p-8 shadow-md dark:shadow-xl text-white">
          <div>
-            <h2 className="text-3xl font-black uppercase italic tracking-tighter mb-2">Master Family Profile</h2>
+            <h2 className="text-3xl font-semibold tracking-tight mb-2">Master Family Profile</h2>
             <p className="text-blue-100 text-sm font-medium leading-relaxed max-w-xl">
               Set this up once, and never fill out a paper medical form again. This data automatically securely attaches to your audition and class registrations.
             </p>
@@ -306,7 +306,7 @@ export default function FamilyProfileClient({
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">{person.firstName} {person.lastName}</h3>
                         {isHighlighted && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 border border-blue-300 dark:border-blue-500/40 text-xs font-semibold tracking-widest text-blue-800 dark:text-blue-200">
+                          <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 border border-blue-300 dark:border-blue-500/40 text-sm font-semibold text-blue-800 dark:text-blue-200">
                             Selected
                           </span>
                         )}
@@ -339,12 +339,12 @@ export default function FamilyProfileClient({
                 
                 {/* Column 1: Logistics */}
                 <div className="space-y-6">
-                   <h4 className="font-black text-[10px] uppercase tracking-widest text-slate-600 dark:text-zinc-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
+                   <h4 className="text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
                      <Home size={14} /> Logistics &amp; Contact
                    </h4>
 
                    <div className="space-y-2">
-                      <label htmlFor={`dob-${person.id}`} className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest flex items-center gap-1">
+                      <label htmlFor={`dob-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
                         <Calendar size={12}/> Date of Birth
                       </label>
                       <input
@@ -366,7 +366,7 @@ export default function FamilyProfileClient({
                    </div>
                    
                    <div className="space-y-2">
-                      <label htmlFor={`address-${person.id}`} className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest">Home Address</label>
+                      <label htmlFor={`address-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400">Home Address</label>
                       <input 
                          id={`address-${person.id}`}
                          type="text" 
@@ -380,7 +380,7 @@ export default function FamilyProfileClient({
                    {/* SPLIT EMERGENCY CONTACT FIELDS */}
                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <div className="space-y-2">
-                        <label htmlFor={`ec-name-${person.id}`} className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest flex items-center gap-1">
+                        <label htmlFor={`ec-name-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
                           <User size={12}/> Emergency Contact Name
                         </label>
                         <input 
@@ -393,7 +393,7 @@ export default function FamilyProfileClient({
                         />
                      </div>
                      <div className="space-y-2">
-                        <label htmlFor={`ec-phone-${person.id}`} className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest flex items-center gap-1">
+                        <label htmlFor={`ec-phone-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
                           <Phone size={12}/> Emergency Contact Phone
                         </label>
                         <input 
@@ -424,7 +424,7 @@ export default function FamilyProfileClient({
                    </div>
 
                    <div className="space-y-2">
-                      <label htmlFor={`shirt-${person.id}`} className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest flex items-center gap-1">
+                      <label htmlFor={`shirt-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
                         <Shirt size={12}/> T-Shirt Size
                       </label>
                       <select 
@@ -441,12 +441,12 @@ export default function FamilyProfileClient({
 
                 {/* Column 2: Medical */}
                 <div className="space-y-6">
-                   <h4 className="font-black text-[10px] uppercase tracking-widest text-amber-800 dark:text-amber-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
+                   <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
                      <HeartPulse size={14} /> Medical &amp; Safety
                    </h4>
 
                    <div className="space-y-2">
-                      <label className="block text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest flex items-center gap-1">
+                      <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
                         <ShieldAlert size={12} className="text-amber-600 dark:text-amber-500" /> Allergies / Medical Notes
                       </label>
                       <textarea 
@@ -458,7 +458,7 @@ export default function FamilyProfileClient({
                    </div>
 
                    <div className="p-4 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl space-y-4">
-                      <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400 tracking-widest leading-relaxed">
+                      <p className="text-sm font-semibold text-slate-600 dark:text-zinc-400 leading-relaxed">
                          Staff Medication Permission
                       </p>
                       
