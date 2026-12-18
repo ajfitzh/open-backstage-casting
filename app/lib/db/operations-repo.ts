@@ -21,6 +21,7 @@ import {
 import { sanitizePersonEmail } from "@/app/lib/person-email";
 import { splitPersonName } from "@/app/lib/text-hygiene";
 import { resolveOrgRowByPkThenBaserowId } from "./id-resolution";
+import { notifyCallBoardChange } from "@/app/lib/apns-dispatch";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -412,6 +413,15 @@ export async function saveScheduleBatchPg(
     }
   }
 
+  try {
+    await notifyCallBoardChange({
+      organizationId: org.id,
+      productionId: prod.id,
+    });
+  } catch {
+    // A push failure must not change a successful schedule write.
+  }
+
   return { success: true as const };
 }
 
@@ -444,6 +454,16 @@ export async function clearSchedulePg(tenantSlug: string, externalProdId: number
             eq(schema.scheduleSlots.productionId, prod.id)
           )
     );
+
+  try {
+    await notifyCallBoardChange({
+      organizationId: org.id,
+      productionId: prod.id,
+    });
+  } catch {
+    // A push failure must not change a successful schedule clear.
+  }
+
   return true;
 }
 

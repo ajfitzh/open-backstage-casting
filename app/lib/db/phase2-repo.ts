@@ -31,6 +31,7 @@ import {
   type FamilyConflictRecord,
   type FamilyRehearsalItem,
 } from "../parent-hub-helpers";
+import { notifyConflictStatus } from "@/app/lib/apns-dispatch";
 
 async function resolveProduction(orgId: number, externalId: number) {
   return resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, orgId, externalId);
@@ -914,6 +915,21 @@ export async function submitFamilyConflictPg(
     createdAtIso: created.createdAt?.toISOString?.() || new Date().toISOString(),
   };
 
+  try {
+    await notifyConflictStatus({
+      organizationId: org.id,
+      householdPersonIds: householdPeople.map((person) => person.id),
+      conflictId: created.id,
+      productionInternalId: prod.id,
+      reason: "submit",
+      eventDate: linkedEvent?.eventDate ?? null,
+      conflictAllowed: linkedEvent?.conflictAllowed ?? null,
+      isRequired: linkedEvent?.isRequired ?? null,
+    });
+  } catch {
+    // A push failure must not change a successful conflict write.
+  }
+
   return { success: true as const, conflict: record };
 }
 
@@ -973,6 +989,8 @@ export async function updateFamilyConflictPg(
     return { success: false as const, error: "Please include the date and reason for the conflict." };
   }
 
+  const previousType = (row.conflict.conflictType || "").trim();
+
   await db
     .update(schema.conflicts)
     .set({
@@ -980,6 +998,20 @@ export async function updateFamilyConflictPg(
       notes: cleanNotes,
     })
     .where(eq(schema.conflicts.id, row.conflict.id));
+
+  if (previousType !== cleanType) {
+    try {
+      await notifyConflictStatus({
+        organizationId: org.id,
+        householdPersonIds: householdPeople.map((person) => person.id),
+        conflictId: row.conflict.id,
+        productionInternalId: row.conflict.productionId,
+        reason: "type_change",
+      });
+    } catch {
+      // A push failure must not change a successful conflict write.
+    }
+  }
 
   return {
     success: true as const,
@@ -1034,6 +1066,22 @@ export async function withdrawFamilyConflictPg(
     };
   }
 
-  await db.delete(schema.conflicts).where(eq(schema.conflicts.id, row.conflict.id));
+  const productionInternalId = row.conflict.productionId;
+  const householdPersonIds = householdPeople.map((person) => person.id);
+
+  await db.delete(schema.conflicts).where(eq(schema.conflicts.id, conflictId));
+
+  try {
+    await notifyConflictStatus({
+      organizationId: org.id,
+      householdPersonIds,
+      conflictId,
+      productionInternalId,
+      reason: "withdraw",
+    });
+  } catch {
+    // A push failure must not change a successful conflict write.
+  }
+
   return { success: true as const };
 }

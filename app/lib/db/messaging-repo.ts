@@ -18,6 +18,7 @@ import {
   validateThreadCreationPolicy,
   type MessagingPersona,
 } from "@/app/lib/messaging-helpers";
+import { notifyNewMailboxMessage } from "@/app/lib/apns-dispatch";
 
 export interface MailboxPersonSummary {
   id: number;
@@ -1314,6 +1315,16 @@ export async function createThreadPg(
     );
   }
 
+  try {
+    await notifyNewMailboxMessage({
+      organizationId: context.orgId,
+      threadId: thread.id,
+      messageId: message.id,
+    });
+  } catch {
+    // A push failure must not change a successful thread write.
+  }
+
   return {
     ok: true,
     threadId: thread.id,
@@ -1421,6 +1432,16 @@ export async function postReplyPg(
       updatedAt: now,
     })
     .where(eq(schema.messageThreads.id, input.threadId));
+
+  try {
+    await notifyNewMailboxMessage({
+      organizationId: context.orgId,
+      threadId: input.threadId,
+      messageId: msg.id,
+    });
+  } catch {
+    // A push failure must not change a successful reply write.
+  }
 
   return { ok: true, messageId: msg.id };
 }
