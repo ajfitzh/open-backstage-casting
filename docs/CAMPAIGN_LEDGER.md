@@ -111,7 +111,8 @@
 - **Commit**: `fix(theme): portal parent modals into the theme surface and sync theme-color`
 
 ### [TASK-026] Light-mode pairs for parent-hub profile, team, and gallery portals
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `aa4ce8645bc6efa2d4d151e9425e65ad8858cfb6`; 2 ledger verification commands passed in `/workspace` at `aa4ce8645bc6efa2d4d151e9425e65ad8858cfb6`. Operator confirmed applicable manual acceptance checks.
 - **Depends On**: TASK-025
 - **Ralph Scope**: `app/components/PersonProfileModal.tsx`, `app/components/dashboard/CreativeTeam.tsx`, `app/components/production/ShowGallerySection.tsx`
 - **Action**: Do not extract a hook or split parts. These parent-hub modals also portal to `document.body`: PersonProfileModal line 406 (`bg-zinc-950` panel at line 131), CreativeTeam lines 132–179, ShowGallerySection lines 253–312. Use the same portal target as TASK-025 (`document.querySelector("[data-theme-surface]") ?? document.body`). Add audition-form light/`dark:` pairs on both the portaled dialog and the in-flow chrome in these three files (the team row and the gallery grid are on the family hub and are hardcoded dark). Do not change props, person lookup, or gallery data. Staff pages stay dark because they are not a parent surface.
