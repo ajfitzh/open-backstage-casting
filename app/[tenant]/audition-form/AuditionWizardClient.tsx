@@ -307,7 +307,7 @@ export default function AuditionWizardClient({
       <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 pb-20">
         <div className="bg-white dark:bg-zinc-900 p-8 sm:p-12 rounded-[2rem] sm:rounded-[3rem] shadow-md dark:shadow-2xl text-center max-w-lg w-full border border-slate-200 dark:border-zinc-800">
           <CheckCircle2 size={64} className="text-emerald-600 dark:text-emerald-500 mx-auto mb-6" />
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white mb-4 uppercase italic tracking-tighter">Wish Granted!</h2>
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white mb-4">Wish Granted!</h2>
           
           <div className="space-y-4 mb-6">
             <p className="text-blue-700 dark:text-blue-400 font-black text-lg sm:text-2xl uppercase italic tracking-tight">
@@ -457,7 +457,7 @@ export default function AuditionWizardClient({
           </button>
           <div className="flex flex-wrap items-center gap-2">
             <ParentThemeToggle variant="compact" />
-            <span className="inline-flex items-center gap-2 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white border border-slate-200 dark:border-zinc-700 px-3 py-1.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-tight italic shadow-xs">
+            <span className="inline-flex items-center gap-2 bg-white dark:bg-zinc-900 text-slate-900 dark:text-white border border-slate-200 dark:border-zinc-700 px-3 py-1.5 rounded-full text-sm font-semibold shadow-xs">
               {productionImage && (
                  
                 <img src={productionImage} alt="" className="w-4 h-4 rounded-full object-cover" />
@@ -488,7 +488,7 @@ export default function AuditionWizardClient({
           <div className="bg-white dark:bg-zinc-900 shadow-sm dark:shadow-xl rounded-[1.5rem] sm:rounded-[2.5rem] p-6 sm:p-10 max-w-xl mx-auto border border-slate-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 duration-300">
              <div className="text-center mb-6 sm:mb-8">
               <Search size={40} className="text-blue-600 dark:text-blue-500 mx-auto mb-4" />
-              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic">Welcome</h2>
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Welcome</h2>
               <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm font-medium">Verify your email to find your family profile.</p>
             </div>
             <form className="space-y-4 sm:space-y-6" onSubmit={(e) => { e.preventDefault(); handleUnlockProfile(); }}>
@@ -519,7 +519,7 @@ export default function AuditionWizardClient({
           <div className="bg-white dark:bg-zinc-900 shadow-sm dark:shadow-xl rounded-[1.5rem] sm:rounded-[2.5rem] p-6 sm:p-10 max-w-2xl mx-auto border border-slate-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 duration-300">
              <div className="text-center mb-8">
               <User size={40} className="text-blue-600 dark:text-blue-500 mx-auto mb-4" />
-              <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">Your Hub</h2>
+              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Your Hub</h2>
               <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm font-medium">Signed in as <span className="font-bold text-slate-900 dark:text-white">{lookupData.email}</span></p>
             </div>
             
@@ -568,7 +568,7 @@ export default function AuditionWizardClient({
                               onClick={() => { setEditingAudition(audition); setIsViewOnly(true); }}
                               className={getSemanticButtonClass(
                                 "secondary",
-                                "px-4 py-3 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+                                "px-4 py-3 rounded-xl transition-all text-sm font-semibold flex items-center justify-center gap-2"
                               )}
                             >
                               <Lock size={14} /> View
@@ -580,7 +580,7 @@ export default function AuditionWizardClient({
                                 onClick={() => { setEditingAudition(audition); setIsViewOnly(false); }} 
                                 className={getSemanticButtonClass(
                                   "secondary",
-                                  "px-4 py-3 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+                                  "px-4 py-3 rounded-xl transition-all text-sm font-semibold flex items-center justify-center gap-2"
                                 )}
                               >
                                 <Edit size={14} /> Edit
@@ -637,7 +637,7 @@ export default function AuditionWizardClient({
                    />
                  ))}
                </div>
-               <span className="text-[10px] font-black text-slate-600 dark:text-zinc-400 uppercase tracking-widest italic">Step {currentStep}/7</span>
+               <span className="text-sm font-semibold text-slate-600 dark:text-zinc-400">Step {currentStep}/7</span>
             </div>
 
             <div ref={scrollContainerRef} className="p-5 sm:p-10 overflow-y-auto custom-scrollbar flex-1">
@@ -660,7 +660,7 @@ export default function AuditionWizardClient({
                   onClick={() => currentStep === 1 ? setView("hub") : setCurrentStep(p => p - 1)}
                   className={getSemanticButtonClass(
                     "secondary",
-                    "px-4 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black uppercase text-[10px] sm:text-sm transition-all flex items-center gap-2"
+                    "px-4 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl text-sm font-semibold transition-all flex items-center gap-2"
                   )}
                 >
                   <ChevronLeft size={18} /> {currentStep === 1 ? "Cancel" : "Back"}
@@ -671,7 +671,7 @@ export default function AuditionWizardClient({
                     onClick={handleNext}
                     className={getSemanticButtonClass(
                       "primary",
-                      "px-6 sm:px-12 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black uppercase text-[10px] sm:text-sm flex items-center gap-2 active:scale-95 transition-all"
+                      "px-6 sm:px-12 py-3 sm:py-4 rounded-xl sm:rounded-2xl text-sm font-semibold flex items-center gap-2 active:scale-95 transition-all"
                     )}
                   >
                     Next <ChevronRight size={18} />
@@ -683,7 +683,7 @@ export default function AuditionWizardClient({
                     disabled={isProcessing}
                     className={getSemanticButtonClass(
                       "primary",
-                      "px-6 sm:px-12 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-black uppercase text-[10px] sm:text-sm flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+                      "px-6 sm:px-12 py-3 sm:py-4 rounded-xl sm:rounded-2xl text-sm font-semibold flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
                     )}
                   >
                     {isProcessing ? "Processing..." : "Submit"} <Send size={18} />

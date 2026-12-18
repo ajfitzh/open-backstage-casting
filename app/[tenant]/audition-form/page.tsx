@@ -21,10 +21,10 @@ export default async function PublicAuditionPage(props: { params: Promise<{ tena
     return (
       <div
         data-theme-surface="parent"
-        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white flex flex-col items-center justify-center p-4"
+        className="min-h-screen bg-[#faf6f1] dark:bg-zinc-950 text-slate-900 dark:text-white flex flex-col items-center justify-center p-4"
       >
         <div className="bg-white dark:bg-zinc-900 p-8 rounded-3xl text-center max-w-md border border-slate-200 dark:border-zinc-800 shadow-sm dark:shadow-xl">
-          <h2 className="text-2xl font-black text-slate-900 dark:text-white uppercase italic mb-2 tracking-tighter">Auditions Closed</h2>
+          <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2 tracking-tight">Auditions Closed</h2>
           <p className="text-slate-600 dark:text-zinc-400 text-sm font-medium">
             We aren&apos;t currently accepting auditions for any upcoming shows. Please check back later! </p>
         </div>
@@ -51,7 +51,7 @@ export default async function PublicAuditionPage(props: { params: Promise<{ tena
   return (
     <main
       data-theme-surface="parent"
-      className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100"
+      className="min-h-screen bg-[#faf6f1] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100"
     >
       <AuditionWizardClient 
         tenant={tenant} 

@@ -15,7 +15,7 @@ export function Step4AuditionTime({ formData, updateForm, errors, slots }: Props
   return (
     <div className="space-y-8 sm:space-y-12 animate-in slide-in-from-right-8 duration-500">
       <header className="space-y-4">
-        <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">
+        <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
           Audition Time
         </h2>
         
@@ -78,7 +78,7 @@ export function Step4AuditionTime({ formData, updateForm, errors, slots }: Props
                 <p className="font-black text-2xl tracking-tighter italic leading-none mb-1">
                   {slot.time}
                 </p>
-                <span className={`text-[9px] font-black uppercase tracking-widest ${isSelected ? "text-blue-100" : "text-slate-500 dark:text-zinc-400"}`}>
+                <span className={`text-sm font-semibold ${isSelected ? "text-blue-100" : "text-slate-500 dark:text-zinc-400"}`}>
                   {slot.day}
                 </span>
 
