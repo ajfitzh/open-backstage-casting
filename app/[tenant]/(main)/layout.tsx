@@ -167,7 +167,7 @@ export default async function MainLayout({
       >
         <ThemeSurfaceWrapper
           initialSurface={initialSurface}
-          className="app-shell-lock flex h-[100dvh] w-full max-w-[100vw] bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white overflow-hidden font-sans"
+          className="app-shell-lock flex h-[100dvh] w-full max-w-[100vw] bg-[#faf6f1] dark:bg-zinc-950 text-slate-900 dark:text-white overflow-hidden font-sans"
         >
             <KioskChromeGate>
               <SidebarShell>
@@ -202,7 +202,7 @@ export default async function MainLayout({
                   />
                 )}
               </KioskChromeGate>
-              <main data-app-scroll-root="" className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-slate-50 dark:bg-zinc-950 safe-bottom">
+              <main data-app-scroll-root="" className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-[#faf6f1] dark:bg-zinc-950 safe-bottom">
                 {children}
               </main>
               {modal}

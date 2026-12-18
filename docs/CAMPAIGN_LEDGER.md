@@ -183,7 +183,8 @@
 - **Commit**: `fix(a11y): raise dark-surface text, placeholder, and button contrast`
 
 ### [TASK-033] Soften family hub, family settings, and auth typography
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `ef46eb0444a4752c2d7cf9fbb15d9953f268a1cf`; 3 ledger verification commands passed in `/workspace` at `ef46eb0444a4752c2d7cf9fbb15d9953f268a1cf`. Operator confirmed applicable manual acceptance checks.
 - **Depends On**: TASK-024
 - **Ralph Scope**: `app/[tenant]/(main)/layout.tsx`, `app/[tenant]/(main)/page.tsx`, `app/[tenant]/(main)/settings/family/page.tsx`, `app/components/settings/FamilyProfileClient.tsx`, `app/[tenant]/login/LoginClient.tsx`, `app/[tenant]/signup/SignupClient.tsx`, `app/[tenant]/forgot-password/ForgotPasswordClient.tsx`, `app/[tenant]/reset-password/ResetPasswordClient.tsx`
 - **Action**: Do not extract a hook or split parts. On these family surfaces only, warm the light canvas from `bg-slate-50` to `bg-[#faf6f1]` (the shell and `<main>` in `(main)/layout.tsx` lines 170 and 205, the family hub page line 331, and the family settings page line 17). Keep every `dark:bg-zinc-950`. Leave cards `bg-white`. Soften dense labels and headings: any class string that contains `text-[9px]`, `text-[10px]`, or `text-[11px]` together with `uppercase` becomes `text-sm font-semibold` and drops `uppercase`, `italic`, `font-black`, and `tracking-widest` / `tracking-tighter` / `tracking-[0.2em]`. Headings (`h1`–`h4`) that are `font-black uppercase italic` (Family Hub at page.tsx line 336, Master Family Profile at FamilyProfileClient.tsx line 225, Portal Login, Join the Cast) become `font-semibold tracking-tight` at the same size, without uppercase or italic. Keep the words `Portal Login`, `Join the Cast`, `Family Hub`, and `Master Family Profile`. Do not restyle buttons except where rule 1 hits a 9–11px uppercase label. Do not remove `data-theme-surface="parent"`.
