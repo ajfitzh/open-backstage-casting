@@ -40,7 +40,7 @@ export function Step6Committees({
       <div className="space-y-8 sm:space-y-12 animate-in slide-in-from-right-8 duration-500">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
           <div>
-            <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
               Parent Committees
             </h2>
             <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm sm:text-base font-medium leading-relaxed">
@@ -57,7 +57,7 @@ export function Step6Committees({
     <div className="space-y-8 sm:space-y-10 animate-in slide-in-from-right-8 duration-500">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
         <div>
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">
+          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">
             Parent Committees
           </h2>
           <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm sm:text-base font-medium leading-relaxed">
@@ -108,7 +108,7 @@ export function Step6Committees({
             ] as const
           ).map(({ key, label }) => (
             <div key={key}>
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-1.5">
                 {label}
               </label>
               <select
@@ -159,7 +159,7 @@ export function Step6Committees({
             ] as const
           ).map(({ key, label }) => (
             <div key={key}>
-              <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-1.5">
                 {label}
               </label>
               <select
@@ -232,7 +232,7 @@ export function Step6Committees({
 
         {(formData.chairInterest === "yes" || formData.chairInterest === "maybe") && (
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1.5">
+            <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-1.5">
               Which committee would you like to Chair / Co-Chair?
             </label>
             <select

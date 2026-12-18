@@ -252,8 +252,8 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
                <Mic size={24} />
              </div>
              <div>
-               <h3 className="text-xl font-black text-slate-900 dark:text-white uppercase tracking-tighter italic">Vocal Range</h3>
-               <p className="text-[10px] text-slate-600 dark:text-zinc-400 font-bold uppercase tracking-widest">Find your comfortable range</p>
+               <h3 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">Vocal Range</h3>
+               <p className="text-sm font-semibold text-slate-600 dark:text-zinc-400">Find your comfortable range</p>
              </div>
            </div>
            
@@ -298,14 +298,14 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
       <button 
          type="button" 
          onClick={() => { stopTest(); setMode("select"); }} 
-         className="absolute top-4 sm:top-6 right-4 sm:right-6 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 text-[10px] sm:text-xs font-black uppercase tracking-widest transition-colors flex items-center gap-1"
+         className="absolute top-4 sm:top-6 right-4 sm:right-6 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 dark:bg-zinc-900 dark:hover:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-300 text-sm font-semibold transition-colors flex items-center gap-1"
       >
          <ChevronLeft size={14} /> Back
       </button>
 
       <div className="flex items-center gap-3 mb-6 pr-20">
         <div>
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-2 uppercase italic tracking-tighter">
+            <h3 className="text-lg sm:text-xl font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
                 <Activity size={20} className="text-blue-600 dark:text-blue-500" /> Live Range Finder
             </h3>
             <p className="text-[10px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-1 font-medium">Use the Call-and-Response Trainer or Free Sing!</p>
@@ -315,7 +315,7 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
       <div className="flex flex-col sm:flex-row gap-4 mb-4">
           <div className="w-full sm:w-32 h-24 sm:h-32 bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-white/5 flex flex-col items-center justify-center relative overflow-hidden shrink-0 shadow-xs">
              {isRecording && <div className="absolute inset-0 bg-blue-500/10 animate-pulse"></div>}
-             <span className="text-[10px] text-slate-500 dark:text-zinc-400 uppercase font-black tracking-widest absolute top-2 sm:top-3">Current</span>
+             <span className="text-sm font-semibold text-slate-500 dark:text-zinc-400 absolute top-2 sm:top-3">Current</span>
              <span className={`text-4xl sm:text-5xl font-black ${currentNote === "--" ? "text-slate-300 dark:text-zinc-700" : "text-slate-900 dark:text-white"}`}>
                  {currentNote}
              </span>
@@ -324,11 +324,11 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
           <div className="flex-1 flex flex-col gap-3">
              <div className="grid grid-cols-2 gap-3 flex-1 relative">
                 <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-white/5 p-3 flex flex-col justify-center shadow-xs relative">
-                    <span className="text-[9px] sm:text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-widest font-black mb-1">Lowest Hit</span>
+                    <span className="text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-1">Lowest Hit</span>
                     <span className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400">{lowestMidi !== 999 ? getNoteString(lowestMidi) : "--"}</span>
                 </div>
                 <div className="bg-white dark:bg-zinc-900 rounded-xl border border-slate-200 dark:border-white/5 p-3 flex flex-col justify-center shadow-xs">
-                    <span className="text-[9px] sm:text-[10px] text-slate-600 dark:text-zinc-400 uppercase tracking-widest font-black mb-1">Highest Hit</span>
+                    <span className="text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-1">Highest Hit</span>
                     <span className="text-xl sm:text-2xl font-bold text-blue-700 dark:text-purple-400">{highestMidi !== 0 ? getNoteString(highestMidi) : "--"}</span>
                 </div>
                 
@@ -376,7 +376,7 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
                            {trainerPhase === 'playing' ? <Volume2 size={20} /> : <Mic size={20} />}
                        </div>
                        <div>
-                           <p className={`text-[10px] font-black uppercase tracking-widest mb-1 transition-colors ${trainerPhase === 'playing' ? 'text-amber-800 dark:text-amber-400' : 'text-blue-700 dark:text-indigo-400'}`}>
+                           <p className={`text-sm font-semibold mb-1 transition-colors ${trainerPhase === 'playing' ? 'text-amber-800 dark:text-amber-400' : 'text-blue-700 dark:text-indigo-400'}`}>
                                {trainerDirection === 'up' ? "Testing Highs" : "Testing Lows"}
                            </p>
                            <p className="text-sm text-slate-900 dark:text-white font-medium">
@@ -390,11 +390,11 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
                    </div>
                    <div className="flex gap-2 w-full sm:w-auto">
                        {trainerDirection === 'up' ? (
-                           <button type="button" onClick={switchTrainerToLows} className="flex-1 sm:flex-none px-4 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-white dark:border-zinc-700 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                           <button type="button" onClick={switchTrainerToLows} className="flex-1 sm:flex-none px-4 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-white dark:border-zinc-700 text-sm font-semibold rounded-lg transition-all active:scale-95 flex items-center justify-center gap-2">
                                Too High <ArrowDown size={14}/>
                            </button>
                        ) : (
-                           <button type="button" onClick={stopAutoTrainer} className="flex-1 sm:flex-none px-4 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-white dark:border-zinc-700 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                           <button type="button" onClick={stopAutoTrainer} className="flex-1 sm:flex-none px-4 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-white dark:border-zinc-700 text-sm font-semibold rounded-lg transition-all active:scale-95 flex items-center justify-center gap-2">
                                Too Low <CheckCircle2 size={14}/>
                            </button>
                        )}
@@ -405,7 +405,7 @@ export default function VocalRangeTester({ onRangeFound, onStartTest }: VocalRan
       )}
 
       <div className="mb-4">
-          <div className="text-[9px] text-slate-600 dark:text-zinc-400 uppercase font-black tracking-widest mb-2 flex justify-between px-1">
+          <div className="text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-2 flex justify-between px-1">
             <span>Interactive Keyboard (Swipe to view more)</span>
           </div>
           

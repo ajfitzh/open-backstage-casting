@@ -155,7 +155,7 @@ export default function LoginClient({
         </div>
 
         <div className="space-y-1 mb-8">
-          <h1 className="text-3xl font-black uppercase italic text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
             Portal Login
           </h1>
           <p
