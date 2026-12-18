@@ -34,7 +34,10 @@ export default async function ActivePublicDigitalPlaybillPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <main className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <main
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+      >
         Digital Playbill is temporarily unavailable.
       </main>
     );
@@ -43,11 +46,18 @@ export default async function ActivePublicDigitalPlaybillPage({
   const bundle = await getActivePublicDigitalPlaybillPg(tenant);
   if (!bundle) {
     return (
-      <main className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <main
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+      >
         No published Digital Playbill was found for this organization.
       </main>
     );
   }
 
-  return <DigitalPlaybillView playbill={bundle.playbill} />;
+  return (
+    <div data-theme-surface="parent">
+      <DigitalPlaybillView playbill={bundle.playbill} />
+    </div>
+  );
 }
