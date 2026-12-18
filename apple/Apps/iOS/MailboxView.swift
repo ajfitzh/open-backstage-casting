@@ -1,0 +1,258 @@
+import OpenBackstageCore
+import SwiftUI
+
+struct MailboxView: View {
+    @ObservedObject var model: AppModel
+
+    @State private var mailbox: Mailbox?
+    @State private var errorMessage: String?
+    @State private var isLoading = false
+
+    var body: some View {
+        Group {
+            if let mailbox {
+                List {
+                    Section {
+                        Text("\(mailbox.unreadCount) unread")
+                            .foregroundStyle(.secondary)
+                    }
+                    Section(mailbox.orgName) {
+                        if mailbox.threads.isEmpty {
+                            Text("No messages yet.")
+                        } else {
+                            ForEach(mailbox.threads, id: \.id) { thread in
+                                NavigationLink(value: thread.id) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(thread.subject)
+                                            .fontWeight(thread.isUnread ? .semibold : .regular)
+                                        Text(thread.lastMessagePreview)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(2)
+                                        Text("\(thread.createdByName) · \(thread.lastMessageAt)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .navigationDestination(for: Int.self) { threadId in
+                    MailboxThreadScreen(model: model, threadId: threadId)
+                }
+            } else if isLoading {
+                ProgressView("Loading mailbox")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorMessage, !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Text("No messages yet.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle("Mailbox")
+        .stagedSignOut(model: model)
+        .refreshable { await reload() }
+        .task { await reload() }
+    }
+
+    @MainActor
+    private func reload() async {
+        let showSpinner = mailbox == nil
+        if showSpinner { isLoading = true }
+        defer { if showSpinner { isLoading = false } }
+        do {
+            let client = model.client
+            let loaded = try await model.authorized {
+                try await client.mailbox()
+            }
+            guard !Task.isCancelled else { return }
+            mailbox = loaded
+            errorMessage = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = model.message(for: error)
+        }
+    }
+}
+
+private struct MailboxThreadScreen: View {
+    @ObservedObject var model: AppModel
+    let threadId: Int
+
+    @State private var detail: MailboxThreadDetail?
+    @State private var errorMessage: String?
+    @State private var isLoading = false
+    @State private var replyText = ""
+    @State private var isSending = false
+
+    var body: some View {
+        Group {
+            if let detail {
+                List {
+                    Section(detail.thread.subject) {
+                        if detail.messages.isEmpty {
+                            Text("No messages in this thread.")
+                        } else {
+                            ForEach(detail.messages, id: \.id) { message in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(message.senderName)
+                                        .font(.subheadline.weight(.semibold))
+                                    Text(message.body)
+                                    Text(message.createdAt)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    if !detail.signupSheets.isEmpty {
+                        Section("Signups") {
+                            ForEach(detail.signupSheets, id: \.id) { sheet in
+                                SignupSheetBlock(
+                                    sheet: sheet,
+                                    isBusy: isSending,
+                                    onToggle: { slot in
+                                        Task { await toggle(slot) }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Section("Reply") {
+                        if detail.canReply {
+                            TextField("Write a reply", text: $replyText, axis: .vertical)
+                                .lineLimit(3...6)
+                            Button("Send reply") {
+                                Task { await sendReply() }
+                            }
+                            .disabled(isSending || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        } else {
+                            Text(detail.replyDisabledReason ?? "Replies are turned off for this thread.")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let errorMessage, !errorMessage.isEmpty {
+                        Section {
+                            Text(errorMessage)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                }
+            } else if isLoading {
+                ProgressView("Loading thread")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let errorMessage, !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Text("This thread is empty.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .navigationTitle("Thread")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await reload() }
+    }
+
+    @MainActor
+    private func reload() async {
+        let showSpinner = detail == nil
+        if showSpinner { isLoading = true }
+        defer { if showSpinner { isLoading = false } }
+        do {
+            let client = model.client
+            let loaded = try await model.authorized {
+                try await client.thread(id: threadId)
+            }
+            guard !Task.isCancelled else { return }
+            detail = loaded
+            errorMessage = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func sendReply() async {
+        let text = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        isSending = true
+        defer { isSending = false }
+        do {
+            let client = model.client
+            _ = try await model.authorized {
+                try await client.reply(threadId: threadId, body: text)
+            }
+            replyText = ""
+            await reload()
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func toggle(_ slot: SignupSlot) async {
+        isSending = true
+        defer { isSending = false }
+        do {
+            let client = model.client
+            let slotId = slot.id
+            if slot.filled {
+                _ = try await model.authorized {
+                    try await client.unclaimSlot(slotId: slotId)
+                }
+            } else {
+                _ = try await model.authorized {
+                    try await client.claimSlot(slotId: slotId)
+                }
+            }
+            await reload()
+        } catch is CancellationError {
+            return
+        } catch {
+            errorMessage = model.message(for: error)
+        }
+    }
+}
+
+private struct SignupSheetBlock: View {
+    let sheet: SignupSheet
+    let isBusy: Bool
+    let onToggle: (SignupSlot) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(sheet.title)
+                .font(.headline)
+            if sheet.slots.isEmpty {
+                Text("No signup slots.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(sheet.slots, id: \.id) { slot in
+                    Button(slot.filled ? "Unclaim \(slot.label)" : "Claim \(slot.label)") {
+                        onToggle(slot)
+                    }
+                    .disabled(isBusy)
+                }
+            }
+        }
+    }
+}
