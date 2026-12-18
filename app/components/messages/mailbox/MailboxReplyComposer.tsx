@@ -41,23 +41,23 @@ export function MailboxReplyComposer({
   const replyFileInputRef = useRef<HTMLInputElement | null>(null);
 
   return (
-    <div className="shrink-0 p-3 lg:p-4 border-t border-white/10 bg-zinc-900/60">
+    <div className="shrink-0 p-3 lg:p-4 border-t border-slate-200 dark:border-white/10 bg-white/90 dark:bg-zinc-900/60">
       {!threadDetail.canReply ? (
-        <div className="rounded-xl bg-zinc-900 border border-white/10 px-4 py-3 text-xs text-zinc-400 flex items-center gap-2">
-          <Lock size={14} className="text-amber-400 shrink-0" />
+        <div className="rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 px-4 py-3 text-xs text-slate-600 dark:text-zinc-400 flex items-center gap-2">
+          <Lock size={14} className="text-amber-500 dark:text-amber-400 shrink-0" />
           <span>{threadDetail.replyDisabledReason}</span>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-2.5">
           {threadDetail.replyWillBePrivate && (
-            <div className="text-[11px] text-emerald-300 flex items-center gap-1.5 font-semibold">
+            <div className="text-[11px] text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5 font-semibold">
               <Lock size={12} />
               Your reply goes privately to the coordinator — other parents and students will not see it.
             </div>
           )}
 
           {isStaff && replyTargetParentId && (
-            <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-xs text-amber-200">
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-500/30 text-xs text-amber-900 dark:text-amber-200">
               <span className="flex items-center gap-1.5 font-semibold">
                 <Lock size={12} />
                 Replying privately to {replyTargetParentName}
@@ -65,7 +65,7 @@ export function MailboxReplyComposer({
               <button
                 type="button"
                 onClick={onClearReplyTarget}
-                className="text-amber-300 hover:text-white"
+                className="text-amber-700 hover:text-amber-900 dark:text-amber-300 dark:hover:text-white"
               >
                 <X size={14} />
               </button>
@@ -77,14 +77,14 @@ export function MailboxReplyComposer({
               {replyAttachments.map((att, idx) => (
                 <span
                   key={att.objectKey}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 border border-white/10 text-xs text-zinc-200"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-zinc-200"
                 >
-                  <Lock size={11} className="text-emerald-400" />
+                  <Lock size={11} className="text-emerald-600 dark:text-emerald-400" />
                   <span className="truncate max-w-[160px]">{att.fileName}</span>
                   <button
                     type="button"
                     onClick={() => onRemoveAttachment(idx)}
-                    className="text-zinc-400 hover:text-red-400"
+                    className="text-slate-400 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400"
                   >
                     <X size={12} />
                   </button>
@@ -111,7 +111,7 @@ export function MailboxReplyComposer({
               disabled={uploadingReplyFile}
               onClick={() => replyFileInputRef.current?.click()}
               title="Attach secure file (PDF, image, doc, audio)"
-              className="p-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-zinc-300 hover:text-white transition-colors shrink-0 disabled:opacity-50"
+              className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-slate-200 dark:border-white/10 text-slate-700 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white transition-colors shrink-0 disabled:opacity-50"
             >
               <Paperclip size={16} />
             </button>
@@ -125,7 +125,7 @@ export function MailboxReplyComposer({
                   ? "Write a private reply to the coordinator..."
                   : "Write a reply..."
               }
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500/60 resize-none"
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-blue-500/60 resize-none"
             />
 
             <button

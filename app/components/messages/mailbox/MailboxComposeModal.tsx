@@ -171,14 +171,14 @@ export function MailboxComposeModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-zinc-900 border border-white/10 shadow-2xl custom-scrollbar">
-        <div className="sticky top-0 z-10 px-5 py-4 bg-zinc-900 border-b border-white/10 flex items-center justify-between">
+      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 shadow-2xl custom-scrollbar">
+        <div className="sticky top-0 z-10 px-5 py-4 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-black text-white">
+            <h2 className="text-base font-black text-slate-900 dark:text-white">
               {isStaff ? "New Mailbox Message" : "Message a Coordinator or Teacher"}
             </h2>
-            <p className="text-[11px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
-              <ShieldCheck size={12} className="text-emerald-400" />
+            <p className="text-[11px] text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 mt-0.5">
+              <ShieldCheck size={12} className="text-emerald-600 dark:text-emerald-400" />
               {isStaff
                 ? "Reach parents securely without student-to-student messaging"
                 : "Direct messages go privately to teachers and staff coordinators"}
@@ -186,7 +186,7 @@ export function MailboxComposeModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
           >
             <X size={18} />
           </button>
@@ -212,8 +212,8 @@ export function MailboxComposeModal({
                   }}
                   className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors ${
                     composeMode === m.id
-                      ? "bg-blue-600/20 border-blue-500 text-blue-300"
-                      : "bg-zinc-950 border-white/10 text-zinc-400 hover:text-white"
+                      ? "bg-blue-600/20 border-blue-500 text-blue-700 dark:text-blue-300"
+                      : "bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
                   <m.icon size={14} />
@@ -228,7 +228,7 @@ export function MailboxComposeModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {context.children.length > 0 && (
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                     Regarding Student
                   </label>
                   <select
@@ -245,7 +245,7 @@ export function MailboxComposeModal({
                         if (cls?.teacherId) setComposeRecipientId(String(cls.teacherId));
                       }
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="">Select child (optional)</option>
                     {context.children.map((ch) => (
@@ -258,7 +258,7 @@ export function MailboxComposeModal({
               )}
               {context.classes.length > 0 && (
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                     Related Class
                   </label>
                   <select
@@ -270,7 +270,7 @@ export function MailboxComposeModal({
                       );
                       if (cls?.teacherId) setComposeRecipientId(String(cls.teacherId));
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="">General / No specific class</option>
                     {context.classes.map((cls) => (
@@ -288,14 +288,14 @@ export function MailboxComposeModal({
           {/* Recipient / Audience picker */}
           {!isStaff || composeMode === "direct" ? (
             <div>
-              <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+              <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                 {isStaff ? "Parent or Staff Recipient *" : "Coordinator / Teacher *"}
               </label>
               <select
                 required
                 value={composeRecipientId}
                 onChange={(e) => setComposeRecipientId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-xs text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
               >
                 <option value="">Select recipient...</option>
                 {!isStaff ? (
@@ -329,10 +329,10 @@ export function MailboxComposeModal({
               </select>
             </div>
           ) : (
-            <div className="space-y-3 rounded-xl bg-zinc-950/70 border border-white/10 p-3.5">
+            <div className="space-y-3 rounded-xl bg-slate-50 dark:bg-zinc-950/70 border border-slate-200 dark:border-white/10 p-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                     Audience
                   </label>
                   <select
@@ -346,7 +346,7 @@ export function MailboxComposeModal({
                           | "staff_only"
                       )
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="class">Class Parents &amp; Teacher</option>
                     <option value="production">Production Cast Parents</option>
@@ -357,14 +357,14 @@ export function MailboxComposeModal({
 
                 {composeAudience === "class" && (
                   <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                       Select Class *
                     </label>
                     <select
                       required
                       value={composeClassId}
                       onChange={(e) => setComposeClassId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                     >
                       <option value="">Choose class...</option>
                       {context.classes.map((cls) => (
@@ -378,14 +378,14 @@ export function MailboxComposeModal({
 
                 {composeAudience === "production" && (
                   <div>
-                    <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                       Select Production *
                     </label>
                     <select
                       required
                       value={composeProductionId}
                       onChange={(e) => setComposeProductionId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                     >
                       <option value="">Choose production...</option>
                       {context.productions.map((prod) => (
@@ -400,7 +400,7 @@ export function MailboxComposeModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
                     Reply Policy
                   </label>
                   <select
@@ -408,7 +408,7 @@ export function MailboxComposeModal({
                     onChange={(e) =>
                       setComposeReplyPolicy(e.target.value as MessageReplyPolicy)
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
                   >
                     <option value="private_replies_only">
                       Private Replies to Coordinator Only (Procare Default)
@@ -419,12 +419,12 @@ export function MailboxComposeModal({
                   </select>
                 </div>
 
-                <label className="flex items-center gap-2.5 pt-5 text-xs text-zinc-300 cursor-pointer">
+                <label className="flex items-center gap-2.5 pt-5 text-xs text-slate-700 dark:text-zinc-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={composeSendEmail}
                     onChange={(e) => setComposeSendEmail(e.target.checked)}
-                    className="rounded border-zinc-700 bg-zinc-900 text-blue-600"
+                    className="rounded border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-blue-600"
                   />
                   <span>Also notify recipients by email</span>
                 </label>
@@ -434,7 +434,7 @@ export function MailboxComposeModal({
 
           {/* Subject & Message */}
           <div>
-            <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
               Subject *
             </label>
             <input
@@ -447,12 +447,12 @@ export function MailboxComposeModal({
                   ? "e.g. Tech Week Snack Duty & Parent Chaperones"
                   : "e.g. Costume Fitting Reminder / Absence Note"
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-sm text-white placeholder:text-zinc-500"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-zinc-400 uppercase mb-1">
+            <label className="block text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase mb-1">
               Message *
             </label>
             <textarea
@@ -461,7 +461,7 @@ export function MailboxComposeModal({
               value={composeBody}
               onChange={(e) => setComposeBody(e.target.value)}
               placeholder="Write your message here..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/10 text-sm text-white placeholder:text-zinc-500 resize-y"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 resize-y"
             />
           </div>
 
@@ -487,8 +487,8 @@ export function MailboxComposeModal({
           {/* Secure Attachments Uploader */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-zinc-400 uppercase flex items-center gap-1.5">
-                <Lock size={11} className="text-emerald-400" />
+              <span className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase flex items-center gap-1.5">
+                <Lock size={11} className="text-emerald-600 dark:text-emerald-400" />
                 Secure Attachments (Private &amp; Authenticated Only)
               </span>
               <input
@@ -507,7 +507,7 @@ export function MailboxComposeModal({
                 type="button"
                 disabled={uploadingComposeFile}
                 onClick={() => composeFileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-bold text-slate-700 dark:text-zinc-200 disabled:opacity-50"
               >
                 <Paperclip size={13} />
                 {uploadingComposeFile ? "Uploading..." : "Attach File"}
@@ -519,11 +519,11 @@ export function MailboxComposeModal({
                 {composeAttachments.map((att, idx) => (
                   <span
                     key={att.objectKey}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-zinc-200"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-zinc-200"
                   >
-                    <Lock size={11} className="text-emerald-400" />
+                    <Lock size={11} className="text-emerald-600 dark:text-emerald-400" />
                     <span>{att.fileName}</span>
-                    <span className="text-zinc-500">
+                    <span className="text-slate-500 dark:text-zinc-500">
                       ({formatAttachmentSize(att.sizeBytes)})
                     </span>
                     <button
@@ -533,7 +533,7 @@ export function MailboxComposeModal({
                           prev.filter((_, i) => i !== idx)
                         )
                       }
-                      className="text-zinc-400 hover:text-red-400"
+                      className="text-slate-400 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400"
                     >
                       <X size={12} />
                     </button>
@@ -544,11 +544,11 @@ export function MailboxComposeModal({
           </div>
 
           {/* Footer Actions */}
-          <div className="pt-3 border-t border-white/10 flex items-center justify-end gap-2">
+          <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-300"
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-xs font-bold text-slate-700 dark:text-zinc-300"
             >
               Cancel
             </button>

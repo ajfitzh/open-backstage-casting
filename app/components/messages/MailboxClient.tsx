@@ -214,14 +214,14 @@ export default function MailboxClient({
   );
 
   return (
-    <div className="h-[calc(100dvh-4rem)] flex flex-col bg-zinc-950 text-white overflow-hidden">
+    <div className="h-[calc(100dvh-4rem)] flex flex-col bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white overflow-hidden">
       {/* Toast Banner */}
       {statusToast && (
         <div
           className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl border text-xs font-bold shadow-2xl flex items-center gap-2 ${
             statusToast.type === "error"
-              ? "bg-red-950/95 border-red-500/40 text-red-200"
-              : "bg-emerald-950/95 border-emerald-500/40 text-emerald-200"
+              ? "bg-red-50 dark:bg-red-950/95 border-red-200 dark:border-red-500/40 text-red-900 dark:text-red-200"
+              : "bg-emerald-50 dark:bg-emerald-950/95 border-emerald-200 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200"
           }`}
         >
           <span>{statusToast.message}</span>
@@ -232,14 +232,14 @@ export default function MailboxClient({
       )}
 
       {/* Top Header Bar */}
-      <div className="shrink-0 px-4 lg:px-6 py-3.5 border-b border-white/10 bg-zinc-900/70 flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 px-4 lg:px-6 py-3.5 border-b border-slate-200 dark:border-white/10 bg-white/80 dark:bg-zinc-900/70 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
+          <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
             <Mail size={18} />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-black tracking-tight text-white">
+              <h1 className="text-base font-black tracking-tight text-slate-900 dark:text-white">
                 Family &amp; Coordinator Mailbox
               </h1>
               {unreadCount > 0 && (
@@ -248,8 +248,8 @@ export default function MailboxClient({
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-              <ShieldCheck size={12} className="text-emerald-400 shrink-0" />
+            <p className="text-[11px] text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+              <ShieldCheck size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
               {isStudent
                 ? "Read-only class & show bulletins • Direct messaging is between parents and coordinators"
                 : "Safe adult-to-coordinator messaging, volunteer signup sheets & private encrypted attachments"}

@@ -36,9 +36,9 @@ export function SignupSheetBuilder({
   onDraftSlotsChange,
 }: SignupSheetBuilderProps) {
   return (
-    <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/10 p-3.5 space-y-3">
+    <div className="rounded-xl border border-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-950/10 p-3.5 space-y-3">
       <label className="flex items-center justify-between cursor-pointer">
-        <span className="text-xs font-bold text-emerald-300 flex items-center gap-2">
+        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
           <ClipboardList size={14} />
           Include Interactive Signup Sheet
         </span>
@@ -47,7 +47,7 @@ export function SignupSheetBuilder({
           checked={composeMode === "signup" || includeSignupSheet}
           disabled={composeMode === "signup"}
           onChange={(e) => onIncludeSignupSheetChange(e.target.checked)}
-          className="rounded border-emerald-700 bg-zinc-900 text-emerald-500"
+          className="rounded border-emerald-700 bg-white dark:bg-zinc-900 text-emerald-500"
         />
       </label>
 
@@ -59,14 +59,14 @@ export function SignupSheetBuilder({
               value={sheetTitle}
               onChange={(e) => onSheetTitleChange(e.target.value)}
               placeholder="Signup Sheet Title (e.g. Dress Rehearsal Snacks) *"
-              className="px-3 py-2 rounded-lg bg-zinc-950 border border-white/10 text-xs text-white"
+              className="px-3 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400"
             />
             <input
               type="datetime-local"
               value={sheetClosesAt}
               onChange={(e) => onSheetClosesAtChange(e.target.value)}
               title="Optional signup deadline"
-              className="px-3 py-2 rounded-lg bg-zinc-950 border border-white/10 text-xs text-zinc-300"
+              className="px-3 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-zinc-300"
             />
           </div>
 
@@ -75,21 +75,21 @@ export function SignupSheetBuilder({
             value={sheetDescription}
             onChange={(e) => onSheetDescriptionChange(e.target.value)}
             placeholder="Instructions for parents (optional)"
-            className="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-white/10 text-xs text-white"
+            className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400"
           />
 
-          <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300 cursor-pointer">
             <input
               type="checkbox"
               checked={sheetAllowMultiple}
               onChange={(e) => onSheetAllowMultipleChange(e.target.checked)}
-              className="rounded border-zinc-700 bg-zinc-900 text-emerald-500"
+              className="rounded border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-emerald-500"
             />
             Allow families to sign up for multiple spots
           </label>
 
           <div className="space-y-2">
-            <div className="text-[11px] font-bold text-zinc-400 uppercase">
+            <div className="text-[11px] font-bold text-slate-600 dark:text-zinc-400 uppercase">
               Signup Slots
             </div>
             {draftSlots.map((slot, idx) => (

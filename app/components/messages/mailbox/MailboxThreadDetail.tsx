@@ -88,39 +88,39 @@ export function MailboxThreadDetail({
 }: MailboxThreadDetailProps) {
   return (
     <section
-      className={`flex-1 flex flex-col min-w-0 bg-zinc-950 ${
+      className={`flex-1 flex flex-col min-w-0 bg-white dark:bg-zinc-950 ${
         selectedThreadId ? "flex" : "hidden lg:flex"
       }`}
     >
       {!selectedThreadId ? (
         <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-blue-400 mb-4">
+          <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 flex items-center justify-center text-blue-600 dark:text-blue-400 mb-4">
             <Mail size={26} />
           </div>
-          <h2 className="text-base font-bold text-white">Select a conversation</h2>
-          <p className="text-xs text-zinc-400 max-w-sm mt-1.5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">Select a conversation</h2>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mt-1.5">
             View class announcements, claim volunteer signup sheet spots, download
             secure attachments, or message a coordinator directly.
           </p>
         </div>
       ) : loadingDetail || !threadDetail ? (
-        <div className="flex-1 flex items-center justify-center text-xs text-zinc-400">
+        <div className="flex-1 flex items-center justify-center text-xs text-slate-500 dark:text-zinc-400">
           Loading conversation...
         </div>
       ) : (
         <>
           {/* Thread Header */}
-          <div className="shrink-0 px-4 lg:px-6 py-3.5 border-b border-white/10 bg-zinc-900/50 flex items-start justify-between gap-3">
+          <div className="shrink-0 px-4 lg:px-6 py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-zinc-900/50 flex items-start justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <button
                 onClick={onBackToInbox}
-                className="lg:hidden mt-0.5 p-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white"
+                className="lg:hidden mt-0.5 p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:text-white"
                 aria-label="Back to inbox"
               >
                 <ArrowLeft size={16} />
               </button>
               <div className="min-w-0">
-                <h2 className="text-base font-black text-white truncate">
+                <h2 className="text-base font-black text-slate-900 dark:text-white truncate">
                   {threadDetail.thread.subject}
                 </h2>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1">
@@ -132,28 +132,28 @@ export function MailboxThreadDetail({
                     {getKindBadge(threadDetail.thread.kind).label}
                   </span>
                   {threadDetail.thread.className && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-300">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
                       Class: {threadDetail.thread.className}
                     </span>
                   )}
                   {threadDetail.thread.productionTitle && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-300">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
                       Show: {threadDetail.thread.productionTitle}
                     </span>
                   )}
                   {threadDetail.thread.studentName && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 text-blue-300">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 text-blue-700 dark:text-blue-300">
                       Student: {threadDetail.thread.studentName}
                     </span>
                   )}
                   {threadDetail.thread.replyPolicy === "private_replies_only" && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                       <Lock size={10} />
                       Private replies to coordinator only
                     </span>
                   )}
                   {threadDetail.thread.replyPolicy === "announcement_no_replies" && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                       <Megaphone size={10} />
                       Read-only announcement
                     </span>
@@ -169,8 +169,8 @@ export function MailboxThreadDetail({
                   title={threadDetail.thread.isPinned ? "Unpin" : "Pin to top"}
                   className={`p-2 rounded-lg border text-xs transition-colors ${
                     threadDetail.thread.isPinned
-                      ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                      : "bg-zinc-900 border-white/10 text-zinc-400 hover:text-white"
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300"
+                      : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
                   }`}
                 >
                   <Pin size={14} />
@@ -179,7 +179,7 @@ export function MailboxThreadDetail({
               <button
                 onClick={onToggleArchive}
                 title={threadDetail.thread.isArchived ? "Unarchive" : "Archive"}
-                className="p-2 rounded-lg bg-zinc-900 border border-white/10 text-zinc-400 hover:text-white transition-colors"
+                className="p-2 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
               >
                 <Archive size={14} />
               </button>
@@ -213,28 +213,28 @@ export function MailboxThreadDetail({
                     key={msg.id}
                     className={`rounded-2xl border p-4 ${
                       msg.isPrivateReply
-                        ? "bg-amber-950/15 border-amber-500/30"
+                        ? "bg-amber-50 dark:bg-amber-950/15 border-amber-300 dark:border-amber-500/30"
                         : isMine
-                          ? "bg-blue-950/25 border-blue-500/30"
-                          : "bg-zinc-900/70 border-white/10"
+                          ? "bg-blue-50 dark:bg-blue-950/25 border-blue-200 dark:border-blue-500/30"
+                          : "bg-slate-50 dark:bg-zinc-900/70 border-slate-200 dark:border-white/10"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-white">
+                        <span className="text-xs font-black text-slate-900 dark:text-white">
                           {msg.senderName}
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                             msg.senderPersona === "staff"
-                              ? "bg-blue-500/15 text-blue-300"
-                              : "bg-zinc-800 text-zinc-300"
+                              ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                              : "bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300"
                           }`}
                         >
                           {msg.senderPersona === "staff" ? "Coordinator / Staff" : "Parent"}
                         </span>
                         {msg.isPrivateReply && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
                             <Lock size={10} />
                             Private Reply
                             {isStaff && msg.visibleToPersonName
@@ -255,24 +255,24 @@ export function MailboxThreadDetail({
                                   msg.senderName
                                 )
                               }
-                              className="text-[11px] font-bold text-amber-300 hover:text-amber-200 underline"
+                              className="text-[11px] font-bold text-amber-700 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200 underline"
                             >
                               Reply Privately
                             </button>
                           )}
-                        <span className="text-[10px] text-zinc-500">
+                        <span className="text-[10px] text-slate-500 dark:text-zinc-500">
                           {formatFullTimestamp(msg.createdAt)}
                         </span>
                       </div>
                     </div>
 
-                    <p className="text-sm text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                    <p className="text-sm text-slate-800 dark:text-zinc-200 whitespace-pre-wrap leading-relaxed">
                       {msg.body}
                     </p>
 
                     {/* Secure Attachments */}
                     {msg.attachments.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-white/10 flex flex-wrap gap-2">
+                      <div className="mt-3 pt-3 border-t border-slate-200 dark:border-white/10 flex flex-wrap gap-2">
                         {msg.attachments.map((att) => {
                           const inlineUrl = `/api/messages/attachments/${att.id}?tenant=${encodeURIComponent(
                             tenant
@@ -295,10 +295,10 @@ export function MailboxThreadDetail({
                                     fileName: att.fileName,
                                   })
                                 }
-                                className="inline-flex items-center gap-2.5 p-2 pr-3 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-white/10 transition-colors group text-left"
+                                className="inline-flex items-center gap-2.5 p-2 pr-3 rounded-xl bg-white dark:bg-zinc-950/90 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-white/10 transition-colors group text-left"
                                 title={`Preview ${att.fileName}`}
                               >
-                                <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shrink-0">
+                                <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-white/10 shrink-0">
                                   <img
                                     src={inlineUrl}
                                     alt={att.fileName}
@@ -309,11 +309,11 @@ export function MailboxThreadDetail({
                                   </span>
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="text-xs font-bold text-white truncate max-w-[200px] flex items-center gap-1">
-                                    <Lock size={10} className="text-emerald-400 shrink-0" />
+                                  <div className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[200px] flex items-center gap-1">
+                                    <Lock size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     {att.fileName}
                                   </div>
-                                  <div className="text-[10px] text-zinc-400">
+                                  <div className="text-[10px] text-slate-500 dark:text-zinc-400">
                                     {formatAttachmentSize(att.sizeBytes)} • Click to preview
                                   </div>
                                 </div>
@@ -327,23 +327,23 @@ export function MailboxThreadDetail({
                               href={downloadUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-zinc-950/90 hover:bg-zinc-800 border border-white/10 transition-colors group"
+                              className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white dark:bg-zinc-950/90 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200 dark:border-white/10 transition-colors group"
                             >
-                              <div className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                              <div className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                                 <FileText size={14} />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-white truncate max-w-[200px] flex items-center gap-1">
-                                  <Lock size={10} className="text-emerald-400 shrink-0" />
+                                <div className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[200px] flex items-center gap-1">
+                                  <Lock size={10} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                                   {att.fileName}
                                 </div>
-                                <div className="text-[10px] text-zinc-500">
+                                <div className="text-[10px] text-slate-500 dark:text-zinc-500">
                                   {formatAttachmentSize(att.sizeBytes)} • Private Secure File
                                 </div>
                               </div>
                               <Download
                                 size={14}
-                                className="text-zinc-500 group-hover:text-white shrink-0"
+                                className="text-slate-400 group-hover:text-slate-900 dark:text-zinc-500 dark:group-hover:text-white shrink-0"
                               />
                             </a>
                           );
