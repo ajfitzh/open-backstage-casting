@@ -576,3 +576,28 @@ export const tvDevicePairings = pgTable(
   ]
 );
 
+/**
+ * APNs device tokens for parent, actor, and staff mobile scopes.
+ * `token` is lowercase hex. Upsert is on `(organization_id, token)`.
+ */
+export const apnsDeviceTokens = pgTable(
+  "apns_device_tokens",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    token: text("token").notNull(),
+    environment: text("environment").$type<"sandbox" | "production">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("apns_device_tokens_org_token_uidx").on(table.organizationId, table.token),
+    index("apns_device_tokens_org_person_idx").on(table.organizationId, table.personId),
+  ]
+);
+

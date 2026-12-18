@@ -99,6 +99,13 @@
       "when": 1797601200000,
       "tag": "0014_tv_device_pairings",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797687600000,
+      "tag": "0015_apns_device_tokens",
+      "breakpoints": true
     }
   ]
 }

@@ -290,7 +290,7 @@
 **Runtime:** `TASK-044` through `TASK-047` are Ubuntu TypeScript (`npm run typecheck`). `TASK-044`, `TASK-046`, and `TASK-047` also run `swift test` in `apple/Packages/OpenBackstageCore`, because `ContractDecodingTests` fails on any new `v1-*.json` that `decodeResponse` does not know. `TASK-048` is Ubuntu Swift (`swift build && swift test`). `TASK-049`, `TASK-050`, and `TASK-051` are structural checks on Ubuntu. The iOS and tvOS compile is `.github/workflows/apple-build.yml` on `macos-15`. `TASK-041` already added `APIClient.swift` and `Models.swift`. `TASK-042` and `TASK-043` still add `RootView.swift`, `MailboxView.swift`, `ScriptViewerView.swift`, `FamilyHubView.swift`, `ScheduleView.swift`, and `GreenRoomView.swift`. This batch extends those types. It does not add a second client.
 
 ### [TASK-044] Register and unregister APNs device tokens
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-043
 - **Runtime**: Ubuntu TypeScript, then `swift test` in `apple/Packages/OpenBackstageCore`. The fixture walker has to learn the new file in this ticket.
 - **Ralph Scope**: `db/schema/operations.ts`, `drizzle/0015_apns_device_tokens.sql`, `drizzle/meta/_journal.json`, `app/lib/db/apns-device-repo.ts`, `app/api/v1/devices/apns/route.ts`, `docs/api-contracts/v1-devices-apns.json`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/ContractDecodingTests.swift`
