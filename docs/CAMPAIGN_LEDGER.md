@@ -135,7 +135,8 @@
 - **Commit**: `fix(mailbox): add parent light-mode pairs while keeping staff dark`
 
 ### [TASK-028] Parent light-mode pairs for the script viewer
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `915998585f0263a2368bbc6473fa83564b378b95`; 3 ledger verification commands passed in `/workspace` at `915998585f0263a2368bbc6473fa83564b378b95`. Operator confirmed applicable manual acceptance checks.
 - **Ralph Scope**: `app/components/script/ScriptViewerClient.tsx`, `app/components/script/ScriptReaderHeader.tsx`, `app/components/script/ScriptFullView.tsx`, `app/components/script/ScriptMyLinesView.tsx`, `app/components/script/ScriptMyLineCard.tsx`, `app/components/script/ScriptPendingLicenseCard.tsx`
 - **Action**: Do not extract a hook or split parts. Parents and cast students read scripts here; the shell is hardcoded `bg-zinc-950 text-white` at ScriptViewerClient.tsx lines 268–278. Add audition-form light/`dark:` pairs on the shell, header, full script, my-lines list, line cards, and the pending-license card. Keep `data-testid="script-viewer-root"` and the `data-hydrated` ref. Do not edit staff-only chrome (`ScriptStaffToolbar`, `ScriptCallerBar`, `ScriptColdReadToolbar`, `ScriptOscBridgePopover`, `ScriptRevisionDrawer`, `ScriptPdfUploadDropzone`). Do not add an `isStaff` color branch; staff routes stay dark via `data-theme-surface="staff"`.
 - **Acceptance Criteria**: The viewer root uses `bg-slate-50 dark:bg-zinc-950` and still exposes `data-testid="script-viewer-root"`. Header, full view, my-lines, line cards, and the pending-license card each have a `dark:` color pair. Staff-only toolbars are untouched. Only the scoped files change.
