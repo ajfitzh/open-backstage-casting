@@ -61,57 +61,45 @@ public final class NotificationRouter: ObservableObject {
 
     @discardableResult
     public func handleNotification(userInfo: [AnyHashable: Any]) -> Bool {
-        let type = userInfo["type"] as? String ?? ""
+        // Server payload is `{ kind, threadId }` beside `aps` (`app/lib/apns-dispatch.ts`).
+        let kind = (userInfo["kind"] as? String) ?? (userInfo["type"] as? String) ?? ""
+        let threadId = Self.positiveIdentifier(userInfo["threadId"])
+            ?? Self.positiveIdentifier(userInfo["thread_id"])
+        return routeNotificationPayload(type: kind, threadId: threadId)
+    }
 
-        switch type {
-        case "mailbox_reply":
-            selectedTab = .mailbox
-            if let threadIdString = userInfo["threadId"] as? String, let tid = Int(threadIdString) {
-                targetThreadId = tid
-            } else if let tid = userInfo["threadId"] as? Int {
-                targetThreadId = tid
-            } else if let threadIdString = userInfo["thread_id"] as? String, let tid = Int(threadIdString) {
-                targetThreadId = tid
-            } else if let tid = userInfo["thread_id"] as? Int {
-                targetThreadId = tid
-            }
-            return true
+    @discardableResult
+    public func handleURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "openbackstage-native" else { return false }
 
-        case "call_board":
-            selectedTab = .schedule
-            return true
-
-        case "conflict_status":
-            selectedTab = .family
-            return true
-
+        let host = url.host?.lowercased() ?? ""
+        let pathComponents = url.pathComponents.filter { $0 != "/" }
+        switch host {
+        case "mailbox":
+            let threadId = pathComponents.first.flatMap { Self.positiveIdentifier($0) }
+            return routeNotificationPayload(type: "mailbox_reply", threadId: threadId)
+        case "schedule":
+            return routeNotificationPayload(type: "call_board")
+        case "family":
+            return routeNotificationPayload(type: "conflict_status")
         default:
             return false
         }
     }
 
-    @discardableResult
-    public func handleURL(_ url: URL) -> Bool {
-        guard url.scheme == "openbackstage-native" else { return false }
-
-        let host = url.host ?? ""
-        let pathComponents = url.pathComponents.filter { $0 != "/" }
-
-        if host == "mailbox" {
-            selectedTab = .mailbox
-            if let first = pathComponents.first, let tid = Int(first) {
-                targetThreadId = tid
-            }
-            return true
-        } else if host == "schedule" {
-            selectedTab = .schedule
-            return true
-        } else if host == "family" {
-            selectedTab = .family
-            return true
+    /// APNs `userInfo` values are Objective-C objects. `NSNumber` covers a JSON
+    /// integer, and bridging also accepts a Swift `Int` stored in `Any`.
+    private static func positiveIdentifier(_ value: Any?) -> Int? {
+        let parsed: Int?
+        if let number = value as? NSNumber {
+            parsed = number.intValue
+        } else if let string = value as? String {
+            parsed = Int(string.trimmingCharacters(in: .whitespacesAndNewlines))
+        } else {
+            parsed = nil
         }
-
-        return false
+        guard let parsed, parsed > 0 else { return nil }
+        return parsed
     }
 }
 

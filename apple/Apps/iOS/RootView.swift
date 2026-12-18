@@ -1,4 +1,3 @@
-import OpenBackstageCore
 import SwiftUI
 
 struct RootView: View {
@@ -23,9 +22,11 @@ struct RootView: View {
             }
             .tag(iOSAppTab.schedule)
 
-            NavigationStack {
-                MailboxView(model: model, targetThreadId: router.targetThreadId)
-            }
+            MailboxView(
+                model: model,
+                targetThreadId: router.targetThreadId,
+                onConsumedTargetThread: { router.targetThreadId = nil }
+            )
             .tabItem {
                 Label("Mailbox", systemImage: "tray")
             }
@@ -48,19 +49,30 @@ struct RootView: View {
             await router.requestAuthorizationAndRegister()
         }
     }
+}
 
-    // Handles openbackstage-native deep links and remote push notification types
-    func routeNotificationPayload(type: String, threadId: Int? = nil) {
+extension NotificationRouter {
+    /// Routes `mailbox_reply`, `call_board`, and `conflict_status` onto the tabs.
+    /// `MailboxView` consumes `targetThreadId` after it pushes the thread.
+    @discardableResult
+    func routeNotificationPayload(type: String, threadId: Int? = nil) -> Bool {
         switch type {
         case "mailbox_reply":
-            router.selectedTab = .mailbox
-            router.targetThreadId = threadId
+            selectedTab = .mailbox
+            if let threadId {
+                targetThreadId = threadId
+            }
+            return true
         case "call_board":
-            router.selectedTab = .schedule
+            targetThreadId = nil
+            selectedTab = .schedule
+            return true
         case "conflict_status":
-            router.selectedTab = .family
+            targetThreadId = nil
+            selectedTab = .family
+            return true
         default:
-            break
+            return false
         }
     }
 }
@@ -70,10 +82,7 @@ extension View {
         toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Sign Out") {
-                    Task {
-                        await NotificationRouter.shared.unregisterCurrentDevice(client: model.client)
-                        await model.signOut()
-                    }
+                    Task { await model.signOut() }
                 }
             }
         }

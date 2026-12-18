@@ -24,7 +24,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>org.openbackstage.native</string>
+			<string>org.openbackstage.ios</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>openbackstage-native</string>

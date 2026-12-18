@@ -7,12 +7,13 @@ struct ComposeMailboxSheet: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var recipients: [MailboxRecipient] = []
+    @State private var recipients: [MailboxComposeRecipient] = []
     @State private var canCompose = true
     @State private var composeBlockedReason: String?
     @State private var selectedRecipientId: Int?
     @State private var subject = ""
-    @State private var body = ""
+    @State private var messageBody = ""
+    @State private var didLoadRecipients = false
 
     @State private var isLoading = true
     @State private var isSending = false
@@ -27,10 +28,15 @@ struct ComposeMailboxSheet: View {
                         ProgressView("Loading recipients...")
                         Spacer()
                     }
+                } else if !didLoadRecipients {
+                    Section {
+                        Text(errorMessage ?? "Could not load recipients.")
+                            .foregroundStyle(.red)
+                    }
                 } else if !canCompose {
                     Section {
                         Text(composeBlockedReason ?? "You do not have permission to compose new messages.")
-                            .foregroundStyle(.red)
+                            .foregroundStyle(.primary)
                     }
                 } else {
                     Section("Recipient") {
@@ -38,13 +44,10 @@ struct ComposeMailboxSheet: View {
                             Text("No recipients available.")
                                 .foregroundStyle(.secondary)
                         } else {
-                            Picker("To", selection: Binding(
-                                get: { selectedRecipientId ?? recipients.first?.id ?? 0 },
-                                set: { selectedRecipientId = $0 }
-                            )) {
-                                ForEach(recipients) { recipient in
-                                    Text("\(recipient.name) (\(recipient.role))")
-                                        .tag(recipient.id)
+                            Picker("To", selection: $selectedRecipientId) {
+                                ForEach(recipients, id: \.id) { recipient in
+                                    Text(recipientLabel(recipient))
+                                        .tag(Optional(recipient.id))
                                 }
                             }
                         }
@@ -55,7 +58,7 @@ struct ComposeMailboxSheet: View {
                     }
 
                     Section("Message") {
-                        TextEditor(text: $body)
+                        TextEditor(text: $messageBody)
                             .frame(minHeight: 140)
                     }
 
@@ -74,25 +77,43 @@ struct ComposeMailboxSheet: View {
                     Button("Cancel") {
                         dismiss()
                     }
+                    .disabled(isSending)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Send") {
-                        Task { await send() }
+                if canCompose && didLoadRecipients {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Send") {
+                            Task { await send() }
+                        }
+                        .disabled(
+                            !canCompose ||
+                            isSending ||
+                            isLoading ||
+                            selectedRecipientId == nil ||
+                            subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            messageBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
                     }
-                    .disabled(
-                        !canCompose ||
-                        isSending ||
-                        isLoading ||
-                        selectedRecipientId == nil ||
-                        subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                        body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    )
                 }
             }
             .task {
                 await loadRecipients()
             }
         }
+    }
+
+    private func recipientLabel(_ recipient: MailboxComposeRecipient) -> String {
+        let name = recipient.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = recipient.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty && !title.isEmpty {
+            return "\(name) · \(title)"
+        }
+        if !name.isEmpty {
+            return name
+        }
+        if !title.isEmpty {
+            return title
+        }
+        return recipient.persona
     }
 
     @MainActor
@@ -108,14 +129,16 @@ struct ComposeMailboxSheet: View {
             canCompose = response.canCompose
             composeBlockedReason = response.composeBlockedReason
             recipients = response.recipients
-            if selectedRecipientId == nil {
+            if !response.recipients.contains(where: { $0.id == selectedRecipientId }) {
                 selectedRecipientId = response.recipients.first?.id
             }
+            didLoadRecipients = true
             errorMessage = nil
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
+            didLoadRecipients = false
             errorMessage = model.message(for: error)
         }
     }
@@ -124,20 +147,21 @@ struct ComposeMailboxSheet: View {
     private func send() async {
         guard canCompose, let recipientId = selectedRecipientId else { return }
         let cleanSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanBody = messageBody.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanSubject.isEmpty, !cleanBody.isEmpty else { return }
 
         isSending = true
         defer { isSending = false }
         do {
             let client = model.client
-            let request = CreateThreadRequest(
-                recipientUserId: recipientId,
-                subject: cleanSubject,
-                body: cleanBody
-            )
+            let recipientPersonIds = [recipientId]
             _ = try await model.authorized {
-                try await client.createThread(request: request)
+                try await client.createThread(
+                    kind: "direct",
+                    subject: cleanSubject,
+                    body: cleanBody,
+                    recipientPersonIds: recipientPersonIds
+                )
             }
             onSent?()
             dismiss()

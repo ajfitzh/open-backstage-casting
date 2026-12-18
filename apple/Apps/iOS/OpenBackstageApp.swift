@@ -16,7 +16,10 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        UNUserNotificationCenter.current().delegate = self
+        // UIKit invokes this on the main thread. The notification center is main-actor isolated.
+        MainActor.assumeIsolated {
+            UNUserNotificationCenter.current().delegate = self
+        }
         return true
     }
 
@@ -24,9 +27,11 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
     ) {
-        if let model = Self.appModel {
-            Task { @MainActor in
-                await NotificationRouter.shared.handleDeviceToken(deviceToken, client: model.client)
+        let token = deviceToken
+        MainActor.assumeIsolated {
+            guard let client = Self.appModel?.client else { return }
+            _ = Task {
+                await NotificationRouter.shared.handleDeviceToken(token, client: client)
             }
         }
     }
@@ -36,10 +41,10 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         didReceiveRemoteNotification userInfo: [AnyHashable: Any],
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
-        Task { @MainActor in
-            let handled = NotificationRouter.shared.handleNotification(userInfo: userInfo)
-            completionHandler(handled ? .newData : .noData)
+        let handled = MainActor.assumeIsolated {
+            NotificationRouter.shared.handleNotification(userInfo: userInfo)
         }
+        completionHandler(handled ? .newData : .noData)
     }
 
     func userNotificationCenter(
@@ -48,10 +53,10 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let userInfo = response.notification.request.content.userInfo
-        Task { @MainActor in
+        MainActor.assumeIsolated {
             _ = NotificationRouter.shared.handleNotification(userInfo: userInfo)
-            completionHandler()
         }
+        completionHandler()
     }
 
     func userNotificationCenter(
@@ -71,12 +76,6 @@ struct OpenBackstageApp: App {
     #endif
 
     @StateObject private var model = AppModel()
-
-    init() {
-        #if canImport(UIKit) && canImport(UserNotifications)
-        OpenBackstageAppDelegate.appModel = model
-        #endif
-    }
 
     var body: some Scene {
         WindowGroup {
