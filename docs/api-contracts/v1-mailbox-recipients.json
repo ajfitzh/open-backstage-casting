@@ -1,0 +1,13 @@
+{
+  "path": "/api/v1/mailbox/recipients",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "viewer": { "id": 1, "name": "Parent", "persona": "parent" },
+    "canCompose": true,
+    "composeBlockedReason": null,
+    "recipients": [{ "id": 2, "name": "Stage Manager", "persona": "staff", "title": "Stage Manager" }],
+    "productions": []
+  }
+}

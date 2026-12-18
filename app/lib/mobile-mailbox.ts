@@ -1,11 +1,19 @@
 import {
   getThreadDetailPg,
   listThreadsForUserPg,
+  type MailboxContextDTO,
   type MailboxMessageDTO,
+  type MailboxPersonSummary,
+  type MailboxProductionOption,
   type MailboxSignupSheetDTO,
   type MailboxSignupSlotDTO,
   type MailboxThreadSummaryDTO,
 } from "@/app/lib/db/messaging-repo";
+import {
+  validateThreadCreationPolicy,
+  type MessagingPersona,
+} from "@/app/lib/messaging-helpers";
+import type { MessageThreadKind } from "@/db/schema/messaging";
 
 export interface MobileThreadSummary {
   id: number;
@@ -129,5 +137,89 @@ export async function loadMobileThread(
     signupSheets: detail.signupSheets.map(mapSignupSheet),
     canReply: detail.canReply,
     replyDisabledReason: detail.replyDisabledReason,
+  };
+}
+
+export interface MobileMailboxRecipient {
+  id: number;
+  name: string;
+  persona: MessagingPersona;
+  title: string;
+}
+
+export interface MobileMailboxProduction {
+  id: number;
+  title: string;
+  status: string | null;
+}
+
+export interface MobileMailboxRecipients {
+  viewer: {
+    id: number;
+    name: string;
+    persona: MessagingPersona;
+  };
+  canCompose: boolean;
+  composeBlockedReason: string | null;
+  recipients: MobileMailboxRecipient[];
+  productions: MobileMailboxProduction[];
+}
+
+function mapRecipient(person: MailboxPersonSummary): MobileMailboxRecipient {
+  return {
+    id: person.id,
+    name: person.name,
+    persona: person.persona,
+    title: person.title ?? "",
+  };
+}
+
+function mapProduction(production: MailboxProductionOption): MobileMailboxProduction {
+  return {
+    id: production.id,
+    title: production.title,
+    status: production.status,
+  };
+}
+
+/**
+ * Policy denial for a mobile compose.
+ * Students cannot start a thread. Parents can start only a direct thread.
+ * Other personas return null so `createThreadPg` applies the remaining checks.
+ */
+export function mobileComposeDenial(
+  senderPersona: MessagingPersona,
+  kind: MessageThreadKind
+): string | null {
+  const blocked =
+    senderPersona === "student" || (senderPersona === "parent" && kind !== "direct");
+  if (!blocked) return null;
+
+  const policy = validateThreadCreationPolicy({
+    senderPersona,
+    kind,
+    recipientPersonas: [],
+  });
+  return policy.ok ? null : policy.error;
+}
+
+export function mapMobileRecipients(context: MailboxContextDTO): MobileMailboxRecipients {
+  const persona = context.viewer.persona;
+  const source =
+    persona === "staff"
+      ? [...context.coordinatorContacts, ...context.parentContacts]
+      : context.coordinatorContacts;
+  const denial = mobileComposeDenial(persona, "direct");
+
+  return {
+    viewer: {
+      id: context.viewer.id,
+      name: context.viewer.name,
+      persona,
+    },
+    canCompose: persona !== "student",
+    composeBlockedReason: persona === "student" ? denial : null,
+    recipients: source.filter((person) => person.persona !== "student").map(mapRecipient),
+    productions: persona === "staff" ? context.productions.map(mapProduction) : [],
   };
 }

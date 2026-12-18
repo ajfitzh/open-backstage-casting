@@ -76,6 +76,10 @@ final class ContractDecodingTests: XCTestCase {
             _ = try decoder.decode(Mailbox.self, from: data)
         case "v1-mailbox-thread.json":
             _ = try decoder.decode(MailboxThreadDetail.self, from: data)
+        case "v1-mailbox-recipients.json":
+            _ = try decoder.decode(MailboxRecipients.self, from: data)
+        case "v1-mailbox-compose.json":
+            _ = try decoder.decode(ThreadCreated.self, from: data)
         case "v1-script.json":
             _ = try decoder.decode(ScriptDocument.self, from: data)
         case "v1-tv-green-room.json":
