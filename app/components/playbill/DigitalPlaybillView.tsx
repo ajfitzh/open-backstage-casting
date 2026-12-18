@@ -48,7 +48,7 @@ function AvatarBadge({
         src={headshotUrl}
         alt={name}
         onError={() => setImgError(true)}
-        className={`${dimClass} rounded-full object-cover border border-zinc-700/80 bg-zinc-900 shrink-0`}
+        className={`${dimClass} rounded-full object-cover border border-slate-300 dark:border-zinc-700/80 bg-slate-100 dark:bg-zinc-900 shrink-0`}
         loading="lazy"
       />
     );
@@ -57,7 +57,7 @@ function AvatarBadge({
   return (
     <div
       aria-hidden="true"
-      className={`${dimClass} rounded-full bg-gradient-to-br from-amber-500/20 via-zinc-800 to-zinc-900 border border-amber-500/30 text-amber-200 font-semibold flex items-center justify-center shrink-0 tracking-wide`}
+      className={`${dimClass} rounded-full bg-gradient-to-br from-amber-500/20 via-slate-200 to-slate-100 dark:via-zinc-800 dark:to-zinc-900 border border-amber-500/30 text-amber-700 dark:text-amber-200 font-semibold flex items-center justify-center shrink-0 tracking-wide`}
     >
       {initials}
     </div>
@@ -253,7 +253,7 @@ export default function DigitalPlaybillView({
         {tabs.length > 0 && (
           <nav
             aria-label="Playbill sections"
-            className="sticky top-0 z-20 mt-5 border-y border-zinc-800 bg-zinc-950/95 backdrop-blur-md px-3 py-2"
+            className="sticky top-0 z-20 mt-5 border-y border-slate-200 dark:border-zinc-800 bg-slate-50/95 dark:bg-zinc-950/95 backdrop-blur-md px-3 py-2"
           >
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
               {tabs.map((tab) => {
@@ -267,7 +267,7 @@ export default function DigitalPlaybillView({
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       isActive
                         ? "bg-amber-500 text-zinc-950 shadow-sm"
-                        : "bg-zinc-900 text-zinc-300 border border-zinc-800 hover:bg-zinc-800 hover:text-white"
+                        : "bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     {tabIcon(tab.id)}
@@ -276,7 +276,7 @@ export default function DigitalPlaybillView({
                       className={`rounded-full px-1.5 py-0.2 text-[10px] ${
                         isActive
                           ? "bg-zinc-950/20 text-zinc-950"
-                          : "bg-zinc-800 text-zinc-400"
+                          : "bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400"
                       }`}
                     >
                       {tab.count}
@@ -291,12 +291,12 @@ export default function DigitalPlaybillView({
         {/* Active Section Body */}
         <main className="px-4 pt-5 space-y-6">
           {tabs.length === 0 && (
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center">
-              <Theater className="w-8 h-8 text-zinc-500 mx-auto mb-3" />
-              <p className="text-sm font-medium text-zinc-300">
+            <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/50 dark:bg-zinc-900/50 p-8 text-center shadow-xs dark:shadow-none">
+              <Theater className="w-8 h-8 text-slate-400 dark:text-zinc-500 mx-auto mb-3" />
+              <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">
                 Program details coming soon
               </p>
-              <p className="text-xs text-zinc-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-zinc-500 mt-1">
                 Cast, bios, musical numbers, and creative team credits will appear here once published.
               </p>
             </div>
@@ -312,8 +312,8 @@ export default function DigitalPlaybillView({
                     onClick={() => setSelectedTrack("all")}
                     className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                       selectedTrack === "all"
-                        ? "bg-zinc-100 text-zinc-950"
-                        : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-zinc-200"
+                        ? "bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950"
+                        : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800 hover:text-slate-900 dark:hover:text-zinc-200"
                     }`}
                   >
                     All Casts
@@ -325,8 +325,8 @@ export default function DigitalPlaybillView({
                       onClick={() => setSelectedTrack(track)}
                       className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                         selectedTrack === track
-                          ? "bg-amber-500/20 text-amber-200 border border-amber-500/40"
-                          : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:text-zinc-200"
+                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-200 border border-amber-500/40"
+                          : "bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800 hover:text-slate-900 dark:hover:text-zinc-200"
                       }`}
                     >
                       {track}
@@ -338,25 +338,25 @@ export default function DigitalPlaybillView({
               {filteredCastGroups.map((group) => (
                 <div
                   key={group.id}
-                  className="rounded-2xl border border-zinc-800/90 bg-zinc-900/50 overflow-hidden"
+                  className="rounded-2xl border border-slate-200 dark:border-zinc-800/90 bg-white/70 dark:bg-zinc-900/50 overflow-hidden shadow-xs dark:shadow-none"
                 >
-                  <div className="border-b border-zinc-800/80 bg-zinc-900/90 px-4 py-2.5">
-                    <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-400">
+                  <div className="border-b border-slate-200 dark:border-zinc-800/80 bg-slate-100/80 dark:bg-zinc-900/90 px-4 py-2.5">
+                    <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
                       {group.label}
                     </h2>
                   </div>
-                  <ul className="divide-y divide-zinc-800/60">
+                  <ul className="divide-y divide-slate-100 dark:divide-zinc-800/60">
                     {group.roles.map((role) => (
                       <li
                         key={role.roleKey}
                         className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
                             {role.roleName}
                           </p>
                           {role.isDoubleCast && (
-                            <span className="text-[10px] uppercase tracking-wider text-amber-300/80 font-medium">
+                            <span className="text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-300/80 font-medium">
                               Double-Cast Role
                             </span>
                           )}
@@ -373,14 +373,14 @@ export default function DigitalPlaybillView({
                               className="inline-flex items-center gap-2 text-left sm:text-right group disabled:cursor-default"
                             >
                               {performer.castTrack && (
-                                <span className="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                                <span className="rounded bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                                   {performer.castTrack}
                                 </span>
                               )}
                               <span
-                                className={`text-sm text-zinc-200 ${
+                                className={`text-sm text-slate-700 dark:text-zinc-200 ${
                                   biosSection.visible
-                                    ? "group-hover:text-amber-300 underline-offset-4 group-hover:underline"
+                                    ? "group-hover:text-amber-600 dark:group-hover:text-amber-300 underline-offset-4 group-hover:underline"
                                     : ""
                                 }`}
                               >
@@ -401,18 +401,18 @@ export default function DigitalPlaybillView({
           {activeTab === "bios" && biosSection.visible && (
             <section aria-label="Cast Bios" className="space-y-4">
               <div className="relative">
-                <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={bioSearch}
                   onChange={(e) => setBioSearch(e.target.value)}
                   placeholder="Search cast member or role..."
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 pl-10 pr-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-amber-500/60 focus:outline-none shadow-xs dark:shadow-none"
                 />
               </div>
 
               {filteredBios.length === 0 ? (
-                <p className="text-center text-sm text-zinc-400 py-8">
+                <p className="text-center text-sm text-slate-500 dark:text-zinc-400 py-8">
                   No cast members matched &ldquo;{bioSearch}&rdquo;.
                 </p>
               ) : (
@@ -422,10 +422,10 @@ export default function DigitalPlaybillView({
                     return (
                       <article
                         key={entry.personKey}
-                        className={`rounded-2xl border p-4 transition-colors ${
+                        className={`rounded-2xl border p-4 transition-colors shadow-xs dark:shadow-none ${
                           isHighlighted
-                            ? "border-amber-500/70 bg-amber-500/5"
-                            : "border-zinc-800/90 bg-zinc-900/50"
+                            ? "border-amber-500/70 bg-amber-500/10 dark:bg-amber-500/5"
+                            : "border-slate-200 dark:border-zinc-800/90 bg-white dark:bg-zinc-900/50"
                         }`}
                       >
                         <div className="flex items-start gap-3.5">
@@ -436,10 +436,10 @@ export default function DigitalPlaybillView({
                             showHeadshot={biosSection.showHeadshots}
                           />
                           <div className="min-w-0 flex-1">
-                            <h3 className="text-base font-semibold text-white leading-snug">
+                            <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
                               {entry.actorName}
                             </h3>
-                            <p className="text-xs font-medium text-amber-300 mt-0.5">
+                            <p className="text-xs font-medium text-amber-700 dark:text-amber-300 mt-0.5">
                               {entry.roles.join(" · ")}
                             </p>
                             {entry.castTracks.length > 0 && (
@@ -447,7 +447,7 @@ export default function DigitalPlaybillView({
                                 {entry.castTracks.map((track) => (
                                   <span
                                     key={track}
-                                    className="rounded bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-300"
+                                    className="rounded bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-slate-600 dark:text-zinc-300"
                                   >
                                     {track}
                                   </span>
@@ -459,15 +459,15 @@ export default function DigitalPlaybillView({
 
                         <p
                           className={`mt-3 text-sm leading-relaxed whitespace-pre-line ${
-                            entry.hasBio ? "text-zinc-200" : "text-zinc-400 italic"
+                            entry.hasBio ? "text-slate-700 dark:text-zinc-200" : "text-slate-400 dark:text-zinc-400 italic"
                           }`}
                         >
                           {entry.bio ?? entry.bioFallback}
                         </p>
 
                         {entry.congratsAd && (
-                          <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-200/90 flex items-start gap-2">
-                            <Heart className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                          <div className="mt-3 rounded-xl border border-amber-500/30 dark:border-amber-500/20 bg-amber-500/10 dark:bg-amber-500/5 px-3 py-2 text-xs text-amber-800 dark:text-amber-200/90 flex items-start gap-2">
+                            <Heart className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 shrink-0 mt-0.5" />
                             <span className="whitespace-pre-line">{entry.congratsAd}</span>
                           </div>
                         )}
@@ -485,39 +485,39 @@ export default function DigitalPlaybillView({
               {programSection.acts.map((act) => (
                 <div
                   key={act.actLabel}
-                  className="rounded-2xl border border-zinc-800/90 bg-zinc-900/50 overflow-hidden"
+                  className="rounded-2xl border border-slate-200 dark:border-zinc-800/90 bg-white/70 dark:bg-zinc-900/50 overflow-hidden shadow-xs dark:shadow-none"
                 >
-                  <div className="border-b border-zinc-800/80 bg-zinc-900/90 px-4 py-2.5 flex items-center justify-between">
-                    <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-400">
+                  <div className="border-b border-slate-200 dark:border-zinc-800/80 bg-slate-100/80 dark:bg-zinc-900/90 px-4 py-2.5 flex items-center justify-between">
+                    <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
                       {act.actLabel}
                     </h2>
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-500">
                       {act.entries.length} {act.entries.length === 1 ? "item" : "items"}
                     </span>
                   </div>
-                  <ol className="divide-y divide-zinc-800/60">
+                  <ol className="divide-y divide-slate-100 dark:divide-zinc-800/60">
                     {act.entries.map((entry, idx) => (
                       <li
                         key={entry.id}
                         className="px-4 py-3 flex items-start gap-3"
                       >
-                        <span className="w-6 h-6 rounded-full bg-zinc-800/90 border border-zinc-700/70 text-[11px] font-mono text-zinc-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-6 h-6 rounded-full bg-slate-100 dark:bg-zinc-800/90 border border-slate-300 dark:border-zinc-700/70 text-[11px] font-mono text-slate-600 dark:text-zinc-400 flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <p className="text-sm font-medium text-white">
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">
                               {entry.title}
                             </p>
                             {entry.isMusicalNumber && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                                 <Music className="w-2.5 h-2.5" />
                                 Musical Number
                               </span>
                             )}
                           </div>
                           {entry.location && (
-                            <p className="text-xs text-zinc-400 mt-0.5">
+                            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
                               {entry.location}
                             </p>
                           )}
@@ -536,14 +536,14 @@ export default function DigitalPlaybillView({
               {crewSection.departments.map((dept) => (
                 <div
                   key={dept.department}
-                  className="rounded-2xl border border-zinc-800/90 bg-zinc-900/50 overflow-hidden"
+                  className="rounded-2xl border border-slate-200 dark:border-zinc-800/90 bg-white/70 dark:bg-zinc-900/50 overflow-hidden shadow-xs dark:shadow-none"
                 >
-                  <div className="border-b border-zinc-800/80 bg-zinc-900/90 px-4 py-2.5">
-                    <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-400">
+                  <div className="border-b border-slate-200 dark:border-zinc-800/80 bg-slate-100/80 dark:bg-zinc-900/90 px-4 py-2.5">
+                    <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
                       {dept.department}
                     </h2>
                   </div>
-                  <ul className="divide-y divide-zinc-800/60">
+                  <ul className="divide-y divide-slate-100 dark:divide-zinc-800/60">
                     {dept.members.map((member) => (
                       <li key={member.id} className="px-4 py-3.5 space-y-2">
                         <div className="flex items-center gap-3">
@@ -555,16 +555,16 @@ export default function DigitalPlaybillView({
                             size="sm"
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-white">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">
                               {member.name}
                             </p>
-                            <p className="text-xs text-amber-300/90">
+                            <p className="text-xs text-amber-700 dark:text-amber-300/90">
                               {member.roleName}
                             </p>
                           </div>
                         </div>
                         {member.bio && (
-                          <p className="text-xs leading-relaxed text-zinc-300 whitespace-pre-line pl-12">
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-300 whitespace-pre-line pl-12">
                             {member.bio}
                           </p>
                         )}
@@ -580,13 +580,13 @@ export default function DigitalPlaybillView({
           {acknowledgmentsSection.visible && (
             <section
               aria-label="Sponsors and Acknowledgments"
-              className="rounded-2xl border border-zinc-800/90 bg-zinc-900/40 p-5 space-y-4"
+              className="rounded-2xl border border-slate-200 dark:border-zinc-800/90 bg-white/70 dark:bg-zinc-900/40 p-5 space-y-4 shadow-xs dark:shadow-none"
             >
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-400">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-amber-600 dark:text-amber-400">
                 Special Thanks &amp; Sponsors
               </h2>
               {acknowledgmentsSection.body && (
-                <p className="text-sm leading-relaxed text-zinc-300 whitespace-pre-line">
+                <p className="text-sm leading-relaxed text-slate-600 dark:text-zinc-300 whitespace-pre-line">
                   {acknowledgmentsSection.body}
                 </p>
               )}
@@ -595,7 +595,7 @@ export default function DigitalPlaybillView({
                   {acknowledgmentsSection.sponsors.map((sponsor, idx) => (
                     <span
                       key={`${sponsor}-${idx}`}
-                      className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200"
+                      className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-zinc-200"
                     >
                       {sponsor}
                     </span>
@@ -606,7 +606,7 @@ export default function DigitalPlaybillView({
           )}
         </main>
 
-        <footer className="mt-10 px-5 text-center text-[11px] text-zinc-500">
+        <footer className="mt-10 px-5 text-center text-[11px] text-slate-500 dark:text-zinc-500">
           <p>
             {cover.organizationName} · Digital Playbill powered by Staged
           </p>

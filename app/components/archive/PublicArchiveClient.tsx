@@ -23,7 +23,15 @@ import type {
 } from "@/app/lib/db/archive-repo";
 import { getPublicShowDetailAction } from "@/app/actions/archive";
 
-export default function PublicArchiveClient({ data }: { data: PublicArchiveData }) {
+export default function PublicArchiveClient({
+  data,
+  logoUrl,
+  primaryColor,
+}: {
+  data: PublicArchiveData;
+  logoUrl?: string;
+  primaryColor?: string;
+}) {
   const [query, setQuery] = useState("");
   const [selectedSeason, setSelectedSeason] = useState<string>("All");
   const [playbillsOnly, setPlaybillsOnly] = useState(false);
@@ -72,19 +80,31 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-20">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-white pb-20">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-10">
         {/* HERO HEADER */}
-        <header className="space-y-5 border-b border-white/10 pb-8">
+        <header className="space-y-5 border-b border-slate-200 dark:border-white/10 pb-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <p className="text-[11px] font-black uppercase tracking-[0.25em] text-blue-400 flex items-center gap-2">
-                <Sparkles size={13} /> {data.orgName} • Our Story &amp; Show Archive
-              </p>
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+              <div className="flex items-center gap-3">
+                {logoUrl ? (
+                  <img
+                    src={logoUrl}
+                    alt={data.orgName}
+                    className="h-10 w-auto max-w-[140px] object-contain rounded-lg"
+                  />
+                ) : null}
+                <p
+                  className="text-[11px] font-black uppercase tracking-[0.25em] text-blue-600 dark:text-blue-400 flex items-center gap-2"
+                  style={primaryColor ? { color: primaryColor } : undefined}
+                >
+                  <Sparkles size={13} /> {data.orgName} • Our Story &amp; Show Archive
+                </p>
+              </div>
+              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
                 Production History
               </h1>
-              <p className="text-sm text-zinc-400 max-w-2xl">
+              <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-2xl">
                 Explore {data.totalShows} productions across {data.totalSeasons} seasons, complete
                 with scanned playbills, cast lists, and creative teams.
               </p>
@@ -99,13 +119,13 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
               </Link>
               <Link
                 href="/classes"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-200 text-xs font-bold uppercase tracking-wider transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 text-xs font-bold uppercase tracking-wider transition-colors"
               >
                 <GraduationCap size={14} /> Classes
               </Link>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-300 text-xs font-bold uppercase tracking-wider transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 text-xs font-bold uppercase tracking-wider transition-colors"
               >
                 Portal Login
               </Link>
@@ -117,21 +137,21 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
             <div className="relative flex-1">
               <Search
                 size={16}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500 pointer-events-none"
               />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search shows, seasons, or venues..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-sm text-white placeholder:text-zinc-500 outline-none focus:border-blue-500"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-500"
               />
             </div>
 
             <select
               value={selectedSeason}
               onChange={(e) => setSelectedSeason(e.target.value)}
-              className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-sm font-semibold text-white outline-none focus:border-blue-500"
+              className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-blue-500"
             >
               <option value="All">All Seasons ({data.totalSeasons})</option>
               {data.seasons.map((s) => (
@@ -146,8 +166,8 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
               onClick={() => setPlaybillsOnly((v) => !v)}
               className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-black uppercase tracking-wider transition-colors ${
                 playbillsOnly
-                  ? "bg-blue-600/20 border-blue-500/50 text-blue-300"
-                  : "bg-zinc-900 border-white/10 text-zinc-400 hover:text-white"
+                  ? "bg-blue-600/20 border-blue-500/50 text-blue-700 dark:text-blue-300"
+                  : "bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <ImageIcon size={14} /> Playbills ({data.totalPlaybills})
@@ -157,25 +177,25 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
 
         {/* SEASON TIMELINE */}
         {filteredSeasons.length === 0 ? (
-          <div className="py-16 text-center rounded-3xl bg-zinc-900/50 border border-dashed border-white/10 text-sm text-zinc-500">
+          <div className="py-16 text-center rounded-3xl bg-white dark:bg-zinc-900/50 border border-dashed border-slate-200 dark:border-white/10 text-sm text-slate-500 dark:text-zinc-500">
             No productions match your filter.
           </div>
         ) : (
           <div className="space-y-12">
             {filteredSeasons.map((group) => (
               <section key={group.season} className="space-y-4">
-                <div className="flex items-center justify-between border-b border-white/5 pb-2.5">
+                <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/5 pb-2.5">
                   <div className="flex items-center gap-3">
-                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                       {group.season} Season
                     </h2>
                     {group.status === "Active" && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider text-emerald-300">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                         Current Season
                       </span>
                     )}
                   </div>
-                  <span className="text-xs font-bold text-zinc-500">
+                  <span className="text-xs font-bold text-slate-500 dark:text-zinc-500">
                     {group.shows.length} {group.shows.length === 1 ? "production" : "productions"}
                   </span>
                 </div>
@@ -186,9 +206,9 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                       type="button"
                       key={show.id}
                       onClick={() => openShowDetail(show)}
-                      className="group bg-zinc-900/70 border border-white/10 rounded-2xl overflow-hidden hover:border-blue-500/40 hover:bg-zinc-900 transition-all text-left flex items-stretch shadow-lg cursor-pointer"
+                      className="group bg-white dark:bg-zinc-900/70 border border-slate-200 dark:border-white/10 rounded-2xl overflow-hidden hover:border-blue-500/40 hover:bg-slate-50 dark:hover:bg-zinc-900 transition-all text-left flex items-stretch shadow-sm dark:shadow-lg cursor-pointer"
                     >
-                      <div className="w-28 sm:w-32 shrink-0 bg-zinc-950 relative overflow-hidden border-r border-white/5 flex items-center justify-center">
+                      <div className="w-28 sm:w-32 shrink-0 bg-slate-100 dark:bg-zinc-950 relative overflow-hidden border-r border-slate-200 dark:border-white/5 flex items-center justify-center">
                         {show.image ? (
                           <>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -208,7 +228,7 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                             />
                           </>
                         ) : (
-                          <Theater size={28} className="text-zinc-700" />
+                          <Theater size={28} className="text-slate-400 dark:text-zinc-700" />
                         )}
                       </div>
 
@@ -216,29 +236,29 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap mb-1">
                             {show.productionSession && (
-                              <span className="px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 text-[9px] font-black uppercase tracking-wider">
+                              <span className="px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[9px] font-black uppercase tracking-wider">
                                 {show.productionSession}
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 text-[9px] font-bold uppercase tracking-wider">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 text-[9px] font-bold uppercase tracking-wider">
                               {show.type}
                             </span>
                           </div>
-                          <h3 className="text-sm sm:text-base font-black text-white group-hover:text-blue-300 transition-colors line-clamp-2">
+                          <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors line-clamp-2">
                             {show.title}
                           </h3>
                           {show.venue && (
-                            <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-1 truncate">
+                            <p className="text-[11px] text-slate-500 dark:text-zinc-500 flex items-center gap-1 mt-1 truncate">
                               <MapPin size={11} className="shrink-0" />
                               <span className="truncate">{show.venue}</span>
                             </p>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-3 text-[10px] font-bold text-zinc-400 pt-2 border-t border-white/5">
+                        <div className="flex items-center gap-3 text-[10px] font-bold text-slate-600 dark:text-zinc-400 pt-2 border-t border-slate-100 dark:border-white/5">
                           {show.castCount > 0 && (
                             <span className="inline-flex items-center gap-1">
-                              <Users size={11} className="text-blue-400" />
+                              <Users size={11} className="text-blue-600 dark:text-blue-400" />
                               {show.castCount} Cast
                             </span>
                           )}
@@ -246,7 +266,7 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                             <span>{show.crewCount} Crew</span>
                           )}
                           {show.openingNight && (
-                            <span className="inline-flex items-center gap-1 ml-auto text-zinc-500">
+                            <span className="inline-flex items-center gap-1 ml-auto text-slate-400 dark:text-zinc-500">
                               <Calendar size={10} /> {show.openingNight}
                             </span>
                           )}
@@ -271,19 +291,19 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
           aria-label={activeShow.title}
         >
           <div
-            className="w-full sm:max-w-3xl bg-zinc-950 border border-white/10 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden"
+            className="w-full sm:max-w-3xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 sm:p-6 bg-zinc-900/80 border-b border-white/10 flex items-start justify-between gap-4 shrink-0">
+            <div className="p-5 sm:p-6 bg-slate-50 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-white/10 flex items-start justify-between gap-4 shrink-0">
               <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-widest text-blue-400">
+                <p className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">
                   {activeShow.season} {activeShow.productionSession ? `• ${activeShow.productionSession}` : ""}
                 </p>
-                <h2 className="text-xl sm:text-2xl font-black text-white mt-0.5">
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-0.5">
                   {activeShow.title}
                 </h2>
                 {activeShow.venue && (
-                  <p className="text-xs text-zinc-400 flex items-center gap-1.5 mt-1">
+                  <p className="text-xs text-slate-600 dark:text-zinc-400 flex items-center gap-1.5 mt-1">
                     <MapPin size={12} /> {activeShow.venue}
                   </p>
                 )}
@@ -291,7 +311,7 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
               <button
                 type="button"
                 onClick={() => setActiveShow(null)}
-                className="p-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white shrink-0"
+                className="p-2 rounded-full bg-slate-200 hover:bg-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white shrink-0"
                 aria-label="Close show archive modal"
               >
                 <X size={16} />
@@ -300,8 +320,8 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
 
             <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 custom-scrollbar">
               {loadingDetail ? (
-                <div className="py-12 flex items-center justify-center gap-2 text-xs text-zinc-400">
-                  <Loader2 size={16} className="animate-spin text-blue-400" />
+                <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-zinc-400">
+                  <Loader2 size={16} className="animate-spin text-blue-600 dark:text-blue-400" />
                   Loading playbill, cast &amp; creative team...
                 </div>
               ) : (
@@ -309,7 +329,7 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                   {/* PLAYBILL & GALLERY */}
                   {detail && detail.gallery.length > 0 && (
                     <section className="space-y-3">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400">
                         Playbill &amp; Photos
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -319,7 +339,7 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                             href={g.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="group relative rounded-2xl overflow-hidden border border-white/10 bg-black flex items-center justify-center max-h-96"
+                            className="group relative rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-black flex items-center justify-center max-h-96"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -339,19 +359,19 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                   {/* CREATIVE TEAM */}
                   {detail && detail.crew.length > 0 && (
                     <section className="space-y-2.5">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                         Creative &amp; Production Team ({detail.crew.length})
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {detail.crew.map((member, idx) => (
                           <div
                             key={`crew-${idx}`}
-                            className="px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/5 flex items-center justify-between gap-2"
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-white/5 flex items-center justify-between gap-2"
                           >
-                            <span className="text-xs font-bold text-white truncate">
+                            <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
                               {member.name}
                             </span>
-                            <span className="text-[10px] font-bold uppercase text-emerald-400 shrink-0">
+                            <span className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 shrink-0">
                               {member.role}
                             </span>
                           </div>
@@ -363,19 +383,19 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                   {/* CAST LIST */}
                   {detail && detail.cast.length > 0 && (
                     <section className="space-y-2.5">
-                      <h3 className="text-[10px] font-black uppercase tracking-widest text-blue-400">
+                      <h3 className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">
                         Cast ({detail.cast.length})
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {detail.cast.map((actor, idx) => (
                           <div
                             key={`cast-${idx}`}
-                            className="px-3.5 py-2 rounded-xl bg-zinc-900/70 border border-white/5 flex items-center justify-between gap-2"
+                            className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-900/70 border border-slate-200 dark:border-white/5 flex items-center justify-between gap-2"
                           >
-                            <span className="text-xs font-semibold text-white truncate">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                               {actor.name}
                             </span>
-                            <span className="text-[10px] font-bold text-blue-300 truncate max-w-[50%] text-right">
+                            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-300 truncate max-w-[50%] text-right">
                               {actor.role}
                             </span>
                           </div>
@@ -385,7 +405,7 @@ export default function PublicArchiveClient({ data }: { data: PublicArchiveData 
                   )}
 
                   {detail && detail.gallery.length === 0 && detail.cast.length === 0 && detail.crew.length === 0 && (
-                    <p className="text-xs text-zinc-500 italic text-center py-8">
+                    <p className="text-xs text-slate-500 dark:text-zinc-500 italic text-center py-8">
                       No cast list or playbill photos archived for this production yet.
                     </p>
                   )}

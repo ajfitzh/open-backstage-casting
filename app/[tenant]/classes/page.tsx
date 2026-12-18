@@ -3,6 +3,7 @@
 
 import { isPostgresEnabled } from "@/db";
 import { listPublicClassesPg } from "@/app/lib/db/phase3-repo";
+import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import PublicClassesClient from "@/app/components/education/PublicClassesClient";
 
 export const dynamic = "force-dynamic";
@@ -19,28 +20,41 @@ export default async function PublicClassesPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+      >
         Academy registration requires PostgreSQL.
       </div>
     );
   }
 
-  const data = await listPublicClassesPg(tenant);
+  const [data, branding] = await Promise.all([
+    listPublicClassesPg(tenant),
+    getOrganizationBrandingPg(tenant),
+  ]);
   if (!data) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8">
+      <div
+        data-theme-surface="parent"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+      >
         Organization not found.
       </div>
     );
   }
 
   return (
-    <PublicClassesClient
-      tenant={tenant}
-      orgName={data.org.name}
-      classes={data.classes}
-      enrolledClassName={sp?.enrolled === "1" ? sp.class || "your class" : null}
-      wasCanceled={sp?.canceled === "1"}
-    />
+    <div data-theme-surface="parent">
+      <PublicClassesClient
+        tenant={tenant}
+        orgName={data.org.name}
+        classes={data.classes}
+        enrolledClassName={sp?.enrolled === "1" ? sp.class || "your class" : null}
+        wasCanceled={sp?.canceled === "1"}
+        logoUrl={branding?.logoUrl || ""}
+        primaryColor={branding?.primaryColor || ""}
+      />
+    </div>
   );
 }
