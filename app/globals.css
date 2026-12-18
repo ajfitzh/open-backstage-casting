@@ -155,3 +155,21 @@ html:not([data-parent-theme="dark"]) [data-theme-surface="parent"].custom-scroll
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* TASK-032: improve contrast on dark surfaces and white-text buttons. */
+.text-zinc-500:where(html[data-parent-theme="dark"] *, :not([data-theme-surface="parent"], [data-theme-surface="parent"] *)) {
+  color: #a1a1aa;
+}
+
+.placeholder\:text-zinc-600:where(html[data-parent-theme="dark"] *, :not([data-theme-surface="parent"], [data-theme-surface="parent"] *))::placeholder,
+.placeholder\:text-zinc-500:where(html[data-parent-theme="dark"] *, :not([data-theme-surface="parent"], [data-theme-surface="parent"] *))::placeholder {
+  color: #a1a1aa;
+}
+
+.bg-blue-500.text-white {
+  background-color: #2563eb;
+}
+
+.bg-emerald-600.text-white {
+  background-color: #047857;
+}
