@@ -14,6 +14,7 @@
   color-scheme: dark;
   --background: #09090b;
   --foreground: #f4f4f5;
+  --font-inter: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-jetbrains-mono: "JetBrains Mono", ui-monospace,
     SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -33,7 +34,7 @@ html[data-parent-theme="dark"] [data-theme-surface="parent"] {
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter);
   --font-mono: var(--font-jetbrains-mono);
 }
 
