@@ -81,6 +81,8 @@ final class ContractDecodingTests: XCTestCase {
         case "v1-tv-green-room.json":
             let room = try decoder.decode(GreenRoom.self, from: data)
             XCTAssertNil(room.stageFeed.liveKit)
+        case "v1-devices-apns.json":
+            _ = try decoder.decode(OkResult.self, from: data)
         default:
             XCTFail("No DTO for \(file)")
             throw ContractTestError.unknownFixture(file)

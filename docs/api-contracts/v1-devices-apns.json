@@ -1,0 +1,9 @@
+{
+  "path": "/api/v1/devices/apns",
+  "method": "POST",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "ok": true
+  }
+}
