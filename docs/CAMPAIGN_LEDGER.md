@@ -163,7 +163,8 @@
 - **Commit**: `fix(a11y): allow pinch-zoom and load Inter`
 
 ### [TASK-032] Raise dark-surface contrast for text, placeholders, and buttons
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `81ffbaf226c4c4b3a7e6eb9ca65a217d9819203a`; 1 ledger verification commands passed in `/workspace` at `81ffbaf226c4c4b3a7e6eb9ca65a217d9819203a`. Operator confirmed applicable manual acceptance checks.
 - **Depends On**: TASK-031
 - **Ralph Scope**: `app/globals.css`
 - **Action**: Do not edit component classNames and do not change the Inter font wiring from TASK-031. Append unlayered rules after the Tailwind import. Scope text and placeholder overrides with the same condition as the `dark` variant (lines 8–11), so parent light mode is not lightened: `.text-zinc-500:where(html[data-parent-theme="dark"] *, :not([data-theme-surface="parent"], [data-theme-surface="parent"] *))` sets `color: #a1a1aa` (zinc-400 on `#09090b`). The same `:where(...)` on `.placeholder\:text-zinc-600::placeholder` and `.placeholder\:text-zinc-500::placeholder` sets `color: #a1a1aa`. Globally, `.bg-blue-500.text-white` sets `background-color: #2563eb` (blue-600) and `.bg-emerald-600.text-white` sets `background-color: #047857` (emerald-700). Do not retarget `bg-blue-500/10` or other opacity utilities, and do not change hover-only classes.
