@@ -1,0 +1,20 @@
+{
+  "path": "/api/v1/tv/stage-feed",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["display", "staff"],
+  "response": {
+    "productionId": 1,
+    "watchEnabled": true,
+    "liveKit": {
+      "url": "wss://example.livekit.cloud",
+      "token": "jwt",
+      "room": "cytfred-feed-stage"
+    }
+  },
+  "disabledResponse": {
+    "productionId": 1,
+    "watchEnabled": false,
+    "liveKit": null
+  }
+}
