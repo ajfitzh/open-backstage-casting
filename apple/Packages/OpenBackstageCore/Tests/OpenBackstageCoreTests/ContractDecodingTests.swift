@@ -1,0 +1,282 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+import XCTest
+@testable import OpenBackstageCore
+
+final class ContractDecodingTests: XCTestCase {
+    func testV1FixturesDecode() throws {
+        let directory = try locateContractsDirectory()
+        let fixtures = try FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil
+        )
+        .filter { $0.lastPathComponent.hasPrefix("v1-") && $0.pathExtension == "json" }
+        .sorted { $0.lastPathComponent < $1.lastPathComponent }
+
+        XCTAssertFalse(fixtures.isEmpty, "expected v1 fixtures in \(directory.path)")
+
+        for fixture in fixtures {
+            let data = try Data(contentsOf: fixture)
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            XCTAssertNotNil(object, fixture.lastPathComponent)
+            guard let object else { continue }
+
+            var decodedPayload = false
+            if let response = object["response"] {
+                decodedPayload = true
+                do {
+                    try decodeResponse(file: fixture.lastPathComponent, value: response)
+                } catch {
+                    XCTFail("\(fixture.lastPathComponent) response failed to decode: \(error)")
+                }
+            }
+            if let start = object["startResponse"] {
+                decodedPayload = true
+                do {
+                    let startData = try JSONSerialization.data(withJSONObject: start)
+                    let decoded = try JSONDecoder().decode(PairingStart.self, from: startData)
+                    XCTAssertEqual(decoded.code.count, 6, fixture.lastPathComponent)
+                } catch {
+                    XCTFail("\(fixture.lastPathComponent) startResponse failed to decode: \(error)")
+                }
+            }
+            if let approved = object["pollApprovedResponse"] {
+                decodedPayload = true
+                do {
+                    let approvedData = try JSONSerialization.data(withJSONObject: approved)
+                    _ = try JSONDecoder().decode(PairingApproved.self, from: approvedData)
+                    _ = try JSONDecoder().decode(PairingPoll.self, from: approvedData)
+                } catch {
+                    XCTFail("\(fixture.lastPathComponent) pollApprovedResponse failed to decode: \(error)")
+                }
+            }
+            XCTAssertTrue(
+                decodedPayload,
+                "\(fixture.lastPathComponent) has no response, startResponse, or pollApprovedResponse"
+            )
+        }
+    }
+
+    private func decodeResponse(file: String, value: Any) throws {
+        let data = try JSONSerialization.data(withJSONObject: value)
+        let decoder = JSONDecoder()
+        switch file {
+        case "v1-auth.json":
+            let auth = try decoder.decode(AuthSession.self, from: data)
+            XCTAssertEqual(auth.expiresIn, 900)
+        case "v1-family-hub.json":
+            _ = try decoder.decode(FamilyHub.self, from: data)
+        case "v1-schedule.json":
+            _ = try decoder.decode(Schedule.self, from: data)
+        case "v1-family-conflicts.json":
+            _ = try decoder.decode(ConflictSubmission.self, from: data)
+        case "v1-mailbox.json":
+            _ = try decoder.decode(Mailbox.self, from: data)
+        case "v1-mailbox-thread.json":
+            _ = try decoder.decode(MailboxThreadDetail.self, from: data)
+        case "v1-script.json":
+            _ = try decoder.decode(ScriptDocument.self, from: data)
+        case "v1-tv-green-room.json":
+            let room = try decoder.decode(GreenRoom.self, from: data)
+            XCTAssertNil(room.stageFeed.liveKit)
+        default:
+            XCTFail("No DTO for \(file)")
+            throw ContractTestError.unknownFixture(file)
+        }
+    }
+}
+
+final class MemoryTokenStoreTests: XCTestCase {
+    func testLoadSaveClear() async {
+        let store = MemoryTokenStore()
+        let session = StoredSession(
+            accessToken: "access-token",
+            refreshToken: "refresh-token",
+            expiresIn: 900,
+            tokenType: "Bearer",
+            tenant: "cytfred",
+            email: "parent@example.com",
+            name: "Parent",
+            role: "Parent",
+            scope: "parent"
+        )
+
+        let before = await store.load()
+        XCTAssertNil(before)
+        await store.save(session)
+        let stored = await store.load()
+        XCTAssertEqual(stored, session)
+        await store.clear()
+        let after = await store.load()
+        XCTAssertNil(after)
+    }
+}
+
+final class APIClientAuthorizationTests: XCTestCase {
+    func testBearerIsSentOnlyForAuthenticatedCalls() async throws {
+        let store = MemoryTokenStore(session: sampleSession)
+        let log = RequestLog()
+        let client = APIClient(
+            baseURL: URL(string: "https://theater.test")!,
+            tokenStore: store,
+            transport: { request in
+                await log.add(request)
+                return (Data("{}".utf8), 200)
+            }
+        )
+
+        _ = try? await client.exchangeApple(identityToken: "apple", fullName: "Ada", tenant: "cytfred")
+        _ = try? await client.exchangeBiometric(biometricToken: "bio", tenant: "cytfred")
+        _ = try? await client.refresh()
+        _ = try? await client.startPairing()
+        _ = try? await client.pollPairing(code: "123456", pollToken: "tok")
+        _ = try? await client.familyHub()
+        _ = try? await client.schedule(productionId: 1)
+        _ = try? await client.schedule()
+        _ = try? await client.submitConflict(
+            productionId: 1,
+            studentExternalId: 2,
+            eventExternalId: 3,
+            conflictType: "Absent",
+            notes: ""
+        )
+        _ = try? await client.updateConflict(conflictId: 4, conflictType: "Late", notes: "n")
+        _ = try? await client.withdrawConflict(conflictId: 4)
+        _ = try? await client.mailbox()
+        _ = try? await client.thread(id: 1)
+        _ = try? await client.reply(threadId: 1, body: "ok")
+        _ = try? await client.claimSlot(slotId: 9)
+        _ = try? await client.unclaimSlot(slotId: 9)
+        _ = try? await client.script(productionId: 1)
+        _ = try? await client.greenRoom(productionId: 1)
+
+        let calls = await log.calls
+        assertCall(calls, method: "POST", path: "/api/v1/auth/exchange", authorization: nil)
+        assertCall(calls, method: "POST", path: "/api/v1/auth/refresh", authorization: nil)
+        assertCall(calls, method: "POST", path: "/api/v1/tv/pair/start", authorization: nil)
+        assertCall(calls, method: "GET", path: "/api/v1/tv/pair/poll", authorization: nil)
+        assertCall(calls, method: "GET", path: "/api/v1/family/hub", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/schedule", authorization: "Bearer access-token")
+        assertCall(calls, method: "POST", path: "/api/v1/family/conflicts", authorization: "Bearer access-token")
+        assertCall(calls, method: "PATCH", path: "/api/v1/family/conflicts", authorization: "Bearer access-token")
+        assertCall(calls, method: "DELETE", path: "/api/v1/family/conflicts", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/mailbox", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/mailbox/1", authorization: "Bearer access-token")
+        assertCall(calls, method: "POST", path: "/api/v1/mailbox/1/reply", authorization: "Bearer access-token")
+        assertCall(calls, method: "POST", path: "/api/v1/mailbox/slots/9/claim", authorization: "Bearer access-token")
+        assertCall(calls, method: "POST", path: "/api/v1/mailbox/slots/9/unclaim", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/scripts/1", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/tv/green-room", authorization: "Bearer access-token")
+
+        let poll = try XCTUnwrap(calls.first { $0.path == "/api/v1/tv/pair/poll" })
+        XCTAssertTrue(poll.query.contains("code=123456"))
+        XCTAssertTrue(poll.query.contains("pollToken=tok"))
+        let withdrawal = try XCTUnwrap(calls.first { $0.method == "DELETE" })
+        XCTAssertTrue(withdrawal.query.contains("conflictId=4"))
+    }
+
+    func testAuthenticatedCallWithoutASessionDoesNotHitTheNetwork() async {
+        let log = RequestLog()
+        let client = APIClient(
+            baseURL: URL(string: "https://theater.test")!,
+            tokenStore: MemoryTokenStore(),
+            transport: { request in
+                await log.add(request)
+                return (Data("{}".utf8), 200)
+            }
+        )
+
+        do {
+            _ = try await client.familyHub()
+            XCTFail("expected a missing session to throw")
+        } catch let error as APIError {
+            XCTAssertEqual(error.statusCode, 401)
+        } catch {
+            XCTFail("unexpected error \(error)")
+        }
+        let calls = await log.calls
+        XCTAssertTrue(calls.isEmpty)
+    }
+
+    private func assertCall(
+        _ calls: [RequestLog.Call],
+        method: String,
+        path: String,
+        authorization: String?,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let matches = calls.filter { $0.method == method && $0.path == path }
+        XCTAssertFalse(matches.isEmpty, "missing \(method) \(path)", file: file, line: line)
+        for match in matches {
+            XCTAssertEqual(match.authorization, authorization, "\(method) \(path)", file: file, line: line)
+        }
+    }
+
+    private var sampleSession: StoredSession {
+        StoredSession(
+            accessToken: "access-token",
+            refreshToken: "refresh-token",
+            expiresIn: 900,
+            tokenType: "Bearer",
+            tenant: "cytfred",
+            email: "parent@example.com",
+            name: "Parent",
+            role: "Parent",
+            scope: "parent"
+        )
+    }
+}
+
+private actor RequestLog {
+    struct Call: Sendable {
+        var method: String
+        var path: String
+        var query: String
+        var authorization: String?
+    }
+
+    private(set) var calls: [Call] = []
+
+    func add(_ request: URLRequest) {
+        calls.append(
+            Call(
+                method: request.httpMethod ?? "",
+                path: request.url?.path ?? "",
+                query: request.url?.query ?? "",
+                authorization: request.value(forHTTPHeaderField: "Authorization")
+            )
+        )
+    }
+}
+
+private func locateContractsDirectory() throws -> URL {
+    let fileManager = FileManager.default
+    let seeds = [
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent(),
+        URL(fileURLWithPath: fileManager.currentDirectoryPath),
+    ]
+    for seed in seeds {
+        var current = seed.standardizedFileURL
+        while true {
+            let candidate = current.appendingPathComponent("docs/api-contracts", isDirectory: true)
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: candidate.path, isDirectory: &isDirectory), isDirectory.boolValue {
+                return candidate
+            }
+            let parent = current.deletingLastPathComponent()
+            if parent.path == current.path {
+                break
+            }
+            current = parent
+        }
+    }
+    throw ContractTestError.missingContracts
+}
+
+private enum ContractTestError: Error {
+    case missingContracts
+    case unknownFixture(String)
+}

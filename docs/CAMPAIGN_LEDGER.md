@@ -252,7 +252,7 @@
 - **Commit**: `feat(api): add the green room live endpoint for display tokens`
 
 ### [TASK-041] Scaffold OpenBackstageCore for Ubuntu swift test
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-040
 - **Runtime**: Ubuntu Swift. Verification is `swift build && swift test` inside `apple/Packages/OpenBackstageCore`. macOS CI also runs `swift test` once `Package.swift` exists (`.github/workflows/apple-build.yml`).
 - **Ralph Scope**: `apple/Packages/OpenBackstageCore/Package.swift`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/Models.swift`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/APIClient.swift`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/TokenStore.swift`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/PollingEngine.swift`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/ContractDecodingTests.swift`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/PollingEngineTests.swift`
