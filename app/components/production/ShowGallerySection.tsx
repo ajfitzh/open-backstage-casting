@@ -136,17 +136,17 @@ export default function ShowGallerySection({
   if (items.length === 0 && !canUpload) return null;
 
   return (
-    <section className="bg-zinc-900/50 border border-white/5 rounded-3xl p-6 md:p-8 space-y-5">
+    <section className="bg-white dark:bg-zinc-900/50 border border-slate-200 dark:border-white/5 rounded-3xl p-6 md:p-8 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-xs font-black uppercase tracking-widest text-zinc-400 flex items-center gap-2">
-            <ImageIcon size={14} className="text-blue-400" />
+          <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-zinc-400 flex items-center gap-2">
+            <ImageIcon size={14} className="text-blue-700 dark:text-blue-400" />
             Playbill &amp; Production Gallery
-            <span className="px-2 py-0.5 rounded-full bg-zinc-800 text-[10px] text-zinc-300">
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[10px] text-slate-700 dark:text-zinc-300">
               {items.length}
             </span>
           </h3>
-          <p className="text-xs text-zinc-500 mt-1">
+          <p className="text-xs text-slate-600 dark:text-zinc-500 mt-1">
             Scanned playbills, show posters, and production memories for {showTitle}.
           </p>
         </div>
@@ -158,20 +158,20 @@ export default function ShowGallerySection({
               onChange={(e) =>
                 setUploadCategory(e.target.value as "Playbill" | "Production Still" | "Cast Photo")
               }
-              className="px-3 py-2 rounded-xl bg-zinc-950 border border-white/10 text-xs text-zinc-300 outline-none focus:border-blue-500"
+              className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-zinc-300 outline-none focus:border-blue-600 dark:focus:border-blue-500"
             >
               <option value="Playbill">Playbill</option>
               <option value="Production Still">Production Still</option>
               <option value="Cast Photo">Cast Photo</option>
             </select>
-            <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-zinc-950 border border-white/10 text-[11px] font-semibold text-zinc-400 cursor-pointer">
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-700 dark:text-zinc-400 cursor-pointer">
               <input
                 type="checkbox"
                 checked={setAsCover}
                 onChange={(e) => setSetAsCover(e.target.checked)}
                 className="accent-blue-500"
               />
-              <Star size={11} className="text-amber-400" /> Set Cover
+              <Star size={11} className="text-amber-700 dark:text-amber-400" /> Set Cover
             </label>
             <input
               ref={fileInputRef}
@@ -184,7 +184,7 @@ export default function ShowGallerySection({
               type="button"
               disabled={uploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black uppercase tracking-wider transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-black uppercase tracking-wider transition-colors disabled:opacity-50"
             >
               {uploading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
               Add Photo
@@ -197,8 +197,8 @@ export default function ShowGallerySection({
         <div
           className={`px-4 py-2.5 rounded-xl text-xs font-bold border ${
             feedback.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-              : "bg-red-500/10 border-red-500/30 text-red-300"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300"
+              : "bg-red-50 border-red-200 text-red-800 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300"
           }`}
         >
           {feedback.text}
@@ -206,7 +206,7 @@ export default function ShowGallerySection({
       )}
 
       {items.length === 0 ? (
-        <div className="py-10 rounded-2xl border border-dashed border-white/10 text-center text-xs text-zinc-500">
+        <div className="py-10 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 text-center text-xs text-slate-600 dark:text-zinc-500">
           No playbill scans or photos uploaded for {showTitle} yet.
         </div>
       ) : (
@@ -216,10 +216,9 @@ export default function ShowGallerySection({
               type="button"
               key={`${item.id}-${item.url}`}
               onClick={() => setLightboxItem(item)}
-              className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-zinc-950 border border-white/10 hover:border-blue-400/50 transition-all text-left shadow-lg cursor-pointer"
+              className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 hover:border-blue-600/50 dark:hover:border-blue-400/50 transition-all text-left shadow-lg cursor-pointer"
             >
               {/* Subtle ambient backdrop so both wide banners and vertical playbills look framed */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.url}
                 alt=""
@@ -227,7 +226,6 @@ export default function ShowGallerySection({
                 loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover opacity-25 blur-md scale-110 pointer-events-none"
               />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.url}
                 alt={item.name}
@@ -259,22 +257,22 @@ export default function ShowGallerySection({
           aria-label={lightboxItem.name}
         >
           <div
-            className="relative max-w-4xl w-full max-h-[90dvh] flex flex-col bg-zinc-950 border border-white/10 rounded-3xl overflow-hidden shadow-2xl"
+            className="relative max-w-4xl w-full max-h-[90dvh] flex flex-col bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 border-b border-white/10 bg-zinc-900/80 flex items-center justify-between gap-4">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-zinc-900/80 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <span className="text-[10px] font-black uppercase tracking-widest text-blue-400">
+                <span className="text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-400">
                   {lightboxItem.type}
                 </span>
-                <h4 className="text-sm font-bold text-white truncate">{lightboxItem.name}</h4>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">{lightboxItem.name}</h4>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={lightboxItem.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
+                  className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 dark:hover:text-white transition-colors"
                   title="Open full resolution"
                 >
                   <ExternalLink size={15} />
@@ -283,7 +281,7 @@ export default function ShowGallerySection({
                   <button
                     type="button"
                     onClick={() => handleDelete(lightboxItem)}
-                    className="p-2 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 transition-colors"
+                    className="p-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 dark:bg-red-500/15 dark:hover:bg-red-500/25 dark:text-red-400 transition-colors"
                     title="Delete from gallery"
                   >
                     <Trash2 size={15} />
@@ -292,7 +290,7 @@ export default function ShowGallerySection({
                 <button
                   type="button"
                   onClick={() => setLightboxItem(null)}
-                  className="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-colors"
+                  className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 dark:hover:text-white transition-colors"
                   aria-label="Close lightbox"
                 >
                   <X size={16} />
@@ -300,7 +298,6 @@ export default function ShowGallerySection({
               </div>
             </div>
             <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-black">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={lightboxItem.url}
                 alt={lightboxItem.name}
@@ -309,7 +306,7 @@ export default function ShowGallerySection({
             </div>
           </div>
         </div>,
-        document.body
+        document.querySelector("[data-theme-surface]") ?? document.body
       )}
     </section>
   );
