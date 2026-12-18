@@ -266,6 +266,6 @@ export default function CameraPhotoCaptureModal({
         </div>
       </div>
     </div>,
-    document.body
+    document.querySelector("[data-theme-surface]") ?? document.body
   );
 }
