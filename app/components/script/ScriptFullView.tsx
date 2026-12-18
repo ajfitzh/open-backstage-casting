@@ -168,18 +168,18 @@ export default function ScriptFullView({
         return (
           <section
             key={scene.id}
-            className="bg-zinc-900/75 border border-white/10 rounded-3xl overflow-hidden shadow-xl"
+            className="bg-white dark:bg-zinc-900/75 border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xl"
           >
-            <div className="p-5 sm:p-6 bg-zinc-900 border-b border-white/10 space-y-2">
+            <div className="p-5 sm:p-6 bg-slate-50 dark:bg-zinc-900 border-b border-slate-200 dark:border-white/10 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-400">
+                <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400">
                   Act {scene.act} • Scene{" "}
                   {scene.sceneNumber}
                 </span>
 
                 {scene.castCharacterIds &&
                   scene.castCharacterIds.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-400">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-zinc-400">
                       <Users size={11} />
                       {scene.castCharacterIds.length}{" "}
                       Characters
@@ -187,12 +187,12 @@ export default function ScriptFullView({
                   )}
               </div>
 
-              <h2 className="text-xl font-black tracking-tight text-white">
+              <h2 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
                 {scene.title}
               </h2>
 
               {scene.setting && (
-                <p className="text-xs italic text-zinc-400">
+                <p className="text-xs italic text-slate-600 dark:text-zinc-400">
                   {scene.setting}
                 </p>
               )}
@@ -404,13 +404,13 @@ export default function ScriptFullView({
                     )}
                     {showPageMarker && (
                       <div className="flex items-center gap-3 pt-1">
-                        <div className="h-px flex-1 bg-white/10" />
+                        <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
 
-                        <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 px-2 py-0.5 rounded-full bg-zinc-950 border border-white/10">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-zinc-500 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-white/10">
                           Page {element.pageNumber}
                         </span>
 
-                        <div className="h-px flex-1 bg-white/10" />
+                        <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
                       </div>
                     )}
 
@@ -525,7 +525,7 @@ export default function ScriptFullView({
                                 existingCue: null,
                               });
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-950/80 hover:bg-amber-500/15 border border-white/10 hover:border-amber-400/40 text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-amber-200 transition-colors shrink-0"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-zinc-950/80 hover:bg-amber-500/15 border border-slate-200 dark:border-white/10 hover:border-amber-400/40 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 hover:text-amber-700 dark:hover:text-amber-200 transition-colors shrink-0"
                           >
                             <Plus size={11} />
                             Cue
