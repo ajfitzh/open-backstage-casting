@@ -27,7 +27,7 @@ final class ContractDecodingTests: XCTestCase {
             if let response = object["response"] {
                 decodedPayload = true
                 do {
-                    try decodeResponse(file: fixture.lastPathComponent, value: response)
+                    try decodeResponse(file: fixture.lastPathComponent, value: response, fixture: object)
                 } catch {
                     XCTFail("\(fixture.lastPathComponent) response failed to decode: \(error)")
                 }
@@ -59,7 +59,7 @@ final class ContractDecodingTests: XCTestCase {
         }
     }
 
-    private func decodeResponse(file: String, value: Any) throws {
+    private func decodeResponse(file: String, value: Any, fixture: [String: Any]) throws {
         let data = try JSONSerialization.data(withJSONObject: value)
         let decoder = JSONDecoder()
         switch file {
@@ -81,6 +81,13 @@ final class ContractDecodingTests: XCTestCase {
         case "v1-tv-green-room.json":
             let room = try decoder.decode(GreenRoom.self, from: data)
             XCTAssertNil(room.stageFeed.liveKit)
+        case "v1-tv-stage-feed.json":
+            let feed = try decoder.decode(TvStageFeed.self, from: data)
+            XCTAssertEqual(feed.liveKit?.room, "cytfred-feed-stage")
+            let disabled = try XCTUnwrap(fixture["disabledResponse"], "missing disabledResponse")
+            let disabledData = try JSONSerialization.data(withJSONObject: disabled)
+            let disabledFeed = try decoder.decode(TvStageFeed.self, from: disabledData)
+            XCTAssertNil(disabledFeed.liveKit)
         case "v1-devices-apns.json":
             _ = try decoder.decode(OkResult.self, from: data)
         default:

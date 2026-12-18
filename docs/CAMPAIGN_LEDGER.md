@@ -320,7 +320,7 @@
 - **Commit**: `feat(api): add mailbox compose and recipient lookup for mobile tokens`
 
 ### [TASK-047] Subscribe-only LiveKit token for the paired Apple TV
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-046
 - **Runtime**: Ubuntu TypeScript, then `swift test` in `apple/Packages/OpenBackstageCore`.
 - **Ralph Scope**: `app/lib/tv-stage-feed.ts`, `app/api/v1/tv/stage-feed/route.ts`, `docs/api-contracts/v1-tv-stage-feed.json`, `apple/Packages/OpenBackstageCore/Sources/OpenBackstageCore/Models.swift`, `apple/Packages/OpenBackstageCore/Tests/OpenBackstageCoreTests/ContractDecodingTests.swift`

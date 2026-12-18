@@ -304,6 +304,12 @@ public struct GreenRoom: Codable, Sendable, Equatable {
     public var stageFeed: StageFeed
 }
 
+public struct TvStageFeed: Codable, Sendable, Equatable {
+    public var productionId: Int
+    public var watchEnabled: Bool
+    public var liveKit: LiveKitSession?
+}
+
 public struct WorkspaceChoice: Codable, Sendable, Equatable {
     public var slug: String
     public var name: String
