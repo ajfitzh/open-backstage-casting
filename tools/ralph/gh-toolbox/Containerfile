@@ -1,0 +1,6 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY gh /usr/local/bin/gh
+USER 65532:65532
+WORKDIR /
+ENTRYPOINT ["/usr/local/bin/gh"]
