@@ -196,6 +196,67 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func registerDevice(token: String, environment: String) async throws -> OkResult {
+        try await send(
+            path: "/api/v1/devices/apns",
+            method: "POST",
+            body: DeviceRegistrationBody(token: token, environment: environment),
+            authorize: true
+        )
+    }
+
+    public func unregisterDevice(token: String) async throws -> OkResult {
+        try await send(
+            path: "/api/v1/devices/apns",
+            method: "DELETE",
+            body: DeviceTokenBody(token: token),
+            authorize: true
+        )
+    }
+
+    public func mailboxRecipients() async throws -> MailboxRecipients {
+        try await send(path: "/api/v1/mailbox/recipients", method: "GET", authorize: true)
+    }
+
+    public func createThread(
+        kind: String,
+        subject: String,
+        body: String,
+        recipientPersonIds: [Int]? = nil,
+        replyPolicy: String? = nil,
+        audienceType: String? = nil,
+        productionId: Int? = nil,
+        classId: Int? = nil,
+        studentPersonId: Int? = nil
+    ) async throws -> ThreadCreated {
+        try await send(
+            path: "/api/v1/mailbox/threads",
+            method: "POST",
+            body: CreateThreadBody(
+                kind: kind,
+                subject: subject,
+                body: body,
+                recipientPersonIds: recipientPersonIds,
+                replyPolicy: replyPolicy,
+                audienceType: audienceType,
+                productionId: productionId,
+                classId: classId,
+                studentPersonId: studentPersonId
+            ),
+            authorize: true
+        )
+    }
+
+    /// Decodes both the enabled feed and `liveKit: null`.
+    public func stageFeed(productionId: Int) async throws -> TvStageFeed {
+        try await send(
+            path: "/api/v1/tv/stage-feed",
+            method: "GET",
+            query: [URLQueryItem(name: "productionId", value: String(productionId))],
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -342,4 +403,27 @@ private struct UpdateConflictBody: Encodable {
 
 private struct ReplyBody: Encodable {
     var body: String
+}
+
+private struct DeviceRegistrationBody: Encodable {
+    var token: String
+    var environment: String
+}
+
+private struct DeviceTokenBody: Encodable {
+    var token: String
+}
+
+/// Compose body for `POST /api/v1/mailbox/threads`. Attachments, signup sheets,
+/// and `sendEmailNotification` are intentionally absent.
+private struct CreateThreadBody: Encodable {
+    var kind: String
+    var subject: String
+    var body: String
+    var recipientPersonIds: [Int]?
+    var replyPolicy: String?
+    var audienceType: String?
+    var productionId: Int?
+    var classId: Int?
+    var studentPersonId: Int?
 }
