@@ -14,6 +14,7 @@ import {
   validateEmailOptional,
 } from "@/app/lib/admin-crud-helpers";
 import { normalizeProductionTitle } from "@/app/lib/text-hygiene";
+import { notifyCallBoardChange } from "@/app/lib/apns-dispatch";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -874,6 +875,15 @@ export async function createEventPg(
     })
     .returning();
 
+  try {
+    await notifyCallBoardChange({
+      organizationId: orgId,
+      productionId: prod.id,
+    });
+  } catch {
+    // A push failure must not change a successful event write.
+  }
+
   return {
     success: true,
     event: {
@@ -892,6 +902,20 @@ export async function deleteEventPg(tenant: string, eventExternalId: number) {
   if (!orgId) return { success: false, error: "Organization not found." };
 
   const db = getDb();
+  const [existing] = await db
+    .select({
+      organizationId: schema.events.organizationId,
+      productionId: schema.events.productionId,
+    })
+    .from(schema.events)
+    .where(
+      and(
+        eq(schema.events.organizationId, orgId),
+        eq(schema.events.id, eventExternalId)
+      )
+    )
+    .limit(1);
+
   await db
     .delete(schema.events)
     .where(
@@ -900,6 +924,17 @@ export async function deleteEventPg(tenant: string, eventExternalId: number) {
         eq(schema.events.id, eventExternalId)
       )
     );
+
+  if (existing?.productionId) {
+    try {
+      await notifyCallBoardChange({
+        organizationId: existing.organizationId,
+        productionId: existing.productionId,
+      });
+    } catch {
+      // A push failure must not change a successful event delete.
+    }
+  }
 
   return { success: true };
 }

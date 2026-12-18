@@ -300,7 +300,7 @@
 - **Commit**: `feat(api): register APNs device tokens for mobile scopes`
 
 ### [TASK-045] Dispatch APNs for mailbox, call board, and conflict status
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-044
 - **Runtime**: Ubuntu TypeScript. Swift is not required.
 - **Ralph Scope**: `app/lib/apns-dispatch.ts`, `app/lib/db/messaging-repo.ts`, `app/lib/db/phase2-repo.ts`, `app/lib/db/admin-crud-repo.ts`, `app/lib/db/operations-repo.ts`
