@@ -1,0 +1,345 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+public struct APIError: Error, Sendable, Equatable {
+    public var statusCode: Int
+    public var message: String
+    public var workspaces: [WorkspaceChoice]
+
+    public init(statusCode: Int, message: String, workspaces: [WorkspaceChoice] = []) {
+        self.statusCode = statusCode
+        self.message = message
+        self.workspaces = workspaces
+    }
+}
+
+public final class APIClient: Sendable {
+    public let baseURL: URL
+    private let tokenStore: any TokenStoring
+    private let transport: Transport
+
+    public init(baseURL: URL, tokenStore: any TokenStoring) {
+        self.baseURL = baseURL
+        self.tokenStore = tokenStore
+        self.transport = { request in
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw APIError(statusCode: -1, message: "The server did not return an HTTP response.")
+            }
+            return (data, http.statusCode)
+        }
+    }
+
+    init(baseURL: URL, tokenStore: any TokenStoring, transport: @escaping Transport) {
+        self.baseURL = baseURL
+        self.tokenStore = tokenStore
+        self.transport = transport
+    }
+
+    public func exchangeApple(
+        identityToken: String,
+        fullName: String? = nil,
+        tenant: String? = nil
+    ) async throws -> AuthSession {
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/exchange",
+            method: "POST",
+            body: AppleExchangeBody(identityToken: identityToken, fullName: fullName, tenant: tenant),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session))
+        return session
+    }
+
+    public func exchangeBiometric(biometricToken: String, tenant: String) async throws -> AuthSession {
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/exchange",
+            method: "POST",
+            body: BiometricExchangeBody(biometricToken: biometricToken, tenant: tenant),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session))
+        return session
+    }
+
+    public func refresh() async throws -> AuthSession {
+        guard let refreshToken = await tokenStore.load()?.refreshToken, !refreshToken.isEmpty else {
+            throw APIError(statusCode: 401, message: "Refresh token is missing.")
+        }
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/refresh",
+            method: "POST",
+            body: RefreshBody(refreshToken: refreshToken),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session))
+        return session
+    }
+
+    public func familyHub() async throws -> FamilyHub {
+        try await send(path: "/api/v1/family/hub", method: "GET", authorize: true)
+    }
+
+    public func schedule(productionId: Int? = nil) async throws -> Schedule {
+        var query: [URLQueryItem] = []
+        if let productionId {
+            query.append(URLQueryItem(name: "productionId", value: String(productionId)))
+        }
+        return try await send(path: "/api/v1/schedule", method: "GET", query: query, authorize: true)
+    }
+
+    public func submitConflict(
+        productionId: Int,
+        studentExternalId: Int,
+        eventExternalId: Int? = nil,
+        conflictType: String,
+        notes: String
+    ) async throws -> ConflictSubmission {
+        try await send(
+            path: "/api/v1/family/conflicts",
+            method: "POST",
+            body: SubmitConflictBody(
+                productionId: productionId,
+                studentExternalId: studentExternalId,
+                eventExternalId: eventExternalId,
+                conflictType: conflictType,
+                notes: notes
+            ),
+            authorize: true
+        )
+    }
+
+    public func updateConflict(
+        conflictId: Int,
+        conflictType: String,
+        notes: String
+    ) async throws -> OkResult {
+        try await send(
+            path: "/api/v1/family/conflicts",
+            method: "PATCH",
+            body: UpdateConflictBody(conflictId: conflictId, conflictType: conflictType, notes: notes),
+            authorize: true
+        )
+    }
+
+    public func withdrawConflict(conflictId: Int) async throws -> OkResult {
+        try await send(
+            path: "/api/v1/family/conflicts",
+            method: "DELETE",
+            query: [URLQueryItem(name: "conflictId", value: String(conflictId))],
+            authorize: true
+        )
+    }
+
+    public func mailbox() async throws -> Mailbox {
+        try await send(path: "/api/v1/mailbox", method: "GET", authorize: true)
+    }
+
+    public func thread(id: Int) async throws -> MailboxThreadDetail {
+        try await send(path: "/api/v1/mailbox/\(id)", method: "GET", authorize: true)
+    }
+
+    public func reply(threadId: Int, body: String) async throws -> ReplyResult {
+        try await send(
+            path: "/api/v1/mailbox/\(threadId)/reply",
+            method: "POST",
+            body: ReplyBody(body: body),
+            authorize: true
+        )
+    }
+
+    public func claimSlot(slotId: Int) async throws -> SlotResult {
+        try await send(path: "/api/v1/mailbox/slots/\(slotId)/claim", method: "POST", authorize: true)
+    }
+
+    public func unclaimSlot(slotId: Int) async throws -> SlotResult {
+        try await send(path: "/api/v1/mailbox/slots/\(slotId)/unclaim", method: "POST", authorize: true)
+    }
+
+    public func script(productionId: Int) async throws -> ScriptDocument {
+        try await send(path: "/api/v1/scripts/\(productionId)", method: "GET", authorize: true)
+    }
+
+    public func startPairing() async throws -> PairingStart {
+        try await send(
+            path: "/api/v1/tv/pair/start",
+            method: "POST",
+            body: EmptyBody(),
+            authorize: false
+        )
+    }
+
+    public func pollPairing(code: String, pollToken: String) async throws -> PairingPoll {
+        let poll: PairingPoll = try await send(
+            path: "/api/v1/tv/pair/poll",
+            method: "GET",
+            query: [
+                URLQueryItem(name: "code", value: code),
+                URLQueryItem(name: "pollToken", value: pollToken),
+            ],
+            authorize: false
+        )
+        if case .approved(let approved) = poll {
+            await tokenStore.save(StoredSession(pairing: approved))
+        }
+        return poll
+    }
+
+    public func greenRoom(productionId: Int) async throws -> GreenRoom {
+        try await send(
+            path: "/api/v1/tv/green-room",
+            method: "GET",
+            query: [URLQueryItem(name: "productionId", value: String(productionId))],
+            authorize: true
+        )
+    }
+
+    typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+
+    private func send<Response: Decodable>(
+        path: String,
+        method: String,
+        query: [URLQueryItem] = [],
+        authorize: Bool
+    ) async throws -> Response {
+        let data = try await load(
+            path: path,
+            method: method,
+            query: query,
+            body: nil,
+            authorize: authorize
+        )
+        return try JSONDecoder().decode(Response.self, from: data)
+    }
+
+    private func send<Response: Decodable, Body: Encodable>(
+        path: String,
+        method: String,
+        query: [URLQueryItem] = [],
+        body: Body,
+        authorize: Bool
+    ) async throws -> Response {
+        let encoded = try JSONEncoder().encode(body)
+        let data = try await load(
+            path: path,
+            method: method,
+            query: query,
+            body: encoded,
+            authorize: authorize
+        )
+        return try JSONDecoder().decode(Response.self, from: data)
+    }
+
+    /// Authenticated calls send `Authorization: Bearer` from the token store.
+    /// Exchange, refresh, pair start, and pair poll pass `authorize: false`.
+    private func load(
+        path: String,
+        method: String,
+        query: [URLQueryItem],
+        body: Data?,
+        authorize: Bool
+    ) async throws -> Data {
+        let url = try makeURL(path: path, query: query)
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if authorize {
+            guard let session = await tokenStore.load() else {
+                throw APIError(statusCode: 401, message: "Sign in required.")
+            }
+            request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, status) = try await transport(request)
+        guard (200..<300).contains(status) else {
+            if let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: data) {
+                throw APIError(
+                    statusCode: status,
+                    message: envelope.error,
+                    workspaces: envelope.workspaces ?? []
+                )
+            }
+            throw APIError(statusCode: status, message: "HTTP \(status)")
+        }
+        return data
+    }
+
+    private func makeURL(path: String, query: [URLQueryItem]) throws -> URL {
+        let suffix = path.hasPrefix("/") ? path : "/" + path
+        let root = baseURL.absoluteString.hasSuffix("/")
+            ? String(baseURL.absoluteString.dropLast())
+            : baseURL.absoluteString
+        guard var components = URLComponents(string: root + suffix) else {
+            throw APIError(statusCode: -1, message: "Invalid URL.")
+        }
+        if !query.isEmpty {
+            components.queryItems = query
+        }
+        guard let url = components.url else {
+            throw APIError(statusCode: -1, message: "Invalid URL.")
+        }
+        return url
+    }
+}
+
+private struct ErrorEnvelope: Decodable {
+    var error: String
+    var workspaces: [WorkspaceChoice]?
+}
+
+private struct EmptyBody: Encodable {}
+
+private struct AppleExchangeBody: Encodable {
+    var identityToken: String
+    var fullName: String?
+    var tenant: String?
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode("apple", forKey: .method)
+        try container.encode(identityToken, forKey: .identityToken)
+        try container.encodeIfPresent(fullName, forKey: .fullName)
+        try container.encodeIfPresent(tenant, forKey: .tenant)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case method
+        case identityToken
+        case fullName
+        case tenant
+    }
+}
+
+private struct BiometricExchangeBody: Encodable {
+    var method = "biometric"
+    var biometricToken: String
+    var tenant: String
+}
+
+private struct RefreshBody: Encodable {
+    var refreshToken: String
+}
+
+private struct SubmitConflictBody: Encodable {
+    var productionId: Int
+    var studentExternalId: Int
+    var eventExternalId: Int?
+    var conflictType: String
+    var notes: String
+}
+
+private struct UpdateConflictBody: Encodable {
+    var conflictId: Int
+    var conflictType: String
+    var notes: String
+}
+
+private struct ReplyBody: Encodable {
+    var body: String
+}
