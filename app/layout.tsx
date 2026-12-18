@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import { ToastProvider } from '@/app/components/ToastProvider';
 import CapacitorBootstrap from '@/app/components/CapacitorBootstrap';
+import ParentThemeColorMeta from '@/app/components/ParentThemeColorMeta';
 import { getParentThemeInitScript } from '@/app/lib/parent-theme';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         suppressHydrationWarning={true}
       >
         <CapacitorBootstrap />
+        <ParentThemeColorMeta />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

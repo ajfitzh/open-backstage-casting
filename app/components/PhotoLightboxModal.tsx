@@ -103,6 +103,6 @@ export default function PhotoLightboxModal({
         </div>
       </div>
     </div>,
-    document.body
+    document.querySelector("[data-theme-surface]") ?? document.body
   );
 }
