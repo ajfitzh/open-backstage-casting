@@ -126,7 +126,8 @@
 - **Commit**: `fix(theme): pair parent-hub profile, team, and gallery dialogs with light mode`
 
 ### [TASK-027] Parent light-mode pairs for the family mailbox
-- **Status**: pending
+- **Status**: done
+- **Ralph Evidence**: implementation `0673b1f7fac10c5a7be12f3f3ee5caca373de418`; 3 ledger verification commands passed in `/workspace` at `0673b1f7fac10c5a7be12f3f3ee5caca373de418`. Operator confirmed applicable manual acceptance checks.
 - **Ralph Scope**: `app/components/messages/MailboxClient.tsx`, `app/components/messages/mailbox/MailboxThreadList.tsx`, `app/components/messages/mailbox/MailboxThreadDetail.tsx`, `app/components/messages/mailbox/MailboxReplyComposer.tsx`, `app/components/messages/mailbox/MailboxComposeModal.tsx`, `app/components/messages/mailbox/SignupSheetCard.tsx`, `app/components/messages/mailbox/SignupSheetBuilder.tsx`
 - **Action**: Do not extract a hook or split parts. The mailbox is inside `ThemeSurfaceWrapper`, but these files have no `dark:` pairs (the shell is `bg-zinc-950 text-white` at MailboxClient.tsx line 217). Add the audition-form light/`dark:` pairs on page shells, panes, cards, inputs, and the compose dialog. Placeholders become `placeholder:text-slate-500 dark:placeholder:text-zinc-400`. Do not add `isStaff` color branches: staff stay dark because their surface is `staff`. Keep persona checks, compose permissions, attachment preview, and the `PhotoLightboxModal` usage. The unread badge may stay `bg-blue-600 text-white`.
 - **Acceptance Criteria**: Every scoped file has at least one `dark:bg-` or `dark:text-` pair, and MailboxClient's root is `bg-slate-50 dark:bg-zinc-950`. Staff mailbox behavior is unchanged. Only the scoped files change.
