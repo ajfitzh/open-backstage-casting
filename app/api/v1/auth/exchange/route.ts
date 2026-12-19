@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
       fullName?: string;
       tenant?: string;
       biometricToken?: string;
+      email?: string;
     };
     let body: ExchangeBody | null = null;
 
@@ -55,9 +56,9 @@ export async function POST(req: NextRequest) {
     }
 
     const method = body.method;
-    if (method !== "apple" && method !== "biometric") {
+    if (method !== "apple" && method !== "biometric" && method !== "tester") {
       return NextResponse.json(
-        { error: "Invalid exchange method. Must be 'apple' or 'biometric'." },
+        { error: "Invalid exchange method. Must be 'apple', 'biometric', or 'tester'." },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
@@ -200,51 +201,161 @@ export async function POST(req: NextRequest) {
       typeof body.biometricToken === "string" ? body.biometricToken.trim() : "";
     const tenant = sanitizeTenant(body.tenant);
 
-    if (!token || !tenant) {
+    if (method === "biometric") {
+      if (!token || !tenant) {
+        return NextResponse.json(
+          { error: "Missing biometric credentials." },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const verified = verifyBiometricToken(token, tenant);
+      if (!verified) {
+        return NextResponse.json(
+          { error: "Saved Face ID session has expired. Please sign in again." },
+          { status: 401, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const member = await findUserByEmail(tenant, verified.email);
+      if (!member) {
+        return NextResponse.json(
+          { error: "Account is no longer active in this workspace." },
+          { status: 403, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      if (verified.pwdFingerprint !== undefined) {
+        const currentFingerprint = computeCredentialFingerprint(member.appPassword);
+        if (verified.pwdFingerprint !== currentFingerprint) {
+          return NextResponse.json(
+            {
+              error:
+                "Saved Face ID session has been revoked following a password update. Please sign in again.",
+            },
+            { status: 401, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+
+      const memberName = member.name || verified.name || verified.email;
+      const memberRole = member.role || "Parent";
+      const scope = mapRoleToScope(memberRole);
+      const pwdFingerprint = computeCredentialFingerprint(member.appPassword);
+
+      const accessToken = createMobileAccessToken({
+        email: verified.email,
+        name: memberName,
+        tenant,
+        role: memberRole,
+        scope,
+        productionId: null,
+        pwdFingerprint,
+      });
+
+      const refreshToken = createMobileRefreshToken({
+        email: verified.email,
+        name: memberName,
+        tenant,
+        role: memberRole,
+        scope,
+        productionId: null,
+        pwdFingerprint,
+      });
+
       return NextResponse.json(
-        { error: "Missing biometric credentials." },
+        {
+          accessToken,
+          refreshToken,
+          expiresIn: 900,
+          tokenType: "Bearer",
+          tenant,
+          email: verified.email,
+          name: memberName,
+          role: memberRole,
+          scope,
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    // Tester exchange
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!email) {
+      return NextResponse.json(
+        { error: "Missing test email address." },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
-    const verified = verifyBiometricToken(token, tenant);
-    if (!verified) {
-      return NextResponse.json(
-        { error: "Saved Face ID session has expired. Please sign in again." },
-        { status: 401, headers: NO_STORE_HEADERS }
-      );
-    }
+    const isTestEmail =
+      email.endsWith("@qa.test") ||
+      email.endsWith("@example.com") ||
+      email === "tester@cytfred.org";
 
-    const member = await findUserByEmail(tenant, verified.email);
-    if (!member) {
+    const isTestAllowed =
+      process.env.NODE_ENV !== "production" ||
+      process.env.ENABLE_TEST_USERS === "true" ||
+      process.env.ENABLE_TEST_USERS === "1" ||
+      process.env.ENABLE_TEST_APPLE_AUTH === "true" ||
+      process.env.ENABLE_TEST_APPLE_AUTH === "1";
+
+    if (!isTestEmail || !isTestAllowed) {
       return NextResponse.json(
-        { error: "Account is no longer active in this workspace." },
+        { error: "Tester sign-in is not permitted for this account or environment." },
         { status: 403, headers: NO_STORE_HEADERS }
       );
     }
 
-    if (verified.pwdFingerprint !== undefined) {
-      const currentFingerprint = computeCredentialFingerprint(member.appPassword);
-      if (verified.pwdFingerprint !== currentFingerprint) {
-        return NextResponse.json(
-          {
-            error:
-              "Saved Face ID session has been revoked following a password update. Please sign in again.",
-          },
-          { status: 401, headers: NO_STORE_HEADERS }
-        );
+    const explicitTenant = sanitizeTenant(body.tenant) || "qa";
+    const displayName =
+      (typeof body.fullName === "string" ? body.fullName.trim() : "") ||
+      (email.startsWith("tester@")
+        ? "QA Tester"
+        : email.startsWith("admin@")
+        ? "QA Admin"
+        : email.startsWith("parent@")
+        ? "Pat Parent"
+        : email.split("@")[0] || "Tester");
+
+    const resolvedTenant = explicitTenant;
+    let memberName = displayName;
+    let memberRole = "Parent";
+    let appPasswordHash: string | null | undefined;
+
+    let existingUser: any = null;
+    try {
+      existingUser = await findUserByEmail(resolvedTenant, email);
+    } catch {
+      existingUser = null;
+    }
+
+    if (existingUser) {
+      memberName = existingUser.name || displayName;
+      memberRole = existingUser.role || "Parent";
+      appPasswordHash = existingUser.appPassword;
+    } else {
+      if (email.startsWith("admin@")) {
+        memberRole = "Admin";
+      } else if (email.startsWith("director@")) {
+        memberRole = "Director";
+      } else if (email.startsWith("music@")) {
+        memberRole = "Staff";
+      } else if (email.startsWith("checkin@")) {
+        memberRole = "Check In Team";
+      } else {
+        memberRole = "Parent/Guardian";
       }
     }
 
-    const memberName = member.name || verified.name || verified.email;
-    const memberRole = member.role || "Parent";
     const scope = mapRoleToScope(memberRole);
-    const pwdFingerprint = computeCredentialFingerprint(member.appPassword);
+    const pwdFingerprint = computeCredentialFingerprint(appPasswordHash);
 
     const accessToken = createMobileAccessToken({
-      email: verified.email,
+      email,
       name: memberName,
-      tenant,
+      tenant: resolvedTenant,
       role: memberRole,
       scope,
       productionId: null,
@@ -252,9 +363,9 @@ export async function POST(req: NextRequest) {
     });
 
     const refreshToken = createMobileRefreshToken({
-      email: verified.email,
+      email,
       name: memberName,
-      tenant,
+      tenant: resolvedTenant,
       role: memberRole,
       scope,
       productionId: null,
@@ -267,8 +378,8 @@ export async function POST(req: NextRequest) {
         refreshToken,
         expiresIn: 900,
         tokenType: "Bearer",
-        tenant,
-        email: verified.email,
+        tenant: resolvedTenant,
+        email,
         name: memberName,
         role: memberRole,
         scope,

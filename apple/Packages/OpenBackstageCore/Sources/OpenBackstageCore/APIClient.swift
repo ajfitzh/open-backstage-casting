@@ -64,6 +64,21 @@ public final class APIClient: Sendable {
         return session
     }
 
+    public func exchangeTester(
+        email: String,
+        fullName: String? = nil,
+        tenant: String? = nil
+    ) async throws -> AuthSession {
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/exchange",
+            method: "POST",
+            body: TesterExchangeBody(email: email, fullName: fullName, tenant: tenant),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session))
+        return session
+    }
+
     public func refresh() async throws -> AuthSession {
         guard let refreshToken = await tokenStore.load()?.refreshToken, !refreshToken.isEmpty else {
             throw APIError(statusCode: 401, message: "Refresh token is missing.")
@@ -381,6 +396,13 @@ private struct BiometricExchangeBody: Encodable {
     var method = "biometric"
     var biometricToken: String
     var tenant: String
+}
+
+private struct TesterExchangeBody: Encodable {
+    var method = "tester"
+    var email: String
+    var fullName: String?
+    var tenant: String?
 }
 
 private struct RefreshBody: Encodable {

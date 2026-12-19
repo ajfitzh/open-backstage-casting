@@ -142,6 +142,7 @@ final class APIClientAuthorizationTests: XCTestCase {
 
         _ = try? await client.exchangeApple(identityToken: "apple", fullName: "Ada", tenant: "cytfred")
         _ = try? await client.exchangeBiometric(biometricToken: "bio", tenant: "cytfred")
+        _ = try? await client.exchangeTester(email: "tester@qa.test", fullName: "QA Tester", tenant: "qa")
         _ = try? await client.refresh()
         _ = try? await client.startPairing()
         _ = try? await client.pollPairing(code: "123456", pollToken: "tok")

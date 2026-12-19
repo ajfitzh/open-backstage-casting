@@ -12,6 +12,17 @@ struct SignInView: View {
     @State private var workspaces: [WorkspaceChoice] = []
     @State private var pendingIdentityToken: String?
     @State private var pendingFullName: String?
+    @State private var showTesterSheet = false
+
+    private static let testPersonas: [TestPersona] = [
+        TestPersona(name: "QA Tester", email: "tester@qa.test", role: "Parent/Guardian, Staff", tenant: "qa"),
+        TestPersona(name: "QA Admin", email: "admin@qa.test", role: "Admin", tenant: "qa"),
+        TestPersona(name: "Pat Parent", email: "parent@qa.test", role: "Parent/Guardian", tenant: "qa"),
+        TestPersona(name: "Dana Director", email: "director@qa.test", role: "Director", tenant: "qa"),
+        TestPersona(name: "Miles Music", email: "music@qa.test", role: "Music Director", tenant: "qa"),
+        TestPersona(name: "Casey Checkin", email: "checkin@qa.test", role: "Check In Team", tenant: "qa"),
+        TestPersona(name: "CYT Fredericksburg Test", email: "tester@cytfred.org", role: "Member", tenant: "cytfred"),
+    ]
 
     var body: some View {
         ScrollView {
@@ -49,6 +60,16 @@ struct SignInView: View {
                 .buttonStyle(.bordered)
                 .disabled(isWorking)
 
+                Button {
+                    showTesterSheet = true
+                } label: {
+                    Label("Tester Login", systemImage: "testtube.2")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(.purple)
+                .disabled(isWorking)
+
                 if isWorking {
                     ProgressView("Signing in")
                 }
@@ -72,6 +93,79 @@ struct SignInView: View {
                 }
             }
             .padding()
+        }
+        .sheet(isPresented: $showTesterSheet) {
+            NavigationStack {
+                List {
+                    Section {
+                        Text("Select a persona below to sign in instantly with mock credentials during MVP development.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Section("Available Test Personas") {
+                        ForEach(Self.testPersonas) { persona in
+                            Button {
+                                showTesterSheet = false
+                                Task { await loginAsTester(persona) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(persona.name)
+                                            .font(.headline)
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        Text(persona.tenant)
+                                            .font(.caption.bold())
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(Color.purple.opacity(0.15))
+                                            .foregroundStyle(.purple)
+                                            .clipShape(Capsule())
+                                    }
+                                    Text("\(persona.email) • \(persona.role)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                            .disabled(isWorking)
+                        }
+                    }
+                }
+                .navigationTitle("Tester Login")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") {
+                            showTesterSheet = false
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func loginAsTester(_ persona: TestPersona) async {
+        isWorking = true
+        defer { isWorking = false }
+        statusMessage = nil
+        do {
+            _ = try await model.client.exchangeTester(
+                email: persona.email,
+                fullName: persona.name,
+                tenant: persona.tenant
+            )
+            workspaces = []
+            pendingIdentityToken = nil
+            pendingFullName = nil
+            await model.adoptStoredSession()
+            if model.session == nil {
+                statusMessage = "Signed in as tester, but the session could not be stored."
+            }
+        } catch {
+            statusMessage = model.message(for: error)
         }
     }
 
@@ -203,4 +297,12 @@ private struct AppleSignInOutcome: Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return formatted.isEmpty ? nil : formatted
     }
+}
+
+private struct TestPersona: Identifiable, Sendable {
+    var id: String { email }
+    var name: String
+    var email: String
+    var role: String
+    var tenant: String
 }

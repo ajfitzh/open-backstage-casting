@@ -9,6 +9,7 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { organizations, people } from "./core.ts";
 import { productions } from "./productions.ts";
@@ -700,6 +701,49 @@ export const shiftGrants = pgTable(
     index("shift_grants_org_person_idx").on(table.organizationId, table.personId),
     index("shift_grants_org_event_idx").on(table.organizationId, table.eventId),
     index("shift_grants_org_window_idx").on(table.organizationId, table.startsAt, table.expiresAt),
+  ]
+);
+
+/**
+ * Immutable audit log for check-in, check-out, and undo actions.
+ */
+export const checkInAuditLog = pgTable(
+  "check_in_audit_log",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    eventId: integer("event_id").references(() => events.id, {
+      onDelete: "set null",
+    }),
+    productionId: integer("production_id").references(() => productions.id, {
+      onDelete: "set null",
+    }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    actorPersonId: integer("actor_person_id").references(() => people.id, {
+      onDelete: "set null",
+    }),
+    stationDeviceId: integer("station_device_id").references(() => stationDevices.id, {
+      onDelete: "set null",
+    }),
+    shiftGrantId: integer("shift_grant_id").references(() => shiftGrants.id, {
+      onDelete: "set null",
+    }),
+    undoTargetAuditId: integer("undo_target_audit_id").references(
+      (): AnyPgColumn => checkInAuditLog.id,
+      { onDelete: "set null" }
+    ),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("check_in_audit_org_event_idx").on(table.organizationId, table.eventId),
+    index("check_in_audit_org_person_idx").on(table.organizationId, table.personId),
+    index("check_in_audit_org_created_idx").on(table.organizationId, table.createdAt),
   ]
 );
 

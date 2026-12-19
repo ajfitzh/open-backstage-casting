@@ -305,6 +305,15 @@ async function main() {
     passwordHash,
   });
 
+  const qaTester = await upsertPerson({
+    firstName: "QA",
+    lastName: "Tester",
+    email: "tester@qa.test",
+    familyEmail: "tester@qa.test",
+    roles: ["Parent/Guardian", "Staff"],
+    passwordHash,
+  });
+
   const samTesterSpec = SHE_STOOPS_CAST_SPECS.find((s) => s.isSamTester)!;
   const samTester = await upsertPerson({
     firstName: "Sam",
