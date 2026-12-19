@@ -2,8 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
-import { POST as heartbeatRoute } from "../../app/api/v1/stations/heartbeat/route.ts";
-import { POST as revokeRoute } from "../../app/api/v1/stations/[id]/revoke/route.ts";
+import {
+  handleStationHeartbeat as heartbeatRoute,
+  handleStationRevoke as revokeRoute,
+} from "../../app/lib/station-lifecycle.ts";
 import {
   createMobileAccessToken,
   createStationAccessToken,
