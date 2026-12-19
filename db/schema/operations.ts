@@ -633,3 +633,36 @@ export const stationDevices = pgTable(
   ]
 );
 
+/**
+ * Ephemeral six-digit pairing requests for station devices.
+ * Only SHA-256 hex digests of poll tokens and optional override PINs are stored.
+ */
+export const stationDevicePairings = pgTable(
+  "station_device_pairings",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    organizationId: integer("organization_id").references(() => organizations.id, {
+      onDelete: "cascade",
+    }),
+    roomId: text("room_id"),
+    label: text("label"),
+    capabilities: jsonb("capabilities").$type<string[]>(),
+    overridePinHash: text("override_pin_hash"),
+    status: text("status")
+      .$type<"pending" | "approved" | "consumed" | "expired">()
+      .notNull(),
+    stationDeviceId: integer("station_device_id").references(() => stationDevices.id, {
+      onDelete: "set null",
+    }),
+    approvedByEmail: text("approved_by_email"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("station_device_pairings_code_status_idx").on(table.code, table.status),
+    index("station_device_pairings_org_status_idx").on(table.organizationId, table.status),
+  ]
+);
+
