@@ -601,3 +601,70 @@ export const apnsDeviceTokens = pgTable(
   ]
 );
 
+/**
+ * Station devices for dedicated kiosks, bridges, paging stations, and backstage displays.
+ * Token hash stores SHA-256 hex digest of the station device secret.
+ */
+export const stationDevices = pgTable(
+  "station_devices",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    roomId: text("room_id").notNull(),
+    label: text("label").notNull(),
+    capabilities: jsonb("capabilities").$type<string[]>().notNull().default([]),
+    tokenHash: text("token_hash").notNull(),
+    overridePinHash: text("override_pin_hash"),
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
+    heartbeatStatus: text("heartbeat_status")
+      .$type<"online" | "degraded" | "offline">()
+      .notNull()
+      .default("offline"),
+    heartbeatMeta: jsonb("heartbeat_meta").$type<Record<string, unknown>>(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedByEmail: text("revoked_by_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("station_devices_token_hash_uidx").on(table.tokenHash),
+    index("station_devices_org_room_idx").on(table.organizationId, table.roomId),
+    index("station_devices_org_heartbeat_idx").on(table.organizationId, table.lastHeartbeatAt),
+  ]
+);
+
+/**
+ * Ephemeral six-digit pairing requests for station devices.
+ * Only SHA-256 hex digests of poll tokens and optional override PINs are stored.
+ */
+export const stationDevicePairings = pgTable(
+  "station_device_pairings",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(),
+    pollTokenHash: text("poll_token_hash").notNull(),
+    organizationId: integer("organization_id").references(() => organizations.id, {
+      onDelete: "cascade",
+    }),
+    roomId: text("room_id"),
+    label: text("label"),
+    capabilities: jsonb("capabilities").$type<string[]>(),
+    overridePinHash: text("override_pin_hash"),
+    status: text("status")
+      .$type<"pending" | "approved" | "consumed" | "expired">()
+      .notNull(),
+    stationDeviceId: integer("station_device_id").references(() => stationDevices.id, {
+      onDelete: "set null",
+    }),
+    approvedByEmail: text("approved_by_email"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("station_device_pairings_code_status_idx").on(table.code, table.status),
+    index("station_device_pairings_org_status_idx").on(table.organizationId, table.status),
+  ]
+);
+

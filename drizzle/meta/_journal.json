@@ -106,6 +106,27 @@
       "when": 1797687600000,
       "tag": "0015_apns_device_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797774000000,
+      "tag": "0016_station_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797860400000,
+      "tag": "0017_station_device_pairings",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797946800000,
+      "tag": "0018_station_devices_revoked_at",
+      "breakpoints": true
     }
   ]
 }
