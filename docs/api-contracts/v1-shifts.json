@@ -1,0 +1,85 @@
+{
+  "path": "/api/v1/shifts",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "acceptEndpoint": {
+    "path": "/api/v1/shifts/{grantId}/accept",
+    "method": "POST"
+  },
+  "dropEndpoint": {
+    "path": "/api/v1/shifts/{grantId}/drop",
+    "method": "POST"
+  },
+  "response": {
+    "tenant": "cytfred",
+    "items": [
+      {
+        "id": 1,
+        "organizationId": 1,
+        "personId": 10,
+        "eventId": 101,
+        "productionId": 5,
+        "productionTitle": "She Stoops to Conquer",
+        "eventDate": "2026-12-19",
+        "startTime": "18:00",
+        "endTime": "22:00",
+        "eventType": "Performance",
+        "role": "runner",
+        "startsAt": "2026-12-19T17:30:00.000Z",
+        "expiresAt": "2026-12-19T22:30:00.000Z",
+        "acceptedAt": "2026-12-19T12:00:00.000Z",
+        "droppedAt": null,
+        "status": "active",
+        "createdAt": "2026-12-15T09:00:00.000Z",
+        "updatedAt": "2026-12-19T12:00:00.000Z"
+      }
+    ]
+  },
+  "acceptResponse": {
+    "ok": true,
+    "grant": {
+      "id": 1,
+      "organizationId": 1,
+      "personId": 10,
+      "eventId": 101,
+      "productionId": 5,
+      "productionTitle": "She Stoops to Conquer",
+      "eventDate": "2026-12-19",
+      "startTime": "18:00",
+      "endTime": "22:00",
+      "eventType": "Performance",
+      "role": "runner",
+      "startsAt": "2026-12-19T17:30:00.000Z",
+      "expiresAt": "2026-12-19T22:30:00.000Z",
+      "acceptedAt": "2026-12-19T12:00:00.000Z",
+      "droppedAt": null,
+      "status": "active",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "updatedAt": "2026-12-19T12:00:00.000Z"
+    }
+  },
+  "dropResponse": {
+    "ok": true,
+    "grant": {
+      "id": 1,
+      "organizationId": 1,
+      "personId": 10,
+      "eventId": 101,
+      "productionId": 5,
+      "productionTitle": "She Stoops to Conquer",
+      "eventDate": "2026-12-19",
+      "startTime": "18:00",
+      "endTime": "22:00",
+      "eventType": "Performance",
+      "role": "runner",
+      "startsAt": "2026-12-19T17:30:00.000Z",
+      "expiresAt": "2026-12-19T22:30:00.000Z",
+      "acceptedAt": "2026-12-19T12:00:00.000Z",
+      "droppedAt": "2026-12-19T14:00:00.000Z",
+      "status": "dropped",
+      "createdAt": "2026-12-15T09:00:00.000Z",
+      "updatedAt": "2026-12-19T14:00:00.000Z"
+    }
+  }
+}

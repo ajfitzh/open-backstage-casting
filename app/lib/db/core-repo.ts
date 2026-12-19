@@ -121,7 +121,7 @@ function scoreEmailAccountCandidate(person: typeof schema.people.$inferSelect): 
   return score;
 }
 
-async function findBestPersonByEmail(orgId: number, cleanEmail: string) {
+export async function findBestPersonByEmail(orgId: number, cleanEmail: string) {
   const db = getDb();
   const candidates = await db
     .select()
