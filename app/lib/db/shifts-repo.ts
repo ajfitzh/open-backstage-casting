@@ -1,0 +1,340 @@
+// app/lib/db/shifts-repo.ts
+// Repository for Duty Mode shift grants: listing, resolving active grants, accepting, and dropping.
+
+import { and, asc, eq, isNull, lte, gte, sql } from "drizzle-orm";
+import { getDb, schema, type OpenBackstageDb } from "@/db";
+
+export class ShiftError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status = 400, code?: string) {
+    super(message);
+    this.name = "ShiftError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export class ShiftNotFoundError extends ShiftError {
+  constructor(message = "Shift grant not found") {
+    super(message, 404, "SHIFT_NOT_FOUND");
+    this.name = "ShiftNotFoundError";
+  }
+}
+
+export class ShiftExpiredError extends ShiftError {
+  constructor(message = "Cannot accept an expired shift grant") {
+    super(message, 400, "SHIFT_EXPIRED");
+    this.name = "ShiftExpiredError";
+  }
+}
+
+export class ShiftDroppedError extends ShiftError {
+  constructor(message = "Cannot accept a dropped shift grant") {
+    super(message, 400, "SHIFT_DROPPED");
+    this.name = "ShiftDroppedError";
+  }
+}
+
+export type ShiftStatus = "upcoming" | "active" | "expired" | "dropped";
+
+export interface ShiftGrantItem {
+  id: number;
+  organizationId: number;
+  personId: number;
+  eventId: number | null;
+  productionId: number | null;
+  productionTitle: string | null;
+  eventDate: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  eventType: string | null;
+  role: string;
+  startsAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  droppedAt: string | null;
+  status: ShiftStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function toIso(val: Date | string | null | undefined): string | null {
+  if (!val) return null;
+  if (val instanceof Date) return val.toISOString();
+  return new Date(val).toISOString();
+}
+
+export function computeShiftStatus(
+  grant: {
+    startsAt: Date | string;
+    expiresAt: Date | string;
+    droppedAt: Date | string | null;
+  },
+  referenceNow = new Date()
+): ShiftStatus {
+  if (grant.droppedAt) return "dropped";
+  const nowMs = referenceNow.getTime();
+  const startsMs =
+    grant.startsAt instanceof Date
+      ? grant.startsAt.getTime()
+      : new Date(grant.startsAt).getTime();
+  const expiresMs =
+    grant.expiresAt instanceof Date
+      ? grant.expiresAt.getTime()
+      : new Date(grant.expiresAt).getTime();
+
+  if (expiresMs < nowMs) return "expired";
+  if (startsMs <= nowMs && expiresMs >= nowMs) return "active";
+  return "upcoming";
+}
+
+interface JoinedShiftRow {
+  shift: typeof schema.shiftGrants.$inferSelect;
+  event: typeof schema.events.$inferSelect | null;
+  production: typeof schema.productions.$inferSelect | null;
+}
+
+function formatShiftGrantItem(
+  row: JoinedShiftRow,
+  now = new Date()
+): ShiftGrantItem {
+  const s = row.shift;
+  const status = computeShiftStatus(s, now);
+
+  return {
+    id: s.id,
+    organizationId: s.organizationId,
+    personId: s.personId,
+    eventId: s.eventId,
+    productionId: s.productionId,
+    productionTitle: row.production?.title ?? null,
+    eventDate: row.event?.eventDate ?? null,
+    startTime: row.event?.startTime ?? null,
+    endTime: row.event?.endTime ?? null,
+    eventType: row.event?.eventType ?? null,
+    role: s.role,
+    startsAt: toIso(s.startsAt)!,
+    expiresAt: toIso(s.expiresAt)!,
+    acceptedAt: toIso(s.acceptedAt),
+    droppedAt: toIso(s.droppedAt),
+    status,
+    createdAt: toIso(s.createdAt)!,
+    updatedAt: toIso(s.updatedAt)!,
+  };
+}
+
+export async function listPersonShiftGrants(
+  orgId: number,
+  personId: number,
+  options?: {
+    now?: Date;
+    includeDropped?: boolean;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem[]> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? new Date();
+
+  const rows = await db
+    .select({
+      shift: schema.shiftGrants,
+      event: schema.events,
+      production: schema.productions,
+    })
+    .from(schema.shiftGrants)
+    .leftJoin(schema.events, eq(schema.shiftGrants.eventId, schema.events.id))
+    .leftJoin(
+      schema.productions,
+      eq(schema.shiftGrants.productionId, schema.productions.id)
+    )
+    .where(
+      and(
+        eq(schema.shiftGrants.organizationId, orgId),
+        eq(schema.shiftGrants.personId, personId),
+        options?.includeDropped === false
+          ? isNull(schema.shiftGrants.droppedAt)
+          : undefined
+      )
+    )
+    .orderBy(asc(schema.shiftGrants.startsAt));
+
+  return rows.map((r) => formatShiftGrantItem(r, now));
+}
+
+export async function resolveActiveShiftGrants(
+  orgId: number,
+  personId: number,
+  options?: {
+    now?: Date;
+    eventId?: number;
+    requireAccepted?: boolean;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem[]> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? new Date();
+  const requireAccepted = options?.requireAccepted ?? true;
+
+  const rows = await db
+    .select({
+      shift: schema.shiftGrants,
+      event: schema.events,
+      production: schema.productions,
+    })
+    .from(schema.shiftGrants)
+    .leftJoin(schema.events, eq(schema.shiftGrants.eventId, schema.events.id))
+    .leftJoin(
+      schema.productions,
+      eq(schema.shiftGrants.productionId, schema.productions.id)
+    )
+    .where(
+      and(
+        eq(schema.shiftGrants.organizationId, orgId),
+        eq(schema.shiftGrants.personId, personId),
+        isNull(schema.shiftGrants.droppedAt),
+        lte(schema.shiftGrants.startsAt, now),
+        gte(schema.shiftGrants.expiresAt, now),
+        options?.eventId
+          ? eq(schema.shiftGrants.eventId, options.eventId)
+          : undefined,
+        requireAccepted ? sql`${schema.shiftGrants.acceptedAt} IS NOT NULL` : undefined
+      )
+    )
+    .orderBy(asc(schema.shiftGrants.startsAt));
+
+  return rows.map((r) => formatShiftGrantItem(r, now));
+}
+
+export async function acceptShiftGrant(
+  orgId: number,
+  personId: number,
+  grantId: number,
+  options?: {
+    now?: Date;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? new Date();
+
+  const [existing] = await db
+    .select({
+      shift: schema.shiftGrants,
+      event: schema.events,
+      production: schema.productions,
+    })
+    .from(schema.shiftGrants)
+    .leftJoin(schema.events, eq(schema.shiftGrants.eventId, schema.events.id))
+    .leftJoin(
+      schema.productions,
+      eq(schema.shiftGrants.productionId, schema.productions.id)
+    )
+    .where(eq(schema.shiftGrants.id, grantId))
+    .limit(1);
+
+  if (
+    !existing ||
+    existing.shift.organizationId !== orgId ||
+    existing.shift.personId !== personId
+  ) {
+    throw new ShiftNotFoundError();
+  }
+
+  if (existing.shift.droppedAt) {
+    throw new ShiftDroppedError();
+  }
+
+  const expiresMs =
+    existing.shift.expiresAt instanceof Date
+      ? existing.shift.expiresAt.getTime()
+      : new Date(existing.shift.expiresAt).getTime();
+
+  if (expiresMs < now.getTime()) {
+    throw new ShiftExpiredError();
+  }
+
+  // Idempotent: if already accepted, return as-is
+  if (existing.shift.acceptedAt) {
+    return formatShiftGrantItem(existing, now);
+  }
+
+  // Transition to accepted
+  const [updatedShift] = await db
+    .update(schema.shiftGrants)
+    .set({
+      acceptedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(schema.shiftGrants.id, grantId))
+    .returning();
+
+  return formatShiftGrantItem(
+    {
+      shift: updatedShift,
+      event: existing.event,
+      production: existing.production,
+    },
+    now
+  );
+}
+
+export async function dropShiftGrant(
+  orgId: number,
+  personId: number,
+  grantId: number,
+  options?: {
+    now?: Date;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? new Date();
+
+  const [existing] = await db
+    .select({
+      shift: schema.shiftGrants,
+      event: schema.events,
+      production: schema.productions,
+    })
+    .from(schema.shiftGrants)
+    .leftJoin(schema.events, eq(schema.shiftGrants.eventId, schema.events.id))
+    .leftJoin(
+      schema.productions,
+      eq(schema.shiftGrants.productionId, schema.productions.id)
+    )
+    .where(eq(schema.shiftGrants.id, grantId))
+    .limit(1);
+
+  if (
+    !existing ||
+    existing.shift.organizationId !== orgId ||
+    existing.shift.personId !== personId
+  ) {
+    throw new ShiftNotFoundError();
+  }
+
+  // Idempotent: if already dropped, return as-is
+  if (existing.shift.droppedAt) {
+    return formatShiftGrantItem(existing, now);
+  }
+
+  // Transition to dropped
+  const [updatedShift] = await db
+    .update(schema.shiftGrants)
+    .set({
+      droppedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(schema.shiftGrants.id, grantId))
+    .returning();
+
+  return formatShiftGrantItem(
+    {
+      shift: updatedShift,
+      event: existing.event,
+      production: existing.production,
+    },
+    now
+  );
+}

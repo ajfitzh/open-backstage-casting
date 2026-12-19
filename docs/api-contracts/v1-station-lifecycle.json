@@ -1,0 +1,65 @@
+{
+  "heartbeat": {
+    "path": "/api/v1/stations/heartbeat",
+    "method": "POST",
+    "auth": "bearer",
+    "scopes": ["station"],
+    "request": {
+      "status": "online",
+      "meta": {
+        "battery": 98,
+        "appVersion": "1.2.0"
+      }
+    },
+    "response": {
+      "ok": true,
+      "station": {
+        "id": 101,
+        "lastHeartbeatAt": "2026-12-19T11:56:35.000Z",
+        "heartbeatStatus": "online"
+      }
+    },
+    "denialRevokedResponse": {
+      "error": "Unauthorized: station device has been revoked",
+      "status": 401
+    },
+    "denialScopeResponse": {
+      "error": "Forbidden: insufficient scope",
+      "status": 403
+    }
+  },
+  "revoke": {
+    "path": "/api/v1/stations/{id}/revoke",
+    "method": "POST",
+    "auth": "cookie",
+    "roles": ["Admin", "Staff"],
+    "response": {
+      "ok": true,
+      "stationDeviceId": 101,
+      "organizationId": 1,
+      "revokedAt": "2026-12-19T11:56:35.000Z",
+      "revokedByEmail": "sarah@broadway-demo.com",
+      "alreadyRevoked": false
+    },
+    "repeatRevokeResponse": {
+      "ok": true,
+      "stationDeviceId": 101,
+      "organizationId": 1,
+      "revokedAt": "2026-12-19T11:56:35.000Z",
+      "revokedByEmail": "sarah@broadway-demo.com",
+      "alreadyRevoked": true
+    },
+    "denialUnauthorizedResponse": {
+      "error": "Unauthorized: staff session required",
+      "status": 401
+    },
+    "denialForbiddenResponse": {
+      "error": "Forbidden: staff access required",
+      "status": 403
+    },
+    "notFoundResponse": {
+      "error": "Station device not found",
+      "status": 404
+    }
+  }
+}
