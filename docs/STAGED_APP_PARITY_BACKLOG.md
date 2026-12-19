@@ -68,6 +68,49 @@ Explicitly out of scope:
 Evidence required before review or ledger close:
 ```
 
+## Story points and daily progress
+
+**Initial sizing — 18 December 2026.** Points estimate relative implementation, review, and verification effort for the written scope. They are not hours, priority, or a confidence score. Assume an agreed contract and an available test environment; record external wait time (such as a Mac, review, or a prerequisite) separately. Re-estimate before starting if the actual scope or test harness differs. Use accepted points, not the one-month plan's ticket-count target, to calibrate your pace.
+
+| Points | What it usually means here |
+|---:|---|
+| 1 | Tiny, already understood change or verification slice. No full card in this baseline is sized at 1. |
+| 2 | Small change on a known surface with one focused verification path. |
+| 3 | Bounded schema change, endpoint, or screen with established patterns and clear acceptance. |
+| 5 | Several states or files, or a narrow feature that needs substantive integration or device verification. |
+| 8 | Several related flows, shared authorization, concurrency, or a substantial device test matrix. Identify checkpoints before starting. |
+| 13 | Too broad or uncertain for one review. Split into smaller, independently verifiable slices first. |
+
+**Baseline by batch** (all 100 cards, not a remaining-work count):
+
+| Batch | Tickets | Cards | Estimated points |
+|---:|---|---:|---:|
+| 3 | TASK-052–TASK-065 | 14 | 88 |
+| 4 | TASK-066–TASK-079 | 14 | 69 |
+| 5 | TASK-080–TASK-091 | 12 | 59 |
+| 6 | TASK-092–TASK-101 | 10 | 59 |
+| 7 | TASK-102–TASK-113 | 12 | 66 |
+| 8 | TASK-114–TASK-127 | 14 | 84 |
+| 9 | TASK-128–TASK-139 | 12 | 61 |
+| 10 | TASK-140–TASK-151 | 12 | 97 |
+| **Total** | **TASK-052–TASK-151** | **100** | **583** |
+
+### How to track the day
+
+- **Accepted points:** Record the full estimate once, after the stated acceptance checks are complete and the reviewed change has landed. A code push, passing static check, or an OpenCode turn is not a closure. For Apple work, count the required build/device evidence for that scope, not just a Swift package pass.
+- **Progress on unfinished work:** Record one verifiable checkpoint and the next check or blocker. Use short stages such as in progress, verified locally, awaiting review, blocked, and landed. These notes show progress without claiming partial points.
+- **Forecast:** After five workdays, look at the total accepted points over those days and update the rolling five-workday total at each check-in. Use it to plan the next week, not to impose a daily quota; call out review or device-access delays separately. Forecast against the selected milestone's remaining scope, not the entire parity total.
+- **Split without double counting:** If an 8- or 13-point card is too large, estimate the new slices before counting them and link them back to the parent. Count each accepted child once, not both children and parent. Keep the original estimate as a baseline and record any change separately.
+
+Copy this into a local daily log. The example is illustrative, not a claim about the current TASK-053 checkout.
+
+| Date | Accepted tickets / points today | Work in progress / evidence | Next check or blocker |
+|---|---|---|---|
+| Example | None / 0 | TASK-053 (8): approval denial test passed locally | Verify two concurrent polls cannot both redeem the approval |
+| YYYY-MM-DD |  |  |  |
+
+**iPhone milestone:** Keep first-phone-build and family-beta work separate from full parity. If an early device smoke check is a smaller slice than TASK-149, size and track it separately; do not close the full smoke-suite card on that evidence alone.
+
 ## Batch index
 
 | Batch | Tickets | Focus |
@@ -87,6 +130,8 @@ Evidence required before review or ledger close:
 ### [TASK-052] Station device schema and migration
 
 - **Area:** DB
+- **Story points:** 3
+- **Sizing rationale:** One additive table and its migration metadata; the main verification work is a disposable bootstrap and upgrade.
 - **Proposed dependencies:** —
 - **Scope:** Add the Drizzle `station_devices` schema and a migration for room ID, label, capabilities, token hash, override PIN hash, and heartbeat fields.
 - **Acceptance / verification to confirm:** A disposable database migrates cleanly, existing rows remain intact, and no plaintext token or PIN is stored. Confirm `0016` is still the next available migration before naming it.
@@ -98,6 +143,8 @@ Evidence required before review or ledger close:
 ### [TASK-053] Pair and approve station devices
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Three endpoints share one pairing lifecycle; approval scope, expiry, rate limits, and concurrent one-time redemption all need evidence.
 - **Proposed dependencies:** TASK-052
 - **Scope:** Implement `/api/v1/stations/pair/{start,approve,poll}` using the existing six-digit code and hashed `pollToken` pattern.
 - **Acceptance / verification to confirm:** Synthetic tests cover authorized approval, expiry, rate limiting, cross-tenant rejection, and one-time redemption without revealing whether a code exists to an unauthorized caller.
@@ -109,6 +156,8 @@ Evidence required before review or ledger close:
 ### [TASK-054] Add station bearer scope and revocation
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** A shared bearer guard changes; verify current revocation and regressions across existing client scopes.
 - **Proposed dependencies:** TASK-052
 - **Scope:** Extend `requireMobileBearer` with `station` scope and a current database check for `revokedAt`.
 - **Acceptance / verification to confirm:** An active station can use station-allowed routes only; revoked, wrong-tenant, wrong-purpose, and wrong-scope tokens are denied without changing other clients' behavior.
@@ -120,6 +169,8 @@ Evidence required before review or ledger close:
 ### [TASK-055] Station heartbeat and staff revoke
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Two different authorization models, repeat-safe revocation, and contract fixtures make this more than endpoint wiring.
 - **Proposed dependencies:** TASK-053, TASK-054
 - **Scope:** Add `POST /api/v1/stations/heartbeat` and cookie-gated `POST /api/v1/stations/[id]/revoke`; add a contract fixture.
 - **Acceptance / verification to confirm:** Heartbeat updates the caller's own station. Only authorized staff can revoke a same-tenant station; revoked credentials fail the next protected request. Use synthetic fixture data.
@@ -130,6 +181,8 @@ Evidence required before review or ledger close:
 ### [TASK-056] Shift grant schema and migration
 
 - **Area:** DB
+- **Story points:** 5
+- **Sizing rationale:** Multiple relationships, optional bindings, and validity rules need agreement plus migration checks.
 - **Proposed dependencies:** —
 - **Scope:** Add Drizzle `shift_grants` with `personId`, `eventId`, `productionId`, `role`, `startsAt`, `expiresAt`, `acceptedAt`, and `droppedAt`.
 - **Acceptance / verification to confirm:** A disposable migration verifies the fields and time/nullability rules without changing existing data. Confirm availability of proposed migration `0017`.
@@ -140,6 +193,8 @@ Evidence required before review or ledger close:
 ### [TASK-057] List, accept, and drop shifts
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** List, accept, and drop share ownership and expiry rules, with transition and replay cases to verify.
 - **Proposed dependencies:** TASK-056
 - **Scope:** Add `GET /api/v1/shifts`, `POST /api/v1/shifts/[grantId]/{accept,drop}`, and `resolveActiveShiftGrants`.
 - **Acceptance / verification to confirm:** Tests cover the caller's own grants, acceptance/drop transitions, expired or dropped grants, and other-tenant or other-user rejection.
@@ -150,6 +205,8 @@ Evidence required before review or ledger close:
 ### [TASK-058] Immutable check-in audit schema
 
 - **Area:** DB
+- **Story points:** 5
+- **Sizing rationale:** The additive audit model needs well-defined actor relationships and undo references before migration verification.
 - **Proposed dependencies:** TASK-052, TASK-056
 - **Scope:** Add Drizzle `check_in_audit_log` and a migration for `check_in`, `check_out`, and `undo`, with `actorPersonId`, `stationDeviceId`, and `shiftGrantId`.
 - **Acceptance / verification to confirm:** A disposable migration verifies audit row structure and relevant relationships; no destructive data change. Confirm availability of proposed migration `0018`.
@@ -161,6 +218,8 @@ Evidence required before review or ledger close:
 ### [TASK-059] Shift-scoped roster projection
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** The read route is small, but roster field minimization and role/event isolation drive review and tests.
 - **Proposed dependencies:** TASK-057
 - **Scope:** Add shift-gated `GET /api/v1/shifts/roster` with only authorized safety, allergy, and pickup badges and a strict field allowlist.
 - **Acceptance / verification to confirm:** Use synthetic cases to prove a valid grant gives only the minimum projection for its event; no medical notes, contact details, or other-tenant records leak. Review who may see each badge before enabling it.
@@ -171,6 +230,8 @@ Evidence required before review or ledger close:
 ### [TASK-060] Single-tap check-in and undo
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Three attendance actions, two credential paths, concurrent/repeated requests, and immutable undo evidence must align.
 - **Proposed dependencies:** TASK-054, TASK-057, TASK-058
 - **Scope:** Add `POST /api/v1/shifts/check-in` for check-in, check-out, and undo, recording immutable audit rows.
 - **Acceptance / verification to confirm:** Authorized station or shift actions respect event and tenant scope. Repeated requests do not duplicate check-ins; undo appends evidence rather than erasing history.
@@ -181,6 +242,8 @@ Evidence required before review or ledger close:
 ### [TASK-061] Runner alerts and acknowledgements
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Scoped retrieval and acknowledgement must agree on active state and duplicates without changing TV payloads.
 - **Proposed dependencies:** TASK-057
 - **Scope:** Add `GET/POST /api/v1/live-state/alerts` for active runner alerts and acknowledgements, separate from TV payloads.
 - **Acceptance / verification to confirm:** Authorized runners see and acknowledge only their scoped active alerts; repeated acknowledgements are handled safely and no alerts appear in TV payloads.
@@ -191,6 +254,8 @@ Evidence required before review or ledger close:
 ### [TASK-062] Core station, shift, and alert contracts
 
 - **Area:** Core
+- **Story points:** 5
+- **Sizing rationale:** Several approved contracts need Swift methods, fixture decoding, and shared request/error verification.
 - **Proposed dependencies:** TASK-055, TASK-057, TASK-059, TASK-060, TASK-061
 - **Scope:** Add OpenBackstageCore data-transfer objects (DTOs) and `APIClient` methods for stations, shifts, roster, check-in, and runner alerts.
 - **Acceptance / verification to confirm:** Swift package tests decode the approved fixtures and verify request paths, authorization behavior, and error handling without live data.
@@ -201,6 +266,8 @@ Evidence required before review or ledger close:
 ### [TASK-063] Station mode screen
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Navigation, foreground/background heartbeat, revocation, and a server-verified PIN require device evidence; confirm the PIN contract first.
 - **Proposed dependencies:** TASK-062
 - **Scope:** Build `StationModeView` with room label, scoped tabs, 60-second battery/heartbeat timer, and four-digit PIN override prompt.
 - **Acceptance / verification to confirm:** An Xcode build and device smoke test cover heartbeat lifecycle and scoped navigation. PIN attempts are checked by the authorized backend and rate-limited; the client never treats an unchecked PIN as authorization.
@@ -211,6 +278,8 @@ Evidence required before review or ledger close:
 ### [TASK-064] Duty mode, roster, and runner alerts
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Several coordinated screens must track shift expiry, server-confirmed check-in/undo, and scoped alerts.
 - **Proposed dependencies:** TASK-062
 - **Scope:** Build `DutyModeBanner`, `ShiftRosterView` with single-tap actions and Undo toast, and `RunnerAlertsView`.
 - **Acceptance / verification to confirm:** An authorized test shift shows only its roster and alerts; check-in and undo update correctly, and leaving or expiring the shift removes access.
@@ -221,6 +290,8 @@ Evidence required before review or ledger close:
 ### [TASK-065] Mobile crew intercom
 
 - **Area:** API+iOS
+- **Story points:** 13
+- **Sizing rationale:** Separate room/token authorization, iOS dependency review, and microphone lifecycle/device behavior before implementation.
 - **Proposed dependencies:** TASK-054, TASK-057, TASK-062
 - **Scope:** Add `POST /api/v1/intercom/mobile-token`, pin the reviewed LiveKit dependency for iOS, and build `IntercomPTTView` for push-to-talk.
 - **Acceptance / verification to confirm:** Validate authorized room grants, short-lived credentials, mic permission, and transmit only while speaking via push-to-talk. Keep TV and unrelated package behavior unchanged. Review the intentional exception to the earlier no-LiveKit-in-iOS check before intake.
@@ -235,6 +306,8 @@ Evidence required before review or ledger close:
 ### [TASK-066] Auditions listing and availability
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** One household-scoped read with availability and submission projections; fixtures cover closed, full, and unrelated records.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/auditions` for open productions, the caller's submissions, and slot availability.
 - **Acceptance / verification to confirm:** Fixtures distinguish available and full slots and prove one household cannot read another household's submissions.
@@ -245,6 +318,8 @@ Evidence required before review or ledger close:
 ### [TASK-067] Book, cancel, and reschedule audition slots
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Competing bookings, cancellation, and preserving the old slot on a failed reschedule require transactional verification.
 - **Proposed dependencies:** TASK-066
 - **Scope:** Add `POST /api/v1/auditions/slots/[slotId]/book` and `DELETE` for cancellation/rescheduling.
 - **Acceptance / verification to confirm:** Test ownership checks, concurrent booking, and the intended reschedule behavior so a failed reschedule does not silently lose the existing booking.
@@ -255,6 +330,8 @@ Evidence required before review or ledger close:
 ### [TASK-068] Save audition wizard drafts
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Draft ownership, validation, and safe resume are several server states; do not conflate draft save with final submission.
 - **Proposed dependencies:** TASK-066
 - **Scope:** Add `POST /api/v1/auditions/draft` to save step-by-step progress server-side.
 - **Acceptance / verification to confirm:** An authorized user can save and resume a draft without submitting it; other households cannot read or overwrite it.
@@ -265,6 +342,8 @@ Evidence required before review or ledger close:
 ### [TASK-069] Audition conflict lock contract
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A narrow read projection; the main work is confirming and testing required/optional flag semantics.
 - **Proposed dependencies:** TASK-066
 - **Scope:** Add `GET /api/v1/auditions/conflicts` exposing `events.conflictAllowed` and `isRequired`.
 - **Acceptance / verification to confirm:** Synthetic required and optional events return accurate lock flags in the authorized production; unrelated event data is not returned.
@@ -275,6 +354,8 @@ Evidence required before review or ledger close:
 ### [TASK-070] Core audition contracts and client calls
 
 - **Area:** Core
+- **Story points:** 5
+- **Sizing rationale:** Several client calls and error paths need fixture coverage; confirm the separate draft-save client boundary.
 - **Proposed dependencies:** TASK-066, TASK-067, TASK-069
 - **Scope:** Add OpenBackstageCore DTOs and `APIClient` methods for auditions, slot booking, and conflict locks.
 - **Acceptance / verification to confirm:** Package tests decode the agreed fixtures and cover request and error mapping. Confirm whether draft-save needs its own client method before enabling TASK-072.
@@ -285,6 +366,8 @@ Evidence required before review or ledger close:
 ### [TASK-071] Auditions list and slot picker
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Two linked views and booking/cancel states must handle stale availability and verify real confirmation on iOS.
 - **Proposed dependencies:** TASK-070
 - **Scope:** Build `AuditionsListView` and `AuditionSlotPickerView`.
 - **Acceptance / verification to confirm:** The iOS build renders bookable and unavailable slots, confirms booking/cancellation, and handles a slot becoming unavailable without a false success.
@@ -295,6 +378,8 @@ Evidence required before review or ledger close:
 ### [TASK-072] Step-by-step audition wizard
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Multi-step validation, resume, locked conflicts, and separation of draft and submit make this a larger UI slice.
 - **Proposed dependencies:** TASK-068, TASK-070
 - **Scope:** Build `AuditionWizardView` for actor information, vocal range, preferred roles, and conflict selection.
 - **Acceptance / verification to confirm:** On an authorized test account, resume a draft where supported and enforce required-event conflict restrictions; no accidental final submission during draft save.
@@ -305,6 +390,8 @@ Evidence required before review or ledger close:
 ### [TASK-073] Household agreement listing
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A single scoped read with per-student agreement state and cross-household denial fixtures.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/agreements` for pending and signed agreements per student in the caller's household.
 - **Acceptance / verification to confirm:** Fixtures cover pending/signed documents and deny access to another household's student or agreement.
@@ -315,6 +402,8 @@ Evidence required before review or ledger close:
 ### [TASK-074] Sign an agreement with audit evidence
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Signer eligibility, document versions, repeat/concurrent signing, and audit retention require coordinated decisions and tests.
 - **Proposed dependencies:** TASK-073
 - **Scope:** Add `POST /api/v1/agreements/[id]/sign` for a typed signature, timestamp, and an approved IP/device audit record.
 - **Acceptance / verification to confirm:** Only an eligible signer can sign the intended agreement/version. Repeats and audit visibility are handled deliberately; confirm approved retention and avoid logging signature or device data outside the audit store.
@@ -325,6 +414,8 @@ Evidence required before review or ledger close:
 ### [TASK-075] View and sign agreements
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Document viewing, explicit signature confirmation, and failure/version-change handling need Apple-side verification.
 - **Proposed dependencies:** TASK-073, TASK-074
 - **Scope:** Build `AgreementsListView` and `AgreementSignSheet` with PDF/text viewer.
 - **Acceptance / verification to confirm:** The app shows the intended agreement and signature state, clearly confirms signing, and handles failed submissions without displaying them as signed.
@@ -335,6 +426,8 @@ Evidence required before review or ledger close:
 ### [TASK-076] Compliance status summary
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** One role-gated status projection with a narrow output and checks that raw records stay private.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/compliance/status` for staff/volunteer clearance and expiration summaries.
 - **Acceptance / verification to confirm:** Only permitted clearance status and expiration fields are shown to authorized users; no underlying clearance documents are returned.
@@ -345,6 +438,8 @@ Evidence required before review or ledger close:
 ### [TASK-077] Compliance status screen
 
 - **Area:** iOS
+- **Story points:** 3
+- **Sizing rationale:** One screen with known lifecycle states; verify expired/empty states and unauthorized navigation with the frozen contract.
 - **Proposed dependencies:** TASK-076
 - **Scope:** Build `ComplianceStatusView` with expiring clearances and checklist status.
 - **Acceptance / verification to confirm:** Test pending, valid, expiring, and expired states and verify an unauthorized role cannot open the feature.
@@ -355,6 +450,8 @@ Evidence required before review or ledger close:
 ### [TASK-078] Callback notices and acknowledgement
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Recipient-scoped listing and durable, repeat-safe acknowledgement need both positive and denial evidence.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/callbacks` and `POST /api/v1/callbacks/[id]/ack`.
 - **Acceptance / verification to confirm:** An authorized recipient sees and acknowledges their callback; repeats are safe, and other recipients' notices are not exposed.
@@ -365,6 +462,8 @@ Evidence required before review or ledger close:
 ### [TASK-079] Callbacks and notification routing
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** An in-app list plus notification routing requires wrong-account/expired-link tests and Apple push verification for that scope.
 - **Proposed dependencies:** TASK-049, TASK-078
 - **Scope:** Build `CallbacksView` and push-notification routing for callback invitations.
 - **Acceptance / verification to confirm:** Test that a callback link opens the intended authorized notice, and an expired, invalid, or wrong-account link falls back safely.
@@ -379,6 +478,8 @@ Evidence required before review or ledger close:
 ### [TASK-080] Edit the current household profile
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Household read/write validation and sensitive field handling require explicit output and denial checks.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET/PATCH /api/v1/family/profile` for contacts, emergency contact, and pickup notes, with a strict self-only gate.
 - **Acceptance / verification to confirm:** Use synthetic records to prove an authorized user can edit the right household and cannot read or update another household; avoid exposing these fields in logs.
@@ -389,6 +490,8 @@ Evidence required before review or ledger close:
 ### [TASK-081] Update a household member
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Routine member edits and the separate sensitive-change request need a defined policy and distinct persistence/authorization tests.
 - **Proposed dependencies:** TASK-080
 - **Scope:** Add `PATCH /api/v1/family/members/[personId]` for nickname, pronouns, and allergy/medical update requests.
 - **Acceptance / verification to confirm:** Prove household authorization and allowed-field validation. Sensitive updates follow the approved request path, not an unrestricted write; test with synthetic data only.
@@ -399,6 +502,8 @@ Evidence required before review or ledger close:
 ### [TASK-082] Core family profile contracts
 
 - **Area:** Core
+- **Story points:** 3
+- **Sizing rationale:** Two related DTO and client updates with partial-payload fixtures, assuming the upstream contracts are stable.
 - **Proposed dependencies:** TASK-080, TASK-081
 - **Scope:** Add OpenBackstageCore DTOs and `APIClient` methods for household and member profile edits.
 - **Acceptance / verification to confirm:** Swift package tests verify decoding, partial update payloads, and authorization/error handling with synthetic content.
@@ -409,6 +514,8 @@ Evidence required before review or ledger close:
 ### [TASK-083] Family profile and member editor
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** The profile and member editor must distinguish validation errors, confirmed updates, and pending requests.
 - **Proposed dependencies:** TASK-082
 - **Scope:** Build `FamilyProfileView` and `EditMemberSheet`.
 - **Acceptance / verification to confirm:** A test family can edit its allowed fields, see validation errors, and distinguish an update request from an accepted profile change.
@@ -419,6 +526,8 @@ Evidence required before review or ledger close:
 ### [TASK-084] Authorize short-lived media uploads
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Purpose, owner, type, size, key, and URL expiry checks span authorization and storage fixtures.
 - **Proposed dependencies:** —
 - **Scope:** Add `POST /api/v1/media/presign` for student headshots and audition clips.
 - **Acceptance / verification to confirm:** Validate uploader authorization, allowed media types and sizes, intended key and expiration; deny uploads for other households and use synthetic media.
@@ -429,6 +538,8 @@ Evidence required before review or ledger close:
 ### [TASK-085] Capture, preview, and upload a headshot
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Camera/library permissions, crop, cancellable upload, retry, and device verification create several failure paths.
 - **Proposed dependencies:** TASK-084
 - **Scope:** Build `HeadshotCaptureView` with camera/library selection, crop preview, and upload progress.
 - **Acceptance / verification to confirm:** Verify denied permissions, cancel/retry, and successful upload using synthetic images and short-lived authorized URLs.
@@ -439,6 +550,8 @@ Evidence required before review or ledger close:
 ### [TASK-086] Approved show gallery metadata
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A narrow metadata read with publication/production filters and signed thumbnails; assumes a reusable signing path.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/gallery?productionId=` for approved show gallery metadata and signed thumbnail URLs.
 - **Acceptance / verification to confirm:** Only approved images for an authorized production are returned; unapproved items and other-tenant production IDs are rejected.
@@ -449,6 +562,8 @@ Evidence required before review or ledger close:
 ### [TASK-087] Show gallery and photo lightbox
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Gallery navigation and native zoom/swipe need device checks plus expiry and empty-state handling.
 - **Proposed dependencies:** TASK-086
 - **Scope:** Build iOS `ShowGalleryView` and full-screen `PhotoLightboxView` with pinch-zoom and swipe.
 - **Acceptance / verification to confirm:** Test empty galleries, expired thumbnail links, swiping and zooming, and that only authorized gallery content is presented.
@@ -459,6 +574,8 @@ Evidence required before review or ledger close:
 ### [TASK-088] Token-scoped calendar subscription
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Calendar serialization and timezone behavior must agree with scoped, revocable feed access and safe logging.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/calendar/feed.ics` for rehearsal/call subscriptions.
 - **Acceptance / verification to confirm:** The feed contains only authorized events, parses as iCalendar, and rejects invalid or revoked tokens. Treat the subscription URL as a credential and keep it out of logs.
@@ -469,6 +586,8 @@ Evidence required before review or ledger close:
 ### [TASK-089] Subscribe in Apple Calendar
 
 - **Area:** iOS
+- **Story points:** 2
+- **Sizing rationale:** A focused handoff in an existing view; prove subscription/copy and error states on Apple once the feed lands.
 - **Proposed dependencies:** TASK-088
 - **Scope:** Add the Apple Calendar subscription deep link and copy-feed-URL control in `ScheduleView`.
 - **Acceptance / verification to confirm:** An authorized user can subscribe or copy the correct scoped feed URL; invalid or unavailable feeds produce a useful error without logging the URL.
@@ -479,6 +598,8 @@ Evidence required before review or ledger close:
 ### [TASK-090] Filter family views by child
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Shared filter state crosses three screens and needs account-switch/reset and accessibility checks.
 - **Proposed dependencies:** —
 - **Scope:** Add multi-child filter pills across `FamilyHubView`, `ScheduleView`, and `ConflictsView`.
 - **Acceptance / verification to confirm:** Verify one-child and multi-child selection against synthetic household data, with no display of children outside the active household.
@@ -489,6 +610,8 @@ Evidence required before review or ledger close:
 ### [TASK-091] Family dashboard summary
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Household aggregation needs accurate projections and comparable measurements before claiming a speedup.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/family/dashboard-summary` for aggregated badges and next-call data to improve widget/app launch speed.
 - **Acceptance / verification to confirm:** Return a minimal household-scoped summary with correct empty states and counts; measure against existing calls before claiming a speedup.
@@ -503,6 +626,8 @@ Evidence required before review or ledger close:
 ### [TASK-092] Mailbox mute and unmute
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** Two narrow mutations share one participant-state model; verify membership and repeat safety.
 - **Proposed dependencies:** —
 - **Scope:** Add `POST /api/v1/mailbox/[threadId]/mute` and `unmute`, persisted in `message_thread_participants.isMuted`.
 - **Acceptance / verification to confirm:** Only the caller's participant row changes. Repeat calls are safe and nonparticipants cannot mute or unmute the thread.
@@ -513,6 +638,8 @@ Evidence required before review or ledger close:
 ### [TASK-093] Explicit mailbox read state
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A focused participant read-state change with count consistency and new-message/repeat checks.
 - **Proposed dependencies:** —
 - **Scope:** Add `POST /api/v1/mailbox/threads/[threadId]/mark-read` and `mark-unread`.
 - **Acceptance / verification to confirm:** One participant's change updates their own read state and expected counts without affecting other participants or tenants.
@@ -523,6 +650,8 @@ Evidence required before review or ledger close:
 ### [TASK-094] Mailbox attachment upload and metadata
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Upload signing and thread-detail projection span storage and authorization; define safe metadata and expiry behavior.
 - **Proposed dependencies:** —
 - **Scope:** Add `POST /api/v1/mailbox/attachments/presign` and an explicit safe attachment metadata allowlist on thread detail.
 - **Acceptance / verification to confirm:** Verify thread membership, short URL lifetime, media/size constraints, and that responses expose no private storage keys beyond authorized access.
@@ -533,6 +662,8 @@ Evidence required before review or ledger close:
 ### [TASK-095] Mailbox attachment picker and preview
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Compose and preview changes span multiple views, cancellation, file permissions, and expired authorized URLs.
 - **Proposed dependencies:** TASK-049, TASK-094
 - **Scope:** Build attachment selection and Quick Look preview in `MailboxView` and `ComposeMailboxSheet`.
 - **Acceptance / verification to confirm:** Test authorized attachments, canceled uploads, unsupported file types, and safe handling of expired or unavailable previews.
@@ -544,6 +675,8 @@ Evidence required before review or ledger close:
 ### [TASK-096] Staff signup sheet and slot authoring
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Sheet and slot authoring involves related writes, staff/thread scope, validation, and concurrency with claims.
 - **Proposed dependencies:** —
 - **Scope:** Add `POST /api/v1/mailbox/threads/[threadId]/signup-sheets` for staff create/edit of signup sheets and slots.
 - **Acceptance / verification to confirm:** Only authorized staff for the target thread can create/edit sheets; slot validation and unauthorized/cross-tenant cases are covered.
@@ -554,6 +687,8 @@ Evidence required before review or ledger close:
 ### [TASK-097] Staff signup sheet builder
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** A builder form and claim confirmation need validation and a clear distinction between local and confirmed state.
 - **Proposed dependencies:** TASK-096
 - **Scope:** Build `SignupSheetBuilderSheet` and improve slot-claim confirmations.
 - **Acceptance / verification to confirm:** An authorized staff user can save a valid sheet; claim confirmations reflect server state, including a concurrent or failed claim.
@@ -564,6 +699,8 @@ Evidence required before review or ledger close:
 ### [TASK-098] Push alerts for signup and shift events
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Several alert triggers must share recipient scoping and deduplication; test the preferences boundary as well.
 - **Proposed dependencies:** TASK-056, TASK-057, TASK-096
 - **Scope:** Add Apple Push Notification service (APNs) dispatch triggers for signup slot claimed/unclaimed and shift grant assigned/expiring.
 - **Acceptance / verification to confirm:** Stub dispatch verifies correct, authorized recipients, event deduplication, and no private payload fields. Apply notification preferences once the preference contract is available.
@@ -574,6 +711,8 @@ Evidence required before review or ledger close:
 ### [TASK-099] Push notification preferences
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Persisted category preferences need caller scoping and evidence the applicable dispatch paths honor them.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET/PATCH /api/v1/notifications/preferences` for mailbox, call board, conflicts, and shifts.
 - **Acceptance / verification to confirm:** Preferences are scoped to the caller, survive reload, and are honored by applicable dispatch paths; unsupported categories are rejected.
@@ -584,6 +723,8 @@ Evidence required before review or ledger close:
 ### [TASK-100] Notification preferences screen
 
 - **Area:** iOS
+- **Story points:** 3
+- **Sizing rationale:** One settings screen over a stable contract; verify persisted toggles and clear failure behavior on iOS.
 - **Proposed dependencies:** TASK-099
 - **Scope:** Build `NotificationPreferencesView` in Settings.
 - **Acceptance / verification to confirm:** Toggle authorized categories, verify saved state after reopening, and show errors without falsely updating a failed setting.
@@ -594,6 +735,8 @@ Evidence required before review or ledger close:
 ### [TASK-101] Next Call Home Screen widget
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** A separate WidgetKit target, shared cache lifecycle, sign-out isolation, and Apple build checks are needed.
 - **Proposed dependencies:** TASK-048, TASK-050
 - **Scope:** Add a WidgetKit extension that displays the next call from cached `OfflineStore` data.
 - **Acceptance / verification to confirm:** Build the app and widget targets. Verify empty/expired cache and account or tenant changes do not show the previous user's information.
@@ -609,6 +752,8 @@ Evidence required before review or ledger close:
 ### [TASK-102] Box office shows and seating availability
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Two read projections must agree on public/authorized fields and accurate seat availability without purchaser data.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/tickets/shows` and `GET /api/v1/tickets/performances/[id]/seats`.
 - **Acceptance / verification to confirm:** Show listings and seat maps reflect authorized/public availability without exposing purchaser information; invalid performance IDs fail safely.
@@ -619,6 +764,8 @@ Evidence required before review or ledger close:
 ### [TASK-103] Create and release seat holds
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Competing holds, expiry, release ownership, and repeat safety need database-level and route verification.
 - **Proposed dependencies:** TASK-102
 - **Scope:** Add `POST /api/v1/tickets/hold` and `POST /api/v1/tickets/release` for the seat hold lifecycle.
 - **Acceptance / verification to confirm:** Test temporary expiry, competing holds, repeated releases, and prevention of another caller releasing a hold. Rate-limit the write paths from initial release.
@@ -629,6 +776,8 @@ Evidence required before review or ledger close:
 ### [TASK-104] Core box office client contracts
 
 - **Area:** Core
+- **Story points:** 5
+- **Sizing rationale:** Seat map fixtures plus hold/release clients require mapping of several error and availability states.
 - **Proposed dependencies:** TASK-102, TASK-103
 - **Scope:** Add OpenBackstageCore DTOs and `APIClient` methods for public box office reads and holds.
 - **Acceptance / verification to confirm:** Package tests decode seat maps and cover hold/release requests and concurrent availability errors using fixtures.
@@ -639,6 +788,8 @@ Evidence required before review or ledger close:
 ### [TASK-105] Box office and seat picker
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Seat-selection UI, hold lifecycle, and approved web checkout handoff need realistic device and failure-state verification.
 - **Proposed dependencies:** TASK-104
 - **Scope:** Build `BoxOfficeView` and `SeatPickerView` with a Stripe/Apple Pay web checkout handoff for v1.
 - **Acceptance / verification to confirm:** A test buyer can select seats, handle hold expiry, and reach the approved web checkout. The app must not treat a redirect as proof of payment.
@@ -649,6 +800,8 @@ Evidence required before review or ledger close:
 ### [TASK-106] Current-user ticket wallet orders
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** One current-user order projection, with QR minimization and strict wrong-account fixtures.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/tickets/my-orders` for logged-in families and their QR ticket wallet.
 - **Acceptance / verification to confirm:** Use synthetic orders to prove only the caller's eligible tickets are returned; QR values are not logged.
@@ -659,6 +812,8 @@ Evidence required before review or ledger close:
 ### [TASK-107] QR ticket wallet
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** QR display and brightness lifecycle need device checks, especially on navigation and invalid ticket state.
 - **Proposed dependencies:** TASK-106
 - **Scope:** Build `TicketWalletView` with QR display and brightness boost at the door.
 - **Acceptance / verification to confirm:** An authorized user can display the correct ticket QR; brightness is restored after leaving and revoked or inaccessible tickets are not shown as valid.
@@ -669,6 +824,8 @@ Evidence required before review or ledger close:
 ### [TASK-108] Station or shift-gated ticket validation
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Redemption must be atomic across concurrent scans and respect show, station, and shift authorization.
 - **Proposed dependencies:** TASK-054, TASK-057, TASK-106
 - **Scope:** Add `POST /api/v1/tickets/scan` for valid, already-used, and wrong-show results.
 - **Acceptance / verification to confirm:** A permitted scanner can validate the intended show. Concurrent scans cannot redeem one ticket twice; unauthorized callers and unrelated shows are rejected without dumping QR data.
@@ -679,6 +836,8 @@ Evidence required before review or ledger close:
 ### [TASK-109] Lobby ticket scanner
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Camera permission, scanner lifecycle, duplicate suppression, and distinct server outcomes need device testing.
 - **Proposed dependencies:** TASK-108
 - **Scope:** Build `TicketScannerView` using `AVCaptureSession` for QR scanning.
 - **Acceptance / verification to confirm:** Use approved test tickets and device/simulator capabilities to verify camera denial, repeated scans, and valid/already-used/wrong-show results.
@@ -689,6 +848,8 @@ Evidence required before review or ledger close:
 ### [TASK-110] Public digital playbill contract
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** One approved-public projection with exclusions for drafts and private cast content.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/playbill/[productionId]` for cast bios, synopsis, sponsor cards, and organization branding.
 - **Acceptance / verification to confirm:** Only approved public playbill fields are returned, including approved bios; private cast data and drafts stay out of responses.
@@ -699,6 +860,8 @@ Evidence required before review or ledger close:
 ### [TASK-111] Digital playbill and cast bio sheet
 
 - **Area:** iOS
+- **Story points:** 3
+- **Sizing rationale:** Read-only view and bio sheet over a frozen contract; verify correct branding and graceful empty states.
 - **Proposed dependencies:** TASK-110
 - **Scope:** Build `DigitalPlaybillView` and a cast bio sheet.
 - **Acceptance / verification to confirm:** Verify the correct production and branding, approved bios, and graceful empty/unavailable states.
@@ -709,6 +872,8 @@ Evidence required before review or ledger close:
 ### [TASK-112] Staff lobby announcements
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Scoped editing and the published display projection must be validated together.
 - **Proposed dependencies:** —
 - **Scope:** Add staff-only `GET/PATCH /api/v1/foh/lobby/announcements` for live announcement editing.
 - **Acceptance / verification to confirm:** Only authorized staff can change their lobby's announcements, with validation and tenant isolation; public displays receive only intended published content.
@@ -719,6 +884,8 @@ Evidence required before review or ledger close:
 ### [TASK-113] Lobby announcement controls
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Editing, publication feedback, and display preview require device checks for correct lobby and failed updates.
 - **Proposed dependencies:** TASK-112
 - **Scope:** Build `LobbyControlView` to edit lobby TV announcements and preview display status.
 - **Acceptance / verification to confirm:** Test publication, error states, and preview consistency for an authorized lobby without mutating another production's display.
@@ -733,6 +900,8 @@ Evidence required before review or ledger close:
 ### [TASK-114] Bearer daily call bundle
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A bounded bearer read adapting a known daily-call reference, with date and production/role tests.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/staff/daily-call?productionId=&date=` using the existing `getDailyCallBundleAction` behavior as reference.
 - **Acceptance / verification to confirm:** Compare an authorized mobile response to the approved daily-call fields and deny other productions or unsupported dates/roles.
@@ -743,6 +912,8 @@ Evidence required before review or ledger close:
 ### [TASK-115] Mobile staff event editing
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Create/edit/delete touch several state paths; deletion and audit policy are required before scope is ready.
 - **Proposed dependencies:** TASK-114
 - **Scope:** Add `POST/PATCH/DELETE /api/v1/staff/events` for call-board events.
 - **Acceptance / verification to confirm:** Verify authorized create, edit, and delete operations, input validation, and denial across roles or productions. Confirm deletion/audit expectations before enabling it.
@@ -753,6 +924,8 @@ Evidence required before review or ledger close:
 ### [TASK-116] Edit event conflict policy
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** One scoped write over two flags with focused validation and read-back verification.
 - **Proposed dependencies:** TASK-115
 - **Scope:** Add `PATCH /api/v1/staff/events/[id]/conflict-policy` to toggle `conflictAllowed` and `isRequired`.
 - **Acceptance / verification to confirm:** Only authorized staff can update an event; verify valid flag combinations and that updated conflict policy is reflected in the read contract.
@@ -763,6 +936,8 @@ Evidence required before review or ledger close:
 ### [TASK-117] Staff daily call and event editor
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** The daily-call view and editor join several mutations and permission states; stale/failure handling needs Apple checks.
 - **Proposed dependencies:** TASK-114, TASK-115, TASK-116
 - **Scope:** Build `StaffDailyCallView` and `EditEventSheet`, including conflict lock toggles.
 - **Acceptance / verification to confirm:** Test authorized edits and updated list state, including conflicts and failed requests; users without write access must not perform edits.
@@ -773,6 +948,8 @@ Evidence required before review or ledger close:
 ### [TASK-118] Attendance summary and CSV access
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** A summary plus authorized CSV export requires field review, link expiry, and spreadsheet-safe output tests.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/staff/attendance/summary` and a CSV export link generator.
 - **Acceptance / verification to confirm:** Exports are authorized, limited to the requested production and approved fields, and protected against spreadsheet formula injection. No permanent public link.
@@ -783,6 +960,8 @@ Evidence required before review or ledger close:
 ### [TASK-119] Staff live-state read and update
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Several staff-controlled live fields change together; conflicting edits, timer validity, and production scope raise review cost.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET/PATCH /api/v1/staff/live-state` for current scene, on-deck scene, stage clock, and callouts.
 - **Acceptance / verification to confirm:** Validate role/production scope, scene and timer data, and behavior under conflicting updates.
@@ -793,6 +972,8 @@ Evidence required before review or ledger close:
 ### [TASK-120] Stage caller remote
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Live controls must not report incorrect cues after repeats, conflicts, or failed updates; prove this on device.
 - **Proposed dependencies:** TASK-119
 - **Scope:** Build `StageCallerRemoteView` with large scene advance controls, countdown clock, and urgent Green Room callout.
 - **Acceptance / verification to confirm:** Verify updates land in the right production and duplicate taps or failed requests do not produce false stage cues.
@@ -803,6 +984,8 @@ Evidence required before review or ledger close:
 ### [TASK-121] Staff conflict review
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Queue visibility and the recorded review decision share role/production rules and stale-state handling.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/staff/conflicts/queue` and `POST /api/v1/staff/conflicts/[id]/review` for decisions and notes.
 - **Acceptance / verification to confirm:** Only authorized reviewers can approve or note conflicts in their production, with a traceable decision and no unrelated records returned.
@@ -813,6 +996,8 @@ Evidence required before review or ledger close:
 ### [TASK-122] Stage manager conflict queue
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Read queue plus approve/note interactions need focused checks for stale entries and failed requests.
 - **Proposed dependencies:** TASK-121
 - **Scope:** Build `ConflictReviewQueueView`.
 - **Acceptance / verification to confirm:** Test approve and note actions, stale items, and failed requests; verify queue updates reflect confirmed server decisions.
@@ -823,6 +1008,8 @@ Evidence required before review or ledger close:
 ### [TASK-123] Script revision history
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Even a read-only revision list needs a safe summary boundary that does not disclose protected script content.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/scripts/[productionId]/revisions` for revision list and diff summaries.
 - **Acceptance / verification to confirm:** The route enforces script access and returns limited revision summaries without leaking protected script material to unauthorized roles.
@@ -833,6 +1020,8 @@ Evidence required before review or ledger close:
 ### [TASK-124] Licensed practice-audio URL
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** License checks and short-lived audio URL handling need authorization, expiry, and safe logging evidence.
 - **Proposed dependencies:** —
 - **Scope:** Add license-gated `GET /api/v1/scripts/[productionId]/audio-url` for approved tracks.
 - **Acceptance / verification to confirm:** Issue only authorized, short-lived URLs and reject expired or missing licenses. Do not log signed URLs or return unrelated tracks.
@@ -843,6 +1032,8 @@ Evidence required before review or ledger close:
 ### [TASK-125] Script revisions and practice audio
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Two native surfaces plus audio lifecycle and revocation/cache behavior require device-level verification.
 - **Proposed dependencies:** TASK-050, TASK-123, TASK-124
 - **Scope:** Build `ScriptRevisionsView` and an inline practice-audio player in `PracticeCompanionView`.
 - **Acceptance / verification to confirm:** Verify revision display, authorized playback, expired links, and no playback or cached exposure after access is revoked.
@@ -853,6 +1044,8 @@ Evidence required before review or ledger close:
 ### [TASK-126] Staff committee tasks
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Two staff routes, committee scope, and budget-field minimization need targeted integration tests.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/staff/committees` and `POST /api/v1/staff/committees/[id]/tasks`.
 - **Acceptance / verification to confirm:** Test committee/role scoping, task creation, allowed budget fields, and denial of unrelated committee data.
@@ -863,6 +1056,8 @@ Evidence required before review or ledger close:
 ### [TASK-127] Committee task and budget view
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Several scoped UI states plus an unresolved check-off contract; re-size read-only delivery separately if writes are deferred.
 - **Proposed dependencies:** TASK-126
 - **Scope:** Build `CommitteesView` for chair/co-chair budget snapshot and task check-offs.
 - **Acceptance / verification to confirm:** Show only authorized committee data and reflect confirmed task updates. Confirm the write contract for check-offs if TASK-126 implements creation only.
@@ -877,6 +1072,8 @@ Evidence required before review or ledger close:
 ### [TASK-128] Read-only blocking beats
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Normalize ordered positions/facing and scope notes consistently across fixtures; no editing is included.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/blocking/[productionId]/beats` for normalized positions, facing, and notes per beat.
 - **Acceptance / verification to confirm:** Return ordered, normalized beats only to authorized viewers; no editing or disclosure of unrelated rehearsal notes.
@@ -887,6 +1084,8 @@ Evidence required before review or ledger close:
 ### [TASK-129] Top-down blocking playback
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** Coordinate rendering, playback, and synchronization with script lines need supported Apple-target checks.
 - **Proposed dependencies:** TASK-128
 - **Scope:** Build read-only iOS/iPadOS `BlockingViewer2D` with script-line synchronization.
 - **Acceptance / verification to confirm:** Verify position/facing rendering, timeline navigation, and script-line sync on an approved fixture without write controls.
@@ -897,6 +1096,8 @@ Evidence required before review or ledger close:
 ### [TASK-130] Blocking cue timeline
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A narrow read tied to the established beat contract, with ordering and missing-beat behavior to verify.
 - **Proposed dependencies:** TASK-128
 - **Scope:** Add `GET /api/v1/blocking/[productionId]/cues` synchronized to beats.
 - **Acceptance / verification to confirm:** Cue order and identifiers align to the authorized beat contract; missing or deleted beats have defined behavior.
@@ -907,6 +1108,8 @@ Evidence required before review or ledger close:
 ### [TASK-131] Large-format cue monitor
 
 - **Area:** tvOS+iPadOS
+- **Story points:** 5
+- **Sizing rationale:** One read-only monitor across two Apple targets; disconnected states and distance readability drive validation.
 - **Proposed dependencies:** TASK-130
 - **Scope:** Build `CueMonitorView` for upcoming blocking/lighting cues on tvOS/iPadOS.
 - **Acceptance / verification to confirm:** On supported Apple targets, verify next/active cues, disconnected state, and readable large-format display without editing controls.
@@ -917,6 +1120,8 @@ Evidence required before review or ledger close:
 ### [TASK-132] Class catalog and enrollment
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Catalog disclosure and enrollment eligibility differ; capacity and duplicate submissions require transactional checks.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/education/classes` and `POST /api/v1/education/enroll` for catalog/enrollment.
 - **Acceptance / verification to confirm:** Only intended catalog fields are public. Enrollment checks caller eligibility, capacity, and duplicate requests with synthetic data.
@@ -927,6 +1132,8 @@ Evidence required before review or ledger close:
 ### [TASK-133] Class catalog and enrollment confirmation
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Catalog and enrollment confirmation need device verification for capacity conflicts and failed submissions.
 - **Proposed dependencies:** TASK-132
 - **Scope:** Build `ClassesCatalogView` and an enrollment confirmation sheet.
 - **Acceptance / verification to confirm:** Verify catalog states, explicit confirmation, and no false success on capacity or enrollment errors.
@@ -937,6 +1144,8 @@ Evidence required before review or ledger close:
 ### [TASK-134] Teacher attendance endpoints
 
 - **Area:** API
+- **Story points:** 5
+- **Sizing rationale:** Teacher-assignment scope, roster reads, and repeat-safe attendance writes need integration fixtures.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET` and `POST /api/v1/education/attendance` for mobile roll call.
 - **Acceptance / verification to confirm:** An assigned teacher can read and mark only their class's roster; updates are validated and repeated submissions handled safely.
@@ -947,6 +1156,8 @@ Evidence required before review or ledger close:
 ### [TASK-135] Teacher roll call
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Roll-call confirmation, failure recovery, and assigned-class isolation need native checks with a stable contract.
 - **Proposed dependencies:** TASK-134
 - **Scope:** Build `TeacherRollCallView` for academy classes.
 - **Acceptance / verification to confirm:** An authorized teacher can mark and confirm attendance, recover from failures, and see only assigned classes.
@@ -957,6 +1168,8 @@ Evidence required before review or ledger close:
 ### [TASK-136] Read-only worship service plans
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A read-only plan projection with clear exclusions for restricted material and no authoring.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/present/plans` for service plans and song order for booth/band use.
 - **Acceptance / verification to confirm:** The response exposes the authorized plan and cue order without adding authoring or returning restricted song material.
@@ -967,6 +1180,8 @@ Evidence required before review or ledger close:
 ### [TASK-137] Read-only service plan reader
 
 - **Area:** iOS
+- **Story points:** 3
+- **Sizing rationale:** A read-only native reader with cue ordering, approved summary, and accessibility/empty-state checks.
 - **Proposed dependencies:** TASK-136
 - **Scope:** Build `ServicePlanReaderView` for cues and a Christian Copyright Licensing International (CCLI) summary; authoring remains on web.
 - **Acceptance / verification to confirm:** The intended users can read the cue order and approved licensing summary; edit operations are absent.
@@ -977,6 +1192,8 @@ Evidence required before review or ledger close:
 ### [TASK-138] Read rental pickup/return orders
 
 - **Area:** API
+- **Story points:** 3
+- **Sizing rationale:** A scoped read-only checklist; verify warehouse role and minimum returned fields.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/rentals/orders` for warehouse staff to read the pickup/return checklist.
 - **Acceptance / verification to confirm:** Only authorized warehouse staff can retrieve scoped orders and minimum checklist data; billing and CRM fields remain excluded.
@@ -987,6 +1204,8 @@ Evidence required before review or ledger close:
 ### [TASK-139] Rental pickup and return checklist
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** An unresolved write contract plus confirmed checklist state make this larger than a reader; re-size any read-only interim slice.
 - **Proposed dependencies:** TASK-138
 - **Scope:** Build `RentalChecklistView` to mark items pulled or returned while leaving billing and customer relationship management on web.
 - **Acceptance / verification to confirm:** Display the authorized checklist and confirm the write contract before enabling check-offs. TASK-138 is read-only; do not silently invent a write endpoint or claim server persistence.
@@ -1001,6 +1220,8 @@ Evidence required before review or ledger close:
 ### [TASK-140] List and switch authorized workspaces
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Tenant switching touches entitlement, token issuance, and role isolation; prove it cannot carry context across workspaces.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/auth/workspaces` and `POST /api/v1/auth/switch-tenant` for multi-organization users.
 - **Acceptance / verification to confirm:** Only entitled workspaces appear. Switching validates membership and issues only the target tenant context, without carrying roles or credentials from the previous tenant.
@@ -1011,6 +1232,8 @@ Evidence required before review or ledger close:
 ### [TASK-141] Workspace switcher and cache isolation
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** A switcher must coordinate sessions, caches, queued edits, and late responses across account changes.
 - **Proposed dependencies:** TASK-140
 - **Scope:** Build `WorkspaceSwitcherView` and clear tenant-scoped caches on switch.
 - **Acceptance / verification to confirm:** Use synthetic multi-tenant accounts to verify the old workspace's cached items, queued edits, and visible state cannot bleed into the new workspace.
@@ -1021,6 +1244,8 @@ Evidence required before review or ledger close:
 ### [TASK-142] List sessions and sign out remotely
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Session visibility and broad revocation require a precise caller scope and follow-up token/refresh tests.
 - **Proposed dependencies:** —
 - **Scope:** Add `GET /api/v1/auth/sessions` and `POST /api/v1/auth/revoke-all` for remote sign-out across devices.
 - **Acceptance / verification to confirm:** Return minimal session metadata only to the owning account; verify the intended revocation scope and subsequent token/refresh behavior without exposing secrets.
@@ -1031,6 +1256,8 @@ Evidence required before review or ledger close:
 ### [TASK-143] Recover from offline sync conflicts
 
 - **Area:** Core+iOS
+- **Story points:** 13
+- **Sizing rationale:** Separate offline state/conflict handling, native retry/discard UI, and cross-account and replay regression checks.
 - **Proposed dependencies:** TASK-048, TASK-050
 - **Scope:** Add conflict-resolution handling in `OfflineStore` and iOS `SyncQueueView` for inspecting, retrying, and discarding failed queued edits.
 - **Acceptance / verification to confirm:** Test conflict visibility, explicit retry/discard, correct tenant/account isolation, and no duplicate or silent overwriting of server updates.
@@ -1042,6 +1269,8 @@ Evidence required before review or ledger close:
 ### [TASK-144] Background schedule and mailbox refresh
 
 - **Area:** iOS
+- **Story points:** 5
+- **Sizing rationale:** Background registration and cache behavior require cancellation, sign-out, and best-effort checks on Apple.
 - **Proposed dependencies:** TASK-050
 - **Scope:** Add `BGAppRefreshTask` scheduling for low-battery-aware schedule/mailbox cache warmups.
 - **Acceptance / verification to confirm:** On a supported Apple target, verify registration and best-effort refresh without assuming iOS guarantees a background schedule; respect account and energy constraints.
@@ -1052,6 +1281,8 @@ Evidence required before review or ledger close:
 ### [TASK-145] Core tab accessibility audit
 
 - **Area:** iOS
+- **Story points:** 8
+- **Sizing rationale:** The audit spans multiple tabs and assistive settings; size remediation separately if defects are widespread.
 - **Proposed dependencies:** —
 - **Scope:** Audit and remediate Dynamic Type, VoiceOver labels, and high contrast across iOS core tabs.
 - **Acceptance / verification to confirm:** Record an agreed matrix of tabs and accessibility checks; verify critical paths with assistive settings and split remediation if broader than one reviewable change.
@@ -1062,6 +1293,8 @@ Evidence required before review or ledger close:
 ### [TASK-146] TV focus and distance readability
 
 - **Area:** tvOS
+- **Story points:** 5
+- **Sizing rationale:** Several tvOS surfaces need real focus, navigation, and distance-readability review, not only static checks.
 - **Proposed dependencies:** TASK-131
 - **Scope:** Audit focus navigation and 10-foot contrast on `PairingView`, `GreenRoomView`, and `CueMonitorView`.
 - **Acceptance / verification to confirm:** Review on tvOS for visible focus, predictable directional navigation, and readable text/controls at intended viewing distance.
@@ -1072,6 +1305,8 @@ Evidence required before review or ledger close:
 ### [TASK-147] Cross-route write rate-limit hardening
 
 - **Area:** API
+- **Story points:** 8
+- **Sizing rationale:** Cross-route hardening needs a route inventory and deterministic quota/isolation tests; split by route family if needed.
 - **Proposed dependencies:** TASK-055, TASK-057, TASK-060, TASK-103, TASK-108
 - **Scope:** Review server-side rate limits for newly added `/api/v1/*` writes, including stations, shifts, check-in, and tickets.
 - **Acceptance / verification to confirm:** Inventory endpoints, verify route-specific tests and sensible rate-limit responses, and prevent one tenant from exhausting another's budget. Initial builds still need baseline abuse controls.
@@ -1082,6 +1317,8 @@ Evidence required before review or ledger close:
 ### [TASK-148] Batch 3–9 integration and contract coverage
 
 - **Area:** Core+QA
+- **Story points:** 13
+- **Sizing rationale:** Coverage spans seven backlog batches; stabilize the fixture inventory and split by contract family before starting.
 - **Proposed dependencies:** —
 - **Scope:** Add automated OpenBackstageCore integration/contract coverage for every approved Batch 3–9 fixture.
 - **Acceptance / verification to confirm:** Map each agreed fixture to a passing test or explicit gap; use synthetic/offline fixtures where possible. Intake after the fixture inventory for Batches 3–9 stabilizes.
@@ -1093,6 +1330,8 @@ Evidence required before review or ledger close:
 ### [TASK-149] iOS XCUITest smoke suite
 
 - **Area:** iOS+QA
+- **Story points:** 8
+- **Sizing rationale:** One repeatable XCUITest harness and several core flows need isolated fixtures; a family-only smoke subset is smaller.
 - **Proposed dependencies:** TASK-050, TASK-063, TASK-064
 - **Scope:** Add XCUITest coverage for Sign In, Family Hub, Duty Mode accept/drop, single-tap check-in, and the Offline banner.
 - **Acceptance / verification to confirm:** Run on an approved Mac test target with isolated accounts/fixtures; demonstrate repeatable pass/failure reporting without using real student or staff records.
@@ -1103,6 +1342,8 @@ Evidence required before review or ledger close:
 ### [TASK-150] Privacy-minimized API observability
 
 - **Area:** Platform
+- **Story points:** 8
+- **Sizing rationale:** Cross-cutting logs require an allowlist, leakage tests, and a retention/access decision; no production rollout assumed.
 - **Proposed dependencies:** —
 - **Scope:** Add structured error and latency logging for `/api/v1/*` with no personal data, credentials, signed URLs, or request bodies in logs.
 - **Acceptance / verification to confirm:** Test an explicit allowlist of log fields and redaction with sentinel data. Review retention/access and report leakage tests rather than claiming absolute proof of zero leakage.
@@ -1113,6 +1354,8 @@ Evidence required before review or ledger close:
 ### [TASK-151] App Store and TestFlight cutover checklist
 
 - **Area:** Release
+- **Story points:** 5
+- **Sizing rationale:** This is a checklist and review, not the cutover itself; signing, validation, approvals, and rollback must be reconciled.
 - **Proposed dependencies:** TASK-145, TASK-146, TASK-148, TASK-149, TASK-150
 - **Scope:** Draft the cutover checklist for `org.openbackstage.app`, `APNS_BUNDLE_ID`, and retirement of the legacy Capacitor `ios/` path.
 - **Acceptance / verification to confirm:** Include signing and push-environment checks, tester validation, approvals, and rollback. No bundle-ID swap, distribution, secret change, or legacy deletion is authorized by this planning ticket alone.

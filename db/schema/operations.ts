@@ -623,6 +623,8 @@ export const stationDevices = pgTable(
       .notNull()
       .default("offline"),
     heartbeatMeta: jsonb("heartbeat_meta").$type<Record<string, unknown>>(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedByEmail: text("revoked_by_email"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
