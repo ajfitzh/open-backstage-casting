@@ -601,3 +601,35 @@ export const apnsDeviceTokens = pgTable(
   ]
 );
 
+/**
+ * Station devices for dedicated kiosks, bridges, paging stations, and backstage displays.
+ * Token hash stores SHA-256 hex digest of the station device secret.
+ */
+export const stationDevices = pgTable(
+  "station_devices",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    roomId: text("room_id").notNull(),
+    label: text("label").notNull(),
+    capabilities: jsonb("capabilities").$type<string[]>().notNull().default([]),
+    tokenHash: text("token_hash").notNull(),
+    overridePinHash: text("override_pin_hash"),
+    lastHeartbeatAt: timestamp("last_heartbeat_at", { withTimezone: true }),
+    heartbeatStatus: text("heartbeat_status")
+      .$type<"online" | "degraded" | "offline">()
+      .notNull()
+      .default("offline"),
+    heartbeatMeta: jsonb("heartbeat_meta").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("station_devices_token_hash_uidx").on(table.tokenHash),
+    index("station_devices_org_room_idx").on(table.organizationId, table.roomId),
+    index("station_devices_org_heartbeat_idx").on(table.organizationId, table.lastHeartbeatAt),
+  ]
+);
+
