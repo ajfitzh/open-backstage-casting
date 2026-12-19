@@ -4,7 +4,7 @@
 import { useState, useEffect, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Lock, Loader2, AlertCircle, Chrome, ScanFace, Fingerprint } from "lucide-react";
+import { Lock, Loader2, AlertCircle, Chrome, ScanFace, Fingerprint, FlaskConical } from "lucide-react";
 import {
   type BiometricStatus,
   checkNativeBiometrics,
@@ -19,6 +19,7 @@ interface LoginClientProps {
   orgName: string;
   logoUrl?: string;
   primaryColor?: string;
+  testerAccounts?: { label: string; role: string; email: string; password: string }[];
 }
 
 export default function LoginClient({
@@ -26,7 +27,10 @@ export default function LoginClient({
   orgName,
   logoUrl = "",
   primaryColor = "",
+  testerAccounts = [],
 }: LoginClientProps) {
+  const [showTester, setShowTester] = useState(false);
+  const [testerLoadingEmail, setTesterLoadingEmail] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -133,6 +137,26 @@ export default function LoginClient({
     }
   };
 
+  // 4. QA Tester quick login (QA tenant only; uses real credentials sign-in)
+  const handleTesterLogin = async (account: { email: string; password: string }) => {
+    setTesterLoadingEmail(account.email);
+    setIsLoading(true);
+    setError("");
+    const result = await signIn("credentials", {
+      email: account.email,
+      password: account.password,
+      redirect: false,
+    });
+    if (result?.error) {
+      setError(`Tester login failed for ${account.email}. Has the QA tenant been seeded?`);
+      setIsLoading(false);
+      setTesterLoadingEmail(null);
+    } else {
+      router.refresh();
+      router.push(`/`);
+    }
+  };
+
   return (
     <div
       data-theme-surface="parent"
@@ -225,6 +249,40 @@ export default function LoginClient({
             )}
             Sign in with Google
           </button>
+
+          {testerAccounts.length > 0 && (
+            <div className="rounded-xl border border-dashed border-amber-400/60 bg-amber-50 dark:bg-amber-500/5 p-3 text-left">
+              <button
+                type="button"
+                onClick={() => setShowTester((v) => !v)}
+                className="w-full flex items-center justify-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-sm uppercase tracking-wider"
+              >
+                <FlaskConical size={16} />
+                Tester
+              </button>
+              {showTester && (
+                <div className="mt-3 space-y-2">
+                  {testerAccounts.map((account) => (
+                    <button
+                      key={account.email}
+                      type="button"
+                      onClick={() => handleTesterLogin(account)}
+                      disabled={isLoading}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg bg-white dark:bg-zinc-950 border border-amber-200 dark:border-zinc-800 px-3 py-2 text-sm hover:border-amber-400 transition-colors disabled:opacity-50"
+                    >
+                      <span className="font-semibold text-slate-900 dark:text-white">{account.role}</span>
+                      <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+                        {account.label}
+                        {testerLoadingEmail === account.email && (
+                          <Loader2 size={14} className="animate-spin" />
+                        )}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="relative py-2">
             <div className="absolute inset-0 flex items-center">

@@ -1,5 +1,6 @@
 import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import { formatTenantDisplayName } from "@/app/lib/tenant-utils";
+import { getQaTesterAccounts } from "@/app/lib/qa-tester-accounts";
 import LoginClient from "./LoginClient";
 
 export default async function LoginPage({
@@ -20,6 +21,7 @@ export default async function LoginPage({
       orgName={orgName}
       logoUrl={logoUrl}
       primaryColor={primaryColor}
+      testerAccounts={getQaTesterAccounts(tenant)}
     />
   );
 }
