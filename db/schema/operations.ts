@@ -668,3 +668,38 @@ export const stationDevicePairings = pgTable(
   ]
 );
 
+/**
+ * Duty mode and shift grants for volunteers, staff, and runners.
+ * Grants access windows for rosters, check-in, and stage operations.
+ */
+export const shiftGrants = pgTable(
+  "shift_grants",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    eventId: integer("event_id").references(() => events.id, {
+      onDelete: "set null",
+    }),
+    productionId: integer("production_id").references(() => productions.id, {
+      onDelete: "set null",
+    }),
+    role: text("role").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    droppedAt: timestamp("dropped_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("shift_grants_org_person_idx").on(table.organizationId, table.personId),
+    index("shift_grants_org_event_idx").on(table.organizationId, table.eventId),
+    index("shift_grants_org_window_idx").on(table.organizationId, table.startsAt, table.expiresAt),
+  ]
+);
+
