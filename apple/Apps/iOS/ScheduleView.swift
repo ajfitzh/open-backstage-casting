@@ -24,6 +24,11 @@ struct ScheduleView: View {
                             Text("Production \(productionId)")
                         }
                     }
+                    Section("Apple Calendar") {
+                        Text("Subscribe to keep rehearsals and calls synced in Apple Calendar.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Section("Call board") {
                         if schedule.items.isEmpty {
                             Text("No calls on the board.")

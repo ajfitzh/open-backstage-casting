@@ -522,6 +522,34 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func presignMedia(
+        purpose: String,
+        contentType: String,
+        sizeBytes: Int,
+        personId: Int
+    ) async throws -> MediaPresignResponse {
+        try await send(
+            path: "/api/v1/media/presign",
+            method: "POST",
+            body: MediaPresignBody(
+                purpose: purpose,
+                contentType: contentType,
+                sizeBytes: sizeBytes,
+                personId: personId
+            ),
+            authorize: true
+        )
+    }
+
+    public func gallery(productionId: Int) async throws -> GalleryResponse {
+        try await send(
+            path: "/api/v1/gallery",
+            method: "GET",
+            query: [URLQueryItem(name: "productionId", value: String(productionId))],
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -737,4 +765,11 @@ private struct FamilyMemberPatchBody: Encodable {
     var firstName: String?
     var lastName: String?
     var allergyUpdateRequest: String?
+}
+
+private struct MediaPresignBody: Encodable {
+    var purpose: String
+    var contentType: String
+    var sizeBytes: Int
+    var personId: Int
 }
