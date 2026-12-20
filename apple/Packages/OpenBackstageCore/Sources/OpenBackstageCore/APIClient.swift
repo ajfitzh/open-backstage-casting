@@ -596,6 +596,32 @@ public final class APIClient: Sendable {
         )
     }
 
+    // MARK: - Batch 7: Box Office & Ticket Wallet
+
+    public func ticketShows() async throws -> BoxOfficeShowsResponse {
+        try await send(
+            path: "/api/v1/tickets/shows",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func performanceSeats(performanceId: Int) async throws -> PerformanceSeatsResponse {
+        try await send(
+            path: "/api/v1/tickets/performances/\(performanceId)/seats",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func myTicketOrders() async throws -> MyTicketOrdersResponse {
+        try await send(
+            path: "/api/v1/tickets/my-orders",
+            method: "GET",
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
