@@ -423,6 +423,27 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func agreements() async throws -> AgreementsListResponse {
+        try await send(
+            path: "/api/v1/agreements",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func signAgreement(
+        id: Int,
+        typedName: String,
+        initials: String? = nil
+    ) async throws -> SignAgreementResponse {
+        try await send(
+            path: "/api/v1/agreements/\(id)/sign",
+            method: "POST",
+            body: SignAgreementBody(typedName: typedName, initials: initials),
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -621,4 +642,9 @@ private struct AuditionDraftBody: Encodable {
     var monologue: String?
     var vocalRange: String?
     var voiceType: String?
+}
+
+private struct SignAgreementBody: Encodable {
+    var typedName: String
+    var initials: String?
 }
