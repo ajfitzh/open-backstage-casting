@@ -368,7 +368,7 @@
 - **Commit**: `feat(apple): add iOS push routing, mailbox compose, and the unread badge`
 
 ### [TASK-050] iOS practice companion and offline flush
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-049
 - **Runtime**: Ubuntu structural check only. The iOS Simulator compile is `.github/workflows/apple-build.yml` on `macos-15`. Do not run `xcodebuild` on Ubuntu. Do not commit `OpenBackstage.xcodeproj`. Do not import `AVFoundation` or `Network` from `OpenBackstageCore`.
 - **Ralph Scope**: `apple/Apps/iOS/PracticeCompanionView.swift`, `apple/Apps/iOS/OfflineMonitor.swift`, `apple/Apps/iOS/ScriptViewerView.swift`, `apple/Apps/iOS/FamilyHubView.swift`, `apple/Apps/iOS/ScheduleView.swift`, `apple/Apps/iOS/MailboxView.swift`, `apple/Apps/iOS/OpenBackstageApp.swift`
