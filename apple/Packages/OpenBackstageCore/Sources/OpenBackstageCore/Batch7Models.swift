@@ -35,3 +35,47 @@ public struct MyTicketOrdersResponse: Codable, Sendable, Equatable {
     public var tenant: String
     public var orders: [TicketOrderSummaryDTO]
 }
+
+// MARK: - Ticket Scan, Digital Playbill & Lobby Announcements (TASK-108..113)
+
+public struct TicketScanResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var eventId: Int
+    public var outcome: String
+}
+
+public struct PlaybillBioDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var name: String
+    public var bio: String
+}
+
+public struct PlaybillDTO: Codable, Sendable, Equatable {
+    public var productionId: Int
+    public var title: String
+    public var orgName: String
+    public var synopsis: String?
+    public var castBios: [PlaybillBioDTO]
+}
+
+public struct PlaybillResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var playbill: PlaybillDTO
+}
+
+public struct LobbyAnnouncementDTO: Codable, Sendable, Equatable {
+    public var message: String
+    public var published: Bool
+    public var updatedAt: String?
+}
+
+public struct LobbyAnnouncementResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var announcement: LobbyAnnouncementDTO
+}
+
+public struct LobbyAnnouncementUpdateResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var announcement: LobbyAnnouncementDTO
+}
+
