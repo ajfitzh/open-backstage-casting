@@ -10,9 +10,11 @@ import type { Permission } from "@/app/lib/permissions";
 export function PermissionDenied({
   title,
   message,
+  actions,
 }: {
   title: string;
   message: string;
+  actions?: React.ReactNode;
 }) {
   return (
     <main className="min-h-[60vh] bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
@@ -21,6 +23,7 @@ export function PermissionDenied({
       </div>
       <h1 className="text-xl font-bold text-white mb-2">{title}</h1>
       <p className="text-zinc-400 max-w-md">{message}</p>
+      {actions}
     </main>
   );
 }

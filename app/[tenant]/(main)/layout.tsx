@@ -14,6 +14,7 @@ import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
 import { canAccessIntercom, canPageDownstairs, isStaffRole } from "@/app/lib/permissions";
 import { PermissionDenied } from "@/app/lib/page-access";
+import { RestrictedAccessActions } from "@/app/components/RestrictedAccessActions";
 import {
   canSimulateInTenant,
   resolveTenantScopedRole,
@@ -67,6 +68,7 @@ export default async function MainLayout({
       <PermissionDenied
         title="Workspace Access Restricted"
         message="You do not have a member profile in this organization workspace."
+        actions={<RestrictedAccessActions />}
       />
     );
   }
