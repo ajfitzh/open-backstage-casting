@@ -14,7 +14,7 @@ struct StageVideoWell: View {
     var body: some View {
         ZStack {
             if let remoteVideoTrack {
-                VideoView(remoteVideoTrack)
+                LiveKitVideoView(track: remoteVideoTrack)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let connectionError, !connectionError.isEmpty {
                 VStack(spacing: 8) {
@@ -70,6 +70,22 @@ struct StageVideoWell: View {
                     return
                 }
             }
+        }
+    }
+}
+
+private struct LiveKitVideoView: UIViewRepresentable {
+    let track: VideoTrack
+
+    func makeUIView(context: Context) -> VideoView {
+        let view = VideoView()
+        view.track = track
+        return view
+    }
+
+    func updateUIView(_ uiView: VideoView, context: Context) {
+        if uiView.track !== track {
+            uiView.track = track
         }
     }
 }
