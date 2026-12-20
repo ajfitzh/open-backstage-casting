@@ -33,6 +33,8 @@ targets:
     dependencies:
       - package: OpenBackstageCore
         product: OpenBackstageCore
+      - package: LiveKit
+        product: LiveKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.openbackstage.ios
@@ -47,6 +49,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Apps/iOS/OpenBackstage.entitlements
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
   OpenBackstagetvOS:
     type: application
     platform: tvOS

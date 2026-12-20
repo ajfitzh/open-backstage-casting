@@ -352,6 +352,18 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func intercomMobileToken(
+        eventId: Int,
+        channel: String = "crew"
+    ) async throws -> IntercomMobileTokenResponse {
+        try await send(
+            path: "/api/v1/intercom/mobile-token",
+            method: "POST",
+            body: IntercomTokenBody(eventId: eventId, channel: channel),
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -537,4 +549,9 @@ private struct AcknowledgeAlertBody: Encodable {
 
 private struct StationHeartbeatBody: Encodable {
     var status: String
+}
+
+private struct IntercomTokenBody: Encodable {
+    var eventId: Int
+    var channel: String
 }

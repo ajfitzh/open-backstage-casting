@@ -114,3 +114,16 @@ public struct StationRevokeResponse: Codable, Sendable, Equatable {
     public var revokedByEmail: String
     public var alreadyRevoked: Bool
 }
+
+// MARK: - Mobile Crew Intercom (TASK-065)
+
+public struct IntercomMobileTokenResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var eventId: Int
+    public var productionId: Int
+    public var channel: String
+    public var room: String
+    public var url: String
+    public var token: String
+    public var expiresIn: Int
+}
