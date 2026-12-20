@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { db } from "@/app/lib/db";
-import * as schema from "@/app/lib/db/schema";
+import { db } from "@/app/db";
+import * as schema from "@/app/db/schema";
 import { MobileAuthError, requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { parsePositiveThreadId, parseReadStateBody } from "@/app/lib/batch6-finish";
 
@@ -41,7 +41,7 @@ export async function POST(
     const currentSettings = (org.settings ?? {}) as Record<string, unknown>;
     const byPerson =
       (currentSettings.readMailboxThreadsByPerson as Record<string, Record<string, string>> | undefined) ?? {};
-    const key = String(bearer.personId);
+    const key = bearer.email.toLowerCase();
     const personMap = { ...(byPerson[key] ?? {}) };
     if (read) {
       personMap[String(threadId)] = new Date().toISOString();

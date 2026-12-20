@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { db } from "@/app/lib/db";
-import * as schema from "@/app/lib/db/schema";
+import { db } from "@/app/db";
+import * as schema from "@/app/db/schema";
 import { MobileAuthError, requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { parseMuteBody, parsePositiveThreadId } from "@/app/lib/batch6-finish";
 
@@ -45,7 +45,7 @@ async function updateMuteState(
     const currentSettings = (org.settings ?? {}) as Record<string, unknown>;
     const byPerson =
       (currentSettings.mutedMailboxThreadsByPerson as Record<string, number[]> | undefined) ?? {};
-    const key = String(bearer.personId);
+    const key = bearer.email.toLowerCase();
     const existing = new Set(Array.isArray(byPerson[key]) ? byPerson[key] : []);
     if (muted) {
       existing.add(threadId);
