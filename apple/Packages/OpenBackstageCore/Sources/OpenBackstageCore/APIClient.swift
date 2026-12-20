@@ -257,6 +257,101 @@ public final class APIClient: Sendable {
         )
     }
 
+    // MARK: - Batch 3: Shifts, Roster, Check-In, Alerts, Stations
+
+    public func shifts() async throws -> ShiftsListResponse {
+        try await send(
+            path: "/api/v1/shifts",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func acceptShift(grantId: Int) async throws -> ShiftActionResponse {
+        try await send(
+            path: "/api/v1/shifts/\(grantId)/accept",
+            method: "POST",
+            body: EmptyBody(),
+            authorize: true
+        )
+    }
+
+    public func dropShift(grantId: Int) async throws -> ShiftActionResponse {
+        try await send(
+            path: "/api/v1/shifts/\(grantId)/drop",
+            method: "POST",
+            body: EmptyBody(),
+            authorize: true
+        )
+    }
+
+    public func shiftRoster(eventId: Int) async throws -> ShiftRosterResponse {
+        try await send(
+            path: "/api/v1/shifts/roster",
+            method: "GET",
+            query: [URLQueryItem(name: "eventId", value: String(eventId))],
+            authorize: true
+        )
+    }
+
+    public func shiftCheckIn(
+        eventId: Int,
+        subjectPersonId: Int,
+        action: String,
+        reversesAuditId: Int? = nil
+    ) async throws -> ShiftCheckInResponse {
+        try await send(
+            path: "/api/v1/shifts/check-in",
+            method: "POST",
+            body: ShiftCheckInBody(
+                eventId: eventId,
+                subjectPersonId: subjectPersonId,
+                action: action,
+                reversesAuditId: reversesAuditId
+            ),
+            authorize: true
+        )
+    }
+
+    public func runnerAlerts(eventId: Int) async throws -> RunnerAlertsResponse {
+        try await send(
+            path: "/api/v1/live-state/alerts",
+            method: "GET",
+            query: [URLQueryItem(name: "eventId", value: String(eventId))],
+            authorize: true
+        )
+    }
+
+    public func acknowledgeRunnerAlert(
+        eventId: Int,
+        alertId: String
+    ) async throws -> AcknowledgeRunnerAlertResponse {
+        try await send(
+            path: "/api/v1/live-state/alerts",
+            method: "POST",
+            body: AcknowledgeAlertBody(eventId: eventId, alertId: alertId),
+            authorize: true
+        )
+    }
+
+    public func stationHeartbeat(status: String) async throws -> StationHeartbeatResponse {
+        try await send(
+            path: "/api/v1/stations/heartbeat",
+            method: "POST",
+            body: StationHeartbeatBody(status: status),
+            authorize: true
+        )
+    }
+
+    public func revokeStation(id: Int) async throws -> StationRevokeResponse {
+        try await send(
+            path: "/api/v1/stations/\(id)/revoke",
+            method: "POST",
+            body: EmptyBody(),
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -426,4 +521,20 @@ private struct CreateThreadBody: Encodable {
     var productionId: Int?
     var classId: Int?
     var studentPersonId: Int?
+}
+
+private struct ShiftCheckInBody: Encodable {
+    var eventId: Int
+    var subjectPersonId: Int
+    var action: String
+    var reversesAuditId: Int?
+}
+
+private struct AcknowledgeAlertBody: Encodable {
+    var eventId: Int
+    var alertId: String
+}
+
+private struct StationHeartbeatBody: Encodable {
+    var status: String
 }

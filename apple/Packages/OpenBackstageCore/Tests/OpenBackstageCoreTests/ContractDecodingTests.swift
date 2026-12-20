@@ -17,19 +17,32 @@ final class ContractDecodingTests: XCTestCase {
 
         XCTAssertFalse(fixtures.isEmpty, "expected v1 fixtures in \(directory.path)")
 
-        let pendingBatch3Fixtures: Set<String> = [
-            "v1-shifts.json",
-            "v1-station-lifecycle.json",
-        ]
-
         for fixture in fixtures {
-            if pendingBatch3Fixtures.contains(fixture.lastPathComponent) {
-                continue
-            }
             let data = try Data(contentsOf: fixture)
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             XCTAssertNotNil(object, fixture.lastPathComponent)
             guard let object else { continue }
+
+            if fixture.lastPathComponent == "v1-station-lifecycle.json" {
+                let heartbeat = try XCTUnwrap(object["heartbeat"] as? [String: Any])
+                let hbResp = try XCTUnwrap(heartbeat["response"])
+                let hbData = try JSONSerialization.data(withJSONObject: hbResp)
+                let decodedHb = try JSONDecoder().decode(StationHeartbeatResponse.self, from: hbData)
+                XCTAssertTrue(decodedHb.ok)
+
+                let revoke = try XCTUnwrap(object["revoke"] as? [String: Any])
+                let revResp = try XCTUnwrap(revoke["response"])
+                let revData = try JSONSerialization.data(withJSONObject: revResp)
+                let decodedRev = try JSONDecoder().decode(StationRevokeResponse.self, from: revData)
+                XCTAssertTrue(decodedRev.ok)
+                XCTAssertFalse(decodedRev.alreadyRevoked)
+
+                let repeatResp = try XCTUnwrap(revoke["repeatRevokeResponse"])
+                let repeatData = try JSONSerialization.data(withJSONObject: repeatResp)
+                let decodedRepeat = try JSONDecoder().decode(StationRevokeResponse.self, from: repeatData)
+                XCTAssertTrue(decodedRepeat.alreadyRevoked)
+                continue
+            }
 
             var decodedPayload = false
             if let response = object["response"] {
@@ -102,6 +115,17 @@ final class ContractDecodingTests: XCTestCase {
             XCTAssertNil(disabledFeed.liveKit)
         case "v1-devices-apns.json":
             _ = try decoder.decode(OkResult.self, from: data)
+        case "v1-shifts.json":
+            let list = try decoder.decode(ShiftsListResponse.self, from: data)
+            XCTAssertFalse(list.items.isEmpty)
+            let accept = try XCTUnwrap(fixture["acceptResponse"])
+            let acceptData = try JSONSerialization.data(withJSONObject: accept)
+            let decodedAccept = try decoder.decode(ShiftActionResponse.self, from: acceptData)
+            XCTAssertTrue(decodedAccept.ok)
+            let drop = try XCTUnwrap(fixture["dropResponse"])
+            let dropData = try JSONSerialization.data(withJSONObject: drop)
+            let decodedDrop = try decoder.decode(ShiftActionResponse.self, from: dropData)
+            XCTAssertEqual(decodedDrop.grant.status, "dropped")
         default:
             XCTFail("No DTO for \(file)")
             throw ContractTestError.unknownFixture(file)
