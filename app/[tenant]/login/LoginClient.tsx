@@ -1,10 +1,11 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 "use client";
 
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, useRef, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Lock, Loader2, AlertCircle, Chrome, ScanFace, Fingerprint, FlaskConical } from "lucide-react";
+import { buildTenantUrl } from "@/app/lib/tenant-utils";
 import {
   type BiometricStatus,
   checkNativeBiometrics,
@@ -14,12 +15,18 @@ import {
   useIsNativeCapacitor,
 } from "@/app/lib/capacitor-native";
 
+type TesterAccount = { label: string; role: string; email: string; password?: string };
+
 interface LoginClientProps {
   tenant: string;
   orgName: string;
   logoUrl?: string;
   primaryColor?: string;
-  testerAccounts?: { label: string; role: string; email: string; password: string }[];
+  testerAccounts?: TesterAccount[];
+  /** When set, Tester buttons redirect to this tenant's login for auto sign-in. */
+  testerRedirectTenant?: string;
+  /** When set (QA tenant handoff), sign this account in automatically on load. */
+  autoTesterAccount?: { email: string; password: string } | null;
 }
 
 export default function LoginClient({
@@ -28,6 +35,8 @@ export default function LoginClient({
   logoUrl = "",
   primaryColor = "",
   testerAccounts = [],
+  testerRedirectTenant,
+  autoTesterAccount = null,
 }: LoginClientProps) {
   const [showTester, setShowTester] = useState(false);
   const [testerLoadingEmail, setTesterLoadingEmail] = useState<string | null>(null);
@@ -138,10 +147,24 @@ export default function LoginClient({
   };
 
   // 4. QA Tester quick login (QA tenant only; uses real credentials sign-in)
-  const handleTesterLogin = async (account: { email: string; password: string }) => {
+  const handleTesterLogin = async (account: { email: string; password?: string }) => {
     setTesterLoadingEmail(account.email);
     setIsLoading(true);
     setError("");
+
+    // Launcher tenants (e.g. cytfred) hand off to the QA tenant, which
+    // auto-signs in via ?tester=<email>.
+    if (testerRedirectTenant || !account.password) {
+      const target = buildTenantUrl(
+        testerRedirectTenant || "qa",
+        window.location.host,
+        window.location.protocol.replace(":", ""),
+        `/login?tester=${encodeURIComponent(account.email)}`
+      );
+      window.location.assign(target);
+      return;
+    }
+
     const result = await signIn("credentials", {
       email: account.email,
       password: account.password,
@@ -156,6 +179,15 @@ export default function LoginClient({
       router.push(`/`);
     }
   };
+
+  // Auto sign-in when arriving from a launcher tenant's Tester button.
+  const autoTesterStarted = useRef(false);
+  useEffect(() => {
+    if (!autoTesterAccount || autoTesterStarted.current) return;
+    autoTesterStarted.current = true;
+    void handleTesterLogin(autoTesterAccount);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoTesterAccount]);
 
   return (
     <div
@@ -262,6 +294,11 @@ export default function LoginClient({
               </button>
               {showTester && (
                 <div className="mt-3 space-y-2">
+                  {testerRedirectTenant && (
+                    <p className="text-xs text-center text-amber-700/80 dark:text-amber-400/80">
+                      Signs you in to the QA test site — no real data.
+                    </p>
+                  )}
                   {testerAccounts.map((account) => (
                     <button
                       key={account.email}
