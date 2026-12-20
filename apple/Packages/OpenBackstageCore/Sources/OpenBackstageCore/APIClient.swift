@@ -444,6 +444,31 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func complianceStatus() async throws -> ComplianceStatusResponse {
+        try await send(
+            path: "/api/v1/compliance/status",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func callbacks() async throws -> CallbacksListResponse {
+        try await send(
+            path: "/api/v1/callbacks",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func acknowledgeCallback(id: Int) async throws -> AcknowledgeCallbackResponse {
+        try await send(
+            path: "/api/v1/callbacks/\(id)/ack",
+            method: "POST",
+            body: EmptyBody(),
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
