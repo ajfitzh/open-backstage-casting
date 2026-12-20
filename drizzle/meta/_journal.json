@@ -134,6 +134,13 @@
       "when": 1798033200000,
       "tag": "0019_shift_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798119600000,
+      "tag": "0020_check_in_audit_log",
+      "breakpoints": true
     }
   ]
 }

@@ -703,3 +703,47 @@ export const shiftGrants = pgTable(
   ]
 );
 
+/**
+ * Append-only audit log for check-in, check-out, and undo actions.
+ * Later handlers must only INSERT rows; an `undo` references a prior row via `reversesAuditId`.
+ */
+export const checkInAuditLog = pgTable(
+  "check_in_audit_log",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    productionId: integer("production_id").references(() => productions.id, {
+      onDelete: "set null",
+    }),
+    eventId: integer("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    subjectPersonId: integer("subject_person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    action: text("action")
+      .$type<"check_in" | "check_out" | "undo">()
+      .notNull(),
+    actorPersonId: integer("actor_person_id").references(() => people.id, {
+      onDelete: "set null",
+    }),
+    stationDeviceId: integer("station_device_id").references(() => stationDevices.id, {
+      onDelete: "set null",
+    }),
+    shiftGrantId: integer("shift_grant_id").references(() => shiftGrants.id, {
+      onDelete: "set null",
+    }),
+    reversesAuditId: integer("reverses_audit_id"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("check_in_audit_log_org_event_idx").on(table.organizationId, table.eventId),
+    index("check_in_audit_log_org_subject_idx").on(table.organizationId, table.subjectPersonId),
+    index("check_in_audit_log_reverses_idx").on(table.reversesAuditId),
+  ]
+);
+
+
