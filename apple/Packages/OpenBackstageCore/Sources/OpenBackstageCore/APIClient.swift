@@ -469,6 +469,59 @@ public final class APIClient: Sendable {
         )
     }
 
+    // MARK: - Batch 5: Family Profile, Members, Summary
+
+    public func familyProfile() async throws -> FamilyProfileResponse {
+        try await send(
+            path: "/api/v1/family/profile",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func updateFamilyProfile(
+        phone: String? = nil,
+        address: String? = nil,
+        familyEmail: String? = nil
+    ) async throws -> FamilyProfileUpdateResponse {
+        try await send(
+            path: "/api/v1/family/profile",
+            method: "PATCH",
+            body: FamilyProfilePatchBody(
+                phone: phone,
+                address: address,
+                familyEmail: familyEmail
+            ),
+            authorize: true
+        )
+    }
+
+    public func updateFamilyMember(
+        personId: Int,
+        firstName: String? = nil,
+        lastName: String? = nil,
+        allergyUpdateRequest: String? = nil
+    ) async throws -> FamilyMemberUpdateResponse {
+        try await send(
+            path: "/api/v1/family/members/\(personId)",
+            method: "PATCH",
+            body: FamilyMemberPatchBody(
+                firstName: firstName,
+                lastName: lastName,
+                allergyUpdateRequest: allergyUpdateRequest
+            ),
+            authorize: true
+        )
+    }
+
+    public func familySummary() async throws -> FamilySummaryResponse {
+        try await send(
+            path: "/api/v1/family/summary",
+            method: "GET",
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -672,4 +725,16 @@ private struct AuditionDraftBody: Encodable {
 private struct SignAgreementBody: Encodable {
     var typedName: String
     var initials: String?
+}
+
+private struct FamilyProfilePatchBody: Encodable {
+    var phone: String?
+    var address: String?
+    var familyEmail: String?
+}
+
+private struct FamilyMemberPatchBody: Encodable {
+    var firstName: String?
+    var lastName: String?
+    var allergyUpdateRequest: String?
 }
