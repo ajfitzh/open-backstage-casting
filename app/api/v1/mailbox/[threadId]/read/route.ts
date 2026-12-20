@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { db } from "@/app/db";
-import * as schema from "@/app/db/schema";
+import { getDb, schema } from "@/db";
 import { MobileAuthError, requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { parsePositiveThreadId, parseReadStateBody } from "@/app/lib/batch6-finish";
 
@@ -28,6 +27,7 @@ export async function POST(
     const body = await req.json().catch(() => null);
     const { read } = parseReadStateBody(body);
 
+    const db = getDb();
     const [org] = await db
       .select({ id: schema.organizations.id, settings: schema.organizations.settings })
       .from(schema.organizations)
