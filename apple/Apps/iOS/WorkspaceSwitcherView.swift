@@ -24,7 +24,7 @@ struct WorkspaceSwitcherView: View {
                         Spacer()
                         if workspace.slug == activeSlug {
                             Image(systemName: "checkmark")
-                                .foregroundStyle(.accent)
+                                .foregroundStyle(.tint)
                         }
                     }
                 }
