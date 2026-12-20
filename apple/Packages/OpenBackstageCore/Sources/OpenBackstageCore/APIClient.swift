@@ -550,6 +550,52 @@ public final class APIClient: Sendable {
         )
     }
 
+    // MARK: - Batch 6: Notification Preferences & Mailbox Attachments
+
+    public func notificationPreferences() async throws -> NotificationPreferencesResponse {
+        try await send(
+            path: "/api/v1/notifications/preferences",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func updateNotificationPreferences(
+        mailbox: Bool? = nil,
+        callBoard: Bool? = nil,
+        conflicts: Bool? = nil,
+        shifts: Bool? = nil
+    ) async throws -> NotificationPreferencesUpdateResponse {
+        try await send(
+            path: "/api/v1/notifications/preferences",
+            method: "PATCH",
+            body: NotificationPreferencesPatchBody(
+                mailbox: mailbox,
+                callBoard: callBoard,
+                conflicts: conflicts,
+                shifts: shifts
+            ),
+            authorize: true
+        )
+    }
+
+    public func presignMailboxAttachment(
+        threadId: Int,
+        contentType: String,
+        sizeBytes: Int
+    ) async throws -> MediaPresignResponse {
+        try await send(
+            path: "/api/v1/mailbox/attachments/presign",
+            method: "POST",
+            body: MailboxAttachmentPresignBody(
+                threadId: threadId,
+                contentType: contentType,
+                sizeBytes: sizeBytes
+            ),
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -772,4 +818,17 @@ private struct MediaPresignBody: Encodable {
     var contentType: String
     var sizeBytes: Int
     var personId: Int
+}
+
+private struct NotificationPreferencesPatchBody: Encodable {
+    var mailbox: Bool?
+    var callBoard: Bool?
+    var conflicts: Bool?
+    var shifts: Bool?
+}
+
+private struct MailboxAttachmentPresignBody: Encodable {
+    var threadId: Int
+    var contentType: String
+    var sizeBytes: Int
 }
