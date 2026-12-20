@@ -39,6 +39,8 @@
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Staged uses Face ID to unlock your theater workspace.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Staged uses the microphone while you hold push-to-talk on the crew intercom.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
