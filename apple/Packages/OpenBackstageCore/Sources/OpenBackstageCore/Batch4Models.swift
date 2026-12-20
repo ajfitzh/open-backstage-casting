@@ -91,3 +91,39 @@ public struct SignAgreementResponse: Codable, Sendable, Equatable {
     public var alreadySigned: Bool
     public var signedAt: String
 }
+
+// MARK: - Compliance (TASK-076, TASK-077)
+
+public struct ComplianceStatusItemDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int { personId }
+    public var personId: Int
+    public var status: String
+    public var expiresAt: String?
+}
+
+public struct ComplianceStatusResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var items: [ComplianceStatusItemDTO]
+}
+
+// MARK: - Callbacks (TASK-078, TASK-079)
+
+public struct CallbackNoticeDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var productionId: Int?
+    public var status: String
+    public var notifiedAt: String?
+    public var acknowledged: Bool
+}
+
+public struct CallbacksListResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var items: [CallbackNoticeDTO]
+}
+
+public struct AcknowledgeCallbackResponse: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var id: Int
+    public var alreadyAcknowledged: Bool
+    public var status: String
+}
