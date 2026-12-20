@@ -4,8 +4,8 @@ import { requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { findBestPersonByEmail, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { resolveActiveShiftGrants } from "@/app/lib/db/shifts-repo";
 import {
-  getProductionLiveState,
-  upsertProductionLiveState,
+  getProductionLiveStatePg,
+  upsertProductionLiveStatePg,
 } from "@/app/lib/db/show-week-repo";
 import {
   acknowledgeAlert,
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     }
 
     const alerts = grant.productionId
-      ? (await getProductionLiveState(org.id, grant.productionId)).activeRunnerAlerts
+      ? (await getProductionLiveStatePg(org.id, grant.productionId)).activeRunnerAlerts
       : [];
 
     return NextResponse.json(
@@ -141,11 +141,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const current = await getProductionLiveState(org.id, grant.productionId);
+    const current = await getProductionLiveStatePg(org.id, grant.productionId);
     const result = acknowledgeAlert(current.activeRunnerAlerts, alertId);
 
     if (!result.alreadyAcknowledged) {
-      await upsertProductionLiveState(org.id, grant.productionId, {
+      await upsertProductionLiveStatePg(org.id, grant.productionId, {
         activeRunnerAlerts: result.alerts,
       });
     }
