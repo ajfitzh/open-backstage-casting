@@ -141,6 +141,13 @@
       "when": 1798119600000,
       "tag": "0020_check_in_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798206000000,
+      "tag": "0021_message_reactions",
+      "breakpoints": true
     }
   ]
 }

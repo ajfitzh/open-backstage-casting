@@ -195,7 +195,7 @@ export function MailboxComposeModal({
         <form onSubmit={handleCreateThread} className="p-5 space-y-4">
           {/* Staff mode selector */}
           {isStaff && (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(
                 [
                   { id: "direct", label: "Direct to Parent", icon: User },
@@ -245,7 +245,7 @@ export function MailboxComposeModal({
                         if (cls?.teacherId) setComposeRecipientId(String(cls.teacherId));
                       }
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
                   >
                     <option value="">Select child (optional)</option>
                     {context.children.map((ch) => (
@@ -270,7 +270,7 @@ export function MailboxComposeModal({
                       );
                       if (cls?.teacherId) setComposeRecipientId(String(cls.teacherId));
                     }}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
                   >
                     <option value="">General / No specific class</option>
                     {context.classes.map((cls) => (
@@ -295,7 +295,7 @@ export function MailboxComposeModal({
                 required
                 value={composeRecipientId}
                 onChange={(e) => setComposeRecipientId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
               >
                 <option value="">Select recipient...</option>
                 {!isStaff ? (
@@ -346,7 +346,7 @@ export function MailboxComposeModal({
                           | "staff_only"
                       )
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
                   >
                     <option value="class">Class Parents &amp; Teacher</option>
                     <option value="production">Production Cast Parents</option>
@@ -364,7 +364,7 @@ export function MailboxComposeModal({
                       required
                       value={composeClassId}
                       onChange={(e) => setComposeClassId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
                     >
                       <option value="">Choose class...</option>
                       {context.classes.map((cls) => (
@@ -385,7 +385,7 @@ export function MailboxComposeModal({
                       required
                       value={composeProductionId}
                       onChange={(e) => setComposeProductionId(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
                     >
                       <option value="">Choose production...</option>
                       {context.productions.map((prod) => (
@@ -408,7 +408,7 @@ export function MailboxComposeModal({
                     onChange={(e) =>
                       setComposeReplyPolicy(e.target.value as MessageReplyPolicy)
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white"
                   >
                     <option value="private_replies_only">
                       Private Replies to Coordinator Only (Procare Default)
@@ -447,7 +447,7 @@ export function MailboxComposeModal({
                   ? "e.g. Tech Week Snack Duty & Parent Chaperones"
                   : "e.g. Costume Fitting Reminder / Absence Note"
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400"
             />
           </div>
 
@@ -461,7 +461,7 @@ export function MailboxComposeModal({
               value={composeBody}
               onChange={(e) => setComposeBody(e.target.value)}
               placeholder="Write your message here..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 resize-y"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 resize-y"
             />
           </div>
 

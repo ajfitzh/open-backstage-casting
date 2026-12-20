@@ -240,3 +240,27 @@ export const messageSignupClaims = pgTable(
     ),
   ]
 );
+
+export const messageReactions = pgTable(
+  "message_reactions",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    messageId: integer("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    actorKey: text("actor_key").notNull(),
+    emoji: text("emoji").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("message_reactions_msg_actor_emoji_uidx").on(
+      table.messageId,
+      table.actorKey,
+      table.emoji
+    ),
+    index("message_reactions_message_idx").on(table.messageId),
+  ]
+);

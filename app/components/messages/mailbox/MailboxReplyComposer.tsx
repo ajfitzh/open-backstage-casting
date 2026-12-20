@@ -93,7 +93,7 @@ export function MailboxReplyComposer({
             </div>
           )}
 
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-2 min-w-0">
             <input
               ref={replyFileInputRef}
               type="file"
@@ -125,7 +125,7 @@ export function MailboxReplyComposer({
                   ? "Write a private reply to the coordinator..."
                   : "Write a reply..."
               }
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-blue-500/60 resize-none"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-white/10 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-blue-500/60 resize-none"
             />
 
             <button

@@ -37,7 +37,7 @@ export function MailboxThreadList({
 }: MailboxThreadListProps) {
   return (
     <aside
-      className={`w-full lg:w-[360px] xl:w-[400px] shrink-0 border-r border-slate-200 dark:border-white/10 flex flex-col bg-white/70 dark:bg-zinc-900/30 ${
+      className={`w-full min-w-0 overflow-x-hidden lg:w-[360px] xl:w-[400px] shrink-0 border-r border-slate-200 dark:border-white/10 flex flex-col bg-white/70 dark:bg-zinc-900/30 ${
         selectedThreadId ? "hidden lg:flex" : "flex"
       }`}
     >
@@ -53,7 +53,7 @@ export function MailboxThreadList({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="Search messages, classes, students..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-blue-500/60"
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-zinc-400 focus:outline-none focus:border-blue-500/60"
           />
         </div>
 

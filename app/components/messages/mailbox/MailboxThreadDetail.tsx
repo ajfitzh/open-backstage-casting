@@ -22,6 +22,7 @@ import { isPreviewableImageType } from "@/app/lib/parent-qa-helpers";
 import { formatFullTimestamp, getKindBadge, type PreviewAttachment } from "./types";
 import { SignupSheetCard } from "./SignupSheetCard";
 import { MailboxReplyComposer } from "./MailboxReplyComposer";
+import { MessageReactions } from "./MessageReactions";
 
 interface MailboxThreadDetailProps {
   tenant: string;
@@ -88,7 +89,7 @@ export function MailboxThreadDetail({
 }: MailboxThreadDetailProps) {
   return (
     <section
-      className={`flex-1 flex flex-col min-w-0 bg-white dark:bg-zinc-950 ${
+      className={`flex-1 flex flex-col min-w-0 overflow-x-hidden bg-white dark:bg-zinc-950 ${
         selectedThreadId ? "flex" : "hidden lg:flex"
       }`}
     >
@@ -187,7 +188,7 @@ export function MailboxThreadDetail({
           </div>
 
           {/* Scrollable Conversation + Signup Sheets */}
-          <div className="flex-1 overflow-y-auto px-4 lg:px-6 py-5 space-y-5 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 lg:px-6 py-5 space-y-5 custom-scrollbar">
             {/* Embedded Signup Sheets */}
             {threadDetail.signupSheets.map((sheet) => (
               <SignupSheetCard
@@ -266,9 +267,11 @@ export function MailboxThreadDetail({
                       </div>
                     </div>
 
-                    <p className="text-sm text-slate-800 dark:text-zinc-200 whitespace-pre-wrap leading-relaxed">
+                  <MessageReactions tenant={tenant} messageId={msg.id}>
+                    <p className="text-sm text-slate-800 dark:text-zinc-200 whitespace-pre-wrap leading-relaxed break-words">
                       {msg.body}
                     </p>
+                  </MessageReactions>
 
                     {/* Secure Attachments */}
                     {msg.attachments.length > 0 && (
