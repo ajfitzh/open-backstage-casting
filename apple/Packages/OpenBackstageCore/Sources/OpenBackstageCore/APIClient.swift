@@ -622,6 +622,40 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func scanTicket(eventId: Int, qrCode: String) async throws -> TicketScanResponse {
+        try await send(
+            path: "/api/v1/tickets/scan",
+            method: "POST",
+            body: TicketScanBody(eventId: eventId, qrCode: qrCode),
+            authorize: true
+        )
+    }
+
+    public func playbill(productionId: Int) async throws -> PlaybillResponse {
+        try await send(
+            path: "/api/v1/playbill/\(productionId)",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func lobbyAnnouncements() async throws -> LobbyAnnouncementResponse {
+        try await send(
+            path: "/api/v1/foh/lobby/announcements",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func updateLobbyAnnouncements(message: String, published: Bool) async throws -> LobbyAnnouncementUpdateResponse {
+        try await send(
+            path: "/api/v1/foh/lobby/announcements",
+            method: "PATCH",
+            body: LobbyAnnouncementPatchBody(message: message, published: published),
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -857,4 +891,14 @@ private struct MailboxAttachmentPresignBody: Encodable {
     var threadId: Int
     var contentType: String
     var sizeBytes: Int
+}
+
+private struct TicketScanBody: Encodable {
+    var eventId: Int
+    var qrCode: String
+}
+
+private struct LobbyAnnouncementPatchBody: Encodable {
+    var message: String
+    var published: Bool
 }
