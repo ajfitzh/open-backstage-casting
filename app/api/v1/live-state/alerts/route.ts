@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
     }
 
     const alerts = grant.productionId
-      ? (await getProductionLiveStatePg(org.id, grant.productionId)).activeRunnerAlerts
+      ? (await getProductionLiveStatePg(bearer.tenant, grant.productionId)).activeRunnerAlerts
       : [];
 
     return NextResponse.json(
@@ -141,11 +141,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const current = await getProductionLiveStatePg(org.id, grant.productionId);
+    const current = await getProductionLiveStatePg(bearer.tenant, grant.productionId);
     const result = acknowledgeAlert(current.activeRunnerAlerts, alertId);
 
     if (!result.alreadyAcknowledged) {
-      await upsertProductionLiveStatePg(org.id, grant.productionId, {
+      await upsertProductionLiveStatePg(bearer.tenant, grant.productionId, {
         activeRunnerAlerts: result.alerts,
       });
     }
