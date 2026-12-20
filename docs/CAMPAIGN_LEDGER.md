@@ -378,7 +378,7 @@
 - **Commit**: `feat(apple): add the iOS practice companion and offline replay`
 
 ### [TASK-051] tvOS stage video well, privacy manifests, and ship versioning
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-050
 - **Runtime**: Ubuntu structural check only. The tvOS and iOS Simulator compile is `.github/workflows/apple-build.yml` on `macos-15`. Do not run `xcodebuild` on Ubuntu. Do not commit `OpenBackstage.xcodeproj`. Do not change either bundle id. Do not delete `ios/`.
 - **Ralph Scope**: `apple/project.yml`, `apple/Apps/tvOS/StageVideoWell.swift`, `apple/Apps/tvOS/GreenRoomView.swift`, `apple/Apps/iOS/PrivacyInfo.xcprivacy`, `apple/Apps/tvOS/PrivacyInfo.xcprivacy`, `apple/Apps/iOS/Info.plist`, `apple/Apps/tvOS/Info.plist`, `apple/Apps/iOS/Assets.xcassets/AppIcon.appiconset/Contents.json`, `apple/Apps/iOS/Assets.xcassets/AppIcon.appiconset/AppIcon.png`, `apple/Apps/tvOS/Assets.xcassets/AppIcon.appiconset/Contents.json`, `apple/Apps/tvOS/Assets.xcassets/AppIcon.appiconset/AppIcon.png`
