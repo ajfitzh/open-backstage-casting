@@ -171,13 +171,8 @@ struct GreenRoomView: View {
             RoundedRectangle(cornerRadius: 20)
                 .stroke(Color.white.opacity(0.35), lineWidth: 2)
             if let liveKit = room?.stageFeed.liveKit {
-                VStack(spacing: 8) {
-                    Text("Stage video")
-                        .font(.title2)
-                    Text(liveKit.room)
-                        .font(.title3)
-                        .foregroundStyle(Color.white.opacity(0.8))
-                }
+                StageVideoWell(session: liveKit)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
             } else {
                 Text("Stage video is off")
                     .font(.title2)

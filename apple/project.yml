@@ -10,11 +10,14 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   OpenBackstageCore:
     path: Packages/OpenBackstageCore
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift
+    exactVersion: "2.10.0"
 targets:
   OpenBackstageiOS:
     type: application
@@ -42,7 +45,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: Apps/iOS/Info.plist
         CODE_SIGN_ENTITLEMENTS: Apps/iOS/OpenBackstage.entitlements
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
   OpenBackstagetvOS:
     type: application
@@ -56,6 +59,8 @@ targets:
     dependencies:
       - package: OpenBackstageCore
         product: OpenBackstageCore
+      - package: LiveKit
+        product: LiveKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.openbackstage.tvos
@@ -67,7 +72,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "3"
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: Apps/tvOS/Info.plist
-        MARKETING_VERSION: "1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
 schemes:
   OpenBackstageiOS:
