@@ -1,0 +1,70 @@
+import Foundation
+
+// MARK: - Auditions (TASK-066, TASK-067, TASK-068, TASK-069, TASK-070)
+
+public struct AuditionProductionDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var title: String
+}
+
+public struct AuditionSlotDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var productionId: Int?
+    public var timeLabel: String
+    public var dateTime: String?
+    public var capacity: Int
+    public var bookedCount: Int
+    public var remaining: Int
+    public var isFull: Bool
+}
+
+public struct AuditionSubmissionDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var productionId: Int?
+    public var performerId: Int?
+    public var slotId: Int?
+    public var auditionDate: String?
+    public var song: String?
+    public var monologue: String?
+}
+
+public struct AuditionsListResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var productions: [AuditionProductionDTO]
+    public var slots: [AuditionSlotDTO]
+    public var mySubmissions: [AuditionSubmissionDTO]
+}
+
+public struct AuditionBookResponse: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var idempotent: Bool
+    public var rescheduled: Bool
+    public var auditionId: Int?
+    public var slotId: Int
+}
+
+public struct AuditionCancelResponse: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var auditionId: Int?
+    public var slotId: Int
+}
+
+public struct AuditionDraftResponse: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var draft: Bool
+    public var auditionId: Int?
+    public var productionId: Int
+}
+
+public struct EventConflictLockDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int { eventId }
+    public var eventId: Int
+    public var conflictAllowed: Bool
+    public var isRequired: Bool
+}
+
+public struct AuditionConflictLocksResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var productionId: Int
+    public var items: [EventConflictLockDTO]
+}

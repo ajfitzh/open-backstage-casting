@@ -364,6 +364,65 @@ public final class APIClient: Sendable {
         )
     }
 
+    // MARK: - Batch 4: Auditions, Booking, Drafts, Conflict Locks
+
+    public func auditions() async throws -> AuditionsListResponse {
+        try await send(
+            path: "/api/v1/auditions",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func bookAuditionSlot(slotId: Int) async throws -> AuditionBookResponse {
+        try await send(
+            path: "/api/v1/auditions/slots/\(slotId)/book",
+            method: "POST",
+            body: EmptyBody(),
+            authorize: true
+        )
+    }
+
+    public func cancelAuditionSlot(slotId: Int) async throws -> AuditionCancelResponse {
+        try await send(
+            path: "/api/v1/auditions/slots/\(slotId)/book",
+            method: "DELETE",
+            authorize: true
+        )
+    }
+
+    public func saveAuditionDraft(
+        productionId: Int,
+        song: String? = nil,
+        monologue: String? = nil,
+        vocalRange: String? = nil,
+        voiceType: String? = nil
+    ) async throws -> AuditionDraftResponse {
+        try await send(
+            path: "/api/v1/auditions/draft",
+            method: "POST",
+            body: AuditionDraftBody(
+                productionId: productionId,
+                song: song,
+                monologue: monologue,
+                vocalRange: vocalRange,
+                voiceType: voiceType
+            ),
+            authorize: true
+        )
+    }
+
+    public func auditionConflictLocks(
+        productionId: Int
+    ) async throws -> AuditionConflictLocksResponse {
+        try await send(
+            path: "/api/v1/auditions/conflicts",
+            method: "GET",
+            query: [URLQueryItem(name: "productionId", value: String(productionId))],
+            authorize: true
+        )
+    }
+
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
@@ -554,4 +613,12 @@ private struct StationHeartbeatBody: Encodable {
 private struct IntercomTokenBody: Encodable {
     var eventId: Int
     var channel: String
+}
+
+private struct AuditionDraftBody: Encodable {
+    var productionId: Int
+    var song: String?
+    var monologue: String?
+    var vocalRange: String?
+    var voiceType: String?
 }
