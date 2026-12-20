@@ -31,3 +31,27 @@ public struct StaffLiveStateResponse: Codable, Sendable, Equatable {
     public var productionId: Int
     public var state: LiveStateSnapshotDTO?
 }
+
+public struct ConflictQueueItemDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var studentName: String
+    public var conflictType: String
+    public var status: String
+    public var notes: String?
+}
+
+public struct ScriptRevisionDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var versionLabel: String
+    public var publishedAt: String
+    public var summary: String?
+}
+
+public struct CommitteeTaskDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var committeeName: String
+    public var title: String
+    public var dueDate: String?
+    public var isComplete: Bool
+}
+
