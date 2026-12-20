@@ -7,11 +7,18 @@ struct ScheduleView: View {
     @State private var schedule: Schedule?
     @State private var errorMessage: String?
     @State private var isLoading = false
+    @State private var isOffline = false
 
     var body: some View {
         Group {
             if let schedule {
                 List {
+                    if isOffline {
+                        Section {
+                            Text("Offline — showing cached data.")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if let productionId = schedule.productionId {
                         Section("Production") {
                             Text("Production \(productionId)")
@@ -53,6 +60,7 @@ struct ScheduleView: View {
         let showSpinner = schedule == nil
         if showSpinner { isLoading = true }
         defer { if showSpinner { isLoading = false } }
+        let cacheKey = OfflineStore.CacheKey.schedule(tenant: model.currentTenant, productionId: nil)
         do {
             let client = model.client
             let loaded = try await model.authorized {
@@ -60,12 +68,22 @@ struct ScheduleView: View {
             }
             guard !Task.isCancelled else { return }
             schedule = loaded
+            isOffline = false
             errorMessage = nil
+            try? model.offlineStore.save(loaded, key: cacheKey)
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            errorMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error),
+               let cached: Schedule = try? model.offlineStore.load(cacheKey)
+            {
+                schedule = cached
+                isOffline = true
+                errorMessage = nil
+            } else {
+                errorMessage = model.message(for: error)
+            }
         }
     }
 }

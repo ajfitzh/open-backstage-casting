@@ -11,9 +11,22 @@ struct ScriptViewerView: View {
     @State private var scriptMessage: String?
     @State private var isLoadingSchedule = false
     @State private var isLoadingScript = false
+    @State private var isOffline = false
+    @State private var selectedCharacterId = ""
+    @State private var hidePercent = 25
+    @State private var peekedIds: Set<String> = []
+    @State private var isShowingPractice = false
+
+    private let hidePercents = [25, 50, 75, 100]
 
     var body: some View {
         List {
+            if isOffline {
+                Section {
+                    Text("Offline — showing cached data.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section("Production") {
                 if isLoadingSchedule && productions.isEmpty {
                     ProgressView("Loading productions")
@@ -75,6 +88,23 @@ struct ScriptViewerView: View {
                             .foregroundStyle(.red)
                     }
                 }
+                Section("Practice") {
+                    Picker("Character", selection: $selectedCharacterId) {
+                        Text("None (show all)").tag("")
+                        ForEach(document.characters, id: \.id) { character in
+                            Text(character.scriptName).tag(character.id)
+                        }
+                    }
+                    Picker("Hide Percent", selection: $hidePercent) {
+                        ForEach(hidePercents, id: \.self) { percent in
+                            Text("\(percent)%").tag(percent)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Button("Practice Companion") {
+                        isShowingPractice = true
+                    }
+                }
                 Section("Characters") {
                     if document.characters.isEmpty {
                         Text("No characters.")
@@ -95,7 +125,20 @@ struct ScriptViewerView: View {
                                 Text("This scene has no lines.")
                             } else {
                                 ForEach(scene.elements, id: \.id) { element in
-                                    ScriptElementRow(element: element, document: document)
+                                    ScriptElementRow(
+                                        element: element,
+                                        document: document,
+                                        selectedCharacterId: selectedCharacterId,
+                                        hidePercent: hidePercent,
+                                        isPeeked: peekedIds.contains(element.id),
+                                        onTapPeek: {
+                                            if peekedIds.contains(element.id) {
+                                                peekedIds.remove(element.id)
+                                            } else {
+                                                peekedIds.insert(element.id)
+                                            }
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -107,30 +150,54 @@ struct ScriptViewerView: View {
         .stagedSignOut(model: model)
         .refreshable { await loadProductions() }
         .task { await loadProductions() }
+        .sheet(isPresented: $isShowingPractice) {
+            if let document {
+                PracticeCompanionView(
+                    document: document,
+                    selectedCharacterId: selectedCharacterId,
+                    hidePercent: hidePercent
+                )
+            }
+        }
     }
 
     @MainActor
     private func loadProductions() async {
         isLoadingSchedule = true
         defer { isLoadingSchedule = false }
+        let cacheKey = OfflineStore.CacheKey.schedule(tenant: model.currentTenant, productionId: nil)
         do {
             let client = model.client
             let schedule = try await model.authorized {
                 try await client.schedule()
             }
             guard !Task.isCancelled else { return }
-            var seen = Set<Int>()
-            productions = schedule.items.compactMap { item in
-                guard seen.insert(item.productionId).inserted else { return nil }
-                let title = item.productionTitle.isEmpty ? "Production \(item.productionId)" : item.productionTitle
-                return ScriptProduction(id: item.productionId, title: title)
-            }
+            applySchedule(schedule)
+            isOffline = false
             scheduleMessage = nil
+            try? model.offlineStore.save(schedule, key: cacheKey)
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            scheduleMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error),
+               let cached: Schedule = try? model.offlineStore.load(cacheKey)
+            {
+                applySchedule(cached)
+                isOffline = true
+                scheduleMessage = nil
+            } else {
+                scheduleMessage = model.message(for: error)
+            }
+        }
+    }
+
+    private func applySchedule(_ schedule: Schedule) {
+        var seen = Set<Int>()
+        productions = schedule.items.compactMap { item in
+            guard seen.insert(item.productionId).inserted else { return nil }
+            let title = item.productionTitle.isEmpty ? "Production \(item.productionId)" : item.productionTitle
+            return ScriptProduction(id: item.productionId, title: title)
         }
     }
 
@@ -139,6 +206,7 @@ struct ScriptViewerView: View {
         isLoadingScript = true
         defer { isLoadingScript = false }
         scriptMessage = nil
+        let cacheKey = OfflineStore.CacheKey.script(tenant: model.currentTenant, productionId: productionId)
         do {
             let client = model.client
             let loaded = try await model.authorized {
@@ -146,13 +214,23 @@ struct ScriptViewerView: View {
             }
             guard !Task.isCancelled else { return }
             document = loaded
+            isOffline = false
             productionIdText = String(productionId)
+            try? model.offlineStore.save(loaded, key: cacheKey)
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            document = nil
-            scriptMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error),
+               let cached: ScriptDocument = try? model.offlineStore.load(cacheKey)
+            {
+                document = cached
+                isOffline = true
+                productionIdText = String(productionId)
+            } else {
+                document = nil
+                scriptMessage = model.message(for: error)
+            }
         }
     }
 
@@ -164,15 +242,29 @@ struct ScriptViewerView: View {
 private struct ScriptElementRow: View {
     let element: ScriptElement
     let document: ScriptDocument
+    let selectedCharacterId: String
+    let hidePercent: Int
+    let isPeeked: Bool
+    let onTapPeek: () -> Void
 
     var body: some View {
+        let displayText = PracticeCompanion.concealLine(
+            element,
+            selectedCharacterId: selectedCharacterId,
+            percent: hidePercent,
+            peekedElementIds: isPeeked ? [element.id] : []
+        )
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(element.type): \(element.text)")
+            Text("\(element.type): \(displayText)")
             if !characterNames.isEmpty {
                 Text(characterNames)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onTapPeek()
         }
     }
 

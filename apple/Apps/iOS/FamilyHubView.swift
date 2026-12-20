@@ -7,11 +7,18 @@ struct FamilyHubView: View {
     @State private var hub: FamilyHub?
     @State private var errorMessage: String?
     @State private var isLoading = false
+    @State private var isOffline = false
 
     var body: some View {
         Group {
             if let hub {
                 List {
+                    if isOffline {
+                        Section {
+                            Text("Offline — showing cached data.")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Section(hub.orgName) {
                         Text(hub.viewer.name)
                         Text("\(hub.viewer.role) · \(hub.viewer.scope)")
@@ -90,6 +97,7 @@ struct FamilyHubView: View {
         let showSpinner = hub == nil
         if showSpinner { isLoading = true }
         defer { if showSpinner { isLoading = false } }
+        let cacheKey = OfflineStore.CacheKey.familyHub(tenant: model.currentTenant)
         do {
             let client = model.client
             let loaded = try await model.authorized {
@@ -97,12 +105,22 @@ struct FamilyHubView: View {
             }
             guard !Task.isCancelled else { return }
             hub = loaded
+            isOffline = false
             errorMessage = nil
+            try? model.offlineStore.save(loaded, key: cacheKey)
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            errorMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error),
+               let cached: FamilyHub = try? model.offlineStore.load(cacheKey)
+            {
+                hub = cached
+                isOffline = true
+                errorMessage = nil
+            } else {
+                errorMessage = model.message(for: error)
+            }
         }
     }
 }
