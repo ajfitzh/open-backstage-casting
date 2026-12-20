@@ -26,3 +26,30 @@ public struct NotificationPreferencesUpdateResponse: Codable, Sendable, Equatabl
     public var tenant: String
     public var preferences: NotificationPreferencesDTO
 }
+
+// MARK: - Mailbox Mute, Read State & Next Call Widget Model (TASK-092, TASK-093, TASK-101)
+
+public struct MailboxThreadMuteResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var threadId: Int
+    public var muted: Bool
+}
+
+public struct MailboxThreadReadResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var threadId: Int
+    public var read: Bool
+}
+
+public struct NextCallWidgetSnapshot: Codable, Sendable, Equatable {
+    public var title: String
+    public var location: String?
+    public var startsAtISO8601: String
+
+    public init(title: String, location: String?, startsAtISO8601: String) {
+        self.title = title
+        self.location = location
+        self.startsAtISO8601 = startsAtISO8601
+    }
+}
+
