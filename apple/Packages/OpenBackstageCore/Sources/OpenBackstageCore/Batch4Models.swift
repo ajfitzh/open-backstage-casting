@@ -68,3 +68,26 @@ public struct AuditionConflictLocksResponse: Codable, Sendable, Equatable {
     public var productionId: Int
     public var items: [EventConflictLockDTO]
 }
+
+// MARK: - Agreements (TASK-073, TASK-074, TASK-075)
+
+public struct AgreementSummaryDTO: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var productionId: Int?
+    public var personId: Int?
+    public var docType: String
+    public var status: String
+    public var signedAt: String?
+}
+
+public struct AgreementsListResponse: Codable, Sendable, Equatable {
+    public var tenant: String
+    public var items: [AgreementSummaryDTO]
+}
+
+public struct SignAgreementResponse: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var id: Int
+    public var alreadySigned: Bool
+    public var signedAt: String
+}
