@@ -358,7 +358,7 @@
 - **Commit**: `feat(apple): decode batch 2 contracts and add offline practice helpers`
 
 ### [TASK-049] iOS push registration, compose sheet, and unread badge
-- **Status**: pending
+- **Status**: done
 - **Depends On**: TASK-048
 - **Runtime**: Ubuntu structural check only. The iOS Simulator compile is `.github/workflows/apple-build.yml` on `macos-15`. Do not run `xcodebuild` on Ubuntu. Do not commit `OpenBackstage.xcodeproj`. Do not edit `OpenBackstageCore` sources except to call methods `TASK-048` already added.
 - **Ralph Scope**: `apple/Apps/iOS/NotificationRouter.swift`, `apple/Apps/iOS/ComposeMailboxSheet.swift`, `apple/Apps/iOS/RootView.swift`, `apple/Apps/iOS/MailboxView.swift`, `apple/Apps/iOS/OpenBackstageApp.swift`, `apple/Apps/iOS/Info.plist`, `apple/Apps/iOS/OpenBackstage.entitlements`

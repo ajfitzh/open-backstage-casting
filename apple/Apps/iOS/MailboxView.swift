@@ -13,6 +13,7 @@ struct MailboxView: View {
     @State private var errorMessage: String?
     @State private var isLoading = false
     @State private var isShowingCompose = false
+    @State private var isOffline = false
     @State private var navigationPath: [Int] = []
 
     var body: some View {
@@ -54,6 +55,12 @@ struct MailboxView: View {
         Group {
             if let mailbox {
                 List {
+                    if isOffline {
+                        Section {
+                            Text("Offline — showing cached data.")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Section {
                         Text("\(mailbox.unreadCount) unread")
                             .foregroundStyle(.secondary)
@@ -113,6 +120,7 @@ struct MailboxView: View {
         let showSpinner = mailbox == nil
         if showSpinner { isLoading = true }
         defer { if showSpinner { isLoading = false } }
+        let cacheKey = OfflineStore.CacheKey.mailbox(tenant: model.currentTenant)
         do {
             let client = model.client
             let loaded = try await model.authorized {
@@ -120,7 +128,9 @@ struct MailboxView: View {
             }
             guard !Task.isCancelled else { return }
             mailbox = loaded
+            isOffline = false
             errorMessage = nil
+            try? model.offlineStore.save(loaded, key: cacheKey)
 
             #if canImport(UserNotifications)
             try? await UNUserNotificationCenter.current().setBadgeCount(loaded.unreadCount)
@@ -129,7 +139,15 @@ struct MailboxView: View {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            errorMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error),
+               let cached: Mailbox = try? model.offlineStore.load(cacheKey)
+            {
+                mailbox = cached
+                isOffline = true
+                errorMessage = nil
+            } else {
+                errorMessage = model.message(for: error)
+            }
         }
     }
 }
@@ -222,6 +240,7 @@ private struct MailboxThreadScreen: View {
         let showSpinner = detail == nil
         if showSpinner { isLoading = true }
         defer { if showSpinner { isLoading = false } }
+        let cacheKey = OfflineStore.CacheKey.thread(tenant: model.currentTenant, threadId: threadId)
         do {
             let client = model.client
             let loaded = try await model.authorized {
@@ -230,11 +249,19 @@ private struct MailboxThreadScreen: View {
             guard !Task.isCancelled else { return }
             detail = loaded
             errorMessage = nil
+            try? model.offlineStore.save(loaded, key: cacheKey)
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            errorMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error),
+               let cached: MailboxThreadDetail = try? model.offlineStore.load(cacheKey)
+            {
+                detail = cached
+                errorMessage = "Offline — showing cached thread."
+            } else {
+                errorMessage = model.message(for: error)
+            }
         }
     }
 
@@ -254,7 +281,13 @@ private struct MailboxThreadScreen: View {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = model.message(for: error)
+            if OfflineMonitor.isNetworkError(error) {
+                try? model.offlineStore.enqueue(.reply(threadId: threadId, body: text))
+                replyText = ""
+                errorMessage = "Offline — reply queued to send when online."
+            } else {
+                errorMessage = model.message(for: error)
+            }
         }
     }
 

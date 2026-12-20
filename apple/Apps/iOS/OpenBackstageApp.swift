@@ -75,6 +75,7 @@ struct OpenBackstageApp: App {
     @UIApplicationDelegateAdaptor(OpenBackstageAppDelegate.self) private var appDelegate
     #endif
 
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = AppModel()
 
     var body: some Scene {
@@ -91,10 +92,16 @@ struct OpenBackstageApp: App {
             .onOpenURL { url in
                 NotificationRouter.shared.handleURL(url)
             }
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    Task { await model.offlineMonitor.flushIfNeeded() }
+                }
+            }
             .task {
                 #if canImport(UIKit) && canImport(UserNotifications)
                 OpenBackstageAppDelegate.appModel = model
                 #endif
+                model.offlineMonitor.start()
                 await model.restore()
             }
         }
@@ -107,12 +114,25 @@ final class AppModel: ObservableObject {
 
     let client: APIClient
     let tokens: KeychainTokenStore
+    let offlineStore: OfflineStore
+    let offlineMonitor: OfflineMonitor
+
+    var currentTenant: String {
+        session?.tenant ?? "default"
+    }
 
     init() {
         let tokens = KeychainTokenStore()
         self.tokens = tokens
         let baseURL = URL(string: "https://open-backstage.org") ?? URL(fileURLWithPath: "/")
-        self.client = APIClient(baseURL: baseURL, tokenStore: tokens)
+        let client = APIClient(baseURL: baseURL, tokenStore: tokens)
+        self.client = client
+        let supportDir = FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first ?? FileManager.default.temporaryDirectory
+        let store = OfflineStore(directory: supportDir.appendingPathComponent("offline-store", isDirectory: true))
+        self.offlineStore = store
+        self.offlineMonitor = OfflineMonitor(store: store, sender: client)
     }
 
     @MainActor
