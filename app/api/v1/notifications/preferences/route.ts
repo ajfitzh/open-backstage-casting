@@ -78,7 +78,7 @@ export async function PATCH(req: NextRequest) {
         settings: {
           ...settings,
           notificationPreferencesByPerson: byPerson,
-        },
+        } as typeof schema.organizations.$inferInsert["settings"],
         updatedAt: new Date(),
       })
       .where(eq(schema.organizations.id, org.id));
