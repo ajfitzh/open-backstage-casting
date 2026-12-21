@@ -27,7 +27,7 @@ export const QA_LIFECYCLE_PRODUCTIONS: readonly QaLifecycleProductionSpec[] = [
     key: "in_rehearsal",
     title: "QA Show B — In Rehearsal",
     phaseLabel: "In Rehearsal",
-    status: "Active",
+    status: "In Rehearsal",
     type: "Mainstage",
     description:
       "Cast list published, rehearsal schedule active, blocking and student conflict views populated.",
