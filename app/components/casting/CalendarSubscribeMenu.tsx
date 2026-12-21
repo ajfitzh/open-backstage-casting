@@ -88,11 +88,17 @@ export default function CalendarSubscribeMenu({
       </button>
 
       {isOpen && (
-        <div
-          role="dialog"
-          aria-label="Rehearsal calendar subscription options"
-          className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/15 shadow-2xl p-4 z-50 space-y-3 text-left animate-in fade-in zoom-in-95 duration-150"
-        >
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setIsOpen(false)}
+            className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px] sm:hidden"
+          />
+          <div
+            role="dialog"
+            aria-label="Rehearsal calendar subscription options"
+            className="fixed inset-x-4 bottom-4 sm:inset-auto sm:bottom-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/15 shadow-2xl p-4 z-50 space-y-3 text-left animate-in fade-in zoom-in-95 duration-150"
+          >
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
@@ -160,6 +166,7 @@ export default function CalendarSubscribeMenu({
             </div>
           )}
         </div>
+        </>
       )}
     </div>
   );

@@ -82,15 +82,19 @@ export function MessageReactions({
         <div
           role="toolbar"
           aria-label="Add reaction"
+          onPointerDown={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.preventDefault()}
           className="mt-2 inline-flex items-center gap-1 rounded-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/15 shadow-lg px-2 py-1"
         >
           {ALLOWED_REACTION_EMOJIS.map((emoji) => (
             <button
               key={emoji}
               type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => handleToggle(emoji)}
               disabled={busy}
-              className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center text-base transition-transform active:scale-90"
+              className="w-10 h-10 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800 flex items-center justify-center text-base transition-transform active:scale-90 touch-manipulation cursor-pointer"
               aria-label={`React with ${emoji}`}
             >
               {emoji}
