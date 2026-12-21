@@ -67,12 +67,9 @@ export async function findWorkspacesForEmailPg(email: string) {
       eq(schema.people.organizationId, schema.organizations.id)
     )
     .where(
-      and(
-        eq(schema.organizations.isHidden, false),
-        or(
-          eq(schema.people.email, cleanEmail),
-          eq(schema.people.secondaryEmail, cleanEmail)
-        )
+      or(
+        eq(schema.people.email, cleanEmail),
+        eq(schema.people.secondaryEmail, cleanEmail)
       )
     );
 

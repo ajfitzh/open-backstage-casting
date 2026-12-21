@@ -44,6 +44,8 @@ export default async function WorkspacesPage(
     auditionUrl: buildTenantUrl(t.slug, host, protocol, "/audition-form"),
   }));
 
+  const sampleDbUrl = buildTenantUrl("qa", host, protocol, "/login");
+
   return (
     <WorkspacePickerClient
       userEmail={lookupEmail}
@@ -51,6 +53,7 @@ export default async function WorkspacesPage(
       isSignedIn={Boolean(sessionEmail)}
       matchedWorkspaces={matchedWorkspaces}
       otherWorkspaces={otherWorkspaces}
+      sampleDbUrl={sampleDbUrl}
     />
   );
 }
