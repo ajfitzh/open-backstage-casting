@@ -38,6 +38,7 @@ interface WorkspacePickerClientProps {
   isSignedIn: boolean;
   matchedWorkspaces: PickerWorkspace[];
   otherWorkspaces: PickerWorkspace[];
+  sampleDbUrl?: string;
 }
 
 export default function WorkspacePickerClient({
@@ -46,6 +47,7 @@ export default function WorkspacePickerClient({
   isSignedIn,
   matchedWorkspaces,
   otherWorkspaces,
+  sampleDbUrl,
 }: WorkspacePickerClientProps) {
   const [search, setSearch] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
@@ -258,6 +260,32 @@ export default function WorkspacePickerClient({
             </span>
           </button>
         </div>
+
+        {/* PUBLIC SAMPLE / SANDBOX CTA CARD */}
+        {sampleDbUrl && (
+          <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-indigo-950/70 via-zinc-900 to-zinc-900 border border-indigo-500/35 shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-black text-white">
+                  Want to test it out?
+                </h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/20 border border-indigo-400/40 text-indigo-200">
+                  Demo / Sample DB
+                </span>
+              </div>
+              <p className="text-xs text-zinc-300 max-w-2xl">
+                Try this sample database—explore casting, blocking, and scheduling with pre-loaded demo data.
+              </p>
+            </div>
+            <a
+              href={sampleDbUrl}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black tracking-wide transition-colors shrink-0"
+            >
+              <span>Try Sample DB</span>
+              <ArrowUpRight size={15} />
+            </a>
+          </div>
+        )}
 
         {/* INLINE COLLAPSIBLE NEW ORGANIZATION FORM */}
         {showAddForm && (
