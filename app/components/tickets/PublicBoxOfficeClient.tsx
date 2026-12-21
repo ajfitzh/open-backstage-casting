@@ -119,8 +119,17 @@ export default function PublicBoxOfficeClient({
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const seatPickerRef = useRef<HTMLDivElement>(null);
 
   const selectedPerfId = selectedPerf?.perf.id ?? null;
+
+  useEffect(() => {
+    if (!loadingSeats && seatMap.hasSeatingMap && selectedPerfId && seatPickerRef.current) {
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        seatPickerRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }, [loadingSeats, seatMap.hasSeatingMap, selectedPerfId]);
 
   // Load live seat availability whenever the selected performance changes
   useEffect(() => {
@@ -371,16 +380,28 @@ export default function PublicBoxOfficeClient({
 
               {/* INTERACTIVE RESERVED SEAT MAP (shown automatically when venue has seats configured) */}
               {selectedPerf && (loadingSeats || seatMap.hasSeatingMap) && (
-                <PublicSeatPicker
-                  venueName={seatMap.venueName || selectedPerf.show.location}
-                  seats={seatMap.seats}
-                  selectedSeatIds={selectedSeatIds}
-                  maxSelectable={maxAllowed}
-                  loading={loadingSeats}
-                  onToggleSeat={handleToggleSeat}
-                  onClearSelection={() => setSelectedSeatIds([])}
-                />
+                <div ref={seatPickerRef} className="scroll-mt-20">
+                  <PublicSeatPicker
+                    venueName={seatMap.venueName || selectedPerf.show.location}
+                    seats={seatMap.seats}
+                    selectedSeatIds={selectedSeatIds}
+                    maxSelectable={maxAllowed}
+                    loading={loadingSeats}
+                    onToggleSeat={handleToggleSeat}
+                    onClearSelection={() => setSelectedSeatIds([])}
+                  />
+                </div>
               )}
+
+              {selectedPerf &&
+                !loadingSeats &&
+                !seatMap.hasSeatingMap &&
+                /reserved/i.test(selectedPerf.perf.label) && (
+                  <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+                    The seating chart for this reserved performance hasn&apos;t been published yet.
+                    You can still select your ticket quantity in Order Summary.
+                  </div>
+                )}
             </div>
 
             {/* Right: Checkout Summary Card */}
