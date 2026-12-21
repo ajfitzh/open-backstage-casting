@@ -14,6 +14,7 @@ import BlockingStage2D from "../BlockingStage2D";
 import BlockingTeleprompterPanel from "../BlockingTeleprompterPanel";
 import BlockingChoreoPanel from "../BlockingChoreoPanel";
 import { BlockingTransportBar } from "../BlockingToolbarAndTransport";
+import ShowSequencerBar from "./ShowSequencerBar";
 import type {
   BlockingBeat,
   BlockingStageConfig,
@@ -204,6 +205,7 @@ export function BlockingStageWorkspace({
       }
     >
       <div className="flex flex-col gap-3 min-w-0">
+        <ShowSequencerBar />
         {/* 2D TOP-DOWN OR 3D PROSCENIUM STAGE CANVAS */}
         {stageViewMode === "3d" ? (
           <BlockingStage3D
