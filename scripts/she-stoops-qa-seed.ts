@@ -8,7 +8,7 @@
 // spatial staging, set pieces, facing angles, lighting zones, and fixture
 // overrides adapted from `demo-she-stoops.ts`.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -1786,9 +1786,12 @@ export interface ParsedSceneSection {
 }
 
 export function loadSheStoopsSceneSections(fixturesDir?: string): ParsedSceneSection[] {
-  const dir =
-    fixturesDir ??
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures/she-stoops");
+  const localDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "fixtures/she-stoops"
+  );
+  const cwdDir = path.join(process.cwd(), "scripts/fixtures/she-stoops");
+  const dir = fixturesDir ?? (existsSync(localDir) ? localDir : cwdDir);
 
   const readAct = (filename: string) => readFileSync(path.join(dir, filename), "utf8");
 
