@@ -15,6 +15,7 @@ import bcrypt from "bcryptjs";
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import { sanitizePersonEmail } from "../app/lib/person-email.ts";
+import { QA_MULTI_CAMPUS_CLASSES } from "../app/lib/qa-class-catalog.ts";
 import {
   QA_ACTIVE_SHOW_TITLE,
   QA_OLD_DUMMY_CAST_NAMES,
@@ -1399,7 +1400,7 @@ async function main() {
     timeSlot: "4:00 PM",
     type: "Academy Class",
     status: "Active",
-    tuitionCents: 1800,
+    tuitionCents: 20000,
     capacity: 1,
     waitlistEnabled: false,
     description: "Seeded full class used by checkout validation.",
@@ -1433,8 +1434,51 @@ async function main() {
     paidCents: 0,
   });
 
+  // Seed 3 church campuses × 5 classes (15 classes total, Mon 6:00–8:00 PM / Tue 6:30–8:30 PM, $200–$300/season)
+  let seededClassCount = 0;
+  for (const spec of QA_MULTI_CAMPUS_CLASSES) {
+    const [existingClass] = await db
+      .select()
+      .from(schema.classes)
+      .where(
+        and(
+          eq(schema.classes.organizationId, orgId),
+          eq(schema.classes.className, spec.className),
+          eq(schema.classes.location, spec.location)
+        )
+      )
+      .limit(1);
+
+    const values = {
+      className: spec.className,
+      location: spec.location,
+      day: spec.day,
+      timeSlot: spec.timeSlot,
+      minAge: spec.minAge,
+      maxAge: spec.maxAge,
+      type: spec.type,
+      status: "Active",
+      tuitionCents: spec.tuitionCents,
+      capacity: spec.capacity,
+      waitlistEnabled: true,
+      description: spec.description,
+      objectives: spec.objectives,
+      updatedAt: new Date(),
+    };
+
+    if (!existingClass) {
+      await db.insert(schema.classes).values({ organizationId: orgId, ...values });
+    } else {
+      await db
+        .update(schema.classes)
+        .set(values)
+        .where(eq(schema.classes.id, existingClass.id));
+    }
+    seededClassCount++;
+  }
+
   console.log(
-    `✅ Box office fixtures ready (reserved show ${reservedShow.id}, confirmed session qa_e2e_confirmed_session, full class ${fullClass.id})`
+    `✅ Box office & academy fixtures ready (reserved show ${reservedShow.id}, confirmed session qa_e2e_confirmed_session, full class ${fullClass.id}, multi-campus classes=${seededClassCount})`
   );
 
   // 5. Print Login Credentials Table & Tenant URL

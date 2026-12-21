@@ -98,6 +98,7 @@ export async function listPublicClassesPg(tenantSlug: string) {
         maxAge: c.maxAge,
         type: c.type || "Academy Class",
         description: c.description || "",
+        objectives: c.objectives || "",
         tuitionCents: c.tuitionCents ?? 0,
         capacity: availability.capacity,
         enrolledCount: availability.enrolledCount,

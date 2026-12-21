@@ -29,6 +29,8 @@ export interface PublicClassItem {
   maxAge: number | null;
   type: string;
   description: string;
+  objectives?: string;
+  enrolledChildren?: Array<{ id: number; name: string; status: string }>;
   tuitionCents: number;
   capacity: number;
   enrolledCount: number;
@@ -317,26 +319,40 @@ export default function PublicClassesClient({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredClasses.map((cls) => {
-              const priceLabel =
-                cls.tuitionCents > 0 ? `$${(cls.tuitionCents / 100).toFixed(2)}` : "Free";
               const ageLabel =
                 cls.minAge || cls.maxAge
                   ? `Ages ${cls.minAge ?? "Any"}–${cls.maxAge ?? "All"}`
                   : "All Ages";
+              const enrolledKids = cls.enrolledChildren ?? [];
 
               return (
                 <article
                   key={cls.id}
-                  className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 rounded-3xl p-6 flex flex-col justify-between gap-5 shadow-sm dark:shadow-none"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setSelected(cls);
+                    setError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelected(cls);
+                      setError(null);
+                    }
+                  }}
+                  className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 hover:border-blue-500/50 rounded-3xl p-6 flex flex-col justify-between gap-5 shadow-sm dark:shadow-none cursor-pointer transition-colors text-left"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <span className="px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-black uppercase tracking-wider">
                         {cls.type}
                       </span>
-                      <span className="text-lg font-black text-slate-900 dark:text-white font-mono">
-                        {priceLabel}
-                      </span>
+                      {enrolledKids.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                          {enrolledKids.length} enrolled
+                        </span>
+                      )}
                     </div>
 
                     <div>
@@ -433,6 +449,60 @@ export default function PublicClassesClient({
               >
                 <X size={16} />
               </button>
+            </div>
+
+            <div className="space-y-2 rounded-2xl bg-slate-50 dark:bg-zinc-950/70 border border-slate-200 dark:border-white/10 p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 dark:text-zinc-300">
+                <span>
+                  <strong>Campus:</strong> {selected.location || selected.roomName}
+                </span>
+                <span>
+                  <strong>Instructor:</strong> {selected.teacherName}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 dark:text-zinc-300">
+                <span>
+                  <strong>Room:</strong> {selected.roomName}
+                </span>
+                <span>
+                  <strong>Tuition:</strong>{" "}
+                  {selected.tuitionCents > 0
+                    ? `$${(selected.tuitionCents / 100).toFixed(0)} / season`
+                    : "Free"}
+                </span>
+              </div>
+              <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-300 mb-1">
+                  Your Enrolled Children
+                </p>
+                {selected.enrolledChildren && selected.enrolledChildren.length > 0 ? (
+                  <ul className="space-y-0.5 text-slate-800 dark:text-zinc-100">
+                    {selected.enrolledChildren.map((kid) => (
+                      <li key={kid.id}>
+                        • {kid.name} ({kid.status})
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-slate-500 dark:text-zinc-400">
+                    None of your children are currently enrolled in this class.
+                  </p>
+                )}
+              </div>
+              <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+                <p className="text-[10px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-300 mb-1">
+                  Class Syllabus
+                </p>
+                {selected.objectives ? (
+                  <p className="whitespace-pre-line text-slate-700 dark:text-zinc-300 leading-relaxed">
+                    {selected.objectives}
+                  </p>
+                ) : (
+                  <p className="text-slate-500 dark:text-zinc-400">
+                    Syllabus details will be posted soon.
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="space-y-3">
