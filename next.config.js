@@ -3,7 +3,7 @@ const nextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   serverExternalPackages: ['pdfjs-dist'],
   outputFileTracingIncludes: {
-    '/api/qa/reseed': ['./scripts/fixtures/**'],
+    '/api/qa/reseed': ['./scripts/fixtures/**', './src/data/scripts/music/**'],
   },
   typescript: {
     tsconfigPath:
