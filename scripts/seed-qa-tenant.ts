@@ -16,6 +16,7 @@ import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { getDb, schema } from "../db/index.ts";
 import { sanitizePersonEmail } from "../app/lib/person-email.ts";
 import { QA_MULTI_CAMPUS_CLASSES } from "../app/lib/qa-class-catalog.ts";
+import { QA_LIFECYCLE_PRODUCTIONS } from "../app/lib/qa-lifecycle-phases.ts";
 import {
   QA_ACTIVE_SHOW_TITLE,
   QA_OLD_DUMMY_CAST_NAMES,
@@ -1477,8 +1478,60 @@ async function main() {
     seededClassCount++;
   }
 
+  // Seed 3 lifecycle-stage productions (Show A: Auditions Open, Show B: In Rehearsal, Show C: Tech / Show Week)
+  const resetAuditionDemo = process.argv.includes("--reset-audition-demo");
+  let showAId: number | null = null;
+  for (const phase of QA_LIFECYCLE_PRODUCTIONS) {
+    let [phaseProd] = await db
+      .select()
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, orgId),
+          eq(schema.productions.title, phase.title)
+        )
+      )
+      .limit(1);
+
+    const phaseValues = {
+      title: phase.title,
+      type: phase.type,
+      status: phase.status,
+      updatedAt: new Date(),
+    };
+
+    if (!phaseProd) {
+      [phaseProd] = await db
+        .insert(schema.productions)
+        .values({ organizationId: orgId, ...phaseValues })
+        .returning();
+    } else {
+      [phaseProd] = await db
+        .update(schema.productions)
+        .set(phaseValues)
+        .where(eq(schema.productions.id, phaseProd.id))
+        .returning();
+    }
+
+    if (phase.key === "auditions_open") {
+      showAId = phaseProd.id;
+    }
+  }
+
+  if (resetAuditionDemo && showAId !== null) {
+    await db
+      .delete(schema.auditions)
+      .where(
+        and(
+          eq(schema.auditions.organizationId, orgId),
+          eq(schema.auditions.productionId, showAId)
+        )
+      );
+    console.log(`♻️  Reset test audition submissions for Show A (productionId=${showAId})`);
+  }
+
   console.log(
-    `✅ Box office & academy fixtures ready (reserved show ${reservedShow.id}, confirmed session qa_e2e_confirmed_session, full class ${fullClass.id}, multi-campus classes=${seededClassCount})`
+    `✅ Box office & academy fixtures ready (reserved show ${reservedShow.id}, confirmed session qa_e2e_confirmed_session, full class ${fullClass.id}, multi-campus classes=${seededClassCount}, lifecycle phases=${QA_LIFECYCLE_PRODUCTIONS.length})`
   );
 
   // 5. Print Login Credentials Table & Tenant URL

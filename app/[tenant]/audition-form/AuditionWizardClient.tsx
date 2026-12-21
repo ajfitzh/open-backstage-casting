@@ -27,6 +27,11 @@ import {
   DEFERRED_TRACK_DEFAULT_SONG,
   validateAuditionPerformanceStep,
 } from "@/app/lib/parent-qa-helpers";
+import {
+  buildAuditionPrefillPatch,
+  calculateAgeOnDate,
+  type LinkedChildProfile,
+} from "@/app/lib/audition-prefill";
 
 interface ExistingAudition { id: number; name: string; time: string; song: string; rawAuditionData?: unknown; isCheckedIn?: boolean; }
 interface Props {
@@ -40,6 +45,9 @@ interface Props {
   initialEmail?: string; 
   isGuest?: boolean;
   initialExistingAuditions?: ExistingAudition[];
+  linkedChildren?: LinkedChildProfile[];
+  productionReferenceDate?: string | null;
+  initialStudentId?: number | null;
 }
 
 export default function AuditionWizardClient({
@@ -53,6 +61,9 @@ export default function AuditionWizardClient({
   initialEmail,
   isGuest,
   initialExistingAuditions,
+  linkedChildren = [],
+  productionReferenceDate = null,
+  initialStudentId = null,
 }: Props) {
   const STORAGE_KEY = `cyt_audition_draft_${productionId}`;
   const isLiteShow =
@@ -523,6 +534,74 @@ export default function AuditionWizardClient({
               <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm font-medium">Signed in as <span className="font-bold text-slate-900 dark:text-white">{lookupData.email}</span></p>
             </div>
             
+            {linkedChildren.length > 0 && (
+              <div className="mb-8 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/60 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-zinc-300">
+                    Who is auditioning?
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormData(INITIAL_DATA);
+                      setCurrentStep(1);
+                      setView("wizard");
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-500 dark:text-blue-400"
+                  >
+                    <Plus size={14} />
+                    <span>Add a new child</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {linkedChildren.map((child) => {
+                    const age = calculateAgeOnDate(child.dob, productionReferenceDate);
+                    const isSelected = initialStudentId === child.id;
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            ...buildAuditionPrefillPatch(child),
+                          }));
+                          setCurrentStep(1);
+                          setView("wizard");
+                        }}
+                        className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                          isSelected
+                            ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40"
+                            : "border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-blue-400"
+                        }`}
+                      >
+                        <div className="h-10 w-10 rounded-full overflow-hidden bg-slate-200 dark:bg-zinc-800 flex items-center justify-center shrink-0">
+                          {child.headshotUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={child.headshotUrl}
+                              alt={child.fullName}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <User size={18} className="text-slate-500 dark:text-zinc-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {child.fullName}
+                          </p>
+                          <p className="text-xs text-slate-600 dark:text-zinc-400">
+                            {age !== null ? `Age ${age}` : "Age TBA"}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-4 mb-8">
               {existingAuditions.length > 0 ? (
                 existingAuditions.map(audition => {
