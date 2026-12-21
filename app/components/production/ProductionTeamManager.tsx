@@ -36,6 +36,7 @@ export interface TeamMemberItem {
   headshot: string | null;
   email: string;
   phone: string;
+  bio?: string;
 }
 
 export interface PersonOption {
@@ -519,6 +520,11 @@ export default function ProductionTeamManager({
                     <p className="text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2 truncate">
                       {member.roleName}
                     </p>
+                    {member.bio && (
+                      <p className="text-xs leading-relaxed text-slate-600 dark:text-zinc-300 mb-2">
+                        {member.bio}
+                      </p>
+                    )}
                     <div className="flex flex-col gap-1">
                       {member.email && (
                         <a

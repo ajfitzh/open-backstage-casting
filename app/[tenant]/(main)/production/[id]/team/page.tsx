@@ -17,6 +17,7 @@ import { SIM_GLOBAL_ROLE_COOKIE, SIM_PROD_ROLE_COOKIE } from "@/app/lib/simulati
 import ProductionTeamManager, {
   type TeamMemberItem,
 } from "@/app/components/production/ProductionTeamManager";
+import ParentThemeToggle from "@/app/components/ParentThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -162,7 +163,11 @@ export default async function TeamListPage({
   });
 
   return (
-    <ProductionTeamManager
+    <div className="space-y-2">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-3 flex justify-end">
+        <ParentThemeToggle variant="compact" />
+      </div>
+      <ProductionTeamManager
       tenant={tenant}
       productionId={productionId}
       showTitle={show?.title || "Production"}
@@ -184,5 +189,6 @@ export default async function TeamListPage({
         department: pos.department || "",
       }))}
     />
+    </div>
   );
 }
