@@ -1,5 +1,8 @@
+import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { auth } from "@/auth";
+import { getDb } from "@/db";
 import { canRunQaReseed } from "@/app/lib/qa-reseed-guard";
 import { seedQaTenant } from "@/scripts/seed-qa-tenant";
 
@@ -31,16 +34,19 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const migrationsFolder = path.join(process.cwd(), "drizzle");
+    await migrate(getDb(), { migrationsFolder });
     await seedQaTenant();
     return json({
       ok: true,
+      migrated: true,
       seededAt: new Date().toISOString(),
-      summary: "QA tenant data re-seeded successfully.",
+      summary: "Database migrated and QA tenant data re-seeded successfully.",
     });
   } catch (error) {
     console.error("POST /api/qa/reseed failed:", error instanceof Error ? error.message : "unknown");
     return json(
-      { ok: false, error: "Unable to re-seed QA data right now." },
+      { ok: false, error: "Unable to migrate and re-seed QA data right now." },
       500
     );
   }
