@@ -23,6 +23,7 @@ export default function QaReseedButton({ tenant }: QaReseedButtonProps) {
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        migrated?: boolean;
         summary?: string;
         seededAt?: string;
         error?: string;
@@ -30,18 +31,18 @@ export default function QaReseedButton({ tenant }: QaReseedButtonProps) {
       if (!res.ok || !data.ok) {
         setStatus({
           type: "error",
-          text: data.error || "Failed to re-seed QA data.",
+          text: data.error || "Failed to migrate and re-seed QA data.",
         });
       } else {
         setStatus({
           type: "success",
-          text: data.summary || "QA data re-seeded successfully.",
+          text: data.summary || "Database migrated and QA data re-seeded successfully.",
         });
       }
     } catch {
       setStatus({
         type: "error",
-        text: "Network error while re-seeding QA data.",
+        text: "Network error while migrating and re-seeding QA data.",
       });
     } finally {
       setBusy(false);
@@ -55,7 +56,7 @@ export default function QaReseedButton({ tenant }: QaReseedButtonProps) {
           QA Sandbox Maintenance
         </h3>
         <p className="text-xs text-slate-600 dark:text-zinc-400">
-          Idempotently refresh QA productions, 3 church campuses × 5 classes, reserved seats, and demo accounts.
+          Runs pending database migrations (applies to the shared DB schema), then idempotently refreshes QA productions, 3 church campuses × 5 classes, reserved seats, and demo accounts.
         </p>
         {status && (
           <p
@@ -82,7 +83,7 @@ export default function QaReseedButton({ tenant }: QaReseedButtonProps) {
         className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
       >
         {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-        <span>{busy ? "Re-seeding…" : "Re-seed QA Data"}</span>
+        <span>{busy ? "Migrating & Re-seeding…" : "Migrate & Re-seed QA Data"}</span>
       </button>
     </div>
   );
