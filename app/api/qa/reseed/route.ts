@@ -4,6 +4,7 @@ import { canRunQaReseed } from "@/app/lib/qa-reseed-guard";
 import { seedQaTenant } from "@/scripts/seed-qa-tenant";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
