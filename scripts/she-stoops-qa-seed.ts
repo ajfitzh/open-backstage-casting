@@ -61,10 +61,12 @@ export const THREE_JOLLY_PIGEONS_TITLE =
 export function buildThreeJollyPigeonsSyncState(
   beatIds: readonly string[] = THREE_JOLLY_PIGEONS_BEAT_IDS
 ): MusicXmlSyncState {
-  const musicDir = path.resolve(
+  const localMusicDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     "../src/data/scripts/music"
   );
+  const cwdMusicDir = path.join(process.cwd(), "src/data/scripts/music");
+  const musicDir = existsSync(localMusicDir) ? localMusicDir : cwdMusicDir;
   const templatePath = path.join(musicDir, `${THREE_JOLLY_PIGEONS_ASSET_ID}.template.musicxml`);
   const localPath = path.join(musicDir, `${THREE_JOLLY_PIGEONS_ASSET_ID}.musicxml`);
   let xmlText = "";
