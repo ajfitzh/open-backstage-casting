@@ -1552,9 +1552,20 @@ async function main() {
   console.log("✨ QA tenant seed complete!\n");
 }
 
-main()
-  .then(() => process.exit(0))
-  .catch((err) => {
-    console.error("❌ Failed to seed QA tenant:", err);
-    process.exit(1);
-  });
+export async function seedQaTenant() {
+  return main();
+}
+
+const isDirectCli =
+  typeof process !== "undefined" &&
+  Array.isArray(process.argv) &&
+  process.argv.some((arg) => arg.includes("seed-qa-tenant"));
+
+if (isDirectCli) {
+  main()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error("❌ Failed to seed QA tenant:", err);
+      process.exit(1);
+    });
+}

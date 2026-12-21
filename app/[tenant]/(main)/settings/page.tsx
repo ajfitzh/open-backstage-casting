@@ -1,3 +1,4 @@
+import QaReseedButton from "@/app/components/settings/QaReseedButton";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
@@ -125,6 +126,9 @@ export default async function SettingsPage(
       />
       {isAdmin && (
         <div className="mt-8 space-y-8">
+          {tenant === "qa" && process.env.ENABLE_QA_TESTER_LOGIN === "true" && (
+            <QaReseedButton tenant={tenant} />
+          )}
           <DuplicatePeoplePanel tenant={tenant} />
           <PlatformAdminPanel tenant={tenant} />
         </div>
