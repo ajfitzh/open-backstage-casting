@@ -5,6 +5,7 @@ import { isPostgresEnabled } from "@/db";
 import { listPublicClassesPg } from "@/app/lib/db/phase3-repo";
 import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
 import PublicClassesClient from "@/app/components/education/PublicClassesClient";
+import ParentThemeToggle from "@/app/components/ParentThemeToggle";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,16 @@ export default async function PublicClassesPage({
   }
 
   return (
-    <div data-theme-surface="parent">
+    <div data-theme-surface="parent" className="min-h-screen bg-slate-50 dark:bg-zinc-950">
+      <div className="max-w-6xl mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-3">
+        <a
+          href={`/${tenant}`}
+          className="text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
+        >
+          ← Back to Hub
+        </a>
+        <ParentThemeToggle variant="compact" />
+      </div>
       <PublicClassesClient
         tenant={tenant}
         orgName={data.org.name}
