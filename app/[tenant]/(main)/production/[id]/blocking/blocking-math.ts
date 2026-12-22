@@ -4,6 +4,12 @@ import {
   stripJsonCodeFences,
 } from "../../../../../lib/blocking-export.ts";
 import { clampChoreoBpm } from "../../../../../lib/choreo-motion-helpers.ts";
+import { resolveEnterExitTransition } from "../../../../../lib/stage-zones.ts";
+import { computeCrossMotionFrame } from "../../../../../lib/blocking-motion.ts";
+import {
+  buildWordTimingsSec,
+  tokenizeLineWords,
+} from "../../../../../lib/dialogue-clock.ts";
 import type {
   ActorBuildType,
   ActorFootprintSvg,
@@ -592,63 +598,55 @@ export function interpolateBlockingFrame(
   const facingAngles: Record<string, number> = {};
   const actors: Record<string, InterpolatedActorPose> = {};
 
+  const wingStageConfig = { widthFt: 30, depthFt: 20 };
+
   for (const personId of actorIds) {
     const prevPos = prevPositions[personId];
     const nextPos = nextPositions[personId];
+    const transition = resolveEnterExitTransition({
+      from: prevPos ?? null,
+      to: nextPos ?? null,
+      stageConfig: wingStageConfig,
+    });
+    if (!transition) continue;
 
-    if (prevPos && nextPos) {
-      const fromNorm = percentToNormalized(prevPos);
-      const toNorm = percentToNormalized(nextPos);
-      const coord = interpolateNormalizedCoord(fromNorm, toNorm, t);
-      const moved = computeNormalizedDistance(fromNorm, toNorm) >= 0.018;
-      const travelHeading = moved ? computeFacingAngleDeg(fromNorm, toNorm) : 0;
-      const hintFacing = fromFacingHints?.[personId];
-      const fromFacing =
-        prevPos.facingDeg !== undefined
-          ? normalizeAngleDeg(prevPos.facingDeg)
-          : hintFacing !== undefined
-          ? normalizeAngleDeg(hintFacing)
-          : 0;
-      const toFacing =
-        nextPos.facingDeg !== undefined
-          ? normalizeAngleDeg(nextPos.facingDeg)
-          : travelHeading;
-      const facingDeg = interpolateAngleDeg(fromFacing, toFacing, t);
+    if (transition.kind === "enter" && t <= 0) continue;
+    if (transition.kind === "exit" && t >= 1) continue;
 
-      normalizedPositions[personId] = coord;
-      positions[personId] = { ...normalizedToPercent(coord), facingDeg };
-      facingAngles[personId] = facingDeg;
-      actors[personId] = { position: coord, facingDeg, opacity: 1 };
-    } else if (nextPos) {
-      if (t <= 0) continue;
-      const coord = percentToNormalized(nextPos);
-      const facingDeg =
-        nextPos.facingDeg !== undefined
-          ? normalizeAngleDeg(nextPos.facingDeg)
-          : 0;
-      const opacity = roundToThousandth(t);
+    const hintFacing = fromFacingHints?.[personId];
+    const fromFacing =
+      prevPos?.facingDeg !== undefined
+        ? normalizeAngleDeg(prevPos.facingDeg)
+        : hintFacing !== undefined
+        ? normalizeAngleDeg(hintFacing)
+        : nextPos?.facingDeg !== undefined
+        ? normalizeAngleDeg(nextPos.facingDeg)
+        : 0;
+    const toFacing =
+      nextPos?.facingDeg !== undefined
+        ? normalizeAngleDeg(nextPos.facingDeg)
+        : fromFacing;
 
-      normalizedPositions[personId] = coord;
-      positions[personId] = { ...normalizedToPercent(coord), facingDeg };
-      facingAngles[personId] = facingDeg;
-      actors[personId] = { position: coord, facingDeg, opacity };
-    } else if (prevPos) {
-      if (t >= 1) continue;
-      const coord = percentToNormalized(prevPos);
-      const hintFacing = fromFacingHints?.[personId];
-      const facingDeg =
-        prevPos.facingDeg !== undefined
-          ? normalizeAngleDeg(prevPos.facingDeg)
-          : hintFacing !== undefined
-          ? normalizeAngleDeg(hintFacing)
-          : 0;
-      const opacity = roundToThousandth(1 - t);
+    const motion = computeCrossMotionFrame({
+      from: { x: transition.from.x, y: transition.from.y, facingDeg: fromFacing },
+      to: { x: transition.to.x, y: transition.to.y, facingDeg: toFacing },
+      rawT: t,
+      stageConfig: wingStageConfig,
+    });
 
-      normalizedPositions[personId] = coord;
-      positions[personId] = { ...normalizedToPercent(coord), facingDeg };
-      facingAngles[personId] = facingDeg;
-      actors[personId] = { position: coord, facingDeg, opacity };
-    }
+    const coord = percentToNormalized({ x: motion.x, y: motion.y });
+    const facingDeg = normalizeAngleDeg(motion.facingDeg);
+    const opacity =
+      transition.kind === "enter"
+        ? roundToThousandth(clamp(t * 2.5, 0, 1))
+        : transition.kind === "exit"
+        ? roundToThousandth(clamp((1 - t) * 2.5, 0, 1))
+        : 1;
+
+    normalizedPositions[personId] = coord;
+    positions[personId] = { x: motion.x, y: motion.y, facingDeg };
+    facingAngles[personId] = facingDeg;
+    actors[personId] = { position: coord, facingDeg, opacity };
   }
 
   const lightingZones =
@@ -2499,12 +2497,28 @@ function countWords(text?: string | null): number {
 export function resolveBeatDurationSec(
   beat?: Pick<BlockingBeat, "durationSec" | "cueLine" | "notes"> | null
 ): ResolvedBeatDuration {
+  const cueWords = tokenizeLineWords(beat?.cueLine || "");
+  const dialogueTiming =
+    cueWords.length > 0 ? buildWordTimingsSec(cueWords) : null;
+  const dialogueDurationSec = dialogueTiming
+    ? dialogueTiming.totalDurationSec + ESTIMATED_ACTION_BUFFER_SEC
+    : 0;
+
   if (
     beat &&
     typeof beat.durationSec === "number" &&
     Number.isFinite(beat.durationSec) &&
     beat.durationSec > 0
   ) {
+    // Prevent rushed summary beats (e.g. 2-6s for long dialogue) from compressing speech.
+    if (dialogueDurationSec > beat.durationSec && cueWords.length >= 6) {
+      return {
+        durationSec: roundToHundredth(
+          Math.max(MIN_ESTIMATED_BEAT_DURATION_SEC, dialogueDurationSec)
+        ),
+        isEstimated: true,
+      };
+    }
     return {
       durationSec: roundToHundredth(beat.durationSec),
       isEstimated: false,
@@ -2519,8 +2533,9 @@ export function resolveBeatDurationSec(
     };
   }
 
-  const rawSec =
+  const fallbackRawSec =
     (wordCount / ESTIMATED_SPEECH_WPM) * 60 + ESTIMATED_ACTION_BUFFER_SEC;
+  const rawSec = Math.max(dialogueDurationSec, fallbackRawSec);
   return {
     durationSec: roundToHundredth(
       Math.max(MIN_ESTIMATED_BEAT_DURATION_SEC, rawSec)
