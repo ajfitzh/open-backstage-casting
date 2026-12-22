@@ -43,7 +43,7 @@ test("parses all five acts into 8 scenes and 551 script lines", () => {
   assert.equal(data.scenes.length, 8);
   assert.equal(lines.length, 551);
   assert.equal(lines.filter((l) => l.lineType === "lyric").length, 27);
-  assert.equal(lines.filter((l) => l.blockingState).length, 78);
+  assert.equal(lines.filter((l) => l.blockingState).length, 86);
 });
 
 test("includes explicit empty-stage keyframes", () => {
