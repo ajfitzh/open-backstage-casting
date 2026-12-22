@@ -114,6 +114,7 @@ import type {
   ChoreoMoveId,
   ChoreoRippleOffset,
 } from "../../app/lib/choreo-motion-helpers.ts";
+import type { WingAnchorKey } from "../../app/lib/stage-zones.ts";
 
 export interface BlockingBeat {
   id: string;
@@ -135,6 +136,12 @@ export interface BlockingBeat {
   countNotes?: string;
   /** Milestone D4: Optional rehearsal reference video URL for choreography. */
   referenceVideoUrl?: string;
+  /** Optional word-anchored cue trigger (Task 3). */
+  triggerAnchor?: {
+    lineId?: string;
+    wordIndex?: number;
+    timingMode?: "word" | "beat" | "transition";
+  };
   positions: Record<
     string,
     {
@@ -144,6 +151,8 @@ export interface BlockingBeat {
       choreoMove?: ChoreoMoveId;
       choreoDirection?: ChoreoDirection;
       choreoRippleOffset?: ChoreoRippleOffset;
+      entryWing?: WingAnchorKey;
+      exitWing?: WingAnchorKey;
     }
   >;
 }

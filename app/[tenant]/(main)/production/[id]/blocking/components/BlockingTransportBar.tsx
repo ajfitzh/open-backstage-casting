@@ -59,6 +59,10 @@ export interface BlockingTransportBarProps {
   sceneMovement: SceneMovementSummary;
   jumpToBeat: (index: number) => void;
   musicXmlSync?: MusicXmlSyncState;
+  bubblesEnabled?: boolean;
+  onToggleBubbles?: () => void;
+  readAloudEnabled?: boolean;
+  onToggleReadAloud?: () => void;
 }
 
 export function BlockingTransportBar({
@@ -90,6 +94,10 @@ export function BlockingTransportBar({
   sceneMovement,
   jumpToBeat,
   musicXmlSync,
+  bubblesEnabled = true,
+  onToggleBubbles,
+  readAloudEnabled = false,
+  onToggleReadAloud,
 }: BlockingTransportBarProps) {
   const liveMusicPos = useMemo(
     () => (musicXmlSync ? secondsToMeasureBeat(musicXmlSync, clampedPlayheadSec) : null),
@@ -242,6 +250,38 @@ export function BlockingTransportBar({
             <ScrollText className="w-3 h-3" />
             <span>Read-Through</span>
           </button>
+
+          {onToggleBubbles && (
+            <button
+              type="button"
+              onClick={onToggleBubbles}
+              aria-pressed={bubblesEnabled}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                bubblesEnabled
+                  ? "bg-emerald-500/15 text-emerald-200 border-emerald-500/40"
+                  : "bg-zinc-950 hover:bg-zinc-800 text-zinc-400 border-zinc-800"
+              }`}
+              title="Toggle on-stage speech bubbles during dialogue playback"
+            >
+              <span>Bubbles: {bubblesEnabled ? "On" : "Off"}</span>
+            </button>
+          )}
+
+          {onToggleReadAloud && (
+            <button
+              type="button"
+              onClick={onToggleReadAloud}
+              aria-pressed={readAloudEnabled}
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition ${
+                readAloudEnabled
+                  ? "bg-blue-500/20 text-blue-200 border-blue-400/50"
+                  : "bg-zinc-950 hover:bg-zinc-800 text-zinc-400 border-zinc-800"
+              }`}
+              title="Read dialogue lines aloud using browser text-to-speech"
+            >
+              <span>{readAloudEnabled ? "Read Aloud: On" : "Read Lines Aloud"}</span>
+            </button>
+          )}
         </div>
 
         {/* Live Scene Timer: Elapsed / Total · Beat X of N · Holding Pill */}
