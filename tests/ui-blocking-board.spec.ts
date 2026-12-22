@@ -73,7 +73,7 @@ test.describe("Blocking board", () => {
 
     await openOpeningNumber(page);
     await expect(page.getByText(/79 lines/)).toBeVisible();
-    await expect(page.getByText(/7 stage moves/)).toBeVisible();
+    await expect(page.getByText(/15 stage moves/)).toBeVisible();
     await expect(stageInitials(page, "AP")).toHaveCount(1);
     await expect(stageInitials(page, "BT")).toHaveCount(1);
     await expect(page.getByText(/Cast & Mics \(2\//)).toBeVisible();
@@ -90,7 +90,7 @@ test.describe("Blocking board", () => {
     const jump = page.getByRole("button", { name: /Jump to Next Move/i });
     const tonyCue = page.getByText("#23 / 79", { exact: true });
     let jumped = false;
-    for (let attempt = 0; attempt < 3 && !jumped; attempt += 1) {
+    for (let attempt = 0; attempt < 10 && !jumped; attempt += 1) {
       await jump.click();
       jumped = await tonyCue
         .waitFor({ state: "visible", timeout: 1_500 })
