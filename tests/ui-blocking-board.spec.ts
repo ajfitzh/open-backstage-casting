@@ -73,7 +73,7 @@ test.describe("Blocking board", () => {
 
     await openOpeningNumber(page);
     await expect(page.getByText(/79 lines/)).toBeVisible();
-    await expect(page.getByText(/7 stage moves/)).toBeVisible();
+    await expect(page.getByText(/15 stage moves/)).toBeVisible();
     await expect(stageInitials(page, "AP")).toHaveCount(1);
     await expect(stageInitials(page, "BT")).toHaveCount(1);
     await expect(page.getByText(/Cast & Mics \(2\//)).toBeVisible();
