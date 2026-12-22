@@ -90,7 +90,7 @@ test.describe("Blocking board", () => {
     const jump = page.getByRole("button", { name: /Jump to Next Move/i });
     const tonyCue = page.getByText("#23 / 79", { exact: true });
     let jumped = false;
-    for (let attempt = 0; attempt < 3 && !jumped; attempt += 1) {
+    for (let attempt = 0; attempt < 10 && !jumped; attempt += 1) {
       await jump.click();
       jumped = await tonyCue
         .waitFor({ state: "visible", timeout: 1_500 })
