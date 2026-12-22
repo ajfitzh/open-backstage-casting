@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -106,6 +106,8 @@ export function BlockingCanvasSubToolbar({
   trafficAnalysis,
   handleJumpToNextCollision,
 }: BlockingCanvasSubToolbarProps) {
+  const [setupOpen, setSetupOpen] = useState(false);
+
   return (
     <>
       {/* Canvas sub-toolbar */}
@@ -218,6 +220,25 @@ export function BlockingCanvasSubToolbar({
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setSetupOpen((open) => !open)}
+            aria-expanded={setupOpen}
+            className={`md:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
+              setupOpen
+                ? "bg-amber-500/20 text-amber-200 border-amber-400/50"
+                : "bg-zinc-950 text-zinc-200 border-zinc-800 hover:bg-zinc-800"
+            }`}
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            <span>{setupOpen ? "Hide Stage Setup" : "Stage Setup"}</span>
+          </button>
+
+          <div
+            className={`${
+              setupOpen ? "flex" : "hidden"
+            } md:flex flex-wrap items-center gap-1.5 w-full md:w-auto pt-1.5 md:pt-0 border-t border-zinc-800/80 md:border-t-0`}
+          >
           {/* Stage Dimension Preset Selector */}
           <select
             aria-label="Stage Dimension Preset"
@@ -403,6 +424,7 @@ export function BlockingCanvasSubToolbar({
               ))}
             </>
           )}
+          </div>
         </div>
       </div>
 
