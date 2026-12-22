@@ -927,7 +927,7 @@ const SCENE_TEMPLATES: readonly SceneTemplate[] = [
           MRS_HARDCASTLE: pos(72, 56, 75),
           TONY: pos(80, 54, 85),
         },
-        matchLine: (line) => includesCI(line.lineText, "Tony"),
+        matchLine: (line) => line.lineType === "dialogue" && includesCI(line.lineText, "raw evening"),
       },
       {
         id: "a1s1-b9",
@@ -953,7 +953,7 @@ const SCENE_TEMPLATES: readonly SceneTemplate[] = [
         positions: {
           HARDCASTLE: pos(48, 68, 0),
         },
-        matchLine: (line) => includesCI(line.lineText, "Hardcastle"),
+        matchLine: (line) => line.lineType === "dialogue" && includesCI(line.lineText, "French frippery"),
       },
       {
         id: "a1s1-b11",
