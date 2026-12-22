@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { MusicXmlSyncState } from "@/app/lib/musicxml-sync";
 import type { analyzeTrafficFlow } from "@/app/lib/traffic-flow";
+import { estimateWordPlayheadIndex } from "@/app/lib/dialogue-clock";
 import {
   clampChoreoBpm,
   type ChoreoDirection,
@@ -14,6 +15,8 @@ import BlockingStage2D from "../BlockingStage2D";
 import BlockingTeleprompterPanel from "../BlockingTeleprompterPanel";
 import BlockingChoreoPanel from "../BlockingChoreoPanel";
 import { BlockingTransportBar } from "../BlockingToolbarAndTransport";
+import { StageSpeechBubble } from "./StageSpeechBubble";
+import { useSpeechSynthesisPreview } from "../hooks/useSpeechSynthesisPreview";
 import type {
   BlockingBeat,
   BlockingStageConfig,
@@ -195,6 +198,62 @@ export function BlockingStageWorkspace({
   updateCurrentBeat,
   musicXmlSync,
 }: BlockingStageWorkspaceProps) {
+  const [bubblesEnabled, setBubblesEnabled] = useState(true);
+  const [readAloudEnabled, setReadAloudEnabled] = useState(false);
+  const [ttsWordIndex, setTtsWordIndex] = useState<number | undefined>(undefined);
+
+  const activeBeatForSpeech = activePlaybackBeat ?? currentBeat;
+  const activeBeatIndexForSpeech = isContinuousTimelineActive
+    ? timelineSample.beatIndex
+    : safeBeatIndex;
+  const activeBeatTiming = sceneTimeline.beats[activeBeatIndexForSpeech];
+  const elapsedInBeatSec = Math.max(
+    0,
+    clampedPlayheadSec - (activeBeatTiming?.startTimeSec ?? 0)
+  );
+
+  const activeSpeech = useMemo(() => {
+    const rawCue = (activeBeatForSpeech?.cueLine ?? "").trim();
+    if (!rawCue) return null;
+    const match = rawCue.match(/^([A-Z][A-Z0-9\s.'-]{1,28}):\s*(.+)$/);
+    const characterName = match ? match[1].trim() : activeBeatForSpeech?.label || "Cue";
+    const lineText = match ? match[2].trim() : rawCue;
+    // Skip pure stage directions in brackets like "[ENTER ...]"
+    if (/^\[.*\]$/.test(lineText)) return null;
+
+    const normalizedSpeaker = characterName.toLowerCase();
+    const matchedActor = stageActors.find(
+      (a) =>
+        (a.roleName && a.roleName.toLowerCase().includes(normalizedSpeaker)) ||
+        a.name.toLowerCase().includes(normalizedSpeaker)
+    );
+    const x = matchedActor ? matchedActor.position.x * 100 : 50;
+    const y = matchedActor ? matchedActor.position.z * 100 : 22;
+
+    return {
+      characterName,
+      lineText,
+      x,
+      y,
+      lineKey: `${activeBeatForSpeech.id}:${lineText}`,
+    };
+  }, [activeBeatForSpeech, stageActors]);
+
+  const activeWordIndex = useMemo(() => {
+    if (!activeSpeech) return undefined;
+    if (readAloudEnabled && typeof ttsWordIndex === "number") return ttsWordIndex;
+    return estimateWordPlayheadIndex(activeSpeech.lineText, elapsedInBeatSec);
+  }, [activeSpeech, readAloudEnabled, ttsWordIndex, elapsedInBeatSec]);
+
+  useSpeechSynthesisPreview({
+    enabled: readAloudEnabled,
+    isPlaying,
+    text: activeSpeech?.lineText ?? null,
+    lineKey: activeSpeech?.lineKey ?? null,
+    rate: playbackSpeed,
+    onWordBoundary: setTtsWordIndex,
+  });
+
   return (
     <div
       className={
@@ -205,6 +264,7 @@ export function BlockingStageWorkspace({
     >
       <div className="flex flex-col gap-3 min-w-0">
         {/* 2D TOP-DOWN OR 3D PROSCENIUM STAGE CANVAS */}
+        <div className="relative">
         {stageViewMode === "3d" ? (
           <BlockingStage3D
             stageConfig={stageConfig}
@@ -281,6 +341,16 @@ export function BlockingStageWorkspace({
             onDropActor={handleDropActor}
           />
         )}
+        {bubblesEnabled && activeSpeech && (
+          <StageSpeechBubble
+            characterName={activeSpeech.characterName}
+            lineText={activeSpeech.lineText}
+            activeWordIndex={activeWordIndex}
+            x={activeSpeech.x}
+            y={activeSpeech.y}
+          />
+        )}
+        </div>
 
         <BlockingTransportBar
           beats={beats}
@@ -311,6 +381,13 @@ export function BlockingStageWorkspace({
           sceneMovement={sceneMovement}
           jumpToBeat={jumpToBeat}
           musicXmlSync={musicXmlSync}
+          bubblesEnabled={bubblesEnabled}
+          onToggleBubbles={() => setBubblesEnabled((v) => !v)}
+          readAloudEnabled={readAloudEnabled}
+          onToggleReadAloud={() => {
+            setTtsWordIndex(undefined);
+            setReadAloudEnabled((v) => !v);
+          }}
         />
 
         <BlockingChoreoPanel
