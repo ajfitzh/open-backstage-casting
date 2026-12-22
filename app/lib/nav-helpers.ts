@@ -1168,3 +1168,195 @@ export function filterQuickJumpItems(
     return terms.every((term) => haystack.includes(term));
   });
 }
+
+// ---------------------------------------------------------------------------
+// Production 4-Phase Navigation (Contextual Sidebar + Horizontal Tab Bar)
+// ---------------------------------------------------------------------------
+
+export type ProductionPhaseId = "casting" | "rehearsal" | "tech" | "show";
+
+export interface ProductionPhaseDef {
+  id: ProductionPhaseId;
+  label: string;
+  shortLabel: string;
+  /** Route segments under `/production/[id]/` (or org-level live paths like `box-office`, `intercom/bridge`). */
+  segments: readonly string[];
+}
+
+export const PRODUCTION_PHASES: readonly ProductionPhaseDef[] = [
+  {
+    id: "casting",
+    label: "Casting & Prep",
+    shortLabel: "Casting",
+    segments: ["auditions", "callbacks", "casting", "cast", "conflicts", "roster"],
+  },
+  {
+    id: "rehearsal",
+    label: "Rehearsal & Script",
+    shortLabel: "Rehearsal",
+    segments: ["schedule", "daily-call", "script", "blocking", "analysis"],
+  },
+  {
+    id: "tech",
+    label: "Tech & Design",
+    shortLabel: "Tech",
+    segments: [
+      "mic-plot",
+      "tech-roster",
+      "costumes",
+      "presets",
+      "quick-changes",
+      "captions",
+      "stage-clock",
+      "stage-feed",
+      "intercom/bridge",
+    ],
+  },
+  {
+    id: "show",
+    label: "Show & FOH",
+    shortLabel: "Show & FOH",
+    segments: [
+      "box-office",
+      "foh",
+      "playbill",
+      "report",
+      "committees",
+      "volunteers",
+      "team",
+    ],
+  },
+];
+
+/** Extracts the active production ID from a pathname like `/qa/production/12/blocking` or `/production/12/cast`. */
+export function extractProductionIdFromPathname(
+  pathname: string | null | undefined
+): number | null {
+  if (!pathname) return null;
+  const match = pathname.match(/\/production\/(\d+)(?:\/|$)/);
+  if (!match) return null;
+  const id = Number.parseInt(match[1], 10);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+/**
+ * Extracts the trailing route segment under `/production/[id]/<segment>`.
+ * Returns `null` if the pathname is not a `/production/[id]/*` route.
+ */
+export function getProductionRouteSegment(
+  pathname: string | null | undefined
+): string | null {
+  if (!pathname) return null;
+  const match = pathname.match(/\/production\/\d+\/(.+?)(?:\/|$|\?)/);
+  if (match) return match[1].replace(/\/+$/, "");
+  return null;
+}
+
+/**
+ * Detects the active 4-phase tab from the current pathname.
+ * Returns `null` when not on a `/production/[id]/*` route.
+ */
+export function getProductionPhaseFromPathname(
+  pathname: string | null | undefined
+): ProductionPhaseId | null {
+  if (!pathname) return null;
+  const prodId = extractProductionIdFromPathname(pathname);
+  if (prodId === null) return null;
+
+  const afterMatch = pathname.match(/\/production\/\d+\/([^?#]+)/);
+  if (!afterMatch) return "casting";
+  const rest = afterMatch[1].replace(/^\/+|\/+$/g, "");
+
+  for (const phase of PRODUCTION_PHASES) {
+    for (const seg of phase.segments) {
+      if (rest === seg || rest.startsWith(`${seg}/`)) {
+        return phase.id;
+      }
+    }
+  }
+
+  return "casting";
+}
+
+export interface ResolvedProductionPhaseItem {
+  id: string;
+  segment: string;
+  label: string;
+  href: string;
+  icon: NavIconKey;
+  exact?: boolean;
+  alsoMatches?: string[];
+  showUnreadBadge?: boolean;
+}
+
+export interface ResolvedProductionPhase {
+  id: ProductionPhaseId;
+  label: string;
+  shortLabel: string;
+  items: ResolvedProductionPhaseItem[];
+  /** First permitted route in this phase, or `null` if the user has no access to any route in it. */
+  firstHref: string | null;
+}
+
+const ORG_LEVEL_PRODUCTION_SEGMENTS: Readonly<Record<string, { label: string; href: string; icon: NavIconKey }>> = {
+  "stage-clock": { label: "Stage Clock", href: "/stage-clock", icon: "clock" },
+  "stage-feed": { label: "Stage Feed", href: "/stage-feed", icon: "video" },
+  "intercom/bridge": { label: "Intercom Bridge", href: "/intercom/bridge", icon: "radio" },
+  "box-office": { label: "Box Office", href: "/box-office", icon: "ticket" },
+};
+
+/**
+ * Returns the 4 workflow phases filtered strictly through existing RBAC gates
+ * from `getVisibleNavSections(ctx)` so no unauthorized link is ever shown.
+ */
+export function getVisibleProductionPhases(
+  ctx: NavVisibilityContext,
+  productionId: number | string
+): ResolvedProductionPhase[] {
+  const sections = getVisibleNavSections(ctx);
+  const allVisibleItems = sections.flatMap((s) => s.items);
+
+  return PRODUCTION_PHASES.map((phase) => {
+    const items: ResolvedProductionPhaseItem[] = [];
+    const seen = new Set<string>();
+
+    for (const segment of phase.segments) {
+      const targetProdSuffix = `/production/${productionId}/${segment}`;
+      const orgMeta = ORG_LEVEL_PRODUCTION_SEGMENTS[segment];
+
+      const matched = allVisibleItems.find((item) => {
+        const resolved = resolveNavHref(item.href, productionId);
+        return (
+          resolved === targetProdSuffix ||
+          resolved.endsWith(`/production/${productionId}/${segment}`) ||
+          (orgMeta ? resolved === orgMeta.href : false)
+        );
+      });
+
+      if (!matched) continue;
+      const href = resolveNavHref(matched.href, productionId);
+      if (seen.has(href)) continue;
+      seen.add(href);
+
+      items.push({
+        id: matched.id,
+        segment,
+        label: getItemDisplayLabel(matched, ctx),
+        href,
+        icon: matched.icon,
+        exact: matched.exact,
+        alsoMatches: matched.alsoMatches,
+        showUnreadBadge: matched.showUnreadBadge,
+      });
+    }
+
+    return {
+      id: phase.id,
+      label: phase.label,
+      shortLabel: phase.shortLabel,
+      items,
+      firstHref: items[0]?.href ?? null,
+    };
+  }).filter((phase) => phase.items.length > 0);
+}
+
