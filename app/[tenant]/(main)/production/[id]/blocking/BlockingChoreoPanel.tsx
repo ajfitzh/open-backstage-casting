@@ -81,26 +81,6 @@ export default function BlockingChoreoPanel({
             Ensemble Choreo (D4)
           </span>
 
-          <button
-            type="button"
-            onClick={onToggleChoreoPlay}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-              choreoIsPlaying
-                ? "bg-purple-600 text-white hover:bg-purple-500"
-                : "border border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-purple-500"
-            }`}
-          >
-            {choreoIsPlaying ? (
-              <>
-                <Pause className="h-3.5 w-3.5" /> Pause BPM
-              </>
-            ) : (
-              <>
-                <Play className="h-3.5 w-3.5" /> Play BPM
-              </>
-            )}
-          </button>
-
           {/* Live 1 - 2 - 3 - 4 Count Indicator */}
           <div
             className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1"

@@ -253,45 +253,6 @@ export function BlockingTopToolbar({
 
           <button
             type="button"
-            onClick={pacingMode === "manual" ? advanceManualCue : togglePlayPause}
-            disabled={beats.length <= 1 && !currentBeat.audioUrl}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-35 ${
-              isPlaying
-                ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                : isHoldingCue
-                  ? "bg-amber-500 text-zinc-950 font-bold"
-                  : "text-zinc-200 hover:bg-zinc-800"
-            }`}
-            title={
-              pacingMode === "manual"
-                ? "Advance Manual Cue (Space)"
-                : isPlaying
-                  ? "Pause Timeline (Space)"
-                  : "Play Timeline (Space)"
-            }
-          >
-            {pacingMode === "manual" ? (
-              <>
-                <SkipForward className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {isHoldingCue ? "GO Cue" : isPlaying ? "Next Cue" : "GO Cue"}
-                </span>
-              </>
-            ) : isPlaying ? (
-              <>
-                <Pause className="w-3.5 h-3.5 fill-current" />
-                <span className="hidden sm:inline">Pause</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span className="hidden sm:inline">Play</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
             onClick={() => setReadThroughOpen((open) => !open)}
             aria-pressed={readThroughOpen}
             className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${

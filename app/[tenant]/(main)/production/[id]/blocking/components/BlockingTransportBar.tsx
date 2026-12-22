@@ -96,12 +96,31 @@ export function BlockingTransportBar({
     [musicXmlSync, clampedPlayheadSec]
   );
 
+  const activeBeatIndex = isContinuousTimelineActive ? timelineSample.beatIndex : safeBeatIndex;
+  const activeBeat = beats[activeBeatIndex] ?? beats[0];
+  const hasActiveBeatChoreo = Boolean(
+    activeBeat &&
+      (typeof activeBeat.bpm === "number" ||
+        Object.values(activeBeat.positions ?? {}).some((p) => Boolean(p.choreoMove)))
+  );
+
   if (beats.length === 0) return null;
 
   return (
-    <div className="rounded-xl bg-zinc-900/85 border border-zinc-800 px-3 py-2 space-y-2">
+    <div className="sticky top-0 z-20 rounded-xl bg-zinc-900/95 backdrop-blur border border-zinc-800 px-3 py-2 space-y-2 shadow-lg">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            onClick={resetPlayhead}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-zinc-300 hover:text-zinc-100 border border-zinc-800 text-xs font-semibold transition"
+            title="Restart from Beat 1 (R)"
+            aria-label="Restart"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Restart</span>
+          </button>
+
           <button
             type="button"
             onClick={pacingMode === "manual" ? advanceManualCue : togglePlayPause}
@@ -141,15 +160,15 @@ export function BlockingTransportBar({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={resetPlayhead}
-            className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-100 border border-zinc-800 transition"
-            title="Reset to 00:00 (R)"
-            aria-label="Reset Timeline"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          {hasActiveBeatChoreo && (
+            <span
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-500/15 text-purple-200 border border-purple-500/35 text-[10px] font-mono font-bold"
+              title="Active beat choreography tempo"
+            >
+              <Music className="w-3 h-3 text-purple-300" />
+              <span>{activeBeat?.bpm ?? 112} BPM</span>
+            </span>
+          )}
 
           {/* Pacing Mode Toggle: Auto | Manual Cue */}
           <div

@@ -14,7 +14,6 @@ import BlockingStage2D from "../BlockingStage2D";
 import BlockingTeleprompterPanel from "../BlockingTeleprompterPanel";
 import BlockingChoreoPanel from "../BlockingChoreoPanel";
 import { BlockingTransportBar } from "../BlockingToolbarAndTransport";
-import ShowSequencerBar from "./ShowSequencerBar";
 import type {
   BlockingBeat,
   BlockingStageConfig,
@@ -205,7 +204,6 @@ export function BlockingStageWorkspace({
       }
     >
       <div className="flex flex-col gap-3 min-w-0">
-        <ShowSequencerBar />
         {/* 2D TOP-DOWN OR 3D PROSCENIUM STAGE CANVAS */}
         {stageViewMode === "3d" ? (
           <BlockingStage3D
@@ -284,28 +282,6 @@ export function BlockingStageWorkspace({
           />
         )}
 
-        <BlockingChoreoPanel
-          currentBeat={activePlaybackBeat ?? currentBeat}
-          stageActors={stageActors}
-          canEdit={canEdit}
-          choreoIsPlaying={effectiveChoreoPlaying}
-          activeCount={choreoActiveCount}
-          selectedActorIds={selectedChoreoActorIds}
-          onToggleChoreoPlay={handleToggleChoreoPlay}
-          onChangeBeatBpm={(bpm) => updateCurrentBeat({ bpm: clampChoreoBpm(bpm) })}
-          onChangeBeatCountNotes={(countNotes) => updateCurrentBeat({ countNotes })}
-          onChangeBeatReferenceVideoUrl={(referenceVideoUrl) =>
-            updateCurrentBeat({ referenceVideoUrl })
-          }
-          onToggleSelectActorId={handleToggleChoreoActorId}
-          onSelectAllActors={() =>
-            setSelectedChoreoActorIds(stageActors.map((a) => a.personId))
-          }
-          onClearSelectedActors={() => setSelectedChoreoActorIds([])}
-          onApplyBulkChoreo={handleApplyBulkChoreo}
-          defaultExpanded={initialViewMode === "3d"}
-        />
-
         <BlockingTransportBar
           beats={beats}
           pacingMode={pacingMode}
@@ -335,6 +311,28 @@ export function BlockingStageWorkspace({
           sceneMovement={sceneMovement}
           jumpToBeat={jumpToBeat}
           musicXmlSync={musicXmlSync}
+        />
+
+        <BlockingChoreoPanel
+          currentBeat={activePlaybackBeat ?? currentBeat}
+          stageActors={stageActors}
+          canEdit={canEdit}
+          choreoIsPlaying={effectiveChoreoPlaying}
+          activeCount={choreoActiveCount}
+          selectedActorIds={selectedChoreoActorIds}
+          onToggleChoreoPlay={handleToggleChoreoPlay}
+          onChangeBeatBpm={(bpm) => updateCurrentBeat({ bpm: clampChoreoBpm(bpm) })}
+          onChangeBeatCountNotes={(countNotes) => updateCurrentBeat({ countNotes })}
+          onChangeBeatReferenceVideoUrl={(referenceVideoUrl) =>
+            updateCurrentBeat({ referenceVideoUrl })
+          }
+          onToggleSelectActorId={handleToggleChoreoActorId}
+          onSelectAllActors={() =>
+            setSelectedChoreoActorIds(stageActors.map((a) => a.personId))
+          }
+          onClearSelectedActors={() => setSelectedChoreoActorIds([])}
+          onApplyBulkChoreo={handleApplyBulkChoreo}
+          defaultExpanded={initialViewMode === "3d"}
         />
       </div>
 
