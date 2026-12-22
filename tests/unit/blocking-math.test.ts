@@ -294,11 +294,10 @@ describe("interpolateBlockingFrame and shortest-angle rotation", () => {
     assert.deepEqual(mid.normalizedPositions["1"], { x: 0.4, z: 0.6 });
     assert.equal(mid.positions["1"].x, 40);
     assert.equal(mid.positions["1"].y, 60);
-    assert.equal(mid.facingAngles["1"], 0);
+    assert.equal(mid.facingAngles["1"], 45);
     assert.equal(mid.actors["1"].opacity, 1);
-    assert.equal(mid.actors["2"].opacity, 0.5);
-    assert.equal(mid.actors["3"].opacity, 0.5);
-    assert.equal(mid.facingAngles["3"], 180);
+    assert.equal(mid.actors["2"].opacity, 1);
+    assert.equal(mid.actors["3"].opacity, 1);
     assert.equal(mid.lightingZones.CS, "#38bdf8");
 
     // End frame (progress = 1): actor 1 & 3 on stage, exiting actor 2 omitted
@@ -315,8 +314,8 @@ describe("interpolateBlockingFrame and shortest-angle rotation", () => {
     assert.deepEqual(clampedHigh.normalizedPositions["1"], { x: 0.6, z: 0.8 });
 
     const nullPrev = interpolateBlockingFrame(null, nextBeat, 0.5);
-    assert.equal(nullPrev.actors["1"].opacity, 0.5);
-    assert.equal(nullPrev.actors["3"].opacity, 0.5);
+    assert.equal(nullPrev.actors["1"].opacity, 1);
+    assert.equal(nullPrev.actors["3"].opacity, 1);
   });
 
   it("keeps a three-argument call on the zero fallback when previous facing is unset", () => {

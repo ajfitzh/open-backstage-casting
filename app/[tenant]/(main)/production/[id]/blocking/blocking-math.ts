@@ -2497,33 +2497,23 @@ function countWords(text?: string | null): number {
 export function resolveBeatDurationSec(
   beat?: Pick<BlockingBeat, "durationSec" | "cueLine" | "notes"> | null
 ): ResolvedBeatDuration {
-  const cueWords = tokenizeLineWords(beat?.cueLine || "");
-  const dialogueTiming =
-    cueWords.length > 0 ? buildWordTimingsSec(cueWords) : null;
-  const dialogueDurationSec = dialogueTiming
-    ? dialogueTiming.totalDurationSec + ESTIMATED_ACTION_BUFFER_SEC
-    : 0;
-
   if (
     beat &&
     typeof beat.durationSec === "number" &&
     Number.isFinite(beat.durationSec) &&
     beat.durationSec > 0
   ) {
-    // Prevent rushed summary beats (e.g. 2-6s for long dialogue) from compressing speech.
-    if (dialogueDurationSec > beat.durationSec && cueWords.length >= 6) {
-      return {
-        durationSec: roundToHundredth(
-          Math.max(MIN_ESTIMATED_BEAT_DURATION_SEC, dialogueDurationSec)
-        ),
-        isEstimated: true,
-      };
-    }
     return {
       durationSec: roundToHundredth(beat.durationSec),
       isEstimated: false,
     };
   }
+
+  const cueWords = tokenizeLineWords(beat?.cueLine || "");
+  const dialogueDurationSec =
+    cueWords.length >= 2
+      ? buildWordTimingsSec(cueWords).totalDurationSec + ESTIMATED_ACTION_BUFFER_SEC
+      : 0;
 
   const wordCount = countWords(beat?.cueLine) + countWords(beat?.notes);
   if (wordCount === 0) {
