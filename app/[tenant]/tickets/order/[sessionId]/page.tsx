@@ -7,6 +7,14 @@ import {
   getTicketOrderBySessionIdPg,
 } from "@/app/lib/db/tickets-repo";
 import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
+import {
+  getDonationByPaymentIntentPg,
+  recordPaidDonationPg,
+} from "@/app/lib/db/donors-repo";
+import {
+  parseTicketDonationMetadata,
+  subtractDonationFromPaidTotal,
+} from "@/app/lib/donations-helpers";
 import { getStripeClient } from "@/app/lib/stripe-helpers";
 import { sendTicketConfirmationEmail } from "@/app/lib/ticket-email";
 import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
@@ -65,12 +73,16 @@ export default async function TicketOrderConfirmationPage({
       let isPaid = false;
       let paymentIntentId: string | null = null;
       let paidAmountCents: number | null = null;
+      let currency = "usd";
+      let metadata: Record<string, string | null | undefined> | null | undefined = null;
 
       if (sessionId.startsWith("pi_")) {
         const pi = await stripe.paymentIntents.retrieve(sessionId);
         isPaid = pi.status === "succeeded";
         paymentIntentId = pi.id;
         paidAmountCents = pi.amount;
+        currency = pi.currency || "usd";
+        metadata = pi.metadata;
       } else {
         const session = await stripe.checkout.sessions.retrieve(sessionId);
         isPaid = session.payment_status === "paid";
@@ -79,15 +91,32 @@ export default async function TicketOrderConfirmationPage({
             ? session.payment_intent
             : session.payment_intent?.id || null;
         paidAmountCents = session.amount_total;
+        currency = session.currency || "usd";
+        metadata = session.metadata;
       }
 
       if (isPaid) {
+        const donationMeta = parseTicketDonationMetadata(metadata);
         const fulfilled = await fulfillTicketOrderPg(tenant, data.order.id, paymentIntentId, {
-          paidAmountCents,
+          paidAmountCents: subtractDonationFromPaidTotal(paidAmountCents, donationMeta),
           productionId: data.order.productionId,
           performanceId: data.order.performanceId,
         });
         if (fulfilled.success) {
+          if (donationMeta) {
+            await recordPaidDonationPg({
+              organizationId: fulfilled.order.organizationId,
+              productionId: fulfilled.order.productionId,
+              donorName: donationMeta.donorName || fulfilled.order.buyerName,
+              email: donationMeta.donorEmail || fulfilled.order.buyerEmail,
+              amountCents: donationMeta.donationCents,
+              currency,
+              type: "ticket_addon",
+              stripePaymentIntentId: paymentIntentId,
+              isAnonymous: donationMeta.isAnonymous,
+              message: donationMeta.message,
+            });
+          }
           if (!fulfilled.order.emailSentAt) {
             await sendTicketConfirmationEmail({
               orderId: fulfilled.order.id,
@@ -115,6 +144,10 @@ export default async function TicketOrderConfirmationPage({
     }
   }
 
+  const donation = data.order.stripePaymentIntentId
+    ? await getDonationByPaymentIntentPg(tenant, data.order.stripePaymentIntentId)
+    : null;
+
   const ticketsWithQr = await Promise.all(
     data.tickets.map(async (t) => ({
       id: t.id,
@@ -139,6 +172,7 @@ export default async function TicketOrderConfirmationPage({
         buyerName={data.order.buyerName}
         buyerEmail={data.order.buyerEmail}
         totalCents={data.order.totalCents}
+        donationCents={donation?.amountCents ?? 0}
         productionTitle={data.productionTitle}
         productionLocation={data.productionLocation}
         performanceLabel={data.performanceLabel}

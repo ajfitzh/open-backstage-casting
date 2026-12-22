@@ -16,7 +16,8 @@ import {
 } from "@/app/lib/baserow";
 import { isAdminRole } from "@/app/lib/permissions";
 import { isPostgresEnabled } from "@/db";
-import { getOrganizationBillingPg } from "@/app/lib/db/core-repo";
+import { getOrganizationBillingPg, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { normalizeOrgModules } from "@/app/lib/org-modules";
 import { getFamilySignedAgreementsPg } from "@/app/lib/db/casting-repo";
 import SettingsClient from "@/app/components/settings/SettingsClient";
 import PlatformAdminPanel from "@/app/components/settings/PlatformAdminPanel";
@@ -63,6 +64,7 @@ export default async function SettingsPage(
     auditionSlots,
     showTeam,
     orgBilling,
+    orgRow,
     signedAgreementsData,
   ] = await Promise.all([
     userProfile && effectiveActiveId
@@ -75,6 +77,7 @@ export default async function SettingsPage(
     isAdmin && effectiveActiveId ? getAuditionSlots(tenant, effectiveActiveId) : Promise.resolve([]),
     isAdmin && effectiveActiveId ? getCreativeTeam(tenant, effectiveActiveId) : Promise.resolve([]),
     isAdmin && isPostgresEnabled() ? getOrganizationBillingPg(tenant).catch(() => null) : Promise.resolve(null),
+    isPostgresEnabled() ? getOrganizationBySlugPg(tenant).catch(() => null) : Promise.resolve(null),
     isPostgresEnabled()
       ? getFamilySignedAgreementsPg(tenant, session.user.email).catch(() => ({
           agreements: [],
@@ -121,6 +124,7 @@ export default async function SettingsPage(
           role: t.role,
         }))}
         orgBilling={orgBilling}
+        orgEnabledModules={normalizeOrgModules(orgRow?.enabledModules)}
         signedAgreements={signedAgreementsData.agreements}
         organizationWaiverText={signedAgreementsData.organizationWaiverText}
       />

@@ -10,6 +10,11 @@ import {
   type LiveFeedProductionSettings,
   type Permission,
 } from "./permissions.ts";
+import {
+  isModuleEnabled,
+  type OrgModuleKey,
+  type OrgModules,
+} from "./org-modules.ts";
 
 export type NavZone = "home" | "production" | "live" | "organization" | "public";
 
@@ -91,6 +96,7 @@ export interface NavItemDef {
   /** Additional route patterns that should mark this item active (for hub tabs). */
   alsoMatches?: string[];
   showUnreadBadge?: boolean;
+  requiredModule?: OrgModuleKey;
   gate?: NavGate;
   keywords?: string[];
 }
@@ -104,6 +110,7 @@ export interface NavSectionDef {
   defaultOpen?: boolean;
   defaultOpenForRoles?: string[];
   defaultCollapsedForRoles?: string[];
+  requiredModule?: OrgModuleKey;
   gate?: NavGate;
   items: NavItemDef[];
 }
@@ -115,6 +122,7 @@ export interface QuickJumpItemDef {
   href: string;
   zone: NavZone | "tools";
   icon: NavIconKey;
+  requiredModule?: OrgModuleKey;
   gate?: NavGate;
   keywords?: string[];
   externalTab?: boolean;
@@ -126,6 +134,10 @@ export interface NavVisibilityContext {
   isOnShowTeam?: boolean;
   isSimulating?: boolean;
   productionSettings?: LiveFeedProductionSettings | null;
+  /** Organization-level enabled workspace modules (defaults to all enabled). */
+  enabledModules?: Partial<OrgModules> | null;
+  /** Currently selected waffle mode (sidebar filters by this; QuickJump omits it). */
+  activeModule?: OrgModuleKey | null;
 }
 
 export interface ResolvedNavSection {
@@ -307,6 +319,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     id: "show-creative",
     zone: "production",
     title: "Show & Creative",
+    requiredModule: "theater",
     accent: "text-blue-500",
     collapsible: true,
     defaultOpen: true,
@@ -357,6 +370,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     id: "casting-roster",
     zone: "production",
     title: "Casting & Roster",
+    requiredModule: "theater",
     accent: "text-indigo-500",
     collapsible: true,
     defaultOpen: false,
@@ -408,6 +422,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     id: "tech-backstage",
     zone: "production",
     title: "Tech & Backstage",
+    requiredModule: "theater",
     accent: "text-cyan-500",
     collapsible: true,
     defaultOpen: false,
@@ -462,6 +477,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     id: "committees",
     zone: "production",
     title: "Committees & Volunteers",
+    requiredModule: "theater",
     accent: "text-violet-500",
     collapsible: true,
     defaultOpen: false,
@@ -498,6 +514,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     id: "live-ops",
     zone: "live",
     title: "Live & Check-In",
+    requiredModule: "theater",
     accent: "text-emerald-500",
     collapsible: true,
     defaultOpen: true,
@@ -608,6 +625,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
         label: "Inventory & Rentals",
         href: "/inventory",
         icon: "wrench",
+        requiredModule: "rentals",
         alsoMatches: ["/inventory/props", "/rentals/orders", "/rentals/customers"],
         keywords: ["tech gear", "qr", "props", "rentals", "equipment"],
       },
@@ -646,6 +664,13 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
         keywords: ["ticket sales", "occupancy", "metrics"],
       },
       {
+        id: "finance-donations",
+        label: "Donors & Sponsors",
+        href: "/donations",
+        icon: "receipt",
+        keywords: ["donations", "sponsors", "fundraising", "gifts"],
+      },
+      {
         id: "finance-playbill-export",
         label: "Print Playbill Export",
         href: "/reports/playbill",
@@ -658,6 +683,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     id: "academy",
     zone: "organization",
     title: "Academy",
+    requiredModule: "education",
     accent: "text-pink-500",
     collapsible: true,
     defaultOpen: false,
@@ -704,6 +730,65 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
         icon: "sparkles",
         gate: { requiresFacultyAccess: true },
         keywords: ["teacher portal", "my classes", "open bounties"],
+      },
+    ],
+  },
+  {
+    id: "rentals",
+    zone: "organization",
+    title: "Rentals & Inventory",
+    requiredModule: "rentals",
+    accent: "text-amber-500",
+    collapsible: true,
+    defaultOpen: true,
+    gate: { permission: "view_cast_list", globalStaffOnly: true },
+    items: [
+      {
+        id: "rentals-orders",
+        label: "Rental Orders",
+        href: "/rentals/orders",
+        icon: "receipt",
+        keywords: ["rentals", "orders", "invoices", "availability"],
+      },
+      {
+        id: "rentals-props",
+        label: "Props Inventory",
+        href: "/inventory/props",
+        icon: "package",
+        keywords: ["props", "inventory", "warehouse"],
+      },
+      {
+        id: "rentals-customers",
+        label: "Renter CRM",
+        href: "/rentals/customers",
+        icon: "building-2",
+        keywords: ["renters", "crm", "customers", "sister theaters"],
+      },
+    ],
+  },
+  {
+    id: "worship",
+    zone: "organization",
+    title: "Worship Presenter",
+    requiredModule: "worship",
+    accent: "text-indigo-500",
+    collapsible: true,
+    defaultOpen: true,
+    gate: { permission: "manage_casting", globalStaffOnly: true },
+    items: [
+      {
+        id: "worship-plan",
+        label: "Service Planner",
+        href: "/present/plan",
+        icon: "music-2",
+        keywords: ["presenter", "worship", "slides", "lyrics", "order of service"],
+      },
+      {
+        id: "worship-operator",
+        label: "Operator Console",
+        href: "/present/operator",
+        icon: "tv",
+        keywords: ["operator", "live slides", "projection", "worship"],
       },
     ],
   },
@@ -755,6 +840,7 @@ export const QUICK_JUMP_EXTRA_ITEMS: QuickJumpItemDef[] = [
     href: "/inventory/props",
     zone: "organization",
     icon: "package",
+    requiredModule: "rentals",
     gate: { permission: "view_cast_list", globalStaffOnly: true },
     keywords: ["props", "inventory", "warehouse"],
   },
@@ -765,6 +851,7 @@ export const QUICK_JUMP_EXTRA_ITEMS: QuickJumpItemDef[] = [
     href: "/rentals/orders",
     zone: "organization",
     icon: "receipt",
+    requiredModule: "rentals",
     gate: { permission: "view_cast_list", globalStaffOnly: true },
     keywords: ["rentals", "orders", "invoices", "availability"],
   },
@@ -775,6 +862,7 @@ export const QUICK_JUMP_EXTRA_ITEMS: QuickJumpItemDef[] = [
     href: "/rentals/customers",
     zone: "organization",
     icon: "building-2",
+    requiredModule: "rentals",
     gate: { permission: "view_cast_list", globalStaffOnly: true },
     keywords: ["renters", "crm", "customers", "sister theaters"],
   },
@@ -824,6 +912,7 @@ export const QUICK_JUMP_EXTRA_ITEMS: QuickJumpItemDef[] = [
     href: "/present/plan",
     zone: "tools",
     icon: "music-2",
+    requiredModule: "worship",
     gate: { permission: "manage_casting", globalStaffOnly: true },
     keywords: ["presenter", "worship", "slides", "lyrics", "order of service"],
   },
@@ -834,6 +923,7 @@ export const QUICK_JUMP_EXTRA_ITEMS: QuickJumpItemDef[] = [
     href: "/present/operator",
     zone: "live",
     icon: "tv",
+    requiredModule: "worship",
     gate: { permission: "manage_casting", globalStaffOnly: true },
     keywords: ["operator", "live slides", "projection", "worship"],
   },
@@ -1020,16 +1110,32 @@ export function getItemDisplayLabel(
   return staff ? item.label : item.parentLabel;
 }
 
+function isNavModuleAllowed(
+  requiredModule: OrgModuleKey | undefined,
+  ctx: NavVisibilityContext,
+  checkActiveModule: boolean
+): boolean {
+  if (!requiredModule) return true;
+  if (!isModuleEnabled(ctx.enabledModules, requiredModule)) return false;
+  if (checkActiveModule && ctx.activeModule && ctx.activeModule !== requiredModule) {
+    return false;
+  }
+  return true;
+}
+
 export function getVisibleNavSections(
   ctx: NavVisibilityContext
 ): ResolvedNavSection[] {
   const sections: ResolvedNavSection[] = [];
 
   for (const section of NAV_SECTION_DEFS) {
+    if (!isNavModuleAllowed(section.requiredModule, ctx, true)) continue;
     if (!canSeeNavGate(section.gate, ctx)) continue;
 
-    const visibleItems = section.items.filter((item) =>
-      canSeeNavGate(item.gate, ctx)
+    const visibleItems = section.items.filter(
+      (item) =>
+        isNavModuleAllowed(item.requiredModule, ctx, true) &&
+        canSeeNavGate(item.gate, ctx)
     );
     if (visibleItems.length === 0) continue;
 
@@ -1096,7 +1202,9 @@ export function getVisibleQuickJumpItems(
   const results: ResolvedQuickJumpItem[] = [];
   const seenHrefs = new Set<string>();
 
-  const sections = getVisibleNavSections(ctx);
+  // QuickJump allows jumping across ALL enabled org modules regardless of active waffle mode
+  const quickJumpCtx: NavVisibilityContext = { ...ctx, activeModule: null };
+  const sections = getVisibleNavSections(quickJumpCtx);
   for (const section of sections) {
     for (const item of section.items) {
       const href = resolveNavHref(item.href, activeProductionId);
@@ -1104,7 +1212,7 @@ export function getVisibleQuickJumpItems(
       seenHrefs.add(href);
       results.push({
         id: item.id,
-        label: getItemDisplayLabel(item, ctx),
+        label: getItemDisplayLabel(item, quickJumpCtx),
         description: section.title,
         href,
         zone: section.zone,
@@ -1116,7 +1224,8 @@ export function getVisibleQuickJumpItems(
   }
 
   for (const extra of QUICK_JUMP_EXTRA_ITEMS) {
-    if (!canSeeNavGate(extra.gate, ctx)) continue;
+    if (!isNavModuleAllowed(extra.requiredModule, quickJumpCtx, false)) continue;
+    if (!canSeeNavGate(extra.gate, quickJumpCtx)) continue;
     const href = resolveNavHref(extra.href, activeProductionId);
     if (seenHrefs.has(href)) continue;
     seenHrefs.add(href);

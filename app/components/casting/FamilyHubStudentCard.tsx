@@ -11,7 +11,6 @@ import CalendarSubscribeMenu from "./CalendarSubscribeMenu";
 import PhotoLightboxModal from "@/app/components/PhotoLightboxModal";
 import { saveStudentBio, saveCongratsAd, saveTicketsSold } from "@/app/actions/auditions";
 import { hasPopulatedShowPlot } from "@/app/lib/show-week-types";
-import { buildShowSlug } from "@/app/lib/script-helpers";
 import { getSemanticButtonClass } from "@/app/lib/parent-theme";
 import {
   buildFamilyProfileStudentHref,
@@ -245,7 +244,7 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {isCast && hasScript && (
             <Link
-              href={`/shows/${buildShowSlug(show)}/script`}
+              href={`/production/${show.id}/script`}
               className={secondaryChipClass}
               title="Open Rehearsal Script & My Lines"
             >

@@ -464,6 +464,8 @@ export const studentMasterProfileSchema = z.object({
     tylenol: z.boolean().optional(),
     ibuprofen: z.boolean().optional(),
     headshotUrl: optText(2000),
+    phoneE164: optText(40),
+    smsOptIn: z.boolean().optional(),
   }),
 });
 
@@ -549,6 +551,7 @@ export const createMailboxThreadSchema = z.object({
       .nullable()
       .optional(),
     sendEmailNotification: z.boolean().optional(),
+    sendSmsNotification: z.boolean().optional(),
   }),
 });
 

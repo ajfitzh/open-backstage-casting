@@ -16,6 +16,9 @@ interface ApplePayTicketButtonProps {
   buyerEmail: string;
   referredByPersonId?: number | null;
   promoCode?: string;
+  donationCents?: number;
+  donationIsAnonymous?: boolean;
+  donationMessage?: string;
   disabled?: boolean;
   onError: (msg: string) => void;
   onSeatConflict?: () => void;
@@ -96,6 +99,9 @@ export default function ApplePayTicketButton(props: ApplePayTicketButtonProps) {
               buyerEmail: finalEmail,
               referredByPersonId: current.referredByPersonId ?? null,
               promoCode: current.promoCode?.trim() || undefined,
+              donationCents: current.donationCents && current.donationCents > 0 ? current.donationCents : undefined,
+              donationIsAnonymous: current.donationIsAnonymous || undefined,
+              donationMessage: current.donationMessage?.trim() || undefined,
             }),
           });
 

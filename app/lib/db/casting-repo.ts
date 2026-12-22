@@ -13,6 +13,7 @@ import {
   normalizeDateOfBirthInput,
   parseLegacyEmergencyContact,
 } from "@/app/lib/parent-qa-helpers";
+import { normalizePhoneToE164 } from "@/app/lib/sms";
 import { extractSignedAgreements } from "@/app/lib/parent-hub-helpers";
 
 function extId(row: { id: number; baserowId: number | null }): number {
@@ -507,6 +508,8 @@ export interface AuditionSubmissionInput {
   songTitle?: string | null;
   hairColor?: string | null;
   acceptAnyRole?: boolean | null;
+  phoneE164?: string | null;
+  smsOptIn?: boolean | null;
   offBookAgreement?: boolean | null;
   parentCommitteeAgreement?: boolean | null;
   studentSignature?: boolean | string | null;
@@ -565,6 +568,9 @@ export async function submitRealAuditionPg(
     )
     .limit(1);
 
+  const normalizedSmsPhone = normalizePhoneToE164(formData.phoneE164);
+  const requestedSmsOptIn = typeof formData.smsOptIn === "boolean" ? formData.smsOptIn : undefined;
+
   let personId: number;
   if (existingPerson) {
     personId = existingPerson.id;
@@ -574,6 +580,10 @@ export async function submitRealAuditionPg(
         dateOfBirth: formData.dob || existingPerson.dateOfBirth,
         heightInches: heightInches > 0 ? heightInches : existingPerson.heightInches,
         headshotUrl: formData.headshotUrl || existingPerson.headshotUrl,
+        ...(normalizedSmsPhone ? { phoneE164: normalizedSmsPhone } : {}),
+        ...(requestedSmsOptIn !== undefined
+          ? { smsOptIn: requestedSmsOptIn && Boolean(normalizedSmsPhone || existingPerson.phoneE164) }
+          : {}),
         updatedAt: new Date(),
       })
       .where(eq(schema.people.id, existingPerson.id));
@@ -586,6 +596,8 @@ export async function submitRealAuditionPg(
         lastName,
         fullName: fullName || firstName,
         email: cleanEmail,
+        phoneE164: normalizedSmsPhone,
+        smsOptIn: Boolean(requestedSmsOptIn && normalizedSmsPhone),
         dateOfBirth: formData.dob || null,
         heightInches: heightInches > 0 ? heightInches : null,
         headshotUrl: formData.headshotUrl || null,
@@ -1219,6 +1231,8 @@ export async function getFamilyMembersPg(tenantSlug: string, email: string) {
       allergies: p.medicalNotes || "",
       tylenol: Boolean(p.tylenolApproval),
       ibuprofen: Boolean(p.ibuprofenApproval),
+      phoneE164: p.phoneE164 || p.phone || "",
+      smsOptIn: Boolean(p.smsOptIn),
     };
   });
 }
@@ -1279,6 +1293,8 @@ export async function updateStudentMasterProfilePg(
     tylenol?: boolean;
     ibuprofen?: boolean;
     headshotUrl?: string;
+    phoneE164?: string;
+    smsOptIn?: boolean;
   }
 ) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -1315,6 +1331,14 @@ export async function updateStudentMasterProfilePg(
   if (typeof data.allergies === "string") updates.medicalNotes = data.allergies;
   if (typeof data.tylenol === "boolean") updates.tylenolApproval = data.tylenol;
   if (typeof data.ibuprofen === "boolean") updates.ibuprofenApproval = data.ibuprofen;
+  if (typeof data.phoneE164 === "string") {
+    const trimmedPhone = data.phoneE164.trim();
+    updates.phoneE164 = trimmedPhone ? normalizePhoneToE164(trimmedPhone) : null;
+  }
+  if (typeof data.smsOptIn === "boolean") {
+    const effectivePhone = updates.phoneE164 !== undefined ? updates.phoneE164 : person.phoneE164;
+    updates.smsOptIn = data.smsOptIn && Boolean(effectivePhone);
+  }
   if (
     typeof data.headshotUrl === "string" &&
     (data.headshotUrl.startsWith("https://") || data.headshotUrl.startsWith("/api/media/"))

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import ChoreoHarnessClient from "./ChoreoHarnessClient";
 
 export const metadata: Metadata = {
@@ -8,5 +9,11 @@ export const metadata: Metadata = {
 };
 
 export default function ChoreoHarnessPage() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ENABLE_DEMO_HARNESSES !== "true"
+  ) {
+    notFound();
+  }
   return <ChoreoHarnessClient />;
 }

@@ -29,6 +29,8 @@ import {
   getVisibleProductionPhases,
 } from "@/app/lib/nav-helpers";
 import { useSidebar } from "@/app/components/SidebarShell";
+import ModuleWaffleSwitcher, { useActiveOrgModule } from "@/app/components/ModuleWaffleSwitcher";
+import { DEFAULT_ORG_MODULES, type OrgModules } from "@/app/lib/org-modules";
 
 interface StaffSidebarProps {
   activeProductionId?: string | number | null;
@@ -37,6 +39,7 @@ interface StaffSidebarProps {
   unreadMailboxCount?: number;
   isOnShowTeam?: boolean;
   allowParentStageFeed?: boolean;
+  enabledModules?: OrgModules;
 }
 
 const SECTION_STORAGE_KEY = "openBackstage_navSectionOverrides_v2";
@@ -59,6 +62,7 @@ export default function StaffSidebar({
   unreadMailboxCount = 0,
   isOnShowTeam = false,
   allowParentStageFeed = false,
+  enabledModules = DEFAULT_ORG_MODULES,
 }: StaffSidebarProps) {
   const pathname = usePathname();
   const params = useParams();
@@ -67,6 +71,7 @@ export default function StaffSidebar({
   const { isCollapsed } = useSidebar();
 
   const tenant = typeof params?.tenant === "string" ? params.tenant : null;
+  const [activeModule] = useActiveOrgModule(tenant, enabledModules);
   const effectiveShowTeam = isSimulating ? false : isOnShowTeam;
   const isStaff = isStaffRole(globalRole, productionRole) || effectiveShowTeam;
   const isAdmin = isAdminRole(globalRole) || isPlatformAdminRole(globalRole);
@@ -91,8 +96,18 @@ export default function StaffSidebar({
       isOnShowTeam,
       isSimulating,
       productionSettings: { allowParentStageFeed },
+      enabledModules,
+      activeModule,
     }),
-    [globalRole, productionRole, isOnShowTeam, isSimulating, allowParentStageFeed]
+    [
+      globalRole,
+      productionRole,
+      isOnShowTeam,
+      isSimulating,
+      allowParentStageFeed,
+      enabledModules,
+      activeModule,
+    ]
   );
 
   const activePhaseId = useMemo(
@@ -150,36 +165,45 @@ export default function StaffSidebar({
         isSimulating ? "border-r-4 border-amber-500/50 dark:border-red-500/30" : ""
       }`}
     >
-      {/* HEADER LOGO */}
-      <Link
-        href="/"
-        className={`h-16 flex items-center border-b border-slate-200 dark:border-white/5 shrink-0 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors group ${
-          isCollapsed ? "justify-center px-0" : "px-6"
+      {/* HEADER LOGO + WAFFLE APP SWITCHER */}
+      <div
+        className={`h-16 flex items-center border-b border-slate-200 dark:border-white/5 shrink-0 ${
+          isCollapsed ? "justify-center px-0" : "justify-between gap-2 px-4"
         }`}
       >
-        {isCollapsed ? (
-          <div className="flex items-center justify-center w-10 h-10 bg-blue-600/10 dark:bg-blue-500/10 rounded-lg text-blue-600 dark:text-blue-500">
-            <Layers size={24} />
-          </div>
-        ) : (
-          <div className="flex flex-col">
-            <h1 className="text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors">
-              OPEN<span className="text-slate-900 dark:text-white">BACKSTAGE</span>
-            </h1>
-            <span className="text-[9px] font-bold text-slate-500 dark:text-zinc-500 uppercase tracking-widest group-hover:text-slate-700 dark:group-hover:text-zinc-400">
-              {isSimulating ? (
-                <span className="text-amber-600 dark:text-red-500 animate-pulse">
-                  GOD MODE ACTIVE
-                </span>
-              ) : isStaff ? (
-                "Staff Portal"
-              ) : (
-                "Family Portal"
-              )}
-            </span>
-          </div>
+        <Link
+          href="/"
+          className={`flex items-center min-w-0 hover:opacity-90 transition-opacity group ${
+            isCollapsed ? "justify-center" : "flex-1 py-2 pl-2"
+          }`}
+        >
+          {isCollapsed ? (
+            <div className="flex items-center justify-center w-10 h-10 bg-blue-600/10 dark:bg-blue-500/10 rounded-lg text-blue-600 dark:text-blue-500">
+              <Layers size={24} />
+            </div>
+          ) : (
+            <div className="flex flex-col min-w-0">
+              <h1 className="text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate">
+                OPEN<span className="text-slate-900 dark:text-white">BACKSTAGE</span>
+              </h1>
+              <span className="text-[9px] font-bold text-slate-500 dark:text-zinc-500 uppercase tracking-widest group-hover:text-slate-700 dark:group-hover:text-zinc-400">
+                {isSimulating ? (
+                  <span className="text-amber-600 dark:text-red-500 animate-pulse">
+                    GOD MODE ACTIVE
+                  </span>
+                ) : isStaff ? (
+                  "Staff Portal"
+                ) : (
+                  "Family Portal"
+                )}
+              </span>
+            </div>
+          )}
+        </Link>
+        {!isCollapsed && tenant && (
+          <ModuleWaffleSwitcher tenant={tenant} enabledModules={enabledModules} compact />
         )}
-      </Link>
+      </div>
 
       {/* FOCUSED PRODUCTION CONTEXT OR ORG-LEVEL NAV */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 custom-scrollbar">
@@ -432,12 +456,12 @@ function NavItem({
       <Link
         href={href}
         prefetch
-        className={`flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all relative ${
+        className={`flex items-center px-3 py-2 rounded-lg text-xs font-bold transition-all relative border ${
           isCollapsed ? "justify-center" : ""
         } ${
           active
-            ? "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-zinc-800 dark:text-white dark:border-white/5 shadow-xs"
-            : "text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-200 border border-transparent"
+            ? "bg-[var(--module-accent-soft)] text-[var(--module-accent)] border-[var(--module-accent-border)] shadow-xs"
+            : "text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-zinc-200 border-transparent"
         }`}
       >
         <div className="shrink-0 relative">

@@ -1,5 +1,6 @@
 import type { SignedAgreementRecord } from '@/app/lib/parent-hub-helpers';
 import type { OrganizationBillingSummary } from '@/app/lib/db/core-repo';
+import type { OrgModules } from '@/app/lib/org-modules';
 import type {
   AuditionSlotSummary,
   ShowTeamMemberSummary,
@@ -65,6 +66,7 @@ export interface SettingsProps {
   initialSlots?: AuditionSlotSummary[];
   initialTeam?: ShowTeamMemberSummary[];
   orgBilling?: OrganizationBillingSummary | null;
+  orgEnabledModules?: OrgModules;
   signedAgreements?: SignedAgreementRecord[];
   organizationWaiverText?: string | null;
 }

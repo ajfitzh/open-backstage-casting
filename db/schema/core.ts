@@ -70,6 +70,8 @@ export interface OrganizationSettings {
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;
 }
 
+import { DEFAULT_ORG_MODULES, type OrgModules } from "../../app/lib/org-modules.ts";
+
 export const organizations = pgTable(
   "organizations",
   {
@@ -79,6 +81,10 @@ export const organizations = pgTable(
     organizationType: text("organization_type").default("Theater"),
     plan: text("plan").notNull().default("starter"),
     isHidden: boolean("is_hidden").notNull().default(false),
+    enabledModules: jsonb("enabled_modules")
+      .$type<OrgModules>()
+      .notNull()
+      .default(DEFAULT_ORG_MODULES),
     settings: jsonb("settings").$type<OrganizationSettings>().default({}),
     baserowRegistryId: integer("baserow_registry_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -127,6 +133,8 @@ export const people = pgTable(
     secondaryEmail: text("secondary_email"),
     familyEmail: text("family_email"),
     phone: text("phone"),
+    phoneE164: text("phone_e164"),
+    smsOptIn: boolean("sms_opt_in").notNull().default(false),
     dateOfBirth: text("date_of_birth"),
     gender: text("gender"),
     headshotUrl: text("headshot_url"),

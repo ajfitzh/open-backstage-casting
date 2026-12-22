@@ -7,6 +7,8 @@ import { usePathname, useParams, useRouter } from 'next/navigation';
 import { switchProductionDirect } from '@/app/actions';
 import { useSimulation } from '@/app/context/SimulationContext';
 import { isAdminRole, isPlatformAdminRole } from '@/app/lib/permissions';
+import ModuleWaffleSwitcher, { useActiveOrgModule } from '@/app/components/ModuleWaffleSwitcher';
+import { DEFAULT_ORG_MODULES, type OrgModules } from '@/app/lib/org-modules';
 import {
   getItemDisplayLabel,
   getNavIcon,
@@ -54,6 +56,7 @@ export default function GlobalHeaderClient({
   isOnShowTeam = false,
   unreadMailboxCount = 0,
   allowParentStageFeed = false,
+  enabledModules = DEFAULT_ORG_MODULES,
 }: {
   tenant?: string;
   shows: SwitcherShow[];
@@ -64,11 +67,13 @@ export default function GlobalHeaderClient({
   isOnShowTeam?: boolean;
   unreadMailboxCount?: number;
   allowParentStageFeed?: boolean;
+  enabledModules?: OrgModules;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
   const tenant = tenantProp || (params?.tenant as string) || '';
+  const [activeModule] = useActiveOrgModule(tenant, enabledModules);
 
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isContextOpen, setIsContextOpen] = useState(false);
@@ -104,8 +109,18 @@ export default function GlobalHeaderClient({
       isOnShowTeam,
       isSimulating,
       productionSettings: { allowParentStageFeed },
+      enabledModules,
+      activeModule,
     }),
-    [effectiveRole, productionRole, isOnShowTeam, isSimulating, allowParentStageFeed]
+    [
+      effectiveRole,
+      productionRole,
+      isOnShowTeam,
+      isSimulating,
+      allowParentStageFeed,
+      enabledModules,
+      activeModule,
+    ]
   );
 
   const visibleNavSections = useMemo(
@@ -273,6 +288,12 @@ export default function GlobalHeaderClient({
           >
             {isNavOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
+
+          {tenant && (
+            <div className="md:hidden shrink-0">
+              <ModuleWaffleSwitcher tenant={tenant} enabledModules={enabledModules} compact />
+            </div>
+          )}
 
           <div className="relative flex-1 min-w-0" ref={contextRef}>
             <button

@@ -26,6 +26,10 @@ import {
   formatPerformanceCalendarDate,
   orgTimezoneFromSettings,
 } from "@/app/lib/performance-date";
+import {
+  MAX_DONATION_MESSAGE_LENGTH,
+  validateOptionalDonationCents,
+} from "@/app/lib/donations-helpers";
 
 const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
 
@@ -150,8 +154,19 @@ export async function POST(req: NextRequest) {
       };
     }
 
-    // 100% Comp / Free Promo Code -> issue QR tickets immediately without Stripe
-    if (finalTotalCents === 0 && appliedPromo) {
+    const donationCheck = validateOptionalDonationCents(body.donationCents);
+    if (!donationCheck.valid) {
+      return NextResponse.json({ error: donationCheck.error }, { status: 400 });
+    }
+    const donationCents = donationCheck.amountCents;
+    const donationIsAnonymous = Boolean(body.donationIsAnonymous);
+    const donationMessage =
+      typeof body.donationMessage === "string"
+        ? body.donationMessage.trim().slice(0, MAX_DONATION_MESSAGE_LENGTH)
+        : "";
+
+    // 100% Comp / Free Promo Code -> issue QR tickets immediately without Stripe (only when no donation add-on)
+    if (finalTotalCents === 0 && donationCents === 0 && appliedPromo) {
       const compUses = promoUsesToRecord({ stage: "free_comp", hasPromo: true });
       const compOrder = await sellDoorTicketsPg(tenant, perfContext.performance.id, {
         quantity: validation.quantity,
@@ -198,35 +213,58 @@ export async function POST(req: NextRequest) {
     const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
     const origin = `${proto}://${host}`;
 
+    const lineItems: Array<{
+      price_data: {
+        currency: string;
+        product_data: { name: string; description?: string };
+        unit_amount: number;
+      };
+      quantity: number;
+    }> = [
+      {
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: `${perfContext.production.title} — ${perfContext.performance.label || "General Admission"}`,
+            description: [
+              perfContext.performance.performanceDate?.trim()
+                ? formatPerformanceCalendarDate(
+                    perfContext.performance.performanceDate,
+                    orgTimezoneFromSettings(perfContext.org.settings)
+                  )
+                : null,
+              perfContext.production.location || perfContext.org.name,
+              seatSummaryTags.length > 0 ? `Reserved Seats: ${seatSummaryTags.join(", ")}` : null,
+              appliedPromo ? `Promo ${appliedPromo.code} applied` : seatSummaryTags.length > 0 ? "Reserved QR Ticket" : "General Admission QR Ticket",
+            ]
+              .filter(Boolean)
+              .join(" • "),
+          },
+          unit_amount: finalUnitCents,
+        },
+        quantity: validation.quantity,
+      },
+    ];
+
+    if (donationCents > 0) {
+      lineItems.push({
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: `Support the Show — ${perfContext.production.title}`,
+            description: `Optional donation to ${perfContext.org.name}`,
+          },
+          unit_amount: donationCents,
+        },
+        quantity: 1,
+      });
+    }
+
     const stripe = getStripeClient();
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer_email: validation.buyerEmail,
-      line_items: [
-        {
-          price_data: {
-            currency: "usd",
-            product_data: {
-              name: `${perfContext.production.title} — ${perfContext.performance.label || "General Admission"}`,
-              description: [
-                perfContext.performance.performanceDate?.trim()
-                  ? formatPerformanceCalendarDate(
-                      perfContext.performance.performanceDate,
-                      orgTimezoneFromSettings(perfContext.org.settings)
-                    )
-                  : null,
-                perfContext.production.location || perfContext.org.name,
-                seatSummaryTags.length > 0 ? `Reserved Seats: ${seatSummaryTags.join(", ")}` : null,
-                appliedPromo ? `Promo ${appliedPromo.code} applied` : seatSummaryTags.length > 0 ? "Reserved QR Ticket" : "General Admission QR Ticket",
-              ]
-                .filter(Boolean)
-                .join(" • "),
-            },
-            unit_amount: finalUnitCents,
-          },
-          quantity: validation.quantity,
-        },
-      ],
+      line_items: lineItems,
       metadata: {
         type: "ticket_order",
         tenant: perfContext.org.slug,
@@ -234,6 +272,15 @@ export async function POST(req: NextRequest) {
         productionId: String(perfContext.production.id),
         performanceId: String(perfContext.performance.id),
         ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
+        ...(donationCents > 0
+          ? {
+              donationCents: String(donationCents),
+              donationDonorName: validation.buyerName.slice(0, 120),
+              donationDonorEmail: validation.buyerEmail.slice(0, 120),
+              donationIsAnonymous: donationIsAnonymous ? "1" : "0",
+              ...(donationMessage ? { donationMessage } : {}),
+            }
+          : {}),
       },
       success_url: `${origin}/tickets/order/{CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/tickets?canceled=1`,

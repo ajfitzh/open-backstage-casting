@@ -10,7 +10,7 @@ import { isPostgresEnabled } from '@/db';
 import { canAccessShowScript, canControlShowWeek, hasPermission, isStaffRole } from '@/app/lib/permissions';
 import { resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { enforcePagePermission } from '@/app/lib/page-access';
-import { buildShowSlug, isResolvedScriptUnlocked } from '@/app/lib/script-loader';
+import { isResolvedScriptUnlocked } from '@/app/lib/script-loader';
 import {
   extractDriveFallbackUrl,
   resolveProductionScriptWithDb,
@@ -173,7 +173,6 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
     globalRole: effectiveGlobalRole,
     productionRole: prodRole,
   });
-  const showSlug = buildShowSlug(production);
 
   const canCalibrateShow = hasPermission(effectiveGlobalRole, prodRole, 'manage_casting');
 
@@ -205,7 +204,7 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
                 <>
                   <span className="text-zinc-700" aria-hidden="true">•</span>
                   <Link
-                    href={`/shows/${showSlug}/script`}
+                    href={`/production/${production.id}/script`}
                     className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 transition-colors"
                   >
                     <BookOpen size={12} /> Script

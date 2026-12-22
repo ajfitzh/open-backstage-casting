@@ -11,12 +11,14 @@ import {
   QUICK_JUMP_OPEN_EVENT,
   type ResolvedQuickJumpItem,
 } from "@/app/lib/nav-config";
+import { DEFAULT_ORG_MODULES, type OrgModules } from "@/app/lib/org-modules";
 
 interface QuickJumpPaletteProps {
   activeProductionId?: string | number | null;
   activeProductionTitle?: string | null;
   isOnShowTeam?: boolean;
   allowParentStageFeed?: boolean;
+  enabledModules?: OrgModules;
 }
 
 export default function QuickJumpPalette({
@@ -24,6 +26,7 @@ export default function QuickJumpPalette({
   activeProductionTitle,
   isOnShowTeam = false,
   allowParentStageFeed = false,
+  enabledModules = DEFAULT_ORG_MODULES,
 }: QuickJumpPaletteProps) {
   const router = useRouter();
   const params = useParams();
@@ -53,10 +56,19 @@ export default function QuickJumpPalette({
           isOnShowTeam,
           isSimulating,
           productionSettings: { allowParentStageFeed },
+          enabledModules,
         },
         effectiveActiveId
       ),
-    [globalRole, productionRole, isOnShowTeam, isSimulating, allowParentStageFeed, effectiveActiveId]
+    [
+      globalRole,
+      productionRole,
+      isOnShowTeam,
+      isSimulating,
+      allowParentStageFeed,
+      enabledModules,
+      effectiveActiveId,
+    ]
   );
 
   const filteredItems = useMemo(

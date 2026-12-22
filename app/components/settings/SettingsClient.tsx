@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import {
   CreditCard,
   FileText,
+  LayoutGrid,
   LogOut,
   Monitor,
   Rocket,
@@ -16,6 +17,7 @@ import { signOut } from 'next-auth/react';
 import { getSemanticButtonClass } from '@/app/lib/parent-theme';
 import { clearNativeBiometricSession } from '@/app/lib/capacitor-native';
 import { hasPermission, isAdminRole, type Permission } from '@/app/lib/permissions';
+import { DEFAULT_ORG_MODULES } from '@/app/lib/org-modules';
 import { useSimulation } from '@/app/context/SimulationContext';
 import ShowLaunchPanel from './ShowLaunchPanel';
 import OrganizationBillingPanel from './OrganizationBillingPanel';
@@ -30,6 +32,7 @@ import { ProfileSection } from './sections/ProfileSection';
 import { FamilySection } from './sections/FamilySection';
 import { AgreementsSection } from './sections/AgreementsSection';
 import { WorkspaceShowsSection } from './sections/WorkspaceShowsSection';
+import { WorkspaceModulesSection } from './sections/WorkspaceModulesSection';
 import { PermissionsSection } from './sections/PermissionsSection';
 import { TeamRolesSection } from './sections/TeamRolesSection';
 import { RoleSimulatorWidget } from './sections/RoleSimulatorWidget';
@@ -49,6 +52,7 @@ export default function SettingsClient({
   initialSlots = [],
   initialTeam = [],
   orgBilling = null,
+  orgEnabledModules = DEFAULT_ORG_MODULES,
   signedAgreements = [],
   organizationWaiverText = null,
 }: SettingsProps) {
@@ -85,7 +89,7 @@ export default function SettingsClient({
   let safeTab = activeTab;
   if (activeTab === 'billing' && !canSeeBilling) safeTab = 'profile';
   if ((activeTab === 'permissions' || activeTab === 'context') && !canSeeSystem) safeTab = 'profile';
-  if ((activeTab === 'team' || activeTab === 'launch') && !canManageTeam) safeTab = 'profile';
+  if ((activeTab === 'team' || activeTab === 'launch' || activeTab === 'modules') && !canManageTeam) safeTab = 'profile';
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 h-full max-w-7xl mx-auto w-full relative">
@@ -122,6 +126,7 @@ export default function SettingsClient({
             <TabButton id="permissions" label="My Clearance" icon={<Shield size={18} />} active={safeTab} onClick={setActiveTab} />
             {canManageTeam && (
               <>
+                <TabButton id="modules" label="Workspace Modules" icon={<LayoutGrid size={18} />} active={safeTab} onClick={setActiveTab} />
                 <TabButton id="launch" label="Show Launch" icon={<Rocket size={18} />} active={safeTab} onClick={setActiveTab} />
                 <TabButton id="team" label="Team & Roles" icon={<UserCog size={18} />} active={safeTab} onClick={setActiveTab} />
               </>
@@ -178,6 +183,10 @@ export default function SettingsClient({
             realProductionRole={realProductionRole}
             checkAccess={checkAccess}
           />
+        )}
+
+        {safeTab === 'modules' && canManageTeam && (
+          <WorkspaceModulesSection tenant={tenant} initialModules={orgEnabledModules} />
         )}
 
         {safeTab === 'launch' && canManageTeam && (

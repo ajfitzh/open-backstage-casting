@@ -2,11 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Lock } from "lucide-react";
 import { loadShowScriptPageData } from "@/app/lib/script-page-loader";
-import ScriptViewerClient from "@/app/components/script/ScriptViewerClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function ShowScriptPage({
+/**
+ * Legacy slug-based script URL kept as a server-side redirect to the canonical
+ * `/production/[id]/script` route so existing bookmarks continue to work.
+ */
+export default async function ShowScriptRedirectPage({
   params,
 }: {
   params: Promise<{ tenant: string; slug: string }>;
@@ -58,19 +61,5 @@ export default async function ShowScriptPage({
     );
   }
 
-  return (
-    <ScriptViewerClient
-      tenant={tenant}
-      showSlug={slug}
-      productionId={result.productionId}
-      productionTitle={result.productionTitle}
-      script={result.script}
-      fallbackDriveUrl={result.fallbackDriveUrl}
-      attributionMap={result.attributionMap}
-      assignedCharacterIds={result.assignedCharacterIds}
-      isStaff={result.isStaff}
-      initialCueFlags={result.cueFlags}
-      initialRevisions={result.revisions}
-    />
-  );
+  redirect(`/production/${result.productionId ?? slug}/script`);
 }

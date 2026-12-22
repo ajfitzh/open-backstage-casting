@@ -25,6 +25,7 @@ import {
   type PendingAttachmentInput,
 } from "@/app/lib/db/messaging-repo";
 import { sendMailboxNotificationEmails } from "@/app/lib/messaging-email";
+import { buildMailboxSmsBody, sendBulkOptedInSms } from "@/app/lib/sms";
 import { buildMessagePreview } from "@/app/lib/messaging-helpers";
 
 export async function getMailboxBootstrapAction(tenant: string) {
@@ -79,6 +80,16 @@ export async function createMailboxThreadAction(tenant: string, input: CreateThr
       hasSignupSheet: Boolean(input.signupSheet && input.signupSheet.slots.length > 0),
       hasAttachments: Boolean(input.attachments && input.attachments.length > 0),
     });
+  }
+
+  if (input.sendSmsNotification && result.recipientSmsCandidates.length > 0) {
+    const smsBody = buildMailboxSmsBody({
+      orgName: result.orgName,
+      senderName: result.senderName,
+      subject: input.subject.trim(),
+      bodyPreview: buildMessagePreview(input.body, 220),
+    });
+    await sendBulkOptedInSms(result.recipientSmsCandidates, smsBody);
   }
 
   revalidatePath(`/${tenant}/messages`);

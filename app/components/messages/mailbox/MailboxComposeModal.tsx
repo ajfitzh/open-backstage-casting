@@ -53,6 +53,7 @@ export function MailboxComposeModal({
   const [composeReplyPolicy, setComposeReplyPolicy] =
     useState<MessageReplyPolicy>("private_replies_only");
   const [composeSendEmail, setComposeSendEmail] = useState(false);
+  const [composeSendSms, setComposeSendSms] = useState(false);
   const [composeAttachments, setComposeAttachments] = useState<PendingAttachmentInput[]>([]);
   const [uploadingComposeFile, setUploadingComposeFile] = useState(false);
   const composeFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -158,6 +159,7 @@ export function MailboxComposeModal({
           }
         : null,
       sendEmailNotification: isStaff && composeSendEmail,
+      sendSmsNotification: isStaff && composeSendSms,
     });
     setSubmittingCompose(false);
 
@@ -419,15 +421,26 @@ export function MailboxComposeModal({
                   </select>
                 </div>
 
-                <label className="flex items-center gap-2.5 pt-5 text-xs text-slate-700 dark:text-zinc-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={composeSendEmail}
-                    onChange={(e) => setComposeSendEmail(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-blue-600"
-                  />
-                  <span>Also notify recipients by email</span>
-                </label>
+                <div className="space-y-2 pt-4">
+                  <label className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={composeSendEmail}
+                      onChange={(e) => setComposeSendEmail(e.target.checked)}
+                      className="rounded border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-blue-600"
+                    />
+                    <span>Also notify recipients by email</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 text-xs text-slate-700 dark:text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={composeSendSms}
+                      onChange={(e) => setComposeSendSms(e.target.checked)}
+                      className="rounded border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-blue-600"
+                    />
+                    <span>Also send as SMS (opted-in recipients only)</span>
+                  </label>
+                </div>
               </div>
             </div>
           )}
