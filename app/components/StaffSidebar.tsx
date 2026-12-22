@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   Layers,
@@ -23,6 +24,10 @@ import {
   type NavZone,
   type ResolvedNavSection,
 } from "@/app/lib/nav-config";
+import {
+  getProductionPhaseFromPathname,
+  getVisibleProductionPhases,
+} from "@/app/lib/nav-helpers";
 import { useSidebar } from "@/app/components/SidebarShell";
 
 interface StaffSidebarProps {
@@ -89,6 +94,17 @@ export default function StaffSidebar({
     }),
     [globalRole, productionRole, isOnShowTeam, isSimulating, allowParentStageFeed]
   );
+
+  const activePhaseId = useMemo(
+    () => getProductionPhaseFromPathname(pathname),
+    [pathname]
+  );
+
+  const activePhase = useMemo(() => {
+    if (!activePhaseId || !effectiveActiveId) return null;
+    const phases = getVisibleProductionPhases(navContext, effectiveActiveId);
+    return phases.find((p) => p.id === activePhaseId) ?? phases[0] ?? null;
+  }, [activePhaseId, effectiveActiveId, navContext]);
 
   const visibleSections = useMemo(
     () => getVisibleNavSections(navContext),
@@ -165,9 +181,66 @@ export default function StaffSidebar({
         )}
       </Link>
 
-      {/* FLAT ZONE-SEPARATED NAV */}
+      {/* FOCUSED PRODUCTION CONTEXT OR ORG-LEVEL NAV */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-5 custom-scrollbar">
-        {zoneGroups.map(({ zone, sections }, zoneIdx) => (
+        {activePhase && effectiveActiveId ? (
+          <div className="space-y-3">
+            <Link
+              href="/"
+              className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors ${
+                isCollapsed ? "justify-center px-0" : ""
+              }`}
+              title="Back to Season"
+            >
+              <ArrowLeft size={16} className="shrink-0" />
+              {!isCollapsed && <span>Back to Season</span>}
+            </Link>
+
+            {!isCollapsed && (
+              <div className="px-2 pt-2 border-t border-slate-200/80 dark:border-white/5 space-y-1">
+                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 block">
+                  {activePhase.label}
+                </span>
+                {activeProductionTitle && (
+                  <span
+                    className="inline-block text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/20 px-2 py-0.5 rounded truncate max-w-full"
+                    title={activeProductionTitle}
+                  >
+                    {activeProductionTitle}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-0.5">
+              {activePhase.items.map((item) => {
+                const Icon = getNavIcon(item.icon);
+                const active = isNavItemActive(
+                  { href: item.href, exact: item.exact, alsoMatches: item.alsoMatches },
+                  pathname,
+                  effectiveActiveId,
+                  tenant
+                );
+                return (
+                  <NavItem
+                    key={item.id}
+                    href={item.href}
+                    icon={<Icon size={isCollapsed ? 18 : 17} />}
+                    label={item.label}
+                    active={active}
+                    isCollapsed={isCollapsed}
+                    badge={
+                      item.showUnreadBadge && unreadMailboxCount > 0
+                        ? unreadMailboxCount
+                        : undefined
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+        zoneGroups.map(({ zone, sections }, zoneIdx) => (
           <div
             key={zone}
             className={
@@ -301,7 +374,7 @@ export default function StaffSidebar({
               );
             })}
           </div>
-        ))}
+        )))}
       </div>
 
       {/* PINNED FOOTER: QUICK JUMP + SETTINGS */}
