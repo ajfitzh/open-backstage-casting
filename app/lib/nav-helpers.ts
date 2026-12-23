@@ -111,6 +111,8 @@ export interface NavSectionDef {
   defaultOpenForRoles?: string[];
   defaultCollapsedForRoles?: string[];
   requiredModule?: OrgModuleKey;
+  /** When true, only render this sidebar section when its module is actively selected via waffle. */
+  onlyInActiveModule?: boolean;
   gate?: NavGate;
   items: NavItemDef[];
 }
@@ -738,6 +740,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     zone: "organization",
     title: "Rentals & Inventory",
     requiredModule: "rentals",
+    onlyInActiveModule: true,
     accent: "text-amber-500",
     collapsible: true,
     defaultOpen: true,
@@ -771,6 +774,7 @@ export const NAV_SECTION_DEFS: NavSectionDef[] = [
     zone: "organization",
     title: "Worship Presenter",
     requiredModule: "worship",
+    onlyInActiveModule: true,
     accent: "text-indigo-500",
     collapsible: true,
     defaultOpen: true,
@@ -1130,6 +1134,9 @@ export function getVisibleNavSections(
 
   for (const section of NAV_SECTION_DEFS) {
     if (!isNavModuleAllowed(section.requiredModule, ctx, true)) continue;
+    if (section.onlyInActiveModule && ctx.activeModule !== section.requiredModule) {
+      continue;
+    }
     if (!canSeeNavGate(section.gate, ctx)) continue;
 
     const visibleItems = section.items.filter(
