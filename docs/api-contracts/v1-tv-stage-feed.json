@@ -10,11 +10,23 @@
       "url": "wss://example.livekit.cloud",
       "token": "jwt",
       "room": "cytfred-feed-stage"
-    }
+    },
+    "feeds": [
+      {
+        "key": "stage",
+        "label": "Stage",
+        "liveKit": {
+          "url": "wss://example.livekit.cloud",
+          "token": "jwt",
+          "room": "cytfred-feed-stage"
+        }
+      }
+    ]
   },
   "disabledResponse": {
     "productionId": 1,
     "watchEnabled": false,
-    "liveKit": null
+    "liveKit": null,
+    "feeds": []
   }
 }

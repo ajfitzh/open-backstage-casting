@@ -48,6 +48,9 @@ struct MailboxView: View {
         .onChange(of: targetThreadId) { _, newThreadId in
             openTargetThread(newThreadId)
         }
+        .onChange(of: NotificationRouter.shared.mailboxRefreshID) { _, _ in
+            Task { await reload() }
+        }
     }
 
     @ViewBuilder

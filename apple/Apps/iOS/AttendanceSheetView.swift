@@ -2,8 +2,7 @@ import OpenBackstageCore
 import SwiftUI
 
 /// Cast/crew attendance sheet for the next call.
-/// Phase 3 (IOS-14) can swap `AttendanceRosterPerson.seed(from:)` and
-/// `toggleCheckIn` for `/api/v1/shifts/roster` and `/api/v1/shifts/check-in`.
+/// Loads `/api/v1/shifts/roster` and writes `/api/v1/shifts/check-in`.
 struct AttendanceSheetView: View {
     @ObservedObject var model: AppModel
     let hub: FamilyHub?
@@ -12,6 +11,10 @@ struct AttendanceSheetView: View {
     @State private var people: [AttendanceRosterPerson] = []
     @State private var query = ""
     @State private var isShowingScanner = false
+    @State private var isLoading = false
+    @State private var busyPersonId: Int?
+    @State private var errorMessage: String?
+    @State private var rosterEventId: Int?
 
     var body: some View {
         NavigationStack {
@@ -20,6 +23,12 @@ struct AttendanceSheetView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         headerCard
                         searchField
+                        if let errorMessage, !errorMessage.isEmpty {
+                            Text(errorMessage)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.stagedLiveRed)
+                                .stagedCardStyle()
+                        }
                         rosterCard
                     }
                     .padding(16)
@@ -35,12 +44,11 @@ struct AttendanceSheetView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .onAppear {
-                if people.isEmpty {
-                    people = AttendanceRosterPerson.seed(from: hub)
-                }
-            }
-            .sheet(isPresented: $isShowingScanner) {
+            .task { await reloadRoster() }
+            .refreshable { await reloadRoster() }
+            .sheet(isPresented: $isShowingScanner, onDismiss: {
+                Task { await reloadRoster() }
+            }) {
                 NavigationStack {
                     if let eventId = scannerEventId {
                         TicketScannerView(apiClient: model.client, eventId: eventId)
@@ -107,7 +115,9 @@ struct AttendanceSheetView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Roster")
                 .font(.headline)
-            if filteredPeople.isEmpty {
+            if isLoading && people.isEmpty {
+                ProgressView("Loading roster")
+            } else if filteredPeople.isEmpty {
                 Text(people.isEmpty ? "No cast or crew on this call yet." : "No matches for that search.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -138,7 +148,7 @@ struct AttendanceSheetView: View {
             Spacer()
 
             Button {
-                toggleCheckIn(person.id)
+                Task { await toggleCheckIn(person.id) }
             } label: {
                 StatusPill(
                     text: person.isCheckedIn ? "Checked In" : "Pending",
@@ -146,6 +156,7 @@ struct AttendanceSheetView: View {
                 )
             }
             .buttonStyle(.plain)
+            .disabled(busyPersonId == person.id)
             .accessibilityLabel(person.isCheckedIn ? "Checked in, tap to mark pending" : "Pending, tap to check in")
         }
         .padding(.vertical, 4)
@@ -186,13 +197,91 @@ struct AttendanceSheetView: View {
     }
 
     private var scannerEventId: Int? {
-        hub?.rehearsals.first?.eventId
+        rosterEventId ?? hub?.rehearsals.first?.eventId
     }
 
-    /// Local toggle until IOS-14 wires live check-in.
-    private func toggleCheckIn(_ personId: Int) {
+    @MainActor
+    private func reloadRoster() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let eventId = try await resolveRosterEventId()
+            rosterEventId = eventId
+            let client = model.client
+            let response = try await model.authorized {
+                try await client.shiftRoster(eventId: eventId)
+            }
+            people = response.items.map(AttendanceRosterPerson.init(entry:))
+            errorMessage = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            if people.isEmpty {
+                people = AttendanceRosterPerson.seed(from: hub)
+            }
+            errorMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func resolveRosterEventId() async throws -> Int {
+        let client = model.client
+        let shifts = try await model.authorized {
+            try await client.shifts()
+        }
+        let accepted = shifts.items.filter { grant in
+            grant.droppedAt == nil && (grant.status.lowercased() == "accepted" || grant.acceptedAt != nil)
+        }
+        if let hubEventId = hub?.rehearsals.first?.eventId,
+           let match = accepted.first(where: { $0.eventId == hubEventId }),
+           let eventId = match.eventId
+        {
+            return eventId
+        }
+        if let eventId = accepted.first?.eventId ?? shifts.items.first?.eventId {
+            return eventId
+        }
+        if let hubEventId = hub?.rehearsals.first?.eventId {
+            return hubEventId
+        }
+        throw APIError(statusCode: 400, message: "No rehearsal is available for check-in yet.")
+    }
+
+    @MainActor
+    private func toggleCheckIn(_ personId: Int) async {
         guard let index = people.firstIndex(where: { $0.id == personId }) else { return }
+        guard let eventId = rosterEventId ?? scannerEventId else {
+            errorMessage = "No rehearsal is available for check-in yet."
+            return
+        }
+        let previous = people[index].isCheckedIn
         people[index].isCheckedIn.toggle()
+        busyPersonId = personId
+        defer { busyPersonId = nil }
+        do {
+            let client = model.client
+            let action = previous ? "check_out" : "check_in"
+            let response = try await model.authorized {
+                try await client.shiftCheckIn(
+                    eventId: eventId,
+                    subjectPersonId: personId,
+                    action: action
+                )
+            }
+            if let current = people.firstIndex(where: { $0.id == personId }) {
+                people[current].isCheckedIn = response.checkInTime != nil && response.checkOutTime == nil
+            }
+            errorMessage = nil
+        } catch is CancellationError {
+            if let current = people.firstIndex(where: { $0.id == personId }) {
+                people[current].isCheckedIn = previous
+            }
+        } catch {
+            if let current = people.firstIndex(where: { $0.id == personId }) {
+                people[current].isCheckedIn = previous
+            }
+            errorMessage = model.message(for: error)
+        }
     }
 }
 
@@ -209,8 +298,23 @@ struct AttendanceRosterPerson: Identifiable, Equatable {
         return value.isEmpty ? "?" : value
     }
 
-    /// Prefer called students on the next rehearsal, then household members.
-    /// IOS-14 can replace this with `ShiftRosterEntry` mapping.
+    init(id: Int, name: String, role: String, isCheckedIn: Bool) {
+        self.id = id
+        self.name = name
+        self.role = role
+        self.isCheckedIn = isCheckedIn
+    }
+
+    init(entry: ShiftRosterEntry) {
+        self.init(
+            id: entry.personId,
+            name: entry.displayName,
+            role: (entry.roleName?.isEmpty == false) ? (entry.roleName ?? "Cast") : "Cast",
+            isCheckedIn: entry.checkedIn
+        )
+    }
+
+    /// Fallback when the live roster cannot be loaded.
     static func seed(from hub: FamilyHub?) -> [AttendanceRosterPerson] {
         guard let hub else { return [] }
         if let rehearsal = hub.rehearsals.first, !rehearsal.calledStudents.isEmpty {

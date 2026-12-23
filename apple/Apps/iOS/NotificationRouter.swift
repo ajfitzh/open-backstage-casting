@@ -14,6 +14,7 @@ public final class NotificationRouter: ObservableObject {
 
     @Published public var selectedTab: iOSAppTab = .family
     @Published public var targetThreadId: Int?
+    @Published public var mailboxRefreshID = 0
 
     public static var currentToken: String?
 
@@ -62,10 +63,18 @@ public final class NotificationRouter: ObservableObject {
     @discardableResult
     public func handleNotification(userInfo: [AnyHashable: Any]) -> Bool {
         // Server payload is `{ kind, threadId }` beside `aps` (`app/lib/apns-dispatch.ts`).
-        let kind = (userInfo["kind"] as? String) ?? (userInfo["type"] as? String) ?? ""
+        let kind = (userInfo["kind"] as? String)
+            ?? (userInfo["type"] as? String)
+            ?? (userInfo["category"] as? String)
+            ?? ""
         let threadId = Self.positiveIdentifier(userInfo["threadId"])
             ?? Self.positiveIdentifier(userInfo["thread_id"])
-        return routeNotificationPayload(type: kind, threadId: threadId)
+            ?? Self.positiveIdentifier(userInfo["targetId"])
+        let handled = routeNotificationPayload(type: kind, threadId: threadId)
+        if handled {
+            mailboxRefreshID += 1
+        }
+        return handled
     }
 
     @discardableResult

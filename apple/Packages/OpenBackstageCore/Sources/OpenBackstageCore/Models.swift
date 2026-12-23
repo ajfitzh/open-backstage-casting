@@ -42,6 +42,8 @@ public struct Rehearsal: Codable, Sendable, Equatable {
     public var eventType: String
     public var location: String
     public var calledStudents: [CalledStudent]
+    public var checkedInCount: Int?
+    public var totalCastCount: Int?
 }
 
 public struct FamilyConflict: Codable, Sendable, Equatable {
@@ -65,6 +67,16 @@ public struct FamilyHub: Codable, Sendable, Equatable {
     public var members: [FamilyMember]
     public var rehearsals: [Rehearsal]
     public var conflicts: [FamilyConflict]
+    public var checkedInCount: Int?
+    public var totalCastCount: Int?
+
+    public var nextCallCheckedInCount: Int? {
+        checkedInCount ?? rehearsals.first?.checkedInCount
+    }
+
+    public var nextCallTotalCastCount: Int? {
+        totalCastCount ?? rehearsals.first?.totalCastCount
+    }
 }
 
 public struct Schedule: Codable, Sendable, Equatable {
@@ -336,10 +348,32 @@ public struct GreenRoom: Codable, Sendable, Equatable {
     public var stageFeed: StageFeed
 }
 
+public struct TvStageFeedCamera: Codable, Sendable, Equatable, Identifiable {
+    public var id: String { key }
+    public var key: String
+    public var label: String
+    public var liveKit: LiveKitSession?
+
+    public init(key: String, label: String, liveKit: LiveKitSession? = nil) {
+        self.key = key
+        self.label = label
+        self.liveKit = liveKit
+    }
+}
+
 public struct TvStageFeed: Codable, Sendable, Equatable {
     public var productionId: Int
     public var watchEnabled: Bool
     public var liveKit: LiveKitSession?
+    public var feeds: [TvStageFeedCamera]?
+
+    public var availableCameras: [TvStageFeedCamera] {
+        if let feeds, !feeds.isEmpty { return feeds }
+        if let liveKit {
+            return [TvStageFeedCamera(key: "stage", label: "Stage", liveKit: liveKit)]
+        }
+        return []
+    }
 }
 
 public struct WorkspaceChoice: Codable, Sendable, Equatable {

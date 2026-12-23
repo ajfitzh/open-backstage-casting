@@ -1,3 +1,5 @@
+import Foundation
+
 public struct StoredSession: Codable, Sendable, Equatable {
     public var accessToken: String
     public var refreshToken: String?
@@ -62,6 +64,47 @@ public struct StoredSession: Codable, Sendable, Equatable {
             scope: pairing.scope,
             productionId: pairing.productionId
         )
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        accessToken = try container.decode(String.self, forKey: .accessToken)
+        refreshToken = try container.decodeIfPresent(String.self, forKey: .refreshToken)
+        expiresIn = try container.decode(Int.self, forKey: .expiresIn)
+        tokenType = try container.decode(String.self, forKey: .tokenType)
+        tenant = try container.decode(String.self, forKey: .tenant)
+        email = try container.decodeIfPresent(String.self, forKey: .email)
+        name = try container.decodeIfPresent(String.self, forKey: .name)
+        role = try container.decodeIfPresent(String.self, forKey: .role)
+        scope = try container.decode(String.self, forKey: .scope)
+        productionId = try container.decodeIfPresent(Int.self, forKey: .productionId)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(accessToken, forKey: .accessToken)
+        try container.encodeIfPresent(refreshToken, forKey: .refreshToken)
+        try container.encode(expiresIn, forKey: .expiresIn)
+        try container.encode(tokenType, forKey: .tokenType)
+        try container.encode(tenant, forKey: .tenant)
+        try container.encodeIfPresent(email, forKey: .email)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(role, forKey: .role)
+        try container.encode(scope, forKey: .scope)
+        try container.encodeIfPresent(productionId, forKey: .productionId)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case accessToken
+        case refreshToken
+        case expiresIn
+        case tokenType
+        case tenant
+        case email
+        case name
+        case role
+        case scope
+        case productionId
     }
 }
 
