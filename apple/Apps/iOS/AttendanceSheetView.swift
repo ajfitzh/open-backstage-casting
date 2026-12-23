@@ -235,10 +235,4 @@ struct AttendanceRosterPerson: Identifiable, Equatable {
         }
         return []
     }
-
-    static let previewRows: [AttendanceRosterPerson] = [
-        AttendanceRosterPerson(id: 1, name: "Avery Chen", role: "Lead", isCheckedIn: true),
-        AttendanceRosterPerson(id: 2, name: "Jordan Hale", role: "Ensemble", isCheckedIn: false),
-        AttendanceRosterPerson(id: 3, name: "Sam Rivera", role: "Crew", isCheckedIn: false),
-    ]
 }
