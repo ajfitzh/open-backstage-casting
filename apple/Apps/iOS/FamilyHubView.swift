@@ -64,21 +64,7 @@ struct FamilyHubView: View {
                                     .foregroundStyle(.secondary)
                             } else {
                                 ForEach(hub.conflicts, id: \.id) { conflict in
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(conflict.studentName)
-                                        Text("\(conflict.conflictType) · \(conflict.productionTitle)")
-                                            .font(.subheadline)
-                                        if !conflict.notes.isEmpty {
-                                            Text(conflict.notes)
-                                                .font(.subheadline)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        if let eventDate = conflict.eventDate, !eventDate.isEmpty {
-                                            Text(eventDate)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
+                                    conflictRow(conflict)
                                 }
                             }
                         }
@@ -106,9 +92,7 @@ struct FamilyHubView: View {
         .refreshable { await reload() }
         .task { await reload() }
         .sheet(isPresented: $isShowingCheckIn) {
-            NavigationStack {
-                checkInSheet
-            }
+            AttendanceSheetView(model: model, hub: hub)
         }
     }
 
@@ -168,29 +152,43 @@ struct FamilyHubView: View {
         .stagedCardStyle()
     }
 
-    private var checkInSheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            StatusPill(text: hub.map(checkInPillText) ?? "Check-in", color: .stagedEmerald)
-            Text("QR check-in is ready. Cast counts appear here once the hub returns live totals.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if let eventId = hub?.rehearsals.first?.eventId {
-                TicketScannerView(apiClient: model.client, eventId: eventId)
-            } else {
-                Text("No rehearsal is available for check-in yet.")
+    @ViewBuilder
+    private func conflictRow(_ conflict: FamilyConflict) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                Text(conflict.studentName)
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                StatusPill(text: "Pending", color: .stagedAmber)
+            }
+            HStack(spacing: 8) {
+                StatusPill(
+                    text: conflictTypeLabel(conflict.conflictType),
+                    color: conflictTypeLabel(conflict.conflictType) == "Late Arrival" ? .stagedAmber : .secondary
+                )
+                Text(conflict.productionTitle)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
-                    .padding()
             }
-            Spacer()
-        }
-        .padding()
-        .navigationTitle("Check-In")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Done") { isShowingCheckIn = false }
+            if !conflict.notes.isEmpty {
+                Text(conflict.notes)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let eventDate = conflict.eventDate, !eventDate.isEmpty {
+                Text(eventDate)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func conflictTypeLabel(_ conflictType: String) -> String {
+        let trimmed = conflictType.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.lowercased() == "late arrival" || trimmed.lowercased() == "late_arrival" {
+            return "Late Arrival"
+        }
+        return trimmed.isEmpty ? "Conflict" : trimmed
     }
 
     /// Numeric `checked/total` stays hidden until IOS-13 adds those hub fields.
