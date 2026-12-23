@@ -10,6 +10,11 @@ import {
   getFamilyHubRehearsalSchedulePg,
 } from "@/app/lib/db/phase2-repo";
 import { formatTenantDisplayName } from "@/app/lib/tenant-utils";
+import {
+  EMPTY_CHECK_IN_COUNTS,
+  loadEventCheckInCounts,
+  type CheckInCountSummary,
+} from "@/app/lib/family-hub-check-in";
 
 export interface MobileFamilyMember {
   id: number;
@@ -33,6 +38,8 @@ export interface MobileRehearsalItem {
   eventType: string;
   location: string;
   calledStudents: MobileCalledStudent[];
+  checkedInCount?: number;
+  totalCastCount?: number;
 }
 
 export interface MobileConflictItem {
@@ -54,6 +61,8 @@ export interface MobileFamilyHub {
   members: MobileFamilyMember[];
   rehearsals: MobileRehearsalItem[];
   conflicts: MobileConflictItem[];
+  checkedInCount: number;
+  totalCastCount: number;
 }
 
 function personDisplayName(member: {
@@ -230,10 +239,40 @@ export async function loadMobileFamilyHub(
     getFamilyConflictsPg(tenantSlug, email, productionExternalIds),
   ]);
 
+  const rehearsals = await attachCheckInCounts(org.id, rehearsalRows.map(projectRehearsal));
+  const nextCounts = rehearsals[0]
+    ? {
+        checkedInCount: rehearsals[0].checkedInCount ?? 0,
+        totalCastCount: rehearsals[0].totalCastCount ?? 0,
+      }
+    : EMPTY_CHECK_IN_COUNTS;
+
   return {
     orgName: formatTenantDisplayName(org.slug, org.name),
     members: members.map(projectMember),
-    rehearsals: rehearsalRows.map(projectRehearsal),
+    rehearsals,
     conflicts: conflictRows.map(projectConflict),
+    checkedInCount: nextCounts.checkedInCount,
+    totalCastCount: nextCounts.totalCastCount,
   };
+}
+
+async function attachCheckInCounts(
+  organizationId: number,
+  rehearsals: MobileRehearsalItem[]
+): Promise<MobileRehearsalItem[]> {
+  return Promise.all(
+    rehearsals.map(async (rehearsal) => {
+      const counts: CheckInCountSummary = await loadEventCheckInCounts({
+        organizationId,
+        eventExternalId: rehearsal.eventId,
+        productionExternalId: rehearsal.productionId,
+      });
+      return {
+        ...rehearsal,
+        checkedInCount: counts.checkedInCount,
+        totalCastCount: counts.totalCastCount,
+      };
+    })
+  );
 }

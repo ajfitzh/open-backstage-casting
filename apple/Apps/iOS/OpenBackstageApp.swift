@@ -64,6 +64,10 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        let userInfo = notification.request.content.userInfo
+        MainActor.assumeIsolated {
+            _ = NotificationRouter.shared.handleNotification(userInfo: userInfo)
+        }
         completionHandler([.banner, .badge, .sound])
     }
 }
@@ -152,6 +156,27 @@ final class AppModel: ObservableObject {
     func adoptStoredSession() async {
         session = await tokens.load()
         didRestore = true
+    }
+
+    /// Writes the live viewer role back into Keychain so the next launch can
+    /// gate the Crew tab before Family Hub returns.
+    @MainActor
+    func persistViewerRole(_ role: String?, scope: String?) async {
+        guard var stored = await tokens.load() else { return }
+        let trimmedRole = role?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedScope = scope?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var changed = false
+        if let trimmedRole, !trimmedRole.isEmpty, stored.role != trimmedRole {
+            stored.role = trimmedRole
+            changed = true
+        }
+        if let trimmedScope, !trimmedScope.isEmpty, stored.scope != trimmedScope {
+            stored.scope = trimmedScope
+            changed = true
+        }
+        guard changed else { return }
+        await tokens.save(stored)
+        session = stored
     }
 
     @MainActor

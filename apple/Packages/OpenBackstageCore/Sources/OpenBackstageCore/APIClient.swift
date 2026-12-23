@@ -248,11 +248,15 @@ public final class APIClient: Sendable {
     }
 
     /// Decodes both the enabled feed and `liveKit: null`.
-    public func stageFeed(productionId: Int) async throws -> TvStageFeed {
-        try await send(
+    public func stageFeed(productionId: Int, feed: String? = nil) async throws -> TvStageFeed {
+        var query = [URLQueryItem(name: "productionId", value: String(productionId))]
+        if let feed, !feed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            query.append(URLQueryItem(name: "feed", value: feed))
+        }
+        return try await send(
             path: "/api/v1/tv/stage-feed",
             method: "GET",
-            query: [URLQueryItem(name: "productionId", value: String(productionId))],
+            query: query,
             authorize: true
         )
     }

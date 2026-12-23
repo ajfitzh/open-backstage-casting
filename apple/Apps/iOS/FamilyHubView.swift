@@ -191,10 +191,12 @@ struct FamilyHubView: View {
         return trimmed.isEmpty ? "Conflict" : trimmed
     }
 
-    /// Numeric `checked/total` stays hidden until IOS-13 adds those hub fields.
     private func checkInPillText(_ hub: FamilyHub) -> String {
         if hub.rehearsals.isEmpty {
             return "No call"
+        }
+        if let checked = hub.nextCallCheckedInCount, let total = hub.nextCallTotalCastCount {
+            return "\(checked)/\(total) Checked In"
         }
         return "Check-in"
     }

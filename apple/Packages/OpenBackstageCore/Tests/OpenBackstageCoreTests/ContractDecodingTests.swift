@@ -88,7 +88,9 @@ final class ContractDecodingTests: XCTestCase {
             let auth = try decoder.decode(AuthSession.self, from: data)
             XCTAssertEqual(auth.expiresIn, 900)
         case "v1-family-hub.json":
-            _ = try decoder.decode(FamilyHub.self, from: data)
+            let hub = try decoder.decode(FamilyHub.self, from: data)
+            XCTAssertEqual(hub.checkedInCount, 1)
+            XCTAssertEqual(hub.totalCastCount, 12)
         case "v1-schedule.json":
             _ = try decoder.decode(Schedule.self, from: data)
         case "v1-family-conflicts.json":
@@ -109,6 +111,7 @@ final class ContractDecodingTests: XCTestCase {
         case "v1-tv-stage-feed.json":
             let feed = try decoder.decode(TvStageFeed.self, from: data)
             XCTAssertEqual(feed.liveKit?.room, "cytfred-feed-stage")
+            XCTAssertEqual(feed.feeds?.first?.key, "stage")
             let disabled = try XCTUnwrap(fixture["disabledResponse"], "missing disabledResponse")
             let disabledData = try JSONSerialization.data(withJSONObject: disabled)
             let disabledFeed = try decoder.decode(TvStageFeed.self, from: disabledData)

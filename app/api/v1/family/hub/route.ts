@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
         members: hub.members,
         rehearsals: hub.rehearsals,
         conflicts: hub.conflicts,
+        checkedInCount: hub.checkedInCount,
+        totalCastCount: hub.totalCastCount,
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );

@@ -62,6 +62,8 @@ export async function GET(req: NextRequest) {
     const payload = await buildTvStageFeed({
       tenant: principal.tenant,
       productionId: parsed.productionId,
+      feed: req.nextUrl.searchParams.get("feed"),
+      includeAllFeeds: principal.scope === "staff",
     });
     if (!payload) {
       return NextResponse.json(

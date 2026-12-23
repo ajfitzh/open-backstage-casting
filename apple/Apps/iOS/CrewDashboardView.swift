@@ -3,7 +3,7 @@ import SwiftUI
 
 struct CrewDashboardView: View {
     @ObservedObject var model: AppModel
-    @Binding var intercomMuted: Bool
+    @ObservedObject var intercom: CrewIntercomSession
     @Binding var intercomChannel: String
 
     @State private var grants: [ShiftGrantDTO] = []
@@ -14,6 +14,9 @@ struct CrewDashboardView: View {
     @State private var isShowingDailyCall = false
     @State private var isShowingScanner = false
     @State private var isShowingStageCaller = false
+    @State private var stageFeed: TvStageFeed?
+    @State private var selectedFeedKey = "stage"
+    @State private var stageFeedError: String?
 
     private let channelTiles: [(id: String, title: String, icon: String)] = [
         ("stage_management", "Stage Mgr", "person.wave.2"),
@@ -46,7 +49,7 @@ struct CrewDashboardView: View {
         .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
                 if let grant = activeGrant {
-                    IntercomPTTView(model: model, grant: grant, channel: intercomChannel)
+                    IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
                 } else {
                     Text("Accept a shift grant to use crew intercom.")
                         .foregroundStyle(.secondary)
@@ -77,6 +80,9 @@ struct CrewDashboardView: View {
                 StageCallerRemoteView()
             }
         }
+        .onChange(of: intercomChannel) { _, newChannel in
+            Task { await connectIntercom(channel: newChannel) }
+        }
     }
 
     private var holdToTalkCard: some View {
@@ -86,13 +92,11 @@ struct CrewDashboardView: View {
                     .font(.headline)
                 Spacer()
                 StatusPill(
-                    text: intercomMuted ? "Muted" : "Live",
-                    color: intercomMuted ? .stagedLiveRed : .stagedEmerald
+                    text: intercom.isMuted ? "Muted" : "Live",
+                    color: intercom.isMuted ? .stagedLiveRed : .stagedEmerald
                 )
             }
-            Text(activeGrant == nil
-                 ? "No active shift grant. Intercom stays in standby until a grant is assigned."
-                 : "Open the crew intercom and hold to speak on \(channelTitle(intercomChannel)).")
+            Text(holdToTalkDetail)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button {
@@ -105,6 +109,16 @@ struct CrewDashboardView: View {
             .tint(Color.stagedAmber)
         }
         .stagedCardStyle()
+    }
+
+    private var holdToTalkDetail: String {
+        if activeGrant == nil {
+            return "No active shift grant. Intercom stays in standby until a grant is assigned."
+        }
+        if let speaker = intercom.activeSpeakerLabel {
+            return "\(speaker) is speaking on \(channelTitle(intercomChannel))."
+        }
+        return "Open the crew intercom and hold to speak on \(channelTitle(intercomChannel))."
     }
 
     private var channelGrid: some View {
@@ -125,10 +139,28 @@ struct CrewDashboardView: View {
                             Text(tile.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
+                            if intercom.isActiveSpeaker(tile.id) {
+                                Text(intercom.activeSpeakerLabel ?? "Speaking")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.stagedEmerald)
+                            } else if CrewIntercomSession.normalizedChannel(intercomChannel) == CrewIntercomSession.normalizedChannel(tile.id),
+                                      intercom.isConnected
+                            {
+                                Text(intercom.isMuted ? "Muted" : "Live")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         .background(Color.stagedSurface)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(
+                                    intercom.isActiveSpeaker(tile.id) ? Color.stagedEmerald : Color.clear,
+                                    lineWidth: 2
+                                )
+                        }
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
@@ -144,23 +176,63 @@ struct CrewDashboardView: View {
                 Text("Stage / Lobby Feed")
                     .font(.headline)
                 Spacer()
-                StatusPill(text: "Standby", color: .stagedAmber)
+                StatusPill(
+                    text: liveFeedIsLive ? "LIVE" : "Standby",
+                    color: liveFeedIsLive ? .stagedLiveRed : .stagedAmber
+                )
             }
+
+            if cameras.count > 1 {
+                Picker("Camera", selection: $selectedFeedKey) {
+                    ForEach(cameras) { camera in
+                        Text(camera.label).tag(camera.key)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.stagedSurface)
                 .frame(height: 140)
                 .overlay {
-                    VStack(spacing: 8) {
-                        Image(systemName: "video.slash")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                        Text("No live stream is broadcasting.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    liveFeedPreview
                 }
         }
         .stagedCardStyle()
+        .onChange(of: selectedFeedKey) { _, _ in
+            Task { await reloadStageFeed() }
+        }
+    }
+
+    @ViewBuilder
+    private var liveFeedPreview: some View {
+        if let session = selectedCameraSession {
+            StageFeedPreviewView(session: session)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "video.slash")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+                Text(stageFeedError ?? "No live stream is broadcasting.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12)
+            }
+        }
+    }
+
+    private var cameras: [TvStageFeedCamera] {
+        stageFeed?.availableCameras ?? []
+    }
+
+    private var selectedCameraSession: LiveKitSession? {
+        cameras.first(where: { $0.key == selectedFeedKey })?.liveKit ?? stageFeed?.liveKit
+    }
+
+    private var liveFeedIsLive: Bool {
+        selectedCameraSession != nil && (stageFeed?.watchEnabled ?? false)
     }
 
     private var toolsCard: some View {
@@ -208,6 +280,10 @@ struct CrewDashboardView: View {
         activeGrant?.eventId ?? scheduleItems.first?.eventId ?? dailyEvents.first?.id
     }
 
+    private var stageFeedProductionId: Int? {
+        activeGrant?.productionId ?? scheduleItems.first?.productionId
+    }
+
     private func channelTitle(_ channel: String) -> String {
         switch channel {
         case "stage_management":
@@ -246,10 +322,47 @@ struct CrewDashboardView: View {
                     )
                 }
             }
+            await connectIntercom(channel: intercomChannel)
+            await reloadStageFeed()
         } catch is CancellationError {
             return
         } catch {
             errorMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func connectIntercom(channel: String) async {
+        guard let grant = activeGrant else { return }
+        await intercom.connect(model: model, grant: grant, channel: channel)
+    }
+
+    @MainActor
+    private func reloadStageFeed() async {
+        guard let productionId = stageFeedProductionId else {
+            stageFeed = nil
+            stageFeedError = "No production is available for the stage feed."
+            return
+        }
+        do {
+            let client = model.client
+            let loaded = try await model.authorized {
+                try await client.stageFeed(productionId: productionId, feed: selectedFeedKey)
+            }
+            stageFeed = loaded
+            if cameras.contains(where: { $0.key == selectedFeedKey }) == false,
+               let first = cameras.first
+            {
+                selectedFeedKey = first.key
+            }
+            if !loaded.watchEnabled || selectedCameraSession == nil {
+                stageFeedError = "No live stream is broadcasting."
+            } else {
+                stageFeedError = nil
+            }
+        } catch {
+            stageFeed = nil
+            stageFeedError = model.message(for: error)
         }
     }
 }

@@ -3,8 +3,8 @@ import SwiftUI
 
 struct IntercomMiniBar: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var session: CrewIntercomSession
     var grant: ShiftGrantDTO?
-    @Binding var isMuted: Bool
     var channel: String
     var onOpenIntercom: () -> Void
 
@@ -13,32 +13,39 @@ struct IntercomMiniBar: View {
             Button(action: onOpenIntercom) {
                 HStack(spacing: 8) {
                     Image(systemName: "dot.radiowaves.left.and.right")
-                        .foregroundStyle(Color.stagedAmber)
+                        .foregroundStyle(session.activeSpeakerLabel == nil ? Color.stagedAmber : Color.stagedEmerald)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(channelLabel)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
-                        Text(grant == nil ? "No active shift" : "Crew intercom")
+                        Text(statusLine)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
             }
             .buttonStyle(.plain)
+            .overlay {
+                if session.activeSpeakerLabel != nil {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(Color.stagedEmerald, lineWidth: 2)
+                        .padding(-4)
+                }
+            }
 
             Spacer()
 
             Button {
-                isMuted.toggle()
+                Task { await session.setMuted(!session.isMuted) }
             } label: {
-                Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
+                Image(systemName: session.isMuted ? "mic.slash.fill" : "mic.fill")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(isMuted ? Color.stagedLiveRed : Color.stagedEmerald)
+                    .foregroundStyle(session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald)
                     .frame(width: 36, height: 36)
-                    .background((isMuted ? Color.stagedLiveRed : Color.stagedEmerald).opacity(0.16))
+                    .background((session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald).opacity(0.16))
                     .clipShape(Circle())
             }
-            .accessibilityLabel(isMuted ? "Unmute intercom" : "Mute intercom")
+            .accessibilityLabel(session.isMuted ? "Unmute intercom" : "Mute intercom")
 
             Button(action: onOpenIntercom) {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -54,22 +61,43 @@ struct IntercomMiniBar: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
         .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
+        .task(id: connectKey) {
+            await connectIfNeeded()
+        }
+    }
+
+    private var connectKey: String {
+        "\(grant?.id ?? 0)-\(channel)"
+    }
+
+    private var statusLine: String {
+        if grant == nil { return "No active shift" }
+        if let speaker = session.activeSpeakerLabel {
+            return "\(speaker) speaking"
+        }
+        if session.isConnected {
+            return session.isMuted ? "Muted" : "Live"
+        }
+        return session.statusText
     }
 
     private var channelLabel: String {
-        switch channel {
+        switch CrewIntercomSession.normalizedChannel(channel) {
         case "stage_management":
             return "Stage Mgmt"
         case "booth":
-            return "Booth"
-        case "lighting":
-            return "Lighting"
-        case "sound":
-            return "Sound"
-        case "house":
-            return "House"
+            return channel == "lighting" ? "Lighting" : channel == "sound" ? "Sound" : channel == "house" ? "House" : "Booth"
         default:
             return "Crew"
         }
+    }
+
+    @MainActor
+    private func connectIfNeeded() async {
+        guard let grant else {
+            await session.disconnect()
+            return
+        }
+        await session.connect(model: model, grant: grant, channel: channel)
     }
 }

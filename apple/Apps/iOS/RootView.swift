@@ -1,12 +1,15 @@
 import OpenBackstageCore
 import SwiftUI
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 
 struct RootView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var router = NotificationRouter.shared
     @State private var viewerRole: String?
     @State private var viewerScope: String?
-    @State private var intercomMuted = true
+    @StateObject private var intercom = CrewIntercomSession()
     @State private var intercomChannel = "crew"
     @State private var intercomGrant: ShiftGrantDTO?
     @State private var isShowingIntercom = false
@@ -43,7 +46,7 @@ struct RootView: View {
                 NavigationStack {
                     CrewDashboardView(
                         model: model,
-                        intercomMuted: $intercomMuted,
+                        intercom: intercom,
                         intercomChannel: $intercomChannel
                     )
                 }
@@ -83,8 +86,8 @@ struct RootView: View {
             if isCrewOrStaff {
                 IntercomMiniBar(
                     model: model,
+                    session: intercom,
                     grant: intercomGrant,
-                    isMuted: $intercomMuted,
                     channel: intercomChannel,
                     onOpenIntercom: { isShowingIntercom = true }
                 )
@@ -93,7 +96,7 @@ struct RootView: View {
         .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
                 if let grant = intercomGrant {
-                    IntercomPTTView(model: model, grant: grant, channel: intercomChannel)
+                    IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
                 } else {
                     Text("Accept a shift grant to use crew intercom.")
                         .foregroundStyle(.secondary)
@@ -117,6 +120,12 @@ struct RootView: View {
             await router.requestAuthorizationAndRegister()
             await refreshRoleGate()
             await refreshIntercomGrant()
+        }
+        .onChange(of: router.mailboxRefreshID) { _, _ in
+            Task { await refreshMailboxBadge() }
+        }
+        .onDisappear {
+            Task { await intercom.disconnect() }
         }
     }
 
@@ -144,6 +153,7 @@ struct RootView: View {
             }
             viewerRole = hub.viewer.role
             viewerScope = hub.viewer.scope
+            await model.persistViewerRole(hub.viewer.role, scope: hub.viewer.scope)
         } catch {
             viewerRole = model.session?.role
             viewerScope = model.session?.scope
@@ -168,34 +178,48 @@ struct RootView: View {
             intercomGrant = nil
         }
     }
+
+    @MainActor
+    private func refreshMailboxBadge() async {
+        do {
+            let client = model.client
+            let mailbox = try await model.authorized {
+                try await client.mailbox()
+            }
+            #if canImport(UserNotifications)
+            try? await UNUserNotificationCenter.current().setBadgeCount(mailbox.unreadCount)
+            #endif
+        } catch {
+            // Badge refresh is best-effort after a push.
+        }
+    }
 }
 
 extension NotificationRouter {
-    /// Routes `mailbox_reply`, `call_board`, and `conflict_status` onto the tabs.
+    /// Routes mailbox, call-time, check-in, conflict, and crew broadcasts onto the tabs.
     /// `MailboxView` consumes `targetThreadId` after it pushes the thread.
     @discardableResult
     func routeNotificationPayload(type: String, threadId: Int? = nil) -> Bool {
-        switch type {
-        case "mailbox_reply":
-            selectedTab = .mailbox
-            if let threadId {
-                targetThreadId = threadId
-            }
-            return true
-        case "call_board":
-            targetThreadId = nil
-            selectedTab = .schedule
-            return true
-        case "conflict_status":
-            targetThreadId = nil
-            selectedTab = .family
-            return true
-        case "crew", "intercom":
-            targetThreadId = nil
-            selectedTab = .crew
-            return true
-        default:
+        guard let route = NotificationRouting.route(kind: type, threadId: threadId) else {
             return false
+        }
+        targetThreadId = route.tab == .mailbox ? route.threadId : nil
+        selectedTab = tab(for: route.tab)
+        return true
+    }
+
+    private func tab(for destination: NotificationTab) -> iOSAppTab {
+        switch destination {
+        case .family:
+            return .family
+        case .schedule:
+            return .schedule
+        case .mailbox:
+            return .mailbox
+        case .script:
+            return .script
+        case .crew:
+            return .crew
         }
     }
 }

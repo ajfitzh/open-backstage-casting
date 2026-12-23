@@ -23,7 +23,9 @@
         "endTime": "21:00",
         "eventType": "Rehearsal",
         "location": "Studio",
-        "calledStudents": [{ "studentId": 1, "studentName": "Student", "roleName": "Role" }]
+        "calledStudents": [{ "studentId": 1, "studentName": "Student", "roleName": "Role" }],
+        "checkedInCount": 1,
+        "totalCastCount": 12
       }
     ],
     "conflicts": [
@@ -40,6 +42,8 @@
         "submittedVia": "Family Hub",
         "createdAtIso": "2026-12-17T00:00:00.000Z"
       }
-    ]
+    ],
+    "checkedInCount": 1,
+    "totalCastCount": 12
   }
 }
