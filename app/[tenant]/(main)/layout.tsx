@@ -53,7 +53,7 @@ export default async function MainLayout({
     redirect("/login");
   }
 
-  const org = await getOrganizationBySlugPg(currentTenant).catch(() => null);
+  const org = await getOrganizationBySlugPg(currentTenant);
   if (!org) {
     notFound();
   }
