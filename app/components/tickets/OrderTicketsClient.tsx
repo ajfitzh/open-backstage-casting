@@ -21,6 +21,7 @@ export default function OrderTicketsClient({
   buyerName,
   buyerEmail,
   totalCents,
+  donationCents = 0,
   productionTitle,
   productionLocation,
   performanceLabel,
@@ -36,6 +37,7 @@ export default function OrderTicketsClient({
   buyerName: string;
   buyerEmail: string;
   totalCents: number;
+  donationCents?: number;
   productionTitle: string;
   productionLocation: string;
   performanceLabel: string;
@@ -120,6 +122,11 @@ export default function OrderTicketsClient({
                 <strong>Confirmed!</strong> {tickets.length} general admission ticket
                 {tickets.length === 1 ? "" : "s"} (${(totalCents / 100).toFixed(2)}) sent to{" "}
                 <strong>{buyerEmail}</strong>. Show the QR codes below at the door.
+                {donationCents > 0 && (
+                  <span className="block mt-1 font-semibold">
+                    Thank you for your ${(donationCents / 100).toFixed(2)} donation to support the show!
+                  </span>
+                )}
               </div>
             </div>
 

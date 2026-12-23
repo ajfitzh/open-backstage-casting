@@ -243,6 +243,34 @@ export function Step1ActorInfo({ formData, updateForm, errors }: Props) {
                     {errors.grade && <p className="text-red-700 dark:text-red-400 text-sm font-semibold mt-2 flex items-center gap-1"><AlertCircle size={12}/>{errors.grade}</p>}
                   </div>
               </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 space-y-3">
+                <div>
+                  <label htmlFor="field-phoneE164" className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 mb-1.5">
+                    Parent / Cast Mobile Phone (Optional)
+                  </label>
+                  <input
+                    id="field-phoneE164"
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="(555) 123-4567"
+                    value={formData.phoneE164 || ""}
+                    onChange={(e) => updateForm({ phoneE164: e.target.value })}
+                    className="w-full p-3.5 rounded-xl bg-white dark:bg-zinc-900 text-slate-900 dark:text-white border border-slate-300 dark:border-zinc-800 font-bold outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200 transition-colors"
+                  />
+                </div>
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.smsOptIn)}
+                    onChange={(e) => updateForm({ smsOptIn: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 accent-blue-600"
+                  />
+                  <span className="text-xs font-medium text-slate-700 dark:text-zinc-300 leading-snug">
+                    Opt in to optional SMS alerts for rehearsal changes, call notices, and urgent announcements. Reply STOP anytime.
+                  </span>
+                </label>
+              </div>
             </div>
         </div>
       </div>

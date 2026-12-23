@@ -33,6 +33,7 @@ import QuickJumpPalette from '@/app/components/QuickJumpPalette';
 import IntercomMiniBar from '@/app/components/intercom/IntercomMiniBar';
 import LiveShowBanner from '@/app/components/show-week/LiveShowBanner';
 import KioskChromeGate from '@/app/components/KioskChromeGate';
+import { normalizeOrgModules } from '@/app/lib/org-modules';
 
 export default async function MainLayout({ 
   children,
@@ -158,6 +159,7 @@ export default async function MainLayout({
   const showIntercomBar =
     Boolean(email) && canAccessIntercom(globalRole, productionRole, isOnShowTeam);
   const activeProductionTitle = selectedProduction?.title || null;
+  const enabledModules = normalizeOrgModules(org.enabledModules);
   
   return (
     <TenantProvider tenant={currentTenant}>
@@ -169,6 +171,8 @@ export default async function MainLayout({
       >
         <ThemeSurfaceWrapper
           initialSurface={initialSurface}
+          tenant={currentTenant}
+          enabledModules={enabledModules}
           className="app-shell-lock flex h-[100dvh] w-full max-w-[100vw] bg-[#faf6f1] dark:bg-zinc-950 text-slate-900 dark:text-white overflow-hidden font-sans"
         >
             <KioskChromeGate>
@@ -180,6 +184,7 @@ export default async function MainLayout({
                   unreadMailboxCount={unreadMailboxCount}
                   isOnShowTeam={isOnShowTeam}
                   allowParentStageFeed={allowParentStageFeed}
+                  enabledModules={enabledModules}
                 />
               </SidebarShell>
             </KioskChromeGate>
@@ -193,6 +198,7 @@ export default async function MainLayout({
                     isOnShowTeam={isOnShowTeam}
                     unreadMailboxCount={unreadMailboxCount}
                     allowParentStageFeed={allowParentStageFeed}
+                    enabledModules={enabledModules}
                   />
                 </div>
                 {Boolean(email) && activeId && Number(activeId) > 0 && (
@@ -216,6 +222,7 @@ export default async function MainLayout({
                 activeProductionTitle={activeProductionTitle}
                 isOnShowTeam={isOnShowTeam}
                 allowParentStageFeed={allowParentStageFeed}
+                enabledModules={enabledModules}
               />
             </KioskChromeGate>
 

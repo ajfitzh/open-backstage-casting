@@ -13,6 +13,8 @@ import { parseTicketOrderMetadata } from '@/app/lib/ticketing-helpers';
 import { sendTicketConfirmationEmail } from '@/app/lib/ticket-email';
 import { parseClassEnrollmentMetadata } from '@/app/lib/phase3-helpers';
 import { enrollStudentInClassPg } from '@/app/lib/db/phase3-repo';
+import { recordPaidDonationPg } from '@/app/lib/db/donors-repo';
+import { parseTicketDonationMetadata } from '@/app/lib/donations-helpers';
 import { sendOpsAlert } from '@/app/lib/ops-alerts';
 
 async function issueConflictAutoRefund(params: {
@@ -186,12 +188,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'PostgreSQL required for ticket fulfillment.' }, { status: 500 });
       }
 
+      const donationMeta = parseTicketDonationMetadata(paymentIntent.metadata);
       const fulfilled = await fulfillTicketOrderPg(
         ticketMeta.tenant,
         ticketMeta.orderId,
         paymentIntent.id,
         {
-          paidAmountCents: paymentIntent.amount,
+          paidAmountCents: paymentIntent.amount - (donationMeta?.donationCents ?? 0),
           productionId: ticketMeta.productionId,
           performanceId: ticketMeta.performanceId,
         }
@@ -229,6 +232,32 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: fulfilled.error }, { status: 500 });
       }
 
+      if (donationMeta) {
+        const donationRes = await recordPaidDonationPg({
+          organizationId: fulfilled.order.organizationId,
+          productionId: fulfilled.order.productionId,
+          donorName: donationMeta.donorName || fulfilled.order.buyerName,
+          email: donationMeta.donorEmail || fulfilled.order.buyerEmail,
+          amountCents: donationMeta.donationCents,
+          currency: paymentIntent.currency || 'usd',
+          type: 'ticket_addon',
+          stripePaymentIntentId: paymentIntent.id,
+          isAnonymous: donationMeta.isAnonymous,
+          message: donationMeta.message,
+        });
+        if (!donationRes.success) {
+          console.error('[Stripe Webhook] Failed to record ticket add-on donation:', donationRes.error);
+          void sendOpsAlert({
+            source: 'stripe-webhook',
+            severity: 'error',
+            title: 'Ticket add-on donation record failed',
+            message: donationRes.error,
+            fingerprint: `stripe-donation-record:${ticketMeta.tenant}`,
+            metadata: { eventType: event.type, tenant: ticketMeta.tenant, orderId: ticketMeta.orderId },
+          });
+        }
+      }
+
       if (!fulfilled.order.emailSentAt) {
         await sendTicketConfirmationEmail({
           orderId: fulfilled.order.id,
@@ -254,6 +283,7 @@ export async function POST(req: NextRequest) {
           orderId: ticketMeta.orderId,
           ticketCount: fulfilled.tickets.length,
         },
+        ...(donationMeta ? { recordedDonationCents: donationMeta.donationCents } : {}),
       });
     }
 
@@ -315,12 +345,13 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ received: true, skipped: 'ticket_amount_missing' });
         }
 
+        const donationMeta = parseTicketDonationMetadata(session.metadata);
         const fulfilled = await fulfillTicketOrderPg(
           ticketMeta.tenant,
           ticketMeta.orderId,
           paymentIntentId,
           {
-            paidAmountCents: session.amount_total,
+            paidAmountCents: session.amount_total - (donationMeta?.donationCents ?? 0),
             productionId: ticketMeta.productionId,
             performanceId: ticketMeta.performanceId,
           }
@@ -358,6 +389,32 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: fulfilled.error }, { status: 500 });
         }
 
+        if (donationMeta) {
+          const donationRes = await recordPaidDonationPg({
+            organizationId: fulfilled.order.organizationId,
+            productionId: fulfilled.order.productionId,
+            donorName: donationMeta.donorName || fulfilled.order.buyerName,
+            email: donationMeta.donorEmail || fulfilled.order.buyerEmail,
+            amountCents: donationMeta.donationCents,
+            currency: session.currency || 'usd',
+            type: 'ticket_addon',
+            stripePaymentIntentId: paymentIntentId,
+            isAnonymous: donationMeta.isAnonymous,
+            message: donationMeta.message,
+          });
+          if (!donationRes.success) {
+            console.error('[Stripe Webhook] Failed to record ticket add-on donation:', donationRes.error);
+            void sendOpsAlert({
+              source: 'stripe-webhook',
+              severity: 'error',
+              title: 'Ticket add-on donation record failed',
+              message: donationRes.error,
+              fingerprint: `stripe-donation-record:${ticketMeta.tenant}`,
+              metadata: { eventType: event.type, tenant: ticketMeta.tenant, orderId: ticketMeta.orderId },
+            });
+          }
+        }
+
         if (!fulfilled.order.emailSentAt) {
           await sendTicketConfirmationEmail({
             orderId: fulfilled.order.id,
@@ -383,6 +440,7 @@ export async function POST(req: NextRequest) {
             orderId: ticketMeta.orderId,
             ticketCount: fulfilled.tickets.length,
           },
+          ...(donationMeta ? { recordedDonationCents: donationMeta.donationCents } : {}),
         });
       }
 

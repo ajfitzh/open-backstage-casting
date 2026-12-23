@@ -48,7 +48,7 @@ import { formatTenantDisplayName } from '@/app/lib/tenant-utils';
 import { canAccessShowScript, canViewContactInfo, isStaffRole } from '@/app/lib/permissions';
 import { canSimulateInTenant, resolveTenantScopedRole } from '@/app/lib/p0-auth';
 import { buildCalendarFeedPath } from '@/app/lib/phase1-helpers';
-import { buildShowSlug, isResolvedScriptUnlocked } from '@/app/lib/script-loader';
+import { isResolvedScriptUnlocked } from '@/app/lib/script-loader';
 import {
   extractDriveFallbackUrl,
   resolveProductionScriptWithDb,
@@ -562,7 +562,6 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
       (a) => Number(a._show?.id) === Number(show.id) && String(a.status || '').toLowerCase() === 'cast'
     ),
   });
-  const showSlug = buildShowSlug(show);
 
   return (
     <div className="min-h-screen bg-zinc-950 p-5 md:p-6 pb-20 overflow-y-auto custom-scrollbar space-y-5">
@@ -650,7 +649,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
                             <>
                                 <span className="text-white/25 text-xs select-none" aria-hidden="true">•</span>
                                 <Link
-                                    href={`/shows/${showSlug}/script`}
+                                    href={`/production/${show.id}/script`}
                                     data-testid="show-hub-script-link"
                                     className="inline-flex items-center gap-1 text-xs font-black text-emerald-300 hover:text-emerald-200 hover:underline decoration-emerald-400/40 underline-offset-4 transition-colors"
                                 >

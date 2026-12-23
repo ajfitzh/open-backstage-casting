@@ -6,6 +6,7 @@ import {
   AlertCircle,
   Calendar,
   CreditCard,
+  Heart,
   Loader2,
   MapPin,
   Minus,
@@ -15,6 +16,10 @@ import {
 } from "lucide-react";
 import { formatPerformanceCalendarDate } from "@/app/lib/performance-date";
 import { MAX_TICKETS_PER_ORDER } from "@/app/lib/ticketing-helpers";
+import {
+  PRESET_DONATION_AMOUNTS_CENTS,
+  validateOptionalDonationCents,
+} from "@/app/lib/donations-helpers";
 import {
   formatShortSeatTag,
   type PublicSeatItem,
@@ -115,6 +120,9 @@ export default function PublicBoxOfficeClient({
   const [buyerEmail, setBuyerEmail] = useState("");
   const [referredByPersonId, setReferredByPersonId] = useState("");
   const [promoCode, setPromoCode] = useState("");
+  const [donationPresetCents, setDonationPresetCents] = useState<number | "custom" | null>(null);
+  const [customDonationDollars, setCustomDonationDollars] = useState("");
+  const [donationIsAnonymous, setDonationIsAnonymous] = useState(false);
   const [compSuccess, setCompSuccess] = useState<{ orderId: number; codes: string[] } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
@@ -170,7 +178,20 @@ export default function PublicBoxOfficeClient({
     : 1;
 
   const effectiveQuantity = seatMap.hasSeatingMap ? selectedSeatIds.length : quantity;
-  const totalPrice = selectedPerf ? selectedPerf.perf.ticketPrice * effectiveQuantity : 0;
+  const ticketTotalCents = selectedPerf
+    ? Math.round(selectedPerf.perf.ticketPrice * effectiveQuantity * 100)
+    : 0;
+  const donationCents = useMemo(() => {
+    if (donationPresetCents === null) return 0;
+    if (donationPresetCents === "custom") {
+      const parsed = Number(customDonationDollars);
+      if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+      return Math.round(parsed * 100);
+    }
+    return donationPresetCents;
+  }, [donationPresetCents, customDonationDollars]);
+  const combinedTotalCents = ticketTotalCents + donationCents;
+  const totalPrice = combinedTotalCents / 100;
 
   const seatById = useMemo(
     () => new Map(seatMap.seats.map((s) => [s.id, s])),
@@ -194,6 +215,14 @@ export default function PublicBoxOfficeClient({
       return;
     }
 
+    if (donationPresetCents === "custom" && customDonationDollars.trim() !== "") {
+      const check = validateOptionalDonationCents(donationCents);
+      if (!check.valid) {
+        setError(check.error);
+        return;
+      }
+    }
+
     submittingRef.current = true;
     setSubmitting(true);
     setError(null);
@@ -212,6 +241,8 @@ export default function PublicBoxOfficeClient({
           buyerEmail,
           referredByPersonId: referredByPersonId ? Number(referredByPersonId) : null,
           promoCode: promoCode.trim() || undefined,
+          donationCents: donationCents > 0 ? donationCents : undefined,
+          donationIsAnonymous: donationCents > 0 ? donationIsAnonymous : undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -555,6 +586,82 @@ export default function PublicBoxOfficeClient({
                         className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-500"
                       />
                     </div>
+
+                    {/* Optional Support the Show Donation Add-On */}
+                    <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-500/5 border border-rose-200 dark:border-rose-500/20 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+                          <Heart size={12} className="fill-rose-500 text-rose-500" /> Support the Show (Optional)
+                        </span>
+                        {donationCents > 0 && (
+                          <span className="text-xs font-black text-rose-700 dark:text-rose-300">
+                            +${(donationCents / 100).toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {PRESET_DONATION_AMOUNTS_CENTS.map((cents) => {
+                          const active = donationPresetCents === cents;
+                          return (
+                            <button
+                              key={cents}
+                              type="button"
+                              onClick={() =>
+                                setDonationPresetCents((prev) => (prev === cents ? null : cents))
+                              }
+                              className={`py-2 rounded-xl text-xs font-black border transition-colors ${
+                                active
+                                  ? "bg-rose-600 text-white border-rose-600"
+                                  : "bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200 border-slate-300 dark:border-white/10 hover:border-rose-400"
+                              }`}
+                            >
+                              ${cents / 100}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDonationPresetCents((prev) => (prev === "custom" ? null : "custom"))
+                          }
+                          className={`py-2 rounded-xl text-xs font-black border transition-colors ${
+                            donationPresetCents === "custom"
+                              ? "bg-rose-600 text-white border-rose-600"
+                              : "bg-white dark:bg-zinc-950 text-slate-700 dark:text-zinc-200 border-slate-300 dark:border-white/10 hover:border-rose-400"
+                          }`}
+                        >
+                          Custom
+                        </button>
+                      </div>
+                      {donationPresetCents === "custom" && (
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500">
+                            $
+                          </span>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            inputMode="decimal"
+                            value={customDonationDollars}
+                            onChange={(e) => setCustomDonationDollars(e.target.value)}
+                            placeholder="15"
+                            className="w-full bg-white dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl pl-7 pr-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-rose-500"
+                          />
+                        </div>
+                      )}
+                      {donationCents > 0 && (
+                        <label className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-zinc-400 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={donationIsAnonymous}
+                            onChange={(e) => setDonationIsAnonymous(e.target.checked)}
+                            className="rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+                          />
+                          List my gift anonymously
+                        </label>
+                      )}
+                    </div>
                   </div>
 
                   {compSuccess && (
@@ -578,6 +685,18 @@ export default function PublicBoxOfficeClient({
                   )}
 
                   <div className="pt-3 border-t border-slate-200 dark:border-white/10 space-y-3">
+                    {donationCents > 0 && (
+                      <div className="space-y-1 text-xs text-slate-600 dark:text-zinc-400">
+                        <div className="flex items-center justify-between">
+                          <span>Tickets</span>
+                          <span className="font-semibold">${(ticketTotalCents / 100).toFixed(2)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
+                          <span>Support the Show</span>
+                          <span className="font-semibold">${(donationCents / 100).toFixed(2)}</span>
+                        </div>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-600 dark:text-zinc-400">Total</span>
                       <span className="text-2xl font-black text-slate-900 dark:text-white">
@@ -590,12 +709,14 @@ export default function PublicBoxOfficeClient({
                       performanceId={selectedPerf.perf.id}
                       label={`${selectedPerf.show.title} (${effectiveQuantity})`}
                       quantity={effectiveQuantity}
-                      totalCents={Math.round(totalPrice * 100)}
+                      totalCents={combinedTotalCents}
                       seatIds={seatMap.hasSeatingMap ? selectedSeatIds : undefined}
                       buyerName={buyerName}
                       buyerEmail={buyerEmail}
                       referredByPersonId={referredByPersonId ? Number(referredByPersonId) : null}
                       promoCode={promoCode}
+                      donationCents={donationCents}
+                      donationIsAnonymous={donationIsAnonymous}
                       disabled={submitting || (seatMap.hasSeatingMap && selectedSeatIds.length === 0)}
                       onError={(msg) => setError(msg)}
                       onSeatConflict={() => setSeatRefreshNonce((n) => n + 1)}

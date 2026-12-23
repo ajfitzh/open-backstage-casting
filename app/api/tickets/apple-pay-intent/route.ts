@@ -21,6 +21,10 @@ import {
   validateRequestedSeats,
 } from "@/app/lib/seat-picker-helpers";
 import { ticketingConflictFromError } from "@/app/lib/ticketing-integrity";
+import {
+  MAX_DONATION_MESSAGE_LENGTH,
+  validateOptionalDonationCents,
+} from "@/app/lib/donations-helpers";
 
 export async function POST(req: NextRequest) {
   if (!isPostgresEnabled()) {
@@ -126,7 +130,20 @@ export async function POST(req: NextRequest) {
       };
     }
 
-    if (finalTotalCents <= 0) {
+    const donationCheck = validateOptionalDonationCents(body.donationCents);
+    if (!donationCheck.valid) {
+      return NextResponse.json({ error: donationCheck.error }, { status: 400 });
+    }
+    const donationCents = donationCheck.amountCents;
+    const donationIsAnonymous = Boolean(body.donationIsAnonymous);
+    const donationMessage =
+      typeof body.donationMessage === "string"
+        ? body.donationMessage.trim().slice(0, MAX_DONATION_MESSAGE_LENGTH)
+        : "";
+
+    const chargeTotalCents = finalTotalCents + donationCents;
+
+    if (chargeTotalCents <= 0) {
       return NextResponse.json(
         { error: "Use standard checkout for $0 comp promo orders." },
         { status: 400 }
@@ -154,10 +171,13 @@ export async function POST(req: NextRequest) {
     const description = [
       `${perfContext.production.title} — ${perfContext.performance.label || "General Admission"}`,
       seatSummaryTags.length > 0 ? `Seats: ${seatSummaryTags.join(", ")}` : `${validation.quantity} Ticket(s)`,
-    ].join(" • ");
+      donationCents > 0 ? `Includes $${(donationCents / 100).toFixed(2)} donation` : null,
+    ]
+      .filter(Boolean)
+      .join(" • ");
 
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: finalTotalCents,
+      amount: chargeTotalCents,
       currency: "usd",
       automatic_payment_methods: { enabled: true },
       receipt_email: validation.buyerEmail,
@@ -169,6 +189,15 @@ export async function POST(req: NextRequest) {
         productionId: String(perfContext.production.id),
         performanceId: String(perfContext.performance.id),
         ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
+        ...(donationCents > 0
+          ? {
+              donationCents: String(donationCents),
+              donationDonorName: validation.buyerName.slice(0, 120),
+              donationDonorEmail: validation.buyerEmail.slice(0, 120),
+              donationIsAnonymous: donationIsAnonymous ? "1" : "0",
+              ...(donationMessage ? { donationMessage } : {}),
+            }
+          : {}),
       },
     });
 
@@ -180,7 +209,7 @@ export async function POST(req: NextRequest) {
       clientSecret: paymentIntent.client_secret,
       paymentIntentId: paymentIntent.id,
       orderId: order.id,
-      totalCents: finalTotalCents,
+      totalCents: chargeTotalCents,
     });
   } catch (err: unknown) {
     const conflict = ticketingConflictFromError(err);

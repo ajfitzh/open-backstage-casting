@@ -186,6 +186,7 @@ export interface CreateThreadInput {
   attachments?: PendingAttachmentInput[];
   signupSheet?: CreateSignupSheetInput | null;
   sendEmailNotification?: boolean;
+  sendSmsNotification?: boolean;
 }
 
 function formatPersonName(p: {
@@ -1078,7 +1079,14 @@ export async function createThreadPg(
   email: string,
   input: CreateThreadInput
 ): Promise<
-  | { ok: true; threadId: number; recipientEmails: string[]; orgName: string; senderName: string }
+  | {
+      ok: true;
+      threadId: number;
+      recipientEmails: string[];
+      recipientSmsCandidates: Array<{ phoneE164: string | null; smsOptIn: boolean }>;
+      orgName: string;
+      senderName: string;
+    }
   | { ok: false; error: string }
 > {
   const context = await getMessagingContextPg(tenantSlug, email);
@@ -1294,11 +1302,17 @@ export async function createThreadPg(
     }
   }
 
-  // Collect recipient emails for optional Resend notification
+  // Collect recipient emails / SMS candidates for optional notifications
   let recipientEmails: string[] = [];
-  if (input.sendEmailNotification && recipientIds.size > 0) {
+  let recipientSmsCandidates: Array<{ phoneE164: string | null; smsOptIn: boolean }> = [];
+  if ((input.sendEmailNotification || input.sendSmsNotification) && recipientIds.size > 0) {
     const recRows = await db
-      .select({ email: schema.people.email })
+      .select({
+        email: schema.people.email,
+        phoneE164: schema.people.phoneE164,
+        phone: schema.people.phone,
+        smsOptIn: schema.people.smsOptIn,
+      })
       .from(schema.people)
       .where(
         and(
@@ -1306,13 +1320,21 @@ export async function createThreadPg(
           inArray(schema.people.id, Array.from(recipientIds))
         )
       );
-    recipientEmails = Array.from(
-      new Set(
-        recRows
-          .map((r) => r.email?.trim().toLowerCase())
-          .filter((e): e is string => Boolean(e && e.includes("@")))
-      )
-    );
+    if (input.sendEmailNotification) {
+      recipientEmails = Array.from(
+        new Set(
+          recRows
+            .map((r) => r.email?.trim().toLowerCase())
+            .filter((e): e is string => Boolean(e && e.includes("@")))
+        )
+      );
+    }
+    if (input.sendSmsNotification) {
+      recipientSmsCandidates = recRows.map((r) => ({
+        phoneE164: r.phoneE164 || r.phone || null,
+        smsOptIn: Boolean(r.smsOptIn),
+      }));
+    }
   }
 
   try {
@@ -1329,6 +1351,7 @@ export async function createThreadPg(
     ok: true,
     threadId: thread.id,
     recipientEmails,
+    recipientSmsCandidates,
     orgName: context.orgName,
     senderName: context.viewer.name,
   };

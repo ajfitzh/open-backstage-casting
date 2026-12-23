@@ -35,6 +35,8 @@ interface FamilyMemberProfile {
   allergies?: string;
   tylenol?: boolean;
   ibuprofen?: boolean;
+  phoneE164?: string;
+  smsOptIn?: boolean;
 }
 
 function hydrateFamilyMember(raw: FamilyMemberProfile): FamilyMemberProfile {
@@ -205,6 +207,8 @@ export default function FamilyProfileClient({
       allergies: person.allergies,
       tylenol: person.tylenol,
       ibuprofen: person.ibuprofen,
+      phoneE164: person.phoneE164 || "",
+      smsOptIn: Boolean(person.smsOptIn),
     });
 
     if (res.success) {
@@ -436,6 +440,40 @@ export default function FamilyProfileClient({
                          <option value="" disabled>Select a size...</option>
                          {T_SHIRT_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
+                   </div>
+
+                   <div className="p-4 bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl space-y-3">
+                      <div className="space-y-2">
+                         <label htmlFor={`sms-phone-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
+                           <Phone size={12}/> Mobile Phone for SMS Alerts
+                         </label>
+                         <input
+                            id={`sms-phone-${person.id}`}
+                            type="tel"
+                            inputMode="tel"
+                            placeholder="(555) 123-4567"
+                            value={person.phoneE164 || ""}
+                            onChange={(e) =>
+                              handleUpdateField(
+                                person.id,
+                                "phoneE164",
+                                formatPhoneNumberInput(e.target.value)
+                              )
+                            }
+                            className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-800 rounded-xl p-3.5 text-sm font-bold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-600 transition-colors"
+                         />
+                      </div>
+                      <label className="flex items-start justify-between gap-3 cursor-pointer group">
+                         <span className="text-xs font-bold text-slate-700 dark:text-zinc-300 group-hover:text-slate-950 dark:group-hover:text-white transition-colors leading-snug">
+                           Opt in to SMS notifications for rehearsal blasts, daily call notices, and urgent updates
+                         </span>
+                         <input
+                           type="checkbox"
+                           checked={Boolean(person.smsOptIn)}
+                           onChange={(e) => handleUpdateField(person.id, "smsOptIn", e.target.checked)}
+                           className="mt-0.5 w-5 h-5 shrink-0 rounded border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-blue-600 focus:ring-blue-600 accent-blue-600"
+                         />
+                      </label>
                    </div>
                 </div>
 

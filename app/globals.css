@@ -17,12 +17,73 @@
   --font-inter: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-jetbrains-mono: "JetBrains Mono", ui-monospace,
     SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Default module accent: theater (warm amber/gold) */
+  --module-accent: #f59e0b;
+  --module-accent-soft: rgba(245, 158, 11, 0.14);
+  --module-accent-border: rgba(245, 158, 11, 0.35);
+}
+
+/* Per-module accents — dark chrome default (staff & dark parent mode) */
+[data-module="theater"] {
+  --module-accent: #f59e0b;
+  --module-accent-soft: rgba(245, 158, 11, 0.14);
+  --module-accent-border: rgba(245, 158, 11, 0.35);
+}
+
+[data-module="education"] {
+  --module-accent: #10b981;
+  --module-accent-soft: rgba(16, 185, 129, 0.14);
+  --module-accent-border: rgba(16, 185, 129, 0.35);
+}
+
+[data-module="rentals"] {
+  --module-accent: #38bdf8;
+  --module-accent-soft: rgba(56, 189, 248, 0.14);
+  --module-accent-border: rgba(56, 189, 248, 0.35);
+}
+
+[data-module="worship"] {
+  --module-accent: #818cf8;
+  --module-accent-soft: rgba(129, 140, 248, 0.14);
+  --module-accent-border: rgba(129, 140, 248, 0.35);
 }
 
 [data-theme-surface="parent"] {
   color-scheme: light;
   --background: #f8fafc;
   --foreground: #0f172a;
+  --module-accent: #b45309;
+  --module-accent-soft: rgba(217, 119, 6, 0.1);
+  --module-accent-border: rgba(217, 119, 6, 0.32);
+}
+
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"][data-module="theater"],
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"] [data-module="theater"] {
+  --module-accent: #b45309;
+  --module-accent-soft: rgba(217, 119, 6, 0.1);
+  --module-accent-border: rgba(217, 119, 6, 0.32);
+}
+
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"][data-module="education"],
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"] [data-module="education"] {
+  --module-accent: #047857;
+  --module-accent-soft: rgba(5, 150, 105, 0.1);
+  --module-accent-border: rgba(5, 150, 105, 0.3);
+}
+
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"][data-module="rentals"],
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"] [data-module="rentals"] {
+  --module-accent: #0369a1;
+  --module-accent-soft: rgba(2, 132, 199, 0.1);
+  --module-accent-border: rgba(2, 132, 199, 0.3);
+}
+
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"][data-module="worship"],
+html:not([data-parent-theme="dark"]) [data-theme-surface="parent"] [data-module="worship"] {
+  --module-accent: #4f46e5;
+  --module-accent-soft: rgba(79, 70, 229, 0.1);
+  --module-accent-border: rgba(79, 70, 229, 0.3);
 }
 
 html[data-parent-theme="dark"] [data-theme-surface="parent"] {
@@ -105,7 +166,7 @@ html[data-stage-expanded="true"] [data-app-scroll-root] {
 
 /* WCAG 2.4.7 keyboard focus visibility */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--module-accent, #2563eb);
   outline-offset: 2px;
 }
 

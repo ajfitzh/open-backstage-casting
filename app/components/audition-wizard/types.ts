@@ -33,6 +33,8 @@ export type AuditionFormData = {
   cytWebsiteRegistered?: boolean;
   musicStartTime?: string;
   liteShowCommitment?: boolean;
+  phoneE164?: string;
+  smsOptIn?: boolean;
 };
 
 export interface AuditionSlot {

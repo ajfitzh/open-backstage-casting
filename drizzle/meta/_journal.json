@@ -148,6 +148,27 @@
       "when": 1798206000000,
       "tag": "0021_message_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798292400000,
+      "tag": "0022_donations",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798378800000,
+      "tag": "0023_sms_opt_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798465200000,
+      "tag": "0024_org_enabled_modules",
+      "breakpoints": true
     }
   ]
 }
