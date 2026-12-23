@@ -7,6 +7,12 @@ public struct AuthorizedWorkspaceDTO: Codable, Sendable, Equatable, Identifiable
     public var slug: String
     public var name: String
     public var role: String
+
+    public init(slug: String, name: String, role: String) {
+        self.slug = slug
+        self.name = name
+        self.role = role
+    }
 }
 
 public struct ActiveSessionDTO: Codable, Sendable, Equatable, Identifiable {

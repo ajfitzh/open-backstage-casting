@@ -1,8 +1,15 @@
+import OpenBackstageCore
 import SwiftUI
 
 struct RootView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var router = NotificationRouter.shared
+    @State private var viewerRole: String?
+    @State private var viewerScope: String?
+    @State private var intercomMuted = true
+    @State private var intercomChannel = "crew"
+    @State private var intercomGrant: ShiftGrantDTO?
+    @State private var isShowingIntercom = false
 
     var body: some View {
         TabView(selection: $router.selectedTab) {
@@ -10,43 +17,155 @@ struct RootView: View {
                 FamilyHubView(model: model)
             }
             .tabItem {
-                Label("Family Hub", systemImage: "person.3")
+                Label("Today", systemImage: "sun.max")
             }
             .tag(iOSAppTab.family)
 
-            NavigationStack {
-                ScheduleView(model: model)
-            }
-            .tabItem {
-                Label("Schedule / Call Board", systemImage: "calendar")
-            }
-            .tag(iOSAppTab.schedule)
+            if isCrewOrStaff {
+                NavigationStack {
+                    ScriptViewerView(model: model)
+                }
+                .tabItem {
+                    Label("Script", systemImage: "text.book.closed")
+                }
+                .tag(iOSAppTab.script)
 
-            MailboxView(
-                model: model,
-                targetThreadId: router.targetThreadId,
-                onConsumedTargetThread: { router.targetThreadId = nil }
-            )
-            .tabItem {
-                Label("Mailbox", systemImage: "tray")
-            }
-            .tag(iOSAppTab.mailbox)
+                MailboxView(
+                    model: model,
+                    targetThreadId: router.targetThreadId,
+                    onConsumedTargetThread: { router.targetThreadId = nil }
+                )
+                .tabItem {
+                    Label("Mailbox", systemImage: "tray")
+                }
+                .tag(iOSAppTab.mailbox)
 
+                NavigationStack {
+                    CrewDashboardView(
+                        model: model,
+                        intercomMuted: $intercomMuted,
+                        intercomChannel: $intercomChannel
+                    )
+                }
+                .tabItem {
+                    Label("Crew", systemImage: "person.3.sequence")
+                }
+                .tag(iOSAppTab.crew)
+            } else {
+                NavigationStack {
+                    ScheduleView(model: model)
+                }
+                .tabItem {
+                    Label("Schedule", systemImage: "calendar")
+                }
+                .tag(iOSAppTab.schedule)
+
+                MailboxView(
+                    model: model,
+                    targetThreadId: router.targetThreadId,
+                    onConsumedTargetThread: { router.targetThreadId = nil }
+                )
+                .tabItem {
+                    Label("Mailbox", systemImage: "tray")
+                }
+                .tag(iOSAppTab.mailbox)
+
+                NavigationStack {
+                    ScriptViewerView(model: model)
+                }
+                .tabItem {
+                    Label("Script", systemImage: "text.book.closed")
+                }
+                .tag(iOSAppTab.script)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if isCrewOrStaff {
+                IntercomMiniBar(
+                    model: model,
+                    grant: intercomGrant,
+                    isMuted: $intercomMuted,
+                    channel: intercomChannel,
+                    onOpenIntercom: { isShowingIntercom = true }
+                )
+            }
+        }
+        .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
-                ScriptViewerView(model: model)
+                if let grant = intercomGrant {
+                    IntercomPTTView(model: model, grant: grant, channel: intercomChannel)
+                } else {
+                    Text("Accept a shift grant to use crew intercom.")
+                        .foregroundStyle(.secondary)
+                        .padding()
+                        .navigationTitle("Crew Intercom")
+                }
             }
-            .tabItem {
-                Label("Script Viewer", systemImage: "text.book.closed")
-            }
-            .tag(iOSAppTab.script)
         }
         .onOpenURL { url in
             if url.scheme == "openbackstage-native" {
                 router.handleURL(url)
             }
         }
+        .onChange(of: router.selectedTab) { _, tab in
+            coerceTab(tab)
+        }
+        .onChange(of: isCrewOrStaff) { _, _ in
+            coerceTab(router.selectedTab)
+        }
         .task {
             await router.requestAuthorizationAndRegister()
+            await refreshRoleGate()
+            await refreshIntercomGrant()
+        }
+    }
+
+    private var isCrewOrStaff: Bool {
+        RoleGate.isCrewOrStaff(
+            role: viewerRole ?? model.session?.role,
+            scope: viewerScope ?? model.session?.scope
+        )
+    }
+
+    private func coerceTab(_ tab: iOSAppTab) {
+        if isCrewOrStaff, tab == .schedule {
+            router.selectedTab = .family
+        } else if !isCrewOrStaff, tab == .crew {
+            router.selectedTab = .family
+        }
+    }
+
+    @MainActor
+    private func refreshRoleGate() async {
+        do {
+            let client = model.client
+            let hub = try await model.authorized {
+                try await client.familyHub()
+            }
+            viewerRole = hub.viewer.role
+            viewerScope = hub.viewer.scope
+        } catch {
+            viewerRole = model.session?.role
+            viewerScope = model.session?.scope
+        }
+    }
+
+    @MainActor
+    private func refreshIntercomGrant() async {
+        guard isCrewOrStaff else {
+            intercomGrant = nil
+            return
+        }
+        do {
+            let client = model.client
+            let shifts = try await model.authorized {
+                try await client.shifts()
+            }
+            intercomGrant = shifts.items.first { grant in
+                grant.droppedAt == nil && (grant.status.lowercased() == "accepted" || grant.acceptedAt != nil)
+            } ?? shifts.items.first
+        } catch {
+            intercomGrant = nil
         }
     }
 }
@@ -71,20 +190,12 @@ extension NotificationRouter {
             targetThreadId = nil
             selectedTab = .family
             return true
+        case "crew", "intercom":
+            targetThreadId = nil
+            selectedTab = .crew
+            return true
         default:
             return false
-        }
-    }
-}
-
-extension View {
-    func stagedSignOut(model: AppModel) -> some View {
-        toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Sign Out") {
-                    Task { await model.signOut() }
-                }
-            }
         }
     }
 }

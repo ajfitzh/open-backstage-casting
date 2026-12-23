@@ -77,6 +77,11 @@ struct OpenBackstageApp: App {
 
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = AppModel()
+    @AppStorage("staged.colorScheme") private var themePreferenceRaw = AppThemeMode.system.rawValue
+
+    private var themePreference: AppThemeMode {
+        AppThemeMode(rawValue: themePreferenceRaw) ?? .system
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -97,6 +102,7 @@ struct OpenBackstageApp: App {
                     Task { await model.offlineMonitor.flushIfNeeded() }
                 }
             }
+            .preferredColorScheme(themePreference.colorScheme)
             .task {
                 #if canImport(UIKit) && canImport(UserNotifications)
                 OpenBackstageAppDelegate.appModel = model
