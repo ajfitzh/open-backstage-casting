@@ -15,45 +15,95 @@ struct FamilyProfileView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        Form {
+        Group {
             if isLoading {
-                Section {
-                    ProgressView("Loading profile")
-                }
+                ProgressView("Loading profile")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Section("Household Contact") {
-                    if !fullName.isEmpty {
-                        LabeledContent("Account", value: fullName)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        contactCard
+                        saveCard
                     }
-                    TextField("Phone", text: $phone)
-                        .keyboardType(.phonePad)
-                    TextField("Address", text: $address)
-                    TextField("Family Email", text: $familyEmail)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                }
-
-                Section {
-                    Button(isSaving ? "Saving…" : "Save Changes") {
-                        Task { await save() }
-                    }
-                    .disabled(isSaving)
-
-                    if let statusMessage, !statusMessage.isEmpty {
-                        Text(statusMessage)
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    }
-                    if let errorMessage, !errorMessage.isEmpty {
-                        Text(errorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                    }
+                    .padding(16)
                 }
             }
         }
+        .stagedScreenBackground()
         .navigationTitle("Family Profile")
         .task { await load() }
+    }
+
+    private var contactCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Household Contact")
+                    .font(.headline)
+                Spacer()
+                StatusPill(text: "Family", color: .stagedAmber)
+            }
+            if !fullName.isEmpty {
+                labeledValue("Account", value: fullName)
+            }
+            profileField("Phone", text: $phone, isPhone: true)
+            profileField("Address", text: $address)
+            profileField("Family Email", text: $familyEmail, isEmail: true)
+        }
+        .stagedCardStyle()
+    }
+
+    private var saveCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                Task { await save() }
+            } label: {
+                Text(isSaving ? "Saving…" : "Save Changes")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.stagedEmerald)
+            .disabled(isSaving)
+
+            if let statusMessage, !statusMessage.isEmpty {
+                StatusPill(text: statusMessage, color: .stagedEmerald)
+            }
+            if let errorMessage, !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(Color.stagedLiveRed)
+            }
+        }
+        .stagedCardStyle()
+    }
+
+    private func labeledValue(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.body)
+        }
+    }
+
+    private func profileField(
+        _ title: String,
+        text: Binding<String>,
+        isPhone: Bool = false,
+        isEmail: Bool = false
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            TextField(title, text: text)
+                .keyboardType(isPhone ? .phonePad : (isEmail ? .emailAddress : .default))
+                .textInputAutocapitalization(isEmail ? .never : .sentences)
+                .autocorrectionDisabled(isEmail)
+                .padding(12)
+                .background(Color.stagedSurface)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
     }
 
     @MainActor
@@ -113,31 +163,23 @@ struct EditMemberSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Name") {
-                    TextField("First name", text: $firstName)
-                    TextField("Last name", text: $lastName)
-                }
-                Section("Sensitive Update Request") {
-                    TextField("Allergy / medical change request", text: $allergyUpdateRequest, axis: .vertical)
-                        .lineLimit(2...4)
-                    Text("Allergy and medical updates are submitted for staff review rather than changed immediately.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if let statusMessage, !statusMessage.isEmpty {
-                    Section {
-                        Text(statusMessage)
-                            .foregroundStyle(.orange)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    nameCard
+                    sensitiveCard
+                    if let statusMessage, !statusMessage.isEmpty {
+                        StatusPill(text: statusMessage, color: .stagedAmber)
+                            .stagedCardStyle()
                     }
-                }
-                if let errorMessage, !errorMessage.isEmpty {
-                    Section {
+                    if let errorMessage, !errorMessage.isEmpty {
                         Text(errorMessage)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.stagedLiveRed)
+                            .stagedCardStyle()
                     }
                 }
+                .padding(16)
             }
+            .stagedScreenBackground()
             .navigationTitle("Edit Member")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -152,6 +194,43 @@ struct EditMemberSheet: View {
                 }
             }
         }
+    }
+
+    private var nameCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Name")
+                .font(.headline)
+            memberField("First name", text: $firstName)
+            memberField("Last name", text: $lastName)
+        }
+        .stagedCardStyle()
+    }
+
+    private var sensitiveCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Sensitive Update Request")
+                    .font(.headline)
+                Spacer()
+                StatusPill(text: "Pending", color: .stagedAmber)
+            }
+            TextField("Allergy / medical change request", text: $allergyUpdateRequest, axis: .vertical)
+                .lineLimit(2...4)
+                .padding(12)
+                .background(Color.stagedSurface)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Text("Allergy and medical updates are submitted for staff review rather than changed immediately.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .stagedCardStyle()
+    }
+
+    private func memberField(_ title: String, text: Binding<String>) -> some View {
+        TextField(title, text: text)
+            .padding(12)
+            .background(Color.stagedSurface)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     @MainActor
