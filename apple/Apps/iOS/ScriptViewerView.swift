@@ -5,7 +5,7 @@ struct ScriptViewerView: View {
     @ObservedObject var model: AppModel
 
     @State private var productions: [ScriptProduction] = []
-    @State private var productionIdText = ""
+    @State private var selectedProductionId: Int?
     @State private var document: ScriptDocument?
     @State private var scheduleMessage: String?
     @State private var scriptMessage: String?
@@ -16,149 +16,208 @@ struct ScriptViewerView: View {
     @State private var hidePercent = 25
     @State private var peekedIds: Set<String> = []
     @State private var isShowingPractice = false
+    @State private var isShowingProductionPicker = false
+    @State private var isShowingBlocking = false
+    @State private var scrollAnchor: String?
 
     private let hidePercents = [25, 50, 75, 100]
 
     var body: some View {
-        List {
-            if isOffline {
-                Section {
-                    Text("Offline — showing cached data.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Section("Production") {
-                if isLoadingSchedule && productions.isEmpty {
-                    ProgressView("Loading productions")
-                } else if productions.isEmpty {
-                    if let scheduleMessage, !scheduleMessage.isEmpty {
-                        Text(scheduleMessage)
-                            .foregroundStyle(.red)
-                    } else {
-                        Text("No productions are on the schedule yet.")
+        ScrollViewReader { proxy in
+            List {
+                if isOffline {
+                    Section {
+                        Text("Offline — showing cached data.")
                             .foregroundStyle(.secondary)
                     }
-                } else {
-                    ForEach(productions) { production in
+                }
+
+                Section("Production") {
+                    if isLoadingSchedule && productions.isEmpty {
+                        ProgressView("Loading productions")
+                    } else if productions.isEmpty {
+                        if let scheduleMessage, !scheduleMessage.isEmpty {
+                            Text(scheduleMessage)
+                                .foregroundStyle(.red)
+                        } else {
+                            Text("No productions are on the schedule yet.")
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
                         Button {
-                            Task { await openScript(productionId: production.id) }
+                            isShowingProductionPicker = true
                         } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(production.title)
-                                Text("Production \(production.id)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(selectedProductionTitle)
+                                    Text("Tap to switch productions")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .foregroundStyle(Color.stagedAmber)
                             }
                         }
                     }
                 }
-                TextField("Production id", text: $productionIdText)
-                    .keyboardType(.numberPad)
-                Button("Open script") {
-                    guard let productionId = Int(productionIdText.trimmingCharacters(in: .whitespacesAndNewlines)),
-                          productionId > 0
-                    else {
-                        scriptMessage = "Enter a production id."
-                        document = nil
-                        return
+
+                if isLoadingScript && document == nil {
+                    Section {
+                        ProgressView("Loading script")
                     }
-                    Task { await openScript(productionId: productionId) }
-                }
-                .disabled(isLoadingScript)
-            }
-
-            if isLoadingScript && document == nil {
-                Section {
-                    ProgressView("Loading script")
-                }
-            } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
-                Section {
-                    Text(scriptMessage)
-                        .foregroundStyle(.red)
-                }
-            }
-
-            if let document {
-                Section(document.showTitle) {
-                    Text("License: \(document.licenseStatus)")
-                    Text("Production \(document.productionId)")
-                        .foregroundStyle(.secondary)
-                    if let scriptMessage, !scriptMessage.isEmpty {
+                } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
+                    Section {
                         Text(scriptMessage)
                             .foregroundStyle(.red)
                     }
                 }
-                Section("Practice") {
-                    Picker("Character", selection: $selectedCharacterId) {
-                        Text("None (show all)").tag("")
-                        ForEach(document.characters, id: \.id) { character in
-                            Text(character.scriptName).tag(character.id)
+
+                if let document {
+                    Section(document.showTitle) {
+                        Text("License: \(document.licenseStatus)")
+                        Text("Production \(document.productionId)")
+                            .foregroundStyle(.secondary)
+                        if let scriptMessage, !scriptMessage.isEmpty {
+                            Text(scriptMessage)
+                                .foregroundStyle(.red)
                         }
                     }
-                    Picker("Hide Percent", selection: $hidePercent) {
-                        ForEach(hidePercents, id: \.self) { percent in
-                            Text("\(percent)%").tag(percent)
+                    Section("Practice") {
+                        Picker("Character", selection: $selectedCharacterId) {
+                            Text("None (show all)").tag("")
+                            ForEach(document.characters, id: \.id) { character in
+                                Text(character.scriptName).tag(character.id)
+                            }
+                        }
+                        Picker("Hide Percent", selection: $hidePercent) {
+                            ForEach(hidePercents, id: \.self) { percent in
+                                Text("\(percent)%").tag(percent)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        Button("Practice Companion") {
+                            isShowingPractice = true
+                        }
+                        Button("Blocking") {
+                            isShowingBlocking = true
                         }
                     }
-                    .pickerStyle(.segmented)
-                    Button("Practice Companion") {
-                        isShowingPractice = true
+                    Section("Characters") {
+                        if document.characters.isEmpty {
+                            Text("No characters.")
+                        } else {
+                            ForEach(document.characters, id: \.id) { character in
+                                Text(character.scriptName)
+                            }
+                        }
                     }
-                }
-                Section("Characters") {
-                    if document.characters.isEmpty {
-                        Text("No characters.")
+                    if document.scenes.isEmpty {
+                        Section("Scenes") {
+                            Text("This script has no scenes.")
+                        }
                     } else {
-                        ForEach(document.characters, id: \.id) { character in
-                            Text(character.scriptName)
+                        ForEach(document.scenes, id: \.id) { scene in
+                            Section(sceneHeader(scene)) {
+                                if scene.elements.isEmpty {
+                                    Text("This scene has no lines.")
+                                } else {
+                                    ForEach(scene.elements, id: \.id) { element in
+                                        ScriptElementRow(
+                                            element: element,
+                                            document: document,
+                                            selectedCharacterId: selectedCharacterId,
+                                            hidePercent: hidePercent,
+                                            isPeeked: peekedIds.contains(element.id),
+                                            onTapPeek: {
+                                                if peekedIds.contains(element.id) {
+                                                    peekedIds.remove(element.id)
+                                                } else {
+                                                    peekedIds.insert(element.id)
+                                                }
+                                            }
+                                        )
+                                        .id(element.id)
+                                        .onAppear { scrollAnchor = element.id }
+                                    }
+                                }
+                            }
+                            .id(scene.id)
                         }
                     }
                 }
-                if document.scenes.isEmpty {
-                    Section("Scenes") {
-                        Text("This script has no scenes.")
-                    }
-                } else {
-                    ForEach(document.scenes, id: \.id) { scene in
-                        Section(sceneHeader(scene)) {
-                            if scene.elements.isEmpty {
-                                Text("This scene has no lines.")
-                            } else {
-                                ForEach(scene.elements, id: \.id) { element in
-                                    ScriptElementRow(
-                                        element: element,
-                                        document: document,
-                                        selectedCharacterId: selectedCharacterId,
-                                        hidePercent: hidePercent,
-                                        isPeeked: peekedIds.contains(element.id),
-                                        onTapPeek: {
-                                            if peekedIds.contains(element.id) {
-                                                peekedIds.remove(element.id)
-                                            } else {
-                                                peekedIds.insert(element.id)
-                                            }
-                                        }
-                                    )
+            }
+            .scrollContentBackground(.hidden)
+            .stagedScreenBackground()
+            .navigationTitle("Script Viewer")
+            .stagedProfileToolbar(model: model)
+            .refreshable { await loadProductions() }
+            .task { await loadProductions() }
+            .sheet(isPresented: $isShowingPractice) {
+                if let document {
+                    PracticeCompanionView(
+                        document: document,
+                        selectedCharacterId: selectedCharacterId,
+                        hidePercent: hidePercent
+                    )
+                }
+            }
+            .sheet(isPresented: $isShowingProductionPicker) {
+                NavigationStack {
+                    List(productions) { production in
+                        Button {
+                            selectedProductionId = production.id
+                            isShowingProductionPicker = false
+                            Task { await openScript(productionId: production.id) }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(production.title)
+                                    Text("Production \(production.id)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if production.id == selectedProductionId {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Color.stagedAmber)
                                 }
                             }
                         }
                     }
+                    .navigationTitle("Productions")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { isShowingProductionPicker = false }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $isShowingBlocking, onDismiss: {
+                restoreScriptPosition(proxy: proxy)
+            }) {
+                NavigationStack {
+                    BlockingPlaybackView(beats: [])
+                        .toolbar {
+                            ToolbarItem(placement: .principal) {
+                                StatusPill(text: "View Only", color: .stagedAmber)
+                            }
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { isShowingBlocking = false }
+                            }
+                        }
                 }
             }
         }
-        .navigationTitle("Script Viewer")
-        .stagedSignOut(model: model)
-        .refreshable { await loadProductions() }
-        .task { await loadProductions() }
-        .sheet(isPresented: $isShowingPractice) {
-            if let document {
-                PracticeCompanionView(
-                    document: document,
-                    selectedCharacterId: selectedCharacterId,
-                    hidePercent: hidePercent
-                )
-            }
+    }
+
+    private var selectedProductionTitle: String {
+        if let selectedProductionId,
+           let production = productions.first(where: { $0.id == selectedProductionId })
+        {
+            return production.title
         }
+        return document?.showTitle ?? "Choose a production"
     }
 
     @MainActor
@@ -176,6 +235,7 @@ struct ScriptViewerView: View {
             isOffline = false
             scheduleMessage = nil
             try? model.offlineStore.save(schedule, key: cacheKey)
+            await openDefaultProductionIfNeeded()
         } catch is CancellationError {
             return
         } catch {
@@ -186,6 +246,7 @@ struct ScriptViewerView: View {
                 applySchedule(cached)
                 isOffline = true
                 scheduleMessage = nil
+                await openDefaultProductionIfNeeded()
             } else {
                 scheduleMessage = model.message(for: error)
             }
@@ -202,6 +263,20 @@ struct ScriptViewerView: View {
     }
 
     @MainActor
+    private func openDefaultProductionIfNeeded() async {
+        if let selectedProductionId,
+           productions.contains(where: { $0.id == selectedProductionId }),
+           document?.productionId == selectedProductionId
+        {
+            return
+        }
+        if let first = productions.first {
+            selectedProductionId = first.id
+            await openScript(productionId: first.id)
+        }
+    }
+
+    @MainActor
     private func openScript(productionId: Int) async {
         isLoadingScript = true
         defer { isLoadingScript = false }
@@ -214,8 +289,8 @@ struct ScriptViewerView: View {
             }
             guard !Task.isCancelled else { return }
             document = loaded
+            selectedProductionId = productionId
             isOffline = false
-            productionIdText = String(productionId)
             try? model.offlineStore.save(loaded, key: cacheKey)
         } catch is CancellationError {
             return
@@ -225,12 +300,18 @@ struct ScriptViewerView: View {
                let cached: ScriptDocument = try? model.offlineStore.load(cacheKey)
             {
                 document = cached
+                selectedProductionId = productionId
                 isOffline = true
-                productionIdText = String(productionId)
             } else {
                 document = nil
                 scriptMessage = model.message(for: error)
             }
+        }
+    }
+
+    private func restoreScriptPosition(proxy: ScrollViewProxy) {
+        if let scrollAnchor {
+            proxy.scrollTo(scrollAnchor, anchor: .center)
         }
     }
 

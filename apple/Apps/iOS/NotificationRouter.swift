@@ -82,6 +82,8 @@ public final class NotificationRouter: ObservableObject {
             return routeNotificationPayload(type: "call_board")
         case "family":
             return routeNotificationPayload(type: "conflict_status")
+        case "crew":
+            return routeNotificationPayload(type: "crew")
         default:
             return false
         }
@@ -108,4 +110,5 @@ public enum iOSAppTab: Hashable, Sendable {
     case schedule
     case mailbox
     case script
+    case crew
 }

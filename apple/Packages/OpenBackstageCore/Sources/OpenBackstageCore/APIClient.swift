@@ -257,6 +257,14 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func staffDailyCall() async throws -> StaffDailyCallResponse {
+        try await send(
+            path: "/api/v1/staff/daily-call",
+            method: "GET",
+            authorize: true
+        )
+    }
+
     // MARK: - Batch 3: Shifts, Roster, Check-In, Alerts, Stations
 
     public func shifts() async throws -> ShiftsListResponse {

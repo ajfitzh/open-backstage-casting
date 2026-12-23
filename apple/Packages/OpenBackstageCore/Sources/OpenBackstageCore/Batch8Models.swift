@@ -10,6 +10,24 @@ public struct DailyCallEventDTO: Codable, Sendable, Equatable, Identifiable {
     public var endTime: String?
     public var location: String?
     public var productionId: Int?
+
+    public init(
+        id: Int,
+        title: String,
+        eventDate: String,
+        startTime: String? = nil,
+        endTime: String? = nil,
+        location: String? = nil,
+        productionId: Int? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.eventDate = eventDate
+        self.startTime = startTime
+        self.endTime = endTime
+        self.location = location
+        self.productionId = productionId
+    }
 }
 
 public struct StaffDailyCallResponse: Codable, Sendable, Equatable {

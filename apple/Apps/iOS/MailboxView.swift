@@ -32,7 +32,7 @@ struct MailboxView: View {
                         }
                     }
                 }
-                .stagedSignOut(model: model)
+                .stagedProfileToolbar(model: model)
                 .refreshable { await reload() }
                 .task { await reload() }
         }
@@ -61,6 +61,20 @@ struct MailboxView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    if let banner = pinnedBroadcast(in: mailbox) {
+                        Section {
+                            VStack(alignment: .leading, spacing: 6) {
+                                StatusPill(text: broadcastLabel(banner.kind), color: .stagedAmber)
+                                Text(banner.subject)
+                                    .font(.headline)
+                                Text(banner.lastMessagePreview)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
                     Section {
                         Text("\(mailbox.unreadCount) unread")
                             .foregroundStyle(.secondary)
@@ -71,36 +85,84 @@ struct MailboxView: View {
                         } else {
                             ForEach(mailbox.threads, id: \.id) { thread in
                                 NavigationLink(value: thread.id) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(thread.subject)
-                                            .fontWeight(thread.isUnread ? .semibold : .regular)
-                                        Text(thread.lastMessagePreview)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(2)
-                                        Text("\(thread.createdByName) · \(thread.lastMessageAt)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
+                                    mailboxRow(thread)
                                 }
                             }
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .stagedScreenBackground()
             } else if isLoading {
                 ProgressView("Loading mailbox")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stagedScreenBackground()
             } else if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stagedScreenBackground()
             } else {
                 Text("No messages yet.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stagedScreenBackground()
             }
+        }
+    }
+
+    private func mailboxRow(_ thread: MailboxThread) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Circle()
+                .fill(thread.isUnread ? Color.stagedAmber : Color.clear)
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(thread.subject)
+                        .fontWeight(thread.isUnread ? .semibold : .regular)
+                    Spacer()
+                    if thread.kind != "direct" {
+                        StatusPill(text: broadcastLabel(thread.kind), color: .stagedAmber)
+                    }
+                }
+                Text(thread.lastMessagePreview)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                Text("\(thread.createdByName) · \(thread.lastMessageAt)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 4)
+        .background(Color.stagedCard)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
+
+    private func pinnedBroadcast(in mailbox: Mailbox) -> MailboxThread? {
+        mailbox.threads.first { thread in
+            thread.kind.contains("announcement") || thread.kind == "signup_sheet"
+        }
+    }
+
+    private func broadcastLabel(_ kind: String) -> String {
+        switch kind {
+        case "class_announcement":
+            return "Class"
+        case "production_announcement":
+            return "Production"
+        case "org_announcement":
+            return "Broadcast"
+        case "signup_sheet":
+            return "Signup"
+        default:
+            return "Broadcast"
         }
     }
 

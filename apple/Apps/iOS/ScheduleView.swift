@@ -54,8 +54,8 @@ struct ScheduleView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .navigationTitle("Schedule / Call Board")
-        .stagedSignOut(model: model)
+        .navigationTitle("Schedule")
+        .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }
     }
