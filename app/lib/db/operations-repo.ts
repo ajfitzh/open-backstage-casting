@@ -3,7 +3,6 @@
 // Assets, Committees, Analytics, Playbill, Checkout, Season Board, and BaserowClient parity.
 
 import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getDb, schema } from "@/db";
 import { toMediaUrl } from "@/app/lib/spaces-media";
 import { parseRangeString } from "@/app/lib/vocalScience";
@@ -164,65 +163,6 @@ export async function getProductionEventsPg(tenantSlug: string, externalProdId: 
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 }
 
-export async function getScheduleSlotsPg(tenantSlug: string, externalProdId: number) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-  const prod = await resolveProductionRow(org.id, externalProdId);
-  if (!prod) return [];
-
-  const db = getDb();
-  const [eventRows, sceneRows] = await Promise.all([
-    db
-      .select()
-      .from(schema.events)
-      .where(and(eq(schema.events.organizationId, org.id), eq(schema.events.productionId, prod.id))),
-    db
-      .select()
-      .from(schema.scenes)
-      .where(and(eq(schema.scenes.organizationId, org.id), eq(schema.scenes.productionId, prod.id))),
-  ]);
-
-  const eventIds = eventRows.map((e) => e.id);
-  const slotRows = await db
-    .select()
-    .from(schema.scheduleSlots)
-    .where(
-      eventIds.length > 0
-        ? and(
-            eq(schema.scheduleSlots.organizationId, org.id),
-            or(
-              eq(schema.scheduleSlots.productionId, prod.id),
-              inArray(schema.scheduleSlots.eventId, eventIds)
-            )
-          )
-        : and(
-            eq(schema.scheduleSlots.organizationId, org.id),
-            eq(schema.scheduleSlots.productionId, prod.id)
-          )
-    );
-
-  const sceneExtMap = new Map(sceneRows.map((s) => [s.id, extId(s)]));
-
-  return slotRows.map((row) => {
-    const parsed = row.startTime ? new Date(row.startTime) : new Date();
-    const hours = Number.isNaN(parsed.getTime())
-      ? 0
-      : parsed.getHours() + parsed.getMinutes() / 60;
-    const dayName = !Number.isNaN(parsed.getTime()) && parsed.getDay() === 5 ? "Fri" : "Sat";
-
-    return {
-      id: extId(row).toString(),
-      sceneId: (row.sceneId && sceneExtMap.get(row.sceneId)) || 0,
-      track: row.track || "Acting",
-      day: dayName,
-      weekOffset: 0,
-      startTime: hours,
-      duration: row.duration || 30,
-      status: "New",
-    };
-  });
-}
-
 export async function getSlotsForShowClientPg(tenantSlug: string, externalProdId: number) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
@@ -276,46 +216,6 @@ export async function getSlotsForShowClientPg(tenantSlug: string, externalProdId
       duration: row.duration || 0,
     };
   });
-}
-
-export async function getSceneAssignmentsPg(tenantSlug: string, externalProdId: number) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-  const prod = await resolveProductionRow(org.id, externalProdId);
-  if (!prod) return [];
-
-  const db = getDb();
-  const [rows, sceneRows, peopleRows] = await Promise.all([
-    db
-      .select()
-      .from(schema.sceneAssignments)
-      .where(
-        and(
-          eq(schema.sceneAssignments.organizationId, org.id),
-          eq(schema.sceneAssignments.productionId, prod.id)
-        )
-      ),
-    db
-      .select()
-      .from(schema.scenes)
-      .where(and(eq(schema.scenes.organizationId, org.id), eq(schema.scenes.productionId, prod.id))),
-    db.select().from(schema.people).where(eq(schema.people.organizationId, org.id)),
-  ]);
-
-  const sceneMap = new Map(sceneRows.map((s) => [s.id, { id: extId(s), value: s.sceneName }]));
-  const personMap = new Map(
-    peopleRows.map((p) => [p.id, { id: extId(p), value: personDisplayName(p) }])
-  );
-
-  return rows.map((row) => ({
-    id: extId(row),
-    productionId: extId(prod),
-    sceneId: row.sceneId ? sceneMap.get(row.sceneId)?.id ?? null : null,
-    personId: row.personId ? personMap.get(row.personId)?.id ?? null : null,
-    Scene: row.sceneId && sceneMap.get(row.sceneId) ? [sceneMap.get(row.sceneId)] : [],
-    Person: row.personId && personMap.get(row.personId) ? [personMap.get(row.personId)] : [],
-    notes: row.notes || "",
-  }));
 }
 
 export async function saveScheduleBatchPg(
@@ -425,48 +325,6 @@ export async function saveScheduleBatchPg(
   return { success: true as const };
 }
 
-export async function clearSchedulePg(tenantSlug: string, externalProdId: number) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return false;
-  const prod = await resolveProductionRow(org.id, externalProdId);
-  if (!prod) return false;
-
-  const db = getDb();
-  const eventRows = await db
-    .select({ id: schema.events.id })
-    .from(schema.events)
-    .where(and(eq(schema.events.organizationId, org.id), eq(schema.events.productionId, prod.id)));
-  const eventIds = eventRows.map((e) => e.id);
-
-  await db
-    .delete(schema.scheduleSlots)
-    .where(
-      eventIds.length > 0
-        ? and(
-            eq(schema.scheduleSlots.organizationId, org.id),
-            or(
-              eq(schema.scheduleSlots.productionId, prod.id),
-              inArray(schema.scheduleSlots.eventId, eventIds)
-            )
-          )
-        : and(
-            eq(schema.scheduleSlots.organizationId, org.id),
-            eq(schema.scheduleSlots.productionId, prod.id)
-          )
-    );
-
-  try {
-    await notifyCallBoardChange({
-      organizationId: org.id,
-      productionId: prod.id,
-    });
-  } catch {
-    // A push failure must not change a successful schedule clear.
-  }
-
-  return true;
-}
-
 export async function updateSceneLoadsPg(
   tenantSlug: string,
   updates: { id: number; load: { music: number; dance: number; block: number } }[]
@@ -544,33 +402,6 @@ export async function getProductionAssetsPg(tenantSlug: string, externalProdId?:
     type: row.type || "Prop",
     barcodeSku: row.barcodeSku || null,
   }));
-}
-
-export async function createProductionAssetPg(
-  tenantSlug: string,
-  name: string,
-  url: string,
-  type: string,
-  externalProdId: number
-) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return { error: true, details: "Organization not found." };
-  const prod = await resolveProductionRow(org.id, externalProdId);
-  if (!prod) return { error: true, details: "Production not found." };
-
-  const db = getDb();
-  const [inserted] = await db
-    .insert(schema.assets)
-    .values({
-      organizationId: org.id,
-      productionId: prod.id,
-      name,
-      url,
-      type,
-    })
-    .returning();
-
-  return { id: extId(inserted), name: inserted.name, link: toMediaUrl(inserted.url), type: inserted.type };
 }
 
 export async function getProductionConflictsPg(tenantSlug: string, externalProdId?: number) {
@@ -1071,31 +902,6 @@ export async function getScheduledSceneNamesForEventPg(
 // ==============================================================================
 // 📊 ANALYTICS, DEMOGRAPHICS & BASEROWCLIENT PARITY
 // ==============================================================================
-
-export async function getPerformanceAnalyticsPg(tenantSlug: string) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-
-  const db = getDb();
-  const [perfRows, prodRows] = await Promise.all([
-    db.select().from(schema.performances).where(eq(schema.performances.organizationId, org.id)),
-    db.select().from(schema.productions).where(eq(schema.productions.organizationId, org.id)),
-  ]);
-  const prodExtMap = new Map(prodRows.map((p) => [p.id, p.id]));
-
-  return perfRows.map((row) => {
-    const sold = Number(row.ticketsSold || 0);
-    const capacity = Number(row.totalInventory || 0);
-    return {
-      productionId: (row.productionId && prodExtMap.get(row.productionId)) ?? null,
-      name: row.label || "Show",
-      sold,
-      capacity,
-      empty: Math.max(0, capacity - sold),
-      fillRate: capacity > 0 ? Math.round((sold / capacity) * 100) : 0,
-    };
-  });
-}
 
 export async function getPerformancesClientPg(tenantSlug: string) {
   const org = await getOrganizationBySlugPg(tenantSlug);
@@ -2039,39 +1845,3 @@ export async function getSeasonBoardPg(tenantSlug: string, externalSeasonId: num
   };
 }
 
-export async function deleteRowPg(tenantSlug: string, tableKey: string, externalRowId: number) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return false;
-  const db = getDb();
-
-  const tableMap: Record<string, PgTable & { id: AnyPgColumn; organizationId: AnyPgColumn }> = {
-    PEOPLE: schema.people,
-    PRODUCTIONS: schema.productions,
-    AUDITIONS: schema.auditions,
-    AUDITION_SLOTS: schema.auditionSlots,
-    ASSIGNMENTS: schema.assignments,
-    SCENES: schema.scenes,
-    SCENE_ASSIGNMENTS: schema.sceneAssignments,
-    EVENTS: schema.events,
-    SCHEDULE_SLOTS: schema.scheduleSlots,
-    CONFLICTS: schema.conflicts,
-    ASSETS: schema.assets,
-    COMMITTEE_PREFS: schema.committeePrefs,
-    COMMITTEE_REPORTS: schema.committeeReports,
-    CLASSES: schema.classes,
-    SHOW_TEAM: schema.showTeam,
-  };
-
-  const target = tableMap[tableKey];
-  if (!target) return false;
-
-  await db
-    .delete(target)
-    .where(
-      and(
-        eq(target.organizationId, org.id),
-        eq(target.id, externalRowId)
-      )
-    );
-  return true;
-}

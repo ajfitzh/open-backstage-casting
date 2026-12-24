@@ -1,4 +1,3 @@
-import { findUserByEmailClientPg } from '@/app/lib/db/core-repo';
 import {
   getAllProductionsClientPg,
   getAllSeasonsClientPg,
@@ -22,13 +21,9 @@ import {
 
 /**
  * Legacy-named data client facade backed strictly by PostgreSQL (Neon + Drizzle).
- * Prefer importing `DataClient` from `@/app/lib/data-client` in new code.
+ * Prefer importing repository functions from `@/app/lib/db/*` in new code.
  */
 export const BaserowClient = {
-  async findUserByEmail(tenant: string, email: string) {
-    return (await findUserByEmailClientPg(tenant, email)) ?? null;
-  },
-
   async getCommitteePrefsForShow(tenant: string, showId: number) {
     return (await getCommitteeDataPg(tenant, showId)) ?? [];
   },

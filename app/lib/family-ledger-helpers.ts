@@ -289,14 +289,6 @@ export function formatCents(cents: number): string {
   return `${negative ? "-" : ""}$${wholeFormatted}.${frac}`;
 }
 
-export function isChargeCategory(category: LedgerEntryCategory): boolean {
-  return CHARGE_CATEGORIES.has(category);
-}
-
-export function isCreditCategory(category: LedgerEntryCategory): boolean {
-  return CREDIT_CATEGORIES.has(category);
-}
-
 export function getEntrySignedImpactCents(
   category: LedgerEntryCategory,
   amountCents: number

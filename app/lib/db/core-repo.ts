@@ -393,41 +393,6 @@ export async function provisionOrganizationPg(input: {
   };
 }
 
-export async function findUserByEmailClientPg(tenantSlug: string, email: string) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-
-  const cleanEmail = (email || "").trim().toLowerCase();
-  if (!cleanEmail) return null;
-
-  const person = await findBestPersonByEmail(org.id, cleanEmail);
-  if (!person) return null;
-  const roles = Array.isArray(person.roles) && person.roles.length > 0 ? person.roles : ["Guest"];
-  const primaryRole = roles.includes("Admin")
-    ? "Admin"
-    : roles.includes("Executive Director")
-      ? "Executive Director"
-      : roles.includes("Education Coordinator")
-        ? "Education Coordinator"
-        : roles[0] || "Guest";
-
-  return {
-    id: String(person.baserowId ?? person.id),
-    name:
-      person.fullName?.trim() ||
-      `${person.firstName || ""} ${person.lastName || ""}`.trim() ||
-      cleanEmail,
-    email: person.email || person.secondaryEmail || cleanEmail,
-    phone: person.phone || null,
-    address: `${person.address || ""}, ${person.city || ""}`.replace(/^, |, $/g, ""),
-    role: primaryRole,
-    tags: roles,
-    image: toMediaUrl(person.headshotUrl) || null,
-    familyId: person.familyId ?? null,
-    appPassword: person.passwordHash || null,
-  };
-}
-
 export interface PasswordAccountRecord {
   exists: true;
   organizationId: number;

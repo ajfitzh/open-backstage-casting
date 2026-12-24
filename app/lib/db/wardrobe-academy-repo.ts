@@ -158,56 +158,6 @@ export async function getProposalsClientPg(tenantSlug: string) {
   return all.filter((c) => c.status === "Proposed");
 }
 
-export async function getClassByIdPg(tenantSlug: string, externalClassId: number) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-
-  const cls = await resolveClassRow(org.id, externalClassId);
-  if (!cls) return null;
-
-  const db = getDb();
-  const [sessionRow, teacherRow, spaceRow, enrollmentRows] = await Promise.all([
-    cls.sessionId
-      ? db.select().from(schema.sessions).where(eq(schema.sessions.id, cls.sessionId)).limit(1)
-      : Promise.resolve([]),
-    cls.teacherId
-      ? db.select().from(schema.people).where(eq(schema.people.id, cls.teacherId)).limit(1)
-      : Promise.resolve([]),
-    cls.spaceId
-      ? db.select().from(schema.spaces).where(eq(schema.spaces.id, cls.spaceId)).limit(1)
-      : Promise.resolve([]),
-    db
-      .select({ id: schema.classEnrollments.id })
-      .from(schema.classEnrollments)
-      .where(
-        and(
-          eq(schema.classEnrollments.organizationId, org.id),
-          eq(schema.classEnrollments.classId, cls.id)
-        )
-      ),
-  ]);
-
-  const teacher = teacherRow[0];
-  const teacherName = teacher
-    ? teacher.fullName || `${teacher.firstName || ""} ${teacher.lastName || ""}`.trim() || "TBA"
-    : "TBA";
-
-  return {
-    id: cls.id,
-    name: cls.className || "Unnamed Class",
-    session: sessionRow[0]?.name || "Unknown",
-    teacher: teacherName,
-    location: cls.location || "Main Campus",
-    day: cls.day || "TBD",
-    time: cls.timeSlot || "TBD",
-    description: cls.description || "",
-    syllabusUrl: cls.syllabusUrl || null,
-    ageRange: formatAgeRangeHelper(cls.minAge, cls.maxAge),
-    spaceName: spaceRow[0]?.roomName || "",
-    students: enrollmentRows.length,
-  };
-}
-
 export async function getClassRosterPg(tenantSlug: string, externalClassId: number) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
@@ -290,50 +240,6 @@ export async function getTeacherApplicantsClientPg(tenantSlug: string) {
       headshot: toMediaUrl(p.headshotUrl) || null,
       notes: p.editedBio || "",
     }));
-}
-
-export async function getVenueLogisticsPg(tenantSlug: string) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-
-  const db = getDb();
-  const [venueRows, spaceRows, rateRows, classesData] = await Promise.all([
-    db.select().from(schema.venues).where(eq(schema.venues.organizationId, org.id)),
-    db.select().from(schema.spaces).where(eq(schema.spaces.organizationId, org.id)),
-    db.select().from(schema.rentalRates).where(eq(schema.rentalRates.organizationId, org.id)),
-    getClassesPg(tenantSlug),
-  ]);
-
-  const classesList = classesData || [];
-
-  return venueRows.map((venue) => {
-    const activeRate = rateRows.find((r) => r.venueId === venue.id);
-    const venueSpaces = spaceRows
-      .filter((s) => s.venueId === venue.id)
-      .map((space) => {
-        const occupiedBy = classesList.filter((cls) => cls.spaceId === space.id);
-        return {
-          id: space.id,
-          name: space.roomName || "Unnamed Room",
-          capacity: space.capacity || 0,
-          floorType: space.floorType || "Unknown",
-          classes: occupiedBy,
-        };
-      });
-
-    return {
-      id: extId(venue),
-      name: venue.name || "Unknown Venue",
-      type: venue.type || "General",
-      contact: venue.contactName || "N/A",
-      spaces: venueSpaces,
-      rates: {
-        hourly: Number(activeRate?.hourlyRate || 0),
-        weekend: Number(activeRate?.weekendRate || 0),
-        flat: Number(activeRate?.flatRate || 0),
-      },
-    };
-  });
 }
 
 // ==============================================================================

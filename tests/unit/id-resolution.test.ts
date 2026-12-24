@@ -52,7 +52,6 @@ describe("primary-key-first ID resolution", () => {
 
   it("never deletes rows via baserowId in repository delete paths", () => {
     const deleteChecks: Array<{ file: string; fnName: string }> = [
-      { file: "app/lib/db/operations-repo.ts", fnName: "export async function deleteRowPg" },
       { file: "app/lib/db/operations-repo.ts", fnName: "export async function deleteCommitteeVolunteerPg" },
       { file: "app/lib/db/productions-repo.ts", fnName: "export async function deleteAuditionSlotPg" },
       { file: "app/lib/db/productions-repo.ts", fnName: "export async function removeShowTeamMemberPg" },
