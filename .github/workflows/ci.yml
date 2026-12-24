@@ -37,6 +37,7 @@ jobs:
         run: npm test
       - name: Unit test coverage
         run: |
+          set -o pipefail
           npm run test:coverage | tee /tmp/unit-coverage.txt
           npm run test:coverage:check -- /tmp/unit-coverage.txt
           {
