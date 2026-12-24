@@ -1,11 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { PDFDocument } from "pdf-lib";
 import {
   assembleShowScriptDocument,
   buildBlockingSyncPlanFromScript,
   buildGeminiBatchPrompt,
   buildSlidingPageBatches,
+  createGeminiScriptBatchParser,
+  extractPdfPagesForIngestion,
   formatRomanNumeral,
+  ingestScriptPdf,
   isLikelyFrontMatterPage,
   normalizeSpeakerNames,
   reconstructPageTextFromItems,
@@ -70,6 +74,11 @@ describe("script PDF ingestion helpers", () => {
     const batches = buildSlidingPageBatches(pages, { textBatchSize: 2, scannedBatchSize: 2 });
     assert.equal(batches[0]?.map((p) => p.pageNumber).join(","), "2,3");
     assert.ok(batches.some((batch) => batch.some((p) => p.extractionMode === "pdf_inline")));
+    assert.equal(reconstructPageTextFromItems([{ str: "   ", hasEOL: true }]), "");
+    assert.equal(
+      reconstructPageTextFromItems([{ str: "SOLO", transform: [1, 0, 0, 1, Number.NaN, Number.NaN] }]),
+      "SOLO"
+    );
 
     const onlyFrontMatter = buildSlidingPageBatches(
       [page({ pageNumber: 1, isFrontMatterCandidate: true })],
@@ -309,5 +318,275 @@ describe("assembleShowScriptDocument and blocking sync plan", () => {
     assert.equal(plan.roles.find((role) => role.roleName === "JACK")?.roleType, "Lead");
     assert.ok(plan.scenes[0]?.lines.some((line) => line.lineType === "lyric"));
     assert.ok(plan.scenes[0]?.pages);
+  });
+});
+
+describe("script PDF ingestion remainder", () => {
+  it("covers remaining front-matter, speaker, and roman-numeral branches", () => {
+    assert.equal(isLikelyFrontMatterPage("A quiet title page", 2, 40), true);
+    assert.equal(
+      isLikelyFrontMatterPage("ACT ONE\nSCENE 1\nJACK\nHello there friends.", 1, 40),
+      false
+    );
+    assert.deepEqual(normalizeSpeakerNames("(whispering)"), []);
+    assert.deepEqual(normalizeSpeakerNames("JACK, DAVEY AND LES"), ["JACK", "DAVEY", "LES"]);
+    assert.equal(formatRomanNumeral(10), "X");
+    assert.equal(formatRomanNumeral(5), "V");
+  });
+
+  it("extracts text and scanned fallback pages from a real PDF", async () => {
+    const doc = await PDFDocument.create();
+    const textPage = doc.addPage([400, 400]);
+    textPage.drawText("ACT ONE SCENE 1 JACK Hello from the page with enough letters.", {
+      x: 24,
+      y: 360,
+      size: 12,
+    });
+    doc.addPage([400, 400]);
+    const bytes = await doc.save();
+
+    const extracted = await extractPdfPagesForIngestion(bytes, { scannedCharThreshold: 50 });
+    assert.equal(extracted.totalPages, 2);
+    assert.equal(extracted.pages.length, 2);
+    assert.ok(extracted.scannedPageNumbers.includes(2));
+    assert.equal(extracted.pages[1]?.extractionMode, "pdf_inline");
+    assert.ok(extracted.pages[1]?.scannedPdfBase64);
+  });
+
+  it("rejects a Gemini parser with no API key and parses a mocked JSON batch", async () => {
+    const originalKey = process.env.GEMINI_API_KEY;
+    const originalFetch = globalThis.fetch;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      assert.throws(() => createGeminiScriptBatchParser(), /GEMINI_API_KEY is not configured/);
+    } finally {
+      if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = originalKey;
+    }
+
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                role: "model",
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      detectedShowTitle: "Newsies",
+                      elements: [
+                        {
+                          pageNumber: 1,
+                          act: 1,
+                          sceneNumber: 1,
+                          type: "dialogue",
+                          character: "JACK",
+                          text: "Hello.",
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )) as typeof fetch;
+
+    try {
+      const parser = createGeminiScriptBatchParser({ apiKey: "test-gemini-key", model: "gemini-2.5-flash" });
+      const parsed = await parser({
+        pages: [
+          {
+            pageNumber: 1,
+            text: "JACK\nHello.",
+            nonWhitespaceCharCount: 12,
+            extractionMode: "text",
+            isFrontMatterCandidate: false,
+          },
+          {
+            pageNumber: 2,
+            text: "",
+            nonWhitespaceCharCount: 0,
+            extractionMode: "pdf_inline",
+            isFrontMatterCandidate: false,
+            scannedPdfBase64: "c2Nhbm5lZA==",
+          },
+        ],
+        batchIndex: 0,
+        totalBatches: 1,
+        totalPages: 2,
+        showTitleHint: "Newsies",
+        context: {
+          activeAct: 1,
+          activeSceneNumber: 1,
+          activeSceneTitle: "Scene 1",
+          activeSceneSetting: "",
+          knownCharacters: [],
+          tailElements: [],
+        },
+      });
+      assert.equal(parsed.detectedShowTitle, "Newsies");
+      assert.equal(parsed.elements[0]?.character, "JACK");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("assembles musical-cue variants and page-boundary speech continuations", () => {
+    const { document } = assembleShowScriptDocument({
+      productionId: 9,
+      showTitle: "Cue Show",
+      batches: [
+        {
+          elements: [
+            {
+              pageNumber: 1,
+              act: 1,
+              sceneNumber: 1,
+              type: "scene_heading",
+              text: "SCENE 1",
+            },
+            {
+              pageNumber: 1,
+              act: 1,
+              sceneNumber: 1,
+              type: "musical_cue",
+              songTitle: "Santa Fe",
+              text: "",
+            },
+            {
+              pageNumber: 1,
+              act: 1,
+              sceneNumber: 1,
+              type: "musical_cue",
+              songTitle: "Santa Fe",
+              text: "Santa Fe",
+            },
+            {
+              pageNumber: 1,
+              act: 1,
+              sceneNumber: 1,
+              type: "musical_cue",
+              songTitle: "Santa Fe",
+              text: "Underscore sneaks in",
+            },
+            {
+              pageNumber: 1,
+              act: 1,
+              sceneNumber: 1,
+              type: "musical_cue",
+              songTitle: "Santa Fe",
+              text: "[CUE: Santa Fe vamp]",
+            },
+            {
+              pageNumber: 1,
+              act: 1,
+              sceneNumber: 1,
+              type: "musical_cue",
+              text: "",
+            },
+            {
+              pageNumber: 2,
+              act: 1,
+              sceneNumber: 1,
+              type: "dialogue",
+              character: "JACK",
+              text: "We just gotta wait",
+            },
+            {
+              pageNumber: 3,
+              act: 1,
+              sceneNumber: 1,
+              type: "dialogue",
+              character: "JACK",
+              text: "for the right headline.",
+            },
+            {
+              pageNumber: 4,
+              act: 1,
+              sceneNumber: 1,
+              type: "dialogue",
+              character: "JACK",
+              parenthetical: "(grinning)",
+              text: "A new beat.",
+            },
+          ],
+        },
+      ],
+      totalPages: 4,
+    });
+
+    const texts = document.scenes[0]?.elements.map((el) => el.text) ?? [];
+    assert.ok(texts.some((text) => text.includes("[SONG: Santa Fe]")));
+    assert.ok(texts.some((text) => text.includes("Underscore sneaks in")));
+    assert.ok(texts.some((text) => text.includes("[CUE: Santa Fe vamp]")));
+    assert.ok(texts.some((text) => text.includes("[MUSICAL CUE]")));
+    assert.ok(texts.some((text) => text.includes("We just gotta wait for the right headline.")));
+  });
+
+  it("runs ingestScriptPdf with stubbed extraction and parser callbacks", async () => {
+    const progress: string[] = [];
+    const result = await ingestScriptPdf(new Uint8Array([1, 2, 3]), {
+      productionId: 12,
+      showTitleHint: "Stub Show",
+      extractPages: async () => ({
+        totalPages: 2,
+        scannedPageNumbers: [],
+        frontMatterPageNumbers: [],
+        pages: [
+          {
+            pageNumber: 1,
+            text: "ACT ONE\nJACK\nHello.",
+            nonWhitespaceCharCount: 20,
+            extractionMode: "text",
+            isFrontMatterCandidate: false,
+          },
+          {
+            pageNumber: 2,
+            text: "",
+            nonWhitespaceCharCount: 0,
+            extractionMode: "pdf_inline",
+            isFrontMatterCandidate: false,
+            scannedPdfBase64: "c2Nhbg==",
+          },
+        ],
+      }),
+      batchParser: async (input) => ({
+        detectedShowTitle: "Stub Show",
+        elements: input.pages.map((page) => ({
+          pageNumber: page.pageNumber,
+          act: 1,
+          sceneNumber: 1,
+          type: "dialogue" as const,
+          character: "JACK",
+          text: page.pageNumber === 1 ? "Hello." : "Scanned line.",
+        })),
+      }),
+      onProgress: async (event) => {
+        progress.push(event.stage);
+      },
+    });
+
+    assert.equal(result.document.showTitle, "Stub Show");
+    assert.ok(result.summary.dialogueCount >= 1);
+    assert.ok(progress.includes("extracting"));
+    assert.ok(progress.includes("assembling"));
+
+    await assert.rejects(
+      () =>
+        ingestScriptPdf(new Uint8Array(), {
+          productionId: 12,
+          extractPages: async () => ({
+            totalPages: 0,
+            pages: [],
+            scannedPageNumbers: [],
+            frontMatterPageNumbers: [],
+          }),
+        }),
+      /0 pages/
+    );
   });
 });
