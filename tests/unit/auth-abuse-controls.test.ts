@@ -8,6 +8,7 @@ import {
   resetMemoryRateLimits,
 } from "../../app/lib/auth-rate-limit.ts";
 import { schema } from "../../db/index.ts";
+import { installDbCache } from "./helpers/db-cache-mock.ts";
 
 describe("durable auth rate limiting & abuse controls", () => {
   const testKey = "test:auth:user-abuse-check";
@@ -61,6 +62,71 @@ describe("durable auth rate limiting & abuse controls", () => {
     const status = await checkRateLimit(testKey, 2, 10);
     assert.equal(status.allowed, true);
     assert.equal(status.remainingAttempts, 2);
+  });
+});
+
+describe("durable Postgres auth rate limiting", () => {
+  const key = "pg:auth:user-abuse-check";
+  let restoreDb: (() => void) | undefined;
+  const originalUrl = process.env.DATABASE_URL;
+
+  it("reads, records, blocks, and clears durable rate-limit rows", async () => {
+    const now = new Date();
+    restoreDb = installDbCache({
+      auth_rate_limits: [],
+    });
+    const fresh = await checkRateLimit(key, 3, 60_000);
+    assert.equal(fresh.allowed, true);
+
+    restoreDb();
+    restoreDb = installDbCache({
+      auth_rate_limits: [
+        {
+          key,
+          attempts: 3,
+          firstAttemptAt: now,
+          lastAttemptAt: now,
+          blockedUntil: new Date(now.getTime() + 60_000),
+        },
+      ],
+    });
+    const blocked = await checkRateLimit(key, 3, 60_000);
+    assert.equal(blocked.allowed, false);
+
+    restoreDb();
+    restoreDb = installDbCache({
+      auth_rate_limits: [
+        {
+          key,
+          attempts: 1,
+          firstAttemptAt: new Date(now.getTime() - 120_000),
+          lastAttemptAt: now,
+          blockedUntil: null,
+        },
+      ],
+    });
+    const expired = await checkRateLimit(key, 3, 60_000);
+    assert.equal(expired.allowed, true);
+
+    restoreDb();
+    restoreDb = installDbCache({
+      auth_rate_limits: [
+        {
+          key,
+          attempts: 1,
+          firstAttemptAt: now,
+          lastAttemptAt: now,
+          blockedUntil: null,
+        },
+      ],
+    });
+    const recorded = await recordFailedAttempt(key, 3, 60_000, 60_000);
+    assert.equal(recorded.allowed, true);
+    await clearRateLimit(key);
+    restoreDb();
+    restoreDb = undefined;
+    if (originalUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalUrl;
   });
 });
 
