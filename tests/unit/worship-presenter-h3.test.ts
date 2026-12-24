@@ -22,6 +22,7 @@ import {
   audioCueReducer,
   clampUnitVolume,
   createInitialAudioCueDeckState,
+  PresentAudioCueEngine,
 } from "../../app/lib/present-audio-engine.ts";
 
 function readSource(relativePath: string): string {
@@ -284,6 +285,125 @@ describe("Milestone H3 — Web Audio Cue State Machine & Upload Guard", () => {
 
     deck = audioCueReducer(deck, { type: "STOP_ALL" });
     assert.equal(deck.cues[0].status, "ready");
+
+    deck = audioCueReducer(deck, {
+      type: "ADD_CUE",
+      cue: {
+        id: "cue_pad",
+        label: "Ambient Pad in G",
+        url: "https://example.com/pad-g.mp3",
+        volume: Number.NaN,
+        fadeInMs: -4,
+        fadeOutMs: 10,
+      },
+    });
+    assert.equal(deck.cues[0].status, "idle");
+    deck = audioCueReducer(deck, { type: "SET_CUE_VOLUME", cueId: "cue_pad", volume: 2 });
+    assert.equal(deck.cues[0].volume, 1);
+    deck = audioCueReducer(deck, {
+      type: "SET_STATUS",
+      cueId: "cue_pad",
+      status: "error",
+      error: "decode failed",
+    });
+    assert.equal(deck.cues[0].error, "decode failed");
+    deck = audioCueReducer(deck, { type: "REMOVE_CUE", cueId: "cue_pad" });
+    assert.equal(deck.cues.length, 0);
+    assert.equal(clampUnitVolume(Number.NaN), 1);
+  });
+
+  it("preloads, plays, fades, and disposes cues through a fake AudioContext", async () => {
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    const originalFetch = globalThis.fetch;
+
+    class FakeParam {
+      value = 1;
+      setValueAtTime(value: number) {
+        this.value = value;
+      }
+      linearRampToValueAtTime(value: number) {
+        this.value = value;
+      }
+      cancelScheduledValues() {}
+      setTargetAtTime(value: number) {
+        this.value = value;
+      }
+    }
+    class FakeNode {
+      connect() {
+        return this;
+      }
+    }
+    class FakeContext {
+      currentTime = 0;
+      state = "suspended";
+      destination = new FakeNode();
+      createGain() {
+        return Object.assign(new FakeNode(), { gain: new FakeParam() });
+      }
+      createBufferSource() {
+        return Object.assign(new FakeNode(), {
+          buffer: null,
+          loop: false,
+          onended: null as null | (() => void),
+          start() {},
+          stop() {},
+        });
+      }
+      decodeAudioData() {
+        return Promise.resolve({ duration: 1.25 });
+      }
+      resume() {
+        this.state = "running";
+        return Promise.resolve();
+      }
+      close() {
+        this.state = "closed";
+        return Promise.resolve();
+      }
+    }
+
+    (globalThis as { window?: unknown }).window = {
+      AudioContext: FakeContext,
+      setTimeout,
+      clearTimeout,
+    };
+    globalThis.fetch = (async () =>
+      new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 })) as typeof fetch;
+
+    try {
+      const engine = new PresentAudioCueEngine();
+      assert.equal(engine.isDecoded("cue"), false);
+      const loaded = await engine.preloadCue("cue", "https://example.test/cue.mp3");
+      assert.equal(loaded.ok, true);
+      assert.equal(engine.isDecoded("cue"), true);
+      assert.equal(engine.playCue("cue", { volume: 0.5, fadeInMs: 20, loop: true }), true);
+      engine.setMasterVolume(0.4);
+      engine.stopCue("cue", 15);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      engine.playCue("cue", { volume: 0.5 });
+      engine.stopAll(0);
+      engine.dispose();
+
+      (globalThis as { window?: unknown }).window = {
+        AudioContext: FakeContext,
+        setTimeout,
+        clearTimeout,
+      };
+      const failing = new PresentAudioCueEngine();
+      globalThis.fetch = (async () => new Response("nope", { status: 404 })) as typeof fetch;
+      const fetchFail = await failing.preloadCue("missing", "https://example.test/missing.mp3");
+      assert.equal(fetchFail.ok, false);
+
+      const unavailable = new PresentAudioCueEngine();
+      delete (globalThis as { window?: unknown }).window;
+      const missing = await unavailable.preloadCue("cue", "https://example.test/cue.mp3");
+      assert.equal(missing.ok, false);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalWindow === undefined) delete (globalThis as { window?: unknown }).window;
+      else (globalThis as { window?: unknown }).window = originalWindow;
+    }
   });
 
   it("guards the Sermon Slide Deck DO Spaces upload route with requirePermission and private ACL", () => {
