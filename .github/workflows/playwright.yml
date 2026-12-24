@@ -40,6 +40,8 @@ jobs:
       # (middleware inlines it) and at `next start` (auth cookies and tenant
       # host parsing). Do not set this on a deployed environment.
       PLAYWRIGHT_HTTP_ORIGIN: "1"
+      ENABLE_TEST_SCENARIOS: "true"
+      TEST_SCENARIOS_TOKEN: "ci-playwright-scenario-token"
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -59,7 +61,7 @@ jobs:
     - name: Run Playwright Suite against local CI Postgres
       env:
         ENABLE_DEMO_HARNESSES: "true"
-      run: npx playwright test --project=smoke --reporter=list
+      run: npx playwright test --project=smoke --project=scenarios --reporter=list
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:

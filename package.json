@@ -29,6 +29,8 @@
     "db:repair-text-hygiene": "tsx scripts/repair-text-hygiene.ts",
     "db:repair-duplicates-and-orphans": "tsx scripts/repair-duplicates-and-orphans.ts",
     "db:seed-qa": "tsx scripts/seed-qa-tenant.ts",
+    "db:cleanup-scenarios": "tsx scripts/cleanup-test-scenarios.ts",
+    "test:e2e:scenarios": "playwright test --project=scenarios",
     "sync:cytfred": "tsx scripts/sync-cytfred-legacy.ts",
     "dump:cytfred-admin": "tsx scripts/cytfred-admin-dump.ts",
     "export:cytfred-admin": "tsx scripts/cytfred-admin-full-export.ts",

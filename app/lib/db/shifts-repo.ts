@@ -3,6 +3,7 @@
 
 import { and, asc, eq, isNull, lte, gte, sql } from "drizzle-orm";
 import { getDb, schema, type OpenBackstageDb } from "@/db";
+import { now as scenarioNow } from "@/app/lib/scenario-clock";
 
 export class ShiftError extends Error {
   status: number;
@@ -134,7 +135,7 @@ export async function listPersonShiftGrants(
   }
 ): Promise<ShiftGrantItem[]> {
   const db = options?.db ?? getDb();
-  const now = options?.now ?? new Date();
+  const now = options?.now ?? (await scenarioNow());
 
   const rows = await db
     .select({
@@ -173,7 +174,7 @@ export async function resolveActiveShiftGrants(
   }
 ): Promise<ShiftGrantItem[]> {
   const db = options?.db ?? getDb();
-  const now = options?.now ?? new Date();
+  const now = options?.now ?? (await scenarioNow());
   const requireAccepted = options?.requireAccepted ?? true;
 
   const rows = await db
@@ -216,7 +217,7 @@ export async function acceptShiftGrant(
   }
 ): Promise<ShiftGrantItem> {
   const db = options?.db ?? getDb();
-  const now = options?.now ?? new Date();
+  const now = options?.now ?? (await scenarioNow());
 
   const [existing] = await db
     .select({
@@ -289,7 +290,7 @@ export async function dropShiftGrant(
   }
 ): Promise<ShiftGrantItem> {
   const db = options?.db ?? getDb();
-  const now = options?.now ?? new Date();
+  const now = options?.now ?? (await scenarioNow());
 
   const [existing] = await db
     .select({

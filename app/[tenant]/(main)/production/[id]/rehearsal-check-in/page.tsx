@@ -4,6 +4,7 @@ import CheckInKioskClient from '@/app/components/production/CheckInKioskClient';
 import { CalendarX } from 'lucide-react';
 import { getAttendanceForEventPg } from '@/app/lib/db/operations-repo';
 import { enforcePagePermission } from '@/app/lib/page-access';
+import { todayIso } from '@/app/lib/scenario-clock';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +60,7 @@ export default async function RehearsalCheckInPage({
 
     // 2. Fetch Events and find the "Active" one
     const allEvents = await getProductionEvents(tenant, show.id);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = await todayIso();
     
     let activeEvent = (allEvents || []).find((e) => e.date >= todayStr);
     

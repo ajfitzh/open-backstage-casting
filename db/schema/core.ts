@@ -68,6 +68,12 @@ export interface OrganizationSettings {
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;
+  testScenario?: {
+    name: string;
+    clockNow: string;
+    createdAt: string;
+    expiresAt: string;
+  };
 }
 
 import { DEFAULT_ORG_MODULES, type OrgModules } from "../../app/lib/org-modules.ts";

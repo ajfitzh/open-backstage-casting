@@ -21,6 +21,7 @@ import {
   type VolunteerSignup,
   type VolunteerSignupEligibility,
 } from "@/app/lib/volunteer-shifts-helpers";
+import { todayIso } from "@/app/lib/scenario-clock";
 
 export interface VolunteerDirectoryEntry {
   personId: number;
@@ -283,7 +284,7 @@ export async function getVolunteerShiftsDashboardPg(
     productionId,
     canonicalProductionId: prod.id,
     productionTitle: prod.title,
-    referenceDate: new Date().toISOString().slice(0, 10),
+    referenceDate: await todayIso(),
     state,
     volunteers,
   };
@@ -553,10 +554,10 @@ export async function signUpVolunteerForShiftPg(
     person.backgroundCheckDate
   );
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const referenceDate = await todayIso();
   const clearanceEval = evaluateBackgroundCheckClearance({
     record: clearanceRecord,
-    referenceDate: todayIso,
+    referenceDate,
     targetShiftDate: shift.shiftDate,
     validityMonths: current.validityMonths,
     expiringSoonDays: current.expiringSoonDays,

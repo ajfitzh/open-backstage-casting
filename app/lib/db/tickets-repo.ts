@@ -26,6 +26,7 @@ import {
   ticketingConflictFromError,
 } from "@/app/lib/ticketing-integrity";
 import { orgTimezoneFromSettings } from "@/app/lib/performance-date";
+import { now as scenarioNow } from "@/app/lib/scenario-clock";
 
 function extId(row: { id: number; baserowId?: number | null }): number {
   return row.baserowId ?? row.id;
@@ -91,7 +92,7 @@ export async function listPublicBoxOfficePg(tenantSlug: string) {
   ]);
 
   const prodMap = new Map(prodRows.map((p) => [p.id, p]));
-  const cutoffMs = Date.now() - 12 * 60 * 60 * 1000;
+  const cutoffMs = (await scenarioNow()).getTime() - 12 * 60 * 60 * 1000;
   const openPerfs = perfRows.filter((perf) => {
     if (!perf.salesOpen || !perf.productionId) return false;
     const prod = prodMap.get(perf.productionId);
