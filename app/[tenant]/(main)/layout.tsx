@@ -32,6 +32,7 @@ import SidebarShell from '@/app/components/SidebarShell';
 import QuickJumpPalette from '@/app/components/QuickJumpPalette';
 import IntercomMiniBar from '@/app/components/intercom/IntercomMiniBar';
 import LiveShowBanner from '@/app/components/show-week/LiveShowBanner';
+import ScenarioBanner from '@/app/components/ScenarioBanner';
 import KioskChromeGate from '@/app/components/KioskChromeGate';
 import { normalizeOrgModules } from '@/app/lib/org-modules';
 
@@ -201,6 +202,11 @@ export default async function MainLayout({
                     enabledModules={enabledModules}
                   />
                 </div>
+                <ScenarioBanner
+                  tenantSlug={currentTenant}
+                  scenarioName={org.settings?.testScenario?.name}
+                  clockNow={org.settings?.testScenario?.clockNow}
+                />
                 {Boolean(email) && activeId && Number(activeId) > 0 && (
                   <LiveShowBanner
                     tenantSlug={currentTenant}

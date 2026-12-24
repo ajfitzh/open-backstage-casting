@@ -30,7 +30,8 @@ export default auth((req) => {
   if (
     pathname.startsWith("/privacy") ||
     pathname.startsWith("/terms") ||
-    pathname.startsWith("/demo")
+    pathname.startsWith("/demo") ||
+    pathname.startsWith("/test-scenarios")
   ) {
     return NextResponse.next();
   }

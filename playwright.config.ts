@@ -186,8 +186,24 @@ export default defineConfig({
       },
     },
     {
+      name: "scenarios",
+      testMatch: /e2e\/scenarios.*\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(process.env.CI || isolated
+          ? {}
+          : { channel: "chrome" as const }),
+        baseURL: origin,
+      },
+    },
+    {
       name: "chromium",
-      testIgnore: ["**/unit/**", "**/ui-*.spec.ts", "**/e2e/smoke.spec.ts"],
+      testIgnore: [
+        "**/unit/**",
+        "**/ui-*.spec.ts",
+        "**/e2e/smoke.spec.ts",
+        "**/e2e/scenarios*.spec.ts",
+      ],
       use: {
         ...devices["Desktop Chrome"],
         ...(process.env.CI || isolated

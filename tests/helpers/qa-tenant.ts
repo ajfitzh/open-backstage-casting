@@ -7,9 +7,10 @@ export const QA_PASSWORD = "test1234";
 export async function loginAsQaUser(
   page: Page,
   emailValue: string,
-  passwordValue: string = QA_PASSWORD
+  passwordValue: string = QA_PASSWORD,
+  origin: string = QA_ORIGIN
 ): Promise<void> {
-  await page.goto(`${QA_ORIGIN}/login`, {
+  await page.goto(`${origin}/login`, {
     waitUntil: "networkidle",
   });
 
