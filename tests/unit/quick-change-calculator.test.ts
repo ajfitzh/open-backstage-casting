@@ -6,6 +6,8 @@ import {
   estimateTurnaroundSeconds,
   exportQuickChangeTrackCsv,
   formatTurnaroundDuration,
+  isQuickChangeWing,
+  normalizeQuickChangeConfig,
 } from "../../app/lib/quick-change-helpers.ts";
 import {
   addManualQuickChangeSchema,
@@ -152,6 +154,60 @@ describe("B3: Timed Quick-Change & Dresser Track Calculator", () => {
       "Actor,From Scene,To Scene,From Costume,To Costume,Est. Turnaround,Severity,Wing Location,Assigned Dresser,Dresser Conflict,Notes"
     );
     assert.match(csv, /CONFLICT \(Maya Lin\)/);
+  });
+
+  it("normalizes stored quick-change overrides and manual entries", () => {
+    assert.equal(isQuickChangeWing("SL"), true);
+    assert.equal(isQuickChangeWing("LOBBY"), false);
+    assert.deepEqual(normalizeQuickChangeConfig(null), {
+      overridesByKey: {},
+      manualEntries: [],
+    });
+
+    const normalized = normalizeQuickChangeConfig({
+      overridesByKey: {
+        "  ": { wingLocation: "SL" },
+        "auto:1:1:2": {
+          wingLocation: "SR",
+          assignedDresser: "  Maya  ",
+          turnaroundOverrideSec: 40.6,
+          fromCostume: " Dress A ",
+          toCostume: " Dress B ",
+          notes: "  tight  ",
+        },
+        "bad-wing": { wingLocation: "LOBBY", turnaroundOverrideSec: -1 },
+      },
+      manualEntries: [
+        null,
+        { id: "", personId: 1, fromSceneId: 1, toSceneId: 2 },
+        {
+          id: "qc-1",
+          personId: 101,
+          actorName: "  Maya Lin  ",
+          fromSceneId: 1,
+          toSceneId: 2,
+          fromCostume: " Dress A ",
+          toCostume: "",
+          wingLocation: "Dressing Room",
+          assignedDresser: "Sam",
+          turnaroundOverrideSec: 12.2,
+          notes: " note ",
+        },
+        {
+          id: "qc-1",
+          personId: 101,
+          fromSceneId: 1,
+          toSceneId: 2,
+        },
+      ],
+    });
+
+    assert.equal(normalized.overridesByKey["auto:1:1:2"]?.assignedDresser, "Maya");
+    assert.equal(normalized.overridesByKey["auto:1:1:2"]?.turnaroundOverrideSec, 41);
+    assert.equal(normalized.overridesByKey["bad-wing"]?.wingLocation, undefined);
+    assert.equal(normalized.manualEntries.length, 1);
+    assert.equal(normalized.manualEntries[0]?.actorName, "Maya Lin");
+    assert.equal(normalized.manualEntries[0]?.toCostume, "Next Look");
   });
 
   it("validates quick-change Zod schemas", () => {

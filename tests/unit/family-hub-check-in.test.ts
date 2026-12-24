@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   EMPTY_CHECK_IN_COUNTS,
+  loadEventCheckInCounts,
   tallyCheckInCounts,
 } from "../../app/lib/family-hub-check-in.ts";
 
@@ -22,6 +23,24 @@ describe("IOS-13 family hub check-in counts", () => {
 
   it("defaults to zero when nobody is called", () => {
     assert.deepEqual(tallyCheckInCounts([], []), EMPTY_CHECK_IN_COUNTS);
+  });
+
+  it("returns empty counts when Postgres is unavailable or ids are invalid", async () => {
+    const originalDatabaseUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      assert.deepEqual(
+        await loadEventCheckInCounts({ organizationId: 1, eventExternalId: 2 }),
+        EMPTY_CHECK_IN_COUNTS
+      );
+      assert.deepEqual(
+        await loadEventCheckInCounts({ organizationId: 0, eventExternalId: 2 }),
+        EMPTY_CHECK_IN_COUNTS
+      );
+    } finally {
+      if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = originalDatabaseUrl;
+    }
   });
 
   it("exposes checkedInCount and totalCastCount on the family hub route and contract", () => {

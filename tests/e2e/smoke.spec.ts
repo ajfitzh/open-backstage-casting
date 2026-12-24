@@ -2,11 +2,53 @@ import { test, expect, type Page } from "@playwright/test";
 
 const QA_PASSWORD = process.env.QA_TEST_PASSWORD || "test1234";
 
+// WebKit surfaces cancelled in-flight fetches as pageerror messages when a
+// navigation aborts them: Next.js <Link> prefetch (?_rsc=), live-state polling,
+// and Worship Presenter intercom status/feeds polls. Those cancellations are
+// expected during smoke navigations; real errors still fail.
+function isBenignWebKitCancelledFetch(message: string): boolean {
+  return (
+    /due to access control checks/i.test(message) &&
+    (message.includes("_rsc=") ||
+      message.includes("live-state") ||
+      message.includes("/api/intercom/status") ||
+      message.includes("/api/intercom/feeds"))
+  );
+}
+
+function collectPageErrors(page: Page): string[] {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => {
+    if (!isBenignWebKitCancelledFetch(err.message)) {
+      pageErrors.push(err.message);
+    }
+  });
+  return pageErrors;
+}
+
 async function loginWithCredentials(page: Page, email: string, password: string) {
-  await page.goto("/login", { waitUntil: "domcontentloaded" });
-  await page.getByPlaceholder(/Email or Username|Email Address/i).fill(email);
-  await page.getByPlaceholder(/Password/i).fill(password);
-  await page.getByRole("button", { name: /Enter Dashboard/i }).click();
+  // Match loginAsQaUser: wait for hydration, type into controlled inputs, then
+  // wait until React has the values so Enter Dashboard is enabled.
+  await page.goto("/login", { waitUntil: "networkidle" });
+
+  const emailInput = page.getByPlaceholder(/Email or Username|Email Address/i);
+  const passwordInput = page.getByPlaceholder(/Password/i);
+  const submit = page.getByRole("button", { name: /Enter Dashboard/i });
+
+  await expect(emailInput).toBeVisible();
+  await expect(emailInput).toBeEditable();
+  await expect(passwordInput).toBeVisible();
+  await expect(passwordInput).toBeEditable();
+
+  await emailInput.click();
+  await emailInput.pressSequentially(email, { delay: 10 });
+  await passwordInput.click();
+  await passwordInput.pressSequentially(password, { delay: 10 });
+
+  await expect(emailInput).toHaveValue(email);
+  await expect(passwordInput).toHaveValue(password);
+  await expect(submit).toBeEnabled({ timeout: 15_000 });
+  await submit.click();
   await page.waitForURL((url) => !url.pathname.includes("/login"), {
     timeout: 20_000,
   });
@@ -26,8 +68,7 @@ test.describe("Staged E2E Smoke Suite (Milestone Ops-1)", () => {
   test("Public /tickets loads cleanly with zero uncaught pageerror exceptions", async ({
     page,
   }) => {
-    const pageErrors: string[] = [];
-    page.on("pageerror", (err) => pageErrors.push(err.message));
+    const pageErrors = collectPageErrors(page);
 
     const resp = await page.goto("/tickets", { waitUntil: "networkidle" });
     expect(resp?.status() ?? 0).toBeLessThan(400);
@@ -38,8 +79,7 @@ test.describe("Staged E2E Smoke Suite (Milestone Ops-1)", () => {
   test("Parent login, Family Hub, Audition form & staff-only route guards", async ({
     page,
   }) => {
-    const pageErrors: string[] = [];
-    page.on("pageerror", (err) => pageErrors.push(err.message));
+    const pageErrors = collectPageErrors(page);
 
     await loginWithCredentials(page, "parent@qa.test", QA_PASSWORD);
 
@@ -80,8 +120,7 @@ test.describe("Staged E2E Smoke Suite (Milestone Ops-1)", () => {
   }) => {
     const context = await browser.newContext();
     const operatorPage = await context.newPage();
-    const pageErrors: string[] = [];
-    operatorPage.on("pageerror", (err) => pageErrors.push(err.message));
+    const pageErrors = collectPageErrors(operatorPage);
 
     await loginWithCredentials(operatorPage, "admin@qa.test", QA_PASSWORD);
 
@@ -143,7 +182,11 @@ test.describe("Staged E2E Smoke Suite (Milestone Ops-1)", () => {
     expect(selectedServiceId).not.toBe("default");
 
     const livePage = await context.newPage();
-    livePage.on("pageerror", (err) => pageErrors.push(err.message));
+    livePage.on("pageerror", (err) => {
+      if (!isBenignWebKitCancelledFetch(err.message)) {
+        pageErrors.push(err.message);
+      }
+    });
     await livePage.goto(
       `/present/live?serviceId=${encodeURIComponent(selectedServiceId)}`,
       { waitUntil: "domcontentloaded" }
