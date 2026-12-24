@@ -1,7 +1,6 @@
 "use client";
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { getAuditionees, submitAudition } from './baserow';
-import { toast } from '@/app/components/ToastProvider';
+import { getAuditionees } from './baserow';
 
 // 1. Define the shape of our data to kill the "redlines"
 export interface Performer {
@@ -114,15 +113,6 @@ export function CastingProvider({ children, tenant = 'cytfred' }: { children: Re
       ...prev,
       [performerId]: newGrades
     }));
-
-    try {
-      // POSTs a new row to the Auditions table
-      await submitAudition(tenant, performerId, productionId, newGrades);
-      console.log(`Audition record created for performer ${performerId}`);
-    } catch (e) {
-      console.error("Failed to save audition record:", e);
-      toast.error("Error saving audition record. Please try again.");
-    }
   };
 
   return (

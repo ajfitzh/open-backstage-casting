@@ -253,40 +253,6 @@ export function normalizedToPercent(
   };
 }
 
-export function positionsToNormalizedMap(
-  positions: StagePositionsMap
-): NormalizedPositionsMap {
-  const result: NormalizedPositionsMap = {};
-  for (const [personId, pos] of Object.entries(positions)) {
-    result[personId] = percentToNormalized(pos);
-  }
-  return result;
-}
-
-export function normalizedToStageFeet(
-  coord: NormalizedStageCoord,
-  stageConfig: Pick<BlockingStageConfig, "widthFt" | "depthFt"> = DEFAULT_STAGE_CONFIG
-): StageFeetCoord {
-  const widthFt = stageConfig.widthFt > 0 ? stageConfig.widthFt : DEFAULT_STAGE_CONFIG.widthFt;
-  const depthFt = stageConfig.depthFt > 0 ? stageConfig.depthFt : DEFAULT_STAGE_CONFIG.depthFt;
-  return {
-    xFt: (clamp(coord.x, 0, 1) - 0.5) * widthFt,
-    zFt: (clamp(coord.z, 0, 1) - 1) * depthFt,
-  };
-}
-
-export function stageFeetToNormalized(
-  feet: StageFeetCoord,
-  stageConfig: Pick<BlockingStageConfig, "widthFt" | "depthFt"> = DEFAULT_STAGE_CONFIG
-): NormalizedStageCoord {
-  const widthFt = stageConfig.widthFt > 0 ? stageConfig.widthFt : DEFAULT_STAGE_CONFIG.widthFt;
-  const depthFt = stageConfig.depthFt > 0 ? stageConfig.depthFt : DEFAULT_STAGE_CONFIG.depthFt;
-  return {
-    x: roundToThousandth(clamp(feet.xFt / widthFt + 0.5, 0, 1)),
-    z: roundToThousandth(clamp(feet.zFt / depthFt + 1, 0, 1)),
-  };
-}
-
 export function getStagePresetById(
   presetId?: string | null
 ): StageDimensionPreset {
@@ -415,10 +381,6 @@ export function svgToNormalized(sx: number, sy: number): NormalizedStageCoord {
   };
 }
 
-export function stageToSvg(x: number, y: number): SvgPoint {
-  return normalizedToSvg(percentToNormalized({ x, y }));
-}
-
 export function resolveZoneCenterSvg(rowIndex: number, colIndex: number): SvgPoint {
   return {
     sx: STAGE_X + ((colIndex + 0.5) * STAGE_W) / 3,
@@ -449,21 +411,6 @@ export function interpolateNormalizedCoord(
     x: roundToThousandth(lerp(from.x, to.x, t)),
     z: roundToThousandth(lerp(from.z, to.z, t)),
   };
-}
-
-export function interpolatePositions(
-  from: NormalizedPositionsMap,
-  to: NormalizedPositionsMap,
-  t: number
-): NormalizedPositionsMap {
-  const result: NormalizedPositionsMap = {};
-  for (const [personId, targetPos] of Object.entries(to)) {
-    const startPos = from[personId];
-    result[personId] = startPos
-      ? interpolateNormalizedCoord(startPos, targetPos, t)
-      : targetPos;
-  }
-  return result;
 }
 
 export function computeNormalizedDistance(

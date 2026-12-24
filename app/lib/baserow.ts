@@ -1,8 +1,7 @@
 // app/lib/baserow.ts
 // Legacy-named data access facade backed strictly by PostgreSQL (Neon + Drizzle).
-// Prefer importing directly from `@/app/lib/data-client` or `@/app/lib/db/*` in new code.
+// Prefer importing directly from `@/app/lib/db/*` in new code.
 
-import { getTenantTableConfig } from "@/app/lib/tenant-config";
 import {
   createGoogleUserPg,
   findUserByEmailPg,
@@ -19,52 +18,27 @@ import {
   getShowByIdPg,
   getStaffPositionsPg,
   getUserProductionRolePg,
-  getVenuesPg,
 } from "@/app/lib/db/productions-repo";
 import {
-  createCastAssignmentPg,
   getAssignmentsPg,
   getAuditioneesPg,
   getAuditionSlotsPg,
   getExistingAuditionsPg,
-  getRolesPg,
-  submitAuditionPg,
-  updateCastAssignmentPg,
 } from "@/app/lib/db/casting-repo";
 import {
-  clearSchedulePg,
-  createProductionAssetPg,
-  deleteRowPg,
   getCastDemographicsPg,
   getCommitteeDataPg,
   getComplianceDataPg,
-  getPerformanceAnalyticsPg,
   getProductionAssetsPg,
   getProductionConflictsPg,
   getProductionEventsPg,
-  getSceneAssignmentsPg,
   getScenesPg,
-  getScheduleSlotsPg,
   saveScheduleBatchPg,
 } from "@/app/lib/db/operations-repo";
 import {
-  getClassByIdPg,
   getClassesPg,
   getClassRosterPg,
-  getVenueLogisticsPg,
 } from "@/app/lib/db/wardrobe-academy-repo";
-
-// ==============================================================================
-// 🗑️ GENERIC DELETE
-// ==============================================================================
-
-export async function deleteRow(
-  tenant: string,
-  tableKey: keyof ReturnType<typeof getTenantTableConfig> | string,
-  rowId: number | string
-) {
-  return await deleteRowPg(tenant, String(tableKey), Number(rowId));
-}
 
 // ==============================================================================
 // 🎓 EDUCATION & VENUES
@@ -74,21 +48,9 @@ export async function getClasses(tenant: string) {
   return (await getClassesPg(tenant)) ?? [];
 }
 
-export async function getClassById(tenant: string, classId: string) {
-  return (await getClassByIdPg(tenant, Number(classId))) ?? null;
-}
-
 export async function getClassRoster(tenant: string, classId: string) {
   if (!classId) return [];
   return (await getClassRosterPg(tenant, Number(classId))) ?? [];
-}
-
-export async function getVenues(tenant: string) {
-  return (await getVenuesPg(tenant)) ?? [];
-}
-
-export async function getVenueLogistics(tenant: string) {
-  return (await getVenueLogisticsPg(tenant)) ?? [];
 }
 
 // ==============================================================================
@@ -143,36 +105,6 @@ export async function getPeople(tenant: string) {
 // 🎬 CASTING, ROLES, SCENES & SCHEDULE
 // ==============================================================================
 
-export async function getRoles(tenant: string) {
-  return (await getRolesPg(tenant)) ?? [];
-}
-
-export async function createCastAssignment(
-  tenant: string,
-  personId: number,
-  roleId: number,
-  productionId: number
-) {
-  return await createCastAssignmentPg(tenant, personId, roleId, productionId);
-}
-
-export async function updateCastAssignment(
-  tenant: string,
-  assignmentId: number,
-  personId: number | null,
-  _sceneIds?: number[]
-) {
-  return await updateCastAssignmentPg(tenant, assignmentId, personId);
-}
-
-export async function getScheduleSlots(tenant: string, productionId: number) {
-  return (await getScheduleSlotsPg(tenant, productionId)) ?? [];
-}
-
-export async function getSceneAssignments(tenant: string, productionId: number) {
-  return (await getSceneAssignmentsPg(tenant, productionId)) ?? [];
-}
-
 export async function saveScheduleBatch(
   tenant: string,
   productionId: number,
@@ -180,10 +112,6 @@ export async function saveScheduleBatch(
 ) {
   const res = await saveScheduleBatchPg(tenant, productionId, newSlots);
   return Boolean(res?.success);
-}
-
-export async function clearSchedule(tenant: string, productionId: number) {
-  await clearSchedulePg(tenant, productionId);
 }
 
 export async function getScenes(tenant: string, productionId?: number) {
@@ -196,16 +124,6 @@ export async function getProductionEvents(tenant: string, productionId: number) 
 
 export async function getProductionAssets(tenant: string, productionId?: number) {
   return (await getProductionAssetsPg(tenant, productionId)) ?? [];
-}
-
-export async function createProductionAsset(
-  tenant: string,
-  name: string,
-  url: string,
-  type: string,
-  productionId: number
-) {
-  return await createProductionAssetPg(tenant, name, url, type, productionId);
 }
 
 export async function getCastDemographics(tenant: string) {
@@ -252,15 +170,6 @@ export async function getAuditionees(tenant: string, productionId?: number) {
   return (await getAuditioneesPg(tenant, productionId)) ?? [];
 }
 
-export async function submitAudition(
-  tenant: string,
-  studentId: number,
-  productionId: number,
-  extraData: Parameters<typeof submitAuditionPg>[3]
-) {
-  return await submitAuditionPg(tenant, studentId, productionId, extraData || {});
-}
-
 export async function updateAuditionSlot(
   tenant: string,
   rowId: number,
@@ -296,13 +205,6 @@ export async function getUserProductionRole(
   return (await getUserProductionRolePg(tenant, userId, productionId)) ?? null;
 }
 
-export async function getPerformanceAnalytics(tenant: string, productionId?: number) {
-  const pgAnalytics = (await getPerformanceAnalyticsPg(tenant)) ?? [];
-  return productionId
-    ? pgAnalytics.filter((p) => p.productionId === productionId)
-    : pgAnalytics;
-}
-
 export async function createGoogleUser(
   tenant: string,
   googleUser: Parameters<typeof createGoogleUserPg>[1]
@@ -322,5 +224,3 @@ export async function getMasterShows(tenant: string) {
 export async function getStaffPositions(tenant: string) {
   return (await getStaffPositionsPg(tenant)) ?? [];
 }
-
-export { getTenantTableConfig };

@@ -728,11 +728,6 @@ export async function getVenueExplorerBundlePg(
   return { venues, marketSummary, householdZipCounts };
 }
 
-export async function getVenueExplorerDataPg(tenantSlug: string): Promise<VenueExplorerItem[]> {
-  const bundle = await getVenueExplorerBundlePg(tenantSlug);
-  return bundle.venues;
-}
-
 export async function saveVenueSeatsPg(
   tenantSlug: string,
   venueId: number,

@@ -242,42 +242,6 @@ export async function getStaffPositionsPg(tenantSlug: string) {
   }));
 }
 
-export async function getVenuesPg(tenantSlug: string) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-
-  const db = getDb();
-  const [venueRows, prodCounts] = await Promise.all([
-    db
-      .select()
-      .from(schema.venues)
-      .where(eq(schema.venues.organizationId, org.id))
-      .orderBy(asc(schema.venues.name)),
-    db
-      .select({
-        venueId: schema.productions.venueId,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(schema.productions)
-      .where(eq(schema.productions.organizationId, org.id))
-      .groupBy(schema.productions.venueId),
-  ]);
-
-  const countMap = new Map<number, number>();
-  for (const pc of prodCounts) {
-    if (pc.venueId !== null) countMap.set(pc.venueId, pc.count);
-  }
-
-  return venueRows.map((v) => ({
-    id: extId(v),
-    name: v.name || "Unknown Venue",
-    capacity: v.seatingCapacity ?? 0,
-    marketingName: v.marketingName || null,
-    type: v.type || "Hybrid",
-    historicalShows: countMap.get(v.id) ?? 0,
-  }));
-}
-
 export async function getCreativeTeamPg(tenantSlug: string, productionId?: number) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;

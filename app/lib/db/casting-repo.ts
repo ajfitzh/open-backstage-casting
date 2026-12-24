@@ -48,24 +48,6 @@ async function resolveAssignment(orgId: number, externalId: number) {
 // CASTING & ROLES READS / WRITES
 // ==============================================================================
 
-export async function getRolesPg(tenantSlug: string) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return null;
-
-  const db = getDb();
-  const rows = await db
-    .select()
-    .from(schema.blueprintRoles)
-    .where(eq(schema.blueprintRoles.organizationId, org.id))
-    .orderBy(asc(schema.blueprintRoles.roleName));
-
-  return rows.map((row) => ({
-    id: extId(row),
-    name: row.roleName,
-    type: row.roleType || "Ensemble",
-  }));
-}
-
 export async function getAssignmentsPg(tenantSlug: string, productionId?: number) {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
@@ -105,66 +87,6 @@ export async function getAssignmentsPg(tenantSlug: string, productionId?: number
       `${r.person?.firstName || ""} ${r.person?.lastName || ""}`.trim() ||
       "Unknown Actor",
   }));
-}
-
-export async function createCastAssignmentPg(
-  tenantSlug: string,
-  personId: number,
-  roleId: number,
-  productionId: number
-) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return { error: true, details: "Organization not found." };
-
-  const [person, role, prod] = await Promise.all([
-    resolvePerson(org.id, personId),
-    resolveRole(org.id, roleId),
-    resolveProduction(org.id, productionId),
-  ]);
-
-  if (!person || !role || !prod) {
-    return { error: true, details: "Could not resolve person, role, or production." };
-  }
-
-  const db = getDb();
-  const [created] = await db
-    .insert(schema.assignments)
-    .values({
-      organizationId: org.id,
-      personId: person.id,
-      roleId: role.id,
-      productionId: prod.id,
-    })
-    .returning();
-
-  return { ...created, id: extId(created) };
-}
-
-export async function updateCastAssignmentPg(
-  tenantSlug: string,
-  assignmentId: number,
-  personId: number | null
-) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return { error: true, details: "Organization not found." };
-
-  const existing = await resolveAssignment(org.id, assignmentId);
-  if (!existing) return { error: true, details: "Assignment not found." };
-
-  let internalPersonId: number | null = null;
-  if (personId !== null) {
-    const person = await resolvePerson(org.id, personId);
-    internalPersonId = person?.id ?? null;
-  }
-
-  const db = getDb();
-  const [updated] = await db
-    .update(schema.assignments)
-    .set({ personId: internalPersonId, updatedAt: new Date() })
-    .where(eq(schema.assignments.id, existing.id))
-    .returning();
-
-  return { ...updated, id: extId(updated) };
 }
 
 export async function generateCastingRowsPg(tenantSlug: string, productionId: number) {
@@ -457,40 +379,6 @@ export async function getExistingAuditionsPg(
 // ==============================================================================
 // AUDITIONS WRITES (FORM SUBMISSION, SCORING, BIO, CHECK-IN, STRIPE)
 // ==============================================================================
-
-export async function submitAuditionPg(
-  tenantSlug: string,
-  studentId: number,
-  productionId: number,
-  extraData: { vocal?: number; acting?: number; dance?: number; presence?: number; notes?: string }
-) {
-  const org = await getOrganizationBySlugPg(tenantSlug);
-  if (!org) return { error: true, details: "Organization not found." };
-
-  const [person, prod] = await Promise.all([
-    resolvePerson(org.id, studentId),
-    resolveProduction(org.id, productionId),
-  ]);
-  if (!person || !prod) return { error: true, details: "Invalid student or production." };
-
-  const db = getDb();
-  const [created] = await db
-    .insert(schema.auditions)
-    .values({
-      organizationId: org.id,
-      performerId: person.id,
-      productionId: prod.id,
-      auditionDate: new Date().toISOString().split("T")[0],
-      vocalScore: extraData.vocal ?? 0,
-      actingScore: extraData.acting ?? 0,
-      danceScore: extraData.dance ?? 0,
-      stagePresenceScore: extraData.presence ?? 0,
-      actingNotes: extraData.notes ?? "",
-    })
-    .returning();
-
-  return { ...created, id: extId(created) };
-}
 
 export interface AuditionSubmissionInput {
   fullName?: string | null;
