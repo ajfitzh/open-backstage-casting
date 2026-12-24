@@ -98,7 +98,7 @@ export async function enterScenarioAs(
 ): Promise<string> {
   const login = scenario.personas[persona];
   const origin = tenantOrigin(scenario.tenantSlug);
-  await page.clock.install({ time: new Date(scenario.clockNow) });
   await loginAsQaUser(page, login.email, login.password, origin);
+  await page.clock.install({ time: new Date(scenario.clockNow) });
   return origin;
 }

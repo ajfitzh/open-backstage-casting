@@ -13,7 +13,7 @@ test.describe("Phase A lifecycle scenarios", () => {
     await expect(page.getByText(scenario.clockNow)).toBeVisible();
 
     await page.goto(`${origin}/production/${scenario.productionId}/auditions`, {
-      waitUntil: "networkidle",
+      waitUntil: "domcontentloaded",
     });
     await expect(page.getByText("Audition Deck")).toBeVisible();
     await expect(page.getByText(scenario.productionTitle).first()).toBeVisible();
@@ -39,7 +39,7 @@ test.describe("Phase A lifecycle scenarios", () => {
     const origin = await enterScenarioAs(page, scenario, "director");
 
     await page.goto(`${origin}/production/${scenario.productionId}/callbacks`, {
-      waitUntil: "networkidle",
+      waitUntil: "domcontentloaded",
     });
     await expect(page.getByText("Callback Room")).toBeVisible();
     await expect(page.getByText(scenario.callbackPerformerName, { exact: true })).toBeVisible();
@@ -72,7 +72,7 @@ test.describe("Phase A lifecycle scenarios", () => {
 
     await page.goto(
       `${origin}/production/${scenario.productionId}/rehearsal-check-in?kiosk=1`,
-      { waitUntil: "networkidle" }
+      { waitUntil: "domcontentloaded" }
     );
     await expect(page.getByPlaceholder("Search student name...")).toBeVisible();
     await expect(page.getByText(scenario.castMemberName, { exact: true })).toBeVisible();
@@ -97,7 +97,7 @@ test.describe("Phase A lifecycle scenarios", () => {
     const origin = await enterScenarioAs(page, scenario, "artistic");
 
     await page.goto(`${origin}/production/${scenario.productionId}/casting`, {
-      waitUntil: "networkidle",
+      waitUntil: "domcontentloaded",
     });
     await expect(page.getByRole("heading", { name: /Casting Dashboard/i })).toBeVisible();
     await expect(page.getByText("Harriet Fakewick", { exact: true }).first()).toBeVisible();
