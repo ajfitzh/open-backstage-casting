@@ -8,8 +8,12 @@ import {
   evaluateBackgroundCheckClearance,
   evaluateVolunteerShiftSignup,
   findOverlappingVolunteerShifts,
+  normalizeIsoDate,
   normalizeProductionVolunteerShiftsState,
+  normalizeShiftTime,
   normalizeVolunteerClearanceRecord,
+  parseShiftIntervalMs,
+  sanitizeVolunteerText,
   type BackgroundCheckEvaluation,
   type VolunteerShift,
   type VolunteerSignup,
@@ -424,5 +428,84 @@ describe("Milestone G1: Permission guards and Drizzle column projections", () =>
     assert.equal(repoSource.includes(".select()"), false);
     assert.equal(repoSource.includes("schema.people.passwordHash"), false);
     assert.equal(repoSource.includes("schema.people.medicalNotes"), false);
+  });
+});
+
+describe("Milestone G1 volunteer helper leftovers", () => {
+  it("sanitizes volunteer text and normalizes ISO dates", () => {
+    assert.equal(sanitizeVolunteerText("<b>Usher</b>"), "Usher");
+    assert.equal(sanitizeVolunteerText(""), "");
+    assert.equal(sanitizeVolunteerText("abcdef", 4).endsWith("…"), true);
+    assert.equal(normalizeIsoDate("2026-02-30"), null);
+    assert.equal(normalizeIsoDate("2026-05-14T18:00:00Z"), "2026-05-14");
+    assert.equal(normalizeIsoDate("not-a-date"), null);
+    assert.equal(addMonthsToIsoDate("2026-01-31", 1), "2026-02-28");
+    assert.equal(normalizeShiftTime("9:05"), "09:05");
+    assert.equal(normalizeShiftTime("24:00"), "24:00");
+    assert.equal(normalizeShiftTime("25:00"), null);
+  });
+
+  it("parses overnight shift intervals and uses evaluateForShift in rollups", () => {
+    const overnight = parseShiftIntervalMs({
+      shiftDate: "2026-11-14",
+      startTime: "22:00",
+      endTime: "01:00",
+    });
+    assert.ok(overnight);
+    assert.ok((overnight?.endMs ?? 0) > (overnight?.startMs ?? 0));
+    assert.equal(
+      parseShiftIntervalMs({ shiftDate: "bad", startTime: "22:00", endTime: "01:00" }),
+      null
+    );
+
+    const gated = makeShift({ id: "g1", requiresBackgroundCheck: true, capacity: 1 });
+    const rollup = computeVolunteerCoverageRollup({
+      shifts: [gated],
+      signups: [
+        { id: "u1", shiftId: "g1", personId: 9, status: "confirmed", signedUpAt: "2026-11-01" },
+      ],
+      clearancesByPersonId: new Map(),
+      evaluateForShift: () => ({
+        status: "cleared",
+        isEligibleForGatedShift: true,
+        clearedDate: "2026-06-01",
+        effectiveExpiresDate: "2027-06-01",
+        daysUntilExpiration: 212,
+        expiresBeforeShift: false,
+        reason: "Cleared through 2027-06-01.",
+      }),
+    });
+    assert.equal(rollup.compliantConfirmedCount, 1);
+  });
+
+  it("normalizes stored shifts, signups, and clearance records", () => {
+    const state = normalizeProductionVolunteerShiftsState({
+      validityMonths: 6,
+      expiringSoonDays: 10,
+      shifts: [
+        {
+          id: "s1",
+          roleName: "Lobby Usher",
+          shiftDate: "2026-11-14",
+          startTime: "18:00",
+          endTime: "21:00",
+          capacity: 2,
+        },
+      ],
+      signups: [
+        { id: "u1", shiftId: "s1", personId: 3, status: "waitlisted", signedUpAt: "2026-11-01" },
+      ],
+    });
+    assert.equal(state.validityMonths, 6);
+    assert.equal(state.shifts.length, 1);
+    assert.equal(state.signups[0]?.status, "waitlisted");
+
+    const pending = normalizeVolunteerClearanceRecord(3, { state: "pending" }, null);
+    assert.equal(pending.state, "pending");
+    const revoked = evaluateBackgroundCheckClearance({
+      record: { state: "revoked" },
+      referenceDate: "2026-11-01",
+    });
+    assert.equal(revoked.status, "revoked");
   });
 });

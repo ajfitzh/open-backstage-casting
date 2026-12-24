@@ -6,12 +6,16 @@ import {
   computeOrganizationLedgerRollup,
   computeSiblingDiscountCents,
   evaluateSeasonPassStatus,
+  getEntrySignedImpactCents,
+  normalizeLedgerDate,
   filterFamilyAccounts,
   formatCents,
   normalizeOrganizationLedgersState,
+  normalizeSiblingDiscountRule,
   parseDollarsToCents,
   redeemSeasonPassCredits,
   restoreSeasonPassRedemption,
+  sanitizeLedgerText,
   type FamilyAccountView,
   type FamilyLedgerEntry,
   type FamilySeasonPass,
@@ -395,5 +399,97 @@ describe("Milestone G2: Permission guards and Drizzle column projections", () =>
     assert.equal(repoSource.includes("schema.people.passwordHash"), false);
     assert.equal(repoSource.includes("schema.people.medicalNotes"), false);
     assert.equal(repoSource.includes("schema.people.emergencyContactPhone"), false);
+  });
+});
+
+describe("Milestone G2 ledger leftovers", () => {
+  it("sanitizes ledger text and normalizes sibling discount rules", () => {
+    assert.equal(sanitizeLedgerText("  <b>Hi</b>  ", 20), "Hi");
+    assert.equal(sanitizeLedgerText(null), "");
+    assert.equal(normalizeLedgerDate("2026-02-30"), null);
+    assert.equal(normalizeLedgerDate("2026-11-01T12:00:00Z"), "2026-11-01");
+    assert.equal(getEntrySignedImpactCents("tuition", 500), 500);
+    assert.equal(getEntrySignedImpactCents("payment", 500), -500);
+    assert.deepEqual(normalizeSiblingDiscountRule(null).mode, "percent");
+    assert.equal(
+      normalizeSiblingDiscountRule({ mode: "flat", secondChildValue: 500, thirdPlusChildValue: 900 })
+        .secondChildValue,
+      500
+    );
+  });
+
+  it("covers flat sibling discounts for three or more children", () => {
+    const flat = computeSiblingDiscountCents({
+      baseFeeCents: 10000,
+      childCount: 3,
+      rule: { mode: "flat", secondChildValue: 1500, thirdPlusChildValue: 2500 },
+    });
+    assert.equal(flat.perChild[1]?.discountCents, 1500);
+    assert.equal(flat.perChild[2]?.discountCents, 2500);
+  });
+
+  it("rejects invalid redemption credits and missing restore targets", () => {
+    const pass = makePass({ totalCredits: 2 });
+    const invalid = redeemSeasonPassCredits(pass, {
+      credits: 0,
+      productionTitle: "Annie Jr.",
+      referenceDate: "2026-11-01",
+    });
+    assert.equal(invalid.ok, false);
+    if (!invalid.ok) assert.equal(invalid.code, "invalid_credits");
+
+    const missing = restoreSeasonPassRedemption(pass, "missing");
+    assert.equal(missing.ok, false);
+
+    const redeemed = redeemSeasonPassCredits(pass, {
+      credits: 1,
+      productionTitle: "  ",
+      performanceLabel: "Sat",
+      redeemedBy: "Office",
+      redemptionId: "fixed-redemption",
+      referenceDate: "not-a-date",
+    });
+    assert.equal(redeemed.ok, true);
+    if (redeemed.ok) {
+      assert.equal(redeemed.redemption.id, "fixed-redemption");
+      assert.equal(redeemed.redemption.productionTitle, "Production");
+    }
+  });
+
+  it("searches family accounts by email and student name and rolls up exhausted passes", () => {
+    const summary = computeFamilyLedgerSummary(4, [], "2026-11-01");
+    const exhausted = makePass({
+      id: "p-ex",
+      familyId: 4,
+      totalCredits: 1,
+      redemptions: [
+        {
+          id: "r1",
+          productionId: 1,
+          productionTitle: "Show",
+          performanceLabel: "",
+          creditsUsed: 1,
+          redeemedAt: "2026-10-01T00:00:00Z",
+        },
+      ],
+    });
+    const accounts: FamilyAccountView[] = [
+      {
+        familyId: 4,
+        familyName: "Nguyen Family",
+        email: "nguyen@example.com",
+        studentCount: 1,
+        studentNames: ["Linh"],
+        ledger: summary,
+        passes: [],
+        hasActivePass: false,
+      },
+    ];
+    assert.equal(filterFamilyAccounts(accounts, "all", "nguyen@").length, 1);
+    assert.equal(filterFamilyAccounts(accounts, "all", "linh").length, 1);
+    assert.equal(filterFamilyAccounts(accounts, "all", "zzz").length, 0);
+
+    const rollup = computeOrganizationLedgerRollup([summary], [exhausted], "2026-11-01");
+    assert.equal(rollup.exhaustedPassesCount, 1);
   });
 });
