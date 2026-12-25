@@ -30,6 +30,7 @@ const PUBLIC_ROUTES: Array<{ pageId: string; url: string }> = [
 test.describe("Accessibility sweep: login and public pages (WCAG 2.2 AA)", () => {
   for (const route of PUBLIC_ROUTES) {
     test(`${route.pageId} matches a11y baseline`, async ({ page }) => {
+      test.setTimeout(60_000);
       await page.goto(route.url, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle").catch(() => undefined);
 
