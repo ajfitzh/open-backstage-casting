@@ -69,9 +69,8 @@ export async function POST(
       );
     }
 
-    const hostTenant = extractTenantFromHost(
-      request.headers.get("host") || ""
-    );
+    const { resolveRequestTenant } = await import("@/app/lib/demo-tenant");
+    const hostTenant = await resolveRequestTenant(request);
 
     if (!hostTenant) {
       return NextResponse.json(

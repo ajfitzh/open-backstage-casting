@@ -1,4 +1,8 @@
 import Stripe from 'stripe';
+import {
+  DEMO_SIMULATED_PAYMENTS_MESSAGE,
+  isDemoLiveStripeBlocked,
+} from '@/app/lib/demo-mode';
 
 export interface CheckoutLineItemInput {
   showTitle: string;
@@ -19,9 +23,18 @@ export function getStripeClient(): Stripe {
   if (!apiKey) {
     throw new Error('Missing STRIPE_SECRET_KEY environment variable.');
   }
+  // Prefix check only. Do not log or include the key in the error.
+  if (isDemoLiveStripeBlocked()) {
+    throw new Error(DEMO_SIMULATED_PAYMENTS_MESSAGE);
+  }
   return new Stripe(apiKey, {
     apiVersion: '2026-04-22.dahlia',
   });
+}
+
+export function demoLivePaymentsBlockedResponse(): { error: string; simulated: true } | null {
+  if (!isDemoLiveStripeBlocked()) return null;
+  return { error: DEMO_SIMULATED_PAYMENTS_MESSAGE, simulated: true };
 }
 
 export function dollarsToCents(dollars: number): number {

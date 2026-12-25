@@ -9,11 +9,16 @@ import { getCheckoutDetailsPg } from '@/app/lib/db/operations-repo';
 import { authorizeOwnedOrCasting } from '@/app/lib/p0-auth';
 import {
   buildCheckoutLineItems,
+  demoLivePaymentsBlockedResponse,
   getStripeClient,
   sanitizeReturnPath,
 } from '@/app/lib/stripe-helpers';
 
 export async function POST(req: NextRequest) {
+  const blocked = demoLivePaymentsBlockedResponse();
+  if (blocked) {
+    return NextResponse.json(blocked, { status: 409 });
+  }
   let sessionAuth = null;
   try {
     sessionAuth = await auth();

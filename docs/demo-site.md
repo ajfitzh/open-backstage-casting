@@ -9,33 +9,31 @@ Each landing-page button builds a throwaway tenant `scn-<name>-<shortid>` with f
 1. Open `https://demo.open-backstage.org` (the same landing is also at `/demo-site`).
 2. Enter the 4-digit demo code (numeric keypad on phones).
 3. Tap a large button such as **Try check-in in a fresh theater**.
-4. Inside the practice theater, use the banner to start over, switch roles, or go back to demo home.
-5. After logging out, pick a role again. No generated password is shown.
+4. The practice theater stays on `demo.open-backstage.org`. A signed HTTP-only cookie selects the current `scn-…` tenant.
+5. Inside the practice theater, use the banner to start over, switch roles, or go back to demo home.
+6. After logging out, pick a role again. No generated password is shown.
 
 The demo host login page also has **Try it in a fresh theater**, which returns to the landing page.
 
-## Why nested demo subdomains
+## Why the demo stays on one host
 
-Production already owns `*.open-backstage.org`, so a hop to `scn-….open-backstage.org` would land on Production, where scenario routes are 404.
+Production already owns `*.open-backstage.org`, so a hop to `scn-….open-backstage.org` would land on the main Production project, where scenario routes are 404.
 
-The demo keeps visitors on the demo deployment:
+Hobby Preview deployments are also behind Vercel Authentication, and Cloudflare cannot issue a certificate for `*.demo.open-backstage.org`. The demo therefore runs as the **Production** deployment of a separate Vercel project whose production branch is `demo`, and practice theaters stay on `demo.open-backstage.org`.
 
-- Landing and login: `demo.open-backstage.org`
-- Practice theater: `scn-….demo.open-backstage.org`
-
-That needs a wildcard on the **demo** environment only. Do not attach `demo.open-backstage.org` or `*.demo.open-backstage.org` to Production.
+The tenant cookie is accepted only in demo mode, only on the demo landing host, and only for an unexpired `scn-…` tenant that still exists. Subdomain tenant routing is unchanged everywhere else.
 
 ## Gate
 
-Demo pages and actions run only when all of these are true:
+Demo pages and actions run only when `DEMO_MODE=true` and `ENABLE_TEST_SCENARIOS=true`.
 
-- `DEMO_MODE=true`
-- `ENABLE_TEST_SCENARIOS=true`
-- `VERCEL_ENV` is not `production`
+On Vercel Production they also require `DEMO_VERCEL_PROJECT_ID` to equal the deployment’s `VERCEL_PROJECT_ID`. The main project never sets `DEMO_VERCEL_PROJECT_ID`, so Production stays 404 for `/demo-site`, `/test-scenarios`, and `/api/test/scenarios` even if `DEMO_MODE` leaked there.
 
-Production stays 404 for `/demo-site`, `/test-scenarios`, and `/api/test/scenarios`.
+Preview behavior is unchanged: a non-production deployment can enable the sandbox with the existing flags alone.
 
-Creating a practice theater from the landing page also requires the shared demo code in `DEMO_PASSCODE`. The code is never stored in git. After a correct entry, a signed cookie remembers access for two weeks. On the deployed demo host that cookie is scoped to `.demo.open-backstage.org` so nested practice theaters can see it. Wrong codes are rate-limited per IP. Scenario creation is also capped per IP, and the demo refuses new theaters when too many unexpired scenario tenants already exist.
+Creating a practice theater from the landing page also requires the shared demo code in `DEMO_PASSCODE`. The code is never stored in git. After a correct entry, a signed cookie remembers access for two weeks. Wrong codes are rate-limited per IP. Scenario creation is also capped per IP, and the demo refuses new theaters when too many unexpired scenario tenants already exist.
+
+If `STRIPE_SECRET_KEY` starts with `sk_live_`, demo mode refuses real payment calls and shows that payments are simulated. Prefer a test-mode Stripe key anyway.
 
 ## Cleanup
 
@@ -45,57 +43,61 @@ Expired `scn-` tenants that carry `settings.testScenario` are deleted:
 - when the demo landing page loads
 - by `POST` or `GET /api/test/scenarios/cleanup` with `TEST_SCENARIOS_TOKEN` or `CRON_SECRET`
 
-Vercel Cron on this project runs against the Production deployment, where scenario routes stay 404. The demo environment therefore relies on opportunistic cleanup. If the demo later lives as Production on its own Vercel project, the daily cron in `vercel.json` can run there.
+On the dedicated demo project, Vercel Cron can run against that project’s Production deployment. Cleanup still also happens when visitors open the landing page or start a new theater.
 
 ## Infra checklist
 
-Do this after the PR is merged. Do not put secret values in git.
+Do not put secret values in git.
 
-### Neon
+### Database
 
-- Create a Neon branch (or database) used only by the demo.
-- Point the demo environment `DATABASE_URL` / `DATABASE_URL_UNPOOLED` at that branch.
+- Use a database used only by the demo.
+- Point the demo project `DATABASE_URL` / `DATABASE_URL_UNPOOLED` at that database.
 - Do not reuse the Production or QA database.
-- The Vercel build only migrates when `VERCEL_ENV=production`, so migrate the demo database manually with `npm run db:migrate` against the demo `DATABASE_URL` whenever new migrations land.
+- `scripts/migrate-on-vercel.mjs` does not auto-migrate when `DEMO_MODE=true`. Migrate the demo database manually with `npm run db:migrate` against the demo `DATABASE_URL` whenever new migrations land.
 
-### Vercel environment
+### Vercel project
 
-Vercel Hobby has no custom environments. Point the demo at the Preview deployment of the dedicated git branch `demo`. A GitHub Actions workflow fast-forwards `demo` to `main` on every push to `main`.
+Create a separate Vercel project, for example `open-backstage-demo`:
 
-`VERCEL_ENV` must not be `production`. Attach these domains to **that** Preview deployment:
+- Production branch: `demo`
+- Attach `demo.open-backstage.org` to that project
+- Do not attach `demo.open-backstage.org` to the main Production project
+- A wildcard `*.demo.open-backstage.org` is not required
 
-- `demo.open-backstage.org`
-- `*.demo.open-backstage.org`
+The GitHub Actions workflow fast-forwards `demo` to `main` on every push to `main`.
 
 ### DNS
 
 At the `open-backstage.org` DNS host:
 
-- `demo` → the demo environment’s Vercel target
-- `*.demo` → the same demo environment target
+- `demo` → the demo project’s Vercel target
 
-Leave `qa`, `www`, apex, and `*.open-backstage.org` on Production.
+Leave `qa`, `www`, apex, and `*.open-backstage.org` on the main Production project.
 
 ### Environment variables
 
-Set these on the **demo** environment only:
+Set these on the **demo Vercel project** only:
 
 - `DEMO_MODE`
 - `DEMO_PASSCODE` (4-digit numeric code)
+- `DEMO_VERCEL_PROJECT_ID` (must equal that project’s `VERCEL_PROJECT_ID`)
 - `ENABLE_TEST_SCENARIOS`
 - `TEST_SCENARIOS_TOKEN`
 - `DATABASE_URL`
 - `DATABASE_URL_UNPOOLED`
 - `NEXTAUTH_SECRET` or `AUTH_SECRET` (use a demo-only secret, not the Production secret)
-- `CRON_SECRET` (optional; only useful if this environment actually receives cron)
+- `CRON_SECRET` (optional)
 
-Do **not** set `DEMO_MODE`, `DEMO_PASSCODE`, `ENABLE_TEST_SCENARIOS`, or `TEST_SCENARIOS_TOKEN` on Vercel Production.
+`VERCEL_PROJECT_ID` is provided by Vercel. Do not invent it.
 
-Copy the other runtime secrets the app already needs (auth providers, Stripe test keys, mail, storage) onto the demo environment as appropriate. Prefer test-mode payment keys.
+Do **not** set `DEMO_MODE`, `DEMO_PASSCODE`, `DEMO_VERCEL_PROJECT_ID`, `ENABLE_TEST_SCENARIOS`, or `TEST_SCENARIOS_TOKEN` on the main project’s Production environment.
+
+Copy the other runtime secrets the app already needs onto the demo project as appropriate. Prefer test-mode payment keys.
 
 ### Cron
 
-`vercel.json` schedules a daily `GET /api/test/scenarios/cleanup` (Hobby plans only allow daily cron). On the current Production-owned project that cron hits Production and correctly 404s. Demo cleanup still happens when visitors open the landing page or start a new theater.
+`vercel.json` schedules a daily `GET /api/test/scenarios/cleanup`. On the dedicated demo project that cron can run because the project’s Production deployment is allowed to open the scenario gate. Demo cleanup still happens when visitors open the landing page or start a new theater.
 
 ## Local / CI
 
@@ -103,6 +105,6 @@ Copy the other runtime secrets the app already needs (auth providers, Stripe tes
 DEMO_MODE=true ENABLE_TEST_SCENARIOS=true DEMO_PASSCODE="$DEMO_PASSCODE" npm run dev
 ```
 
-Open `http://demo.localhost:3001`. Nested tenants use `http://scn-….demo.localhost:3001`.
+Open `http://demo.localhost:3001`. Practice theaters stay on that host.
 
 Playwright CI sets `DEMO_MODE=true` and reads `DEMO_PASSCODE` from the environment.

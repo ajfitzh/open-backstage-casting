@@ -47,6 +47,45 @@ test("Vercel Production hard-disables scenarios even if the flag is set", () => 
   if (!denied.ok) assert.equal(denied.status, 404);
 });
 
+test("dedicated demo production project can enable scenarios", () => {
+  assert.equal(
+    areTestScenariosEnabled({
+      ENABLE_TEST_SCENARIOS: "true",
+      VERCEL_ENV: "production",
+      DEMO_MODE: "true",
+      DEMO_VERCEL_PROJECT_ID: "prj_demo",
+      VERCEL_PROJECT_ID: "prj_demo",
+    }),
+    true
+  );
+  assert.equal(
+    areTestScenariosEnabled({
+      ENABLE_TEST_SCENARIOS: "true",
+      VERCEL_ENV: "production",
+      DEMO_MODE: "true",
+      VERCEL_PROJECT_ID: "prj_main",
+    }),
+    false
+  );
+  assert.equal(
+    areTestScenariosEnabled({
+      ENABLE_TEST_SCENARIOS: "true",
+      VERCEL_ENV: "production",
+      DEMO_MODE: "true",
+      DEMO_VERCEL_PROJECT_ID: "prj_demo",
+      VERCEL_PROJECT_ID: "prj_main",
+    }),
+    false
+  );
+  assert.equal(
+    areTestScenariosEnabled({
+      ENABLE_TEST_SCENARIOS: "true",
+      VERCEL_ENV: "preview",
+    }),
+    true
+  );
+});
+
 test("API calls require the scenario token when the harness is enabled", () => {
   const missing = authorizeTestScenarioRequest({
     env: { ENABLE_TEST_SCENARIOS: "true", TEST_SCENARIOS_TOKEN: "secret" },

@@ -3,7 +3,6 @@
 
 import {
   areTestScenariosEnabled,
-  isVercelProduction,
   type TestScenarioGateEnv,
 } from "@/app/lib/test-scenarios-gate";
 
@@ -22,21 +21,27 @@ export const DEMO_ACCESS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 export interface DemoModeEnv extends TestScenarioGateEnv {
   DEMO_MODE?: string;
   DEMO_PASSCODE?: string;
+  DEMO_VERCEL_PROJECT_ID?: string;
+  VERCEL_PROJECT_ID?: string;
   NEXTAUTH_SECRET?: string;
   AUTH_SECRET?: string;
   CRON_SECRET?: string;
+  STRIPE_SECRET_KEY?: string;
 }
 
 function readDemoEnv(env: DemoModeEnv | NodeJS.ProcessEnv = process.env): DemoModeEnv {
   return {
     DEMO_MODE: env.DEMO_MODE,
     DEMO_PASSCODE: env.DEMO_PASSCODE,
+    DEMO_VERCEL_PROJECT_ID: env.DEMO_VERCEL_PROJECT_ID,
+    VERCEL_PROJECT_ID: env.VERCEL_PROJECT_ID,
     ENABLE_TEST_SCENARIOS: env.ENABLE_TEST_SCENARIOS,
     TEST_SCENARIOS_TOKEN: env.TEST_SCENARIOS_TOKEN,
     VERCEL_ENV: env.VERCEL_ENV,
     NEXTAUTH_SECRET: env.NEXTAUTH_SECRET,
     AUTH_SECRET: env.AUTH_SECRET,
     CRON_SECRET: env.CRON_SECRET,
+    STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY,
   };
 }
 
@@ -44,10 +49,21 @@ export function isDemoModeEnabled(
   env: DemoModeEnv | NodeJS.ProcessEnv = process.env
 ): boolean {
   const demoEnv = readDemoEnv(env);
-  if (isVercelProduction(demoEnv)) return false;
   if (!areTestScenariosEnabled(demoEnv)) return false;
   return demoEnv.DEMO_MODE === "true";
 }
+
+/** Prefix check only. Never log or return the key itself. */
+export function isDemoLiveStripeBlocked(
+  env: DemoModeEnv | NodeJS.ProcessEnv = process.env
+): boolean {
+  if (!isDemoModeEnabled(env)) return false;
+  const key = (readDemoEnv(env).STRIPE_SECRET_KEY || "").trim();
+  return key.startsWith("sk_live_");
+}
+
+export const DEMO_SIMULATED_PAYMENTS_MESSAGE =
+  "Payments are simulated in the demo. No card is charged.";
 
 export function readConfiguredDemoPasscode(
   env: DemoModeEnv | NodeJS.ProcessEnv = process.env

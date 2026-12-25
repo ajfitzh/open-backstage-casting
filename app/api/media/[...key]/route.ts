@@ -49,7 +49,8 @@ export async function GET(
       return jsonNoStore({ error: "Not found." }, 404);
     }
 
-    const hostTenant = extractTenantFromHost(request.headers.get("host") || "");
+    const { resolveRequestTenant } = await import("@/app/lib/demo-tenant");
+    const hostTenant = await resolveRequestTenant(request);
 
     // Quick tenant mismatch check before any DB or auth work
     if (classification.tenant !== null) {

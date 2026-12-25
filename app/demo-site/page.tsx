@@ -4,7 +4,6 @@ import { DEMO_PASSCODE_COOKIE, isDemoModeEnabled } from "@/app/lib/demo-mode";
 import { verifyDemoAccessCookieValue } from "@/app/lib/demo-passcode";
 import { cleanupExpiredScenarioTenants } from "@/lib/test-scenarios/builders";
 import { DEMO_JOURNEYS } from "@/lib/test-scenarios/demo-journeys";
-import { startDemoJourneyAction } from "./actions";
 import DemoPasscodeForm from "./DemoPasscodeForm";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +48,8 @@ export default async function DemoSitePage({
         ) : (
           <section className="space-y-3">
             {DEMO_JOURNEYS.map((journey) => (
-              <form key={journey.id} action={startDemoJourneyAction}>
+              <form key={journey.id} method="post" action="/demo-site/enter">
+                <input type="hidden" name="intent" value="journey" />
                 <input type="hidden" name="journey" value={journey.id} />
                 <button
                   type="submit"

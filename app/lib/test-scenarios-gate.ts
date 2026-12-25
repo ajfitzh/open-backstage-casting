@@ -11,6 +11,9 @@ export interface TestScenarioGateEnv {
   ENABLE_TEST_SCENARIOS?: string;
   TEST_SCENARIOS_TOKEN?: string;
   VERCEL_ENV?: string;
+  DEMO_MODE?: string;
+  DEMO_VERCEL_PROJECT_ID?: string;
+  VERCEL_PROJECT_ID?: string;
 }
 
 function readGateEnv(env: TestScenarioGateEnv | NodeJS.ProcessEnv = process.env): TestScenarioGateEnv {
@@ -18,6 +21,9 @@ function readGateEnv(env: TestScenarioGateEnv | NodeJS.ProcessEnv = process.env)
     ENABLE_TEST_SCENARIOS: env.ENABLE_TEST_SCENARIOS,
     TEST_SCENARIOS_TOKEN: env.TEST_SCENARIOS_TOKEN,
     VERCEL_ENV: env.VERCEL_ENV,
+    DEMO_MODE: env.DEMO_MODE,
+    DEMO_VERCEL_PROJECT_ID: env.DEMO_VERCEL_PROJECT_ID,
+    VERCEL_PROJECT_ID: env.VERCEL_PROJECT_ID,
   };
 }
 
@@ -27,11 +33,33 @@ export function isVercelProduction(
   return readGateEnv(env).VERCEL_ENV === "production";
 }
 
+/**
+ * The dedicated demo Vercel project may run the sandbox as its Production
+ * deployment. The main project never sets DEMO_VERCEL_PROJECT_ID, so a leaked
+ * DEMO_MODE flag cannot open Production there.
+ */
+export function isDedicatedDemoProductionProject(
+  env: TestScenarioGateEnv | NodeJS.ProcessEnv = process.env
+): boolean {
+  const gateEnv = readGateEnv(env);
+  if (gateEnv.DEMO_MODE !== "true") return false;
+  const expected = (gateEnv.DEMO_VERCEL_PROJECT_ID || "").trim();
+  const actual = (gateEnv.VERCEL_PROJECT_ID || "").trim();
+  return Boolean(expected) && Boolean(actual) && expected === actual;
+}
+
+export function isScenarioProductionBlocked(
+  env: TestScenarioGateEnv | NodeJS.ProcessEnv = process.env
+): boolean {
+  if (!isVercelProduction(env)) return false;
+  return !isDedicatedDemoProductionProject(env);
+}
+
 export function areTestScenariosEnabled(
   env: TestScenarioGateEnv | NodeJS.ProcessEnv = process.env
 ): boolean {
   const gateEnv = readGateEnv(env);
-  if (isVercelProduction(gateEnv)) return false;
+  if (isScenarioProductionBlocked(gateEnv)) return false;
   return gateEnv.ENABLE_TEST_SCENARIOS === "true";
 }
 

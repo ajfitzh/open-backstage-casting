@@ -31,7 +31,13 @@ async function readScenarioClockOverride(): Promise<Date | null> {
     if (cookieNow) return cookieNow;
 
     const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "";
-    const tenant = extractTenantFromHost(host);
+    const { resolveDemoTenantFromCookie } = await import("@/app/lib/demo-tenant");
+    const tenant =
+      extractTenantFromHost(host) ||
+      (await resolveDemoTenantFromCookie({
+        host,
+        cookieValue: cookieStore.get("ob_demo_tenant")?.value,
+      }));
     if (!isScenarioTenantSlug(tenant)) return null;
 
     const org = await getOrganizationBySlugPg(tenant!);

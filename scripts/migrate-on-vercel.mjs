@@ -71,6 +71,13 @@ function resolvePgConnection(rawUrl) {
 }
 
 async function main() {
+  if (process.env.DEMO_MODE === "true") {
+    console.log(
+      "[migrate-on-vercel] Skipping migrations because DEMO_MODE=true. Migrate the demo database manually."
+    );
+    return;
+  }
+
   if (process.env.VERCEL_ENV !== "production") {
     console.log(
       `[migrate-on-vercel] Skipping migrations (VERCEL_ENV=${process.env.VERCEL_ENV ?? "unset"}).`

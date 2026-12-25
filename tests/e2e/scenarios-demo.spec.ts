@@ -24,17 +24,17 @@ test.describe("Family demo sandbox", () => {
     await expect(page.getByText(/Scenario tenant/i).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: /Start over with a fresh theater/i })).toBeVisible();
 
-    const firstHost = new URL(page.url()).host;
+    const firstBanner = await page.getByText(/Scenario tenant/i).first().innerText();
     await page.getByRole("button", { name: /Start over with a fresh theater/i }).click();
     await expect
-      .poll(() => new URL(page.url()).host, { timeout: 30_000 })
-      .not.toEqual(firstHost);
+      .poll(async () => page.getByText(/Scenario tenant/i).first().innerText(), { timeout: 30_000 })
+      .not.toEqual(firstBanner);
     await expect(page.getByText(/Scenario tenant/i).first()).toBeVisible({ timeout: 30_000 });
+    expect(new URL(page.url()).host).toBe(new URL(demoOrigin()).host);
 
     await page.getByLabel(/Switch to another role in this theater/i).selectOption("director");
     await page.getByRole("button", { name: /Switch to another role in this theater/i }).click();
-    await expect(page.getByText(/Scenario tenant/i).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/director|Director/i).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: /Faye Fake Director/i })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("button", { name: /Back to demo home/i })).toBeVisible();
   });
 });

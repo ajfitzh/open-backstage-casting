@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminAccess } from "@/app/lib/auth-guard";
-import { getStripeClient, sanitizeReturnPath } from "@/app/lib/stripe-helpers";
+import { demoLivePaymentsBlockedResponse, getStripeClient, sanitizeReturnPath } from "@/app/lib/stripe-helpers";
 import { isPostgresEnabled } from "@/db";
 import { getOrganizationBillingPg } from "@/app/lib/db/core-repo";
 
 export async function POST(req: NextRequest) {
+  const blocked = demoLivePaymentsBlockedResponse();
+  if (blocked) {
+    return NextResponse.json(blocked, { status: 409 });
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const tenant = typeof body?.tenant === "string" ? body.tenant.trim().toLowerCase() : "";

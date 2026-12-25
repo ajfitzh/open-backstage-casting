@@ -3,10 +3,6 @@ import {
   getScenarioCatalogEntry,
   isScenarioName,
 } from "@/lib/test-scenarios/catalog";
-import {
-  backToDemoHomeAction,
-  reenterScenarioPersonaAction,
-} from "@/app/demo-site/actions";
 
 export default function ScenarioPersonaLogin({
   tenantSlug,
@@ -35,7 +31,8 @@ export default function ScenarioPersonaLogin({
         </header>
         <div className="space-y-2">
           {personas.map((persona) => (
-            <form key={persona} action={reenterScenarioPersonaAction}>
+            <form key={persona} method="post" action="/demo-site/enter">
+              <input type="hidden" name="intent" value="reenter" />
               <input type="hidden" name="tenant" value={tenantSlug} />
               <input type="hidden" name="persona" value={persona} />
               <button
@@ -47,7 +44,8 @@ export default function ScenarioPersonaLogin({
             </form>
           ))}
         </div>
-        <form action={backToDemoHomeAction} className="text-center">
+        <form method="post" action="/demo-site/enter" className="text-center">
+          <input type="hidden" name="intent" value="home" />
           <button type="submit" className="text-sm text-blue-300 underline">
             Back to demo home
           </button>

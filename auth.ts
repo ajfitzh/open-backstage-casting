@@ -23,8 +23,14 @@ import { resolveAppleClientSecret } from "@/app/lib/apple-auth"
 // Dynamically extracts the tenant so auth knows which database to query
 async function getTenantContext() {
   const hostList = await headers();
-  const host = hostList.get("host") || "";
-  return resolveAuthTenantFromHost(host);
+  const host = hostList.get("x-forwarded-host") || hostList.get("host") || "";
+  const fromHost = resolveAuthTenantFromHost(host);
+  if (fromHost) return fromHost;
+  const { resolveDemoTenantFromCookie } = await import("@/app/lib/demo-tenant");
+  return resolveDemoTenantFromCookie({
+    host,
+    cookieHeader: hostList.get("cookie"),
+  });
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -54,7 +60,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials) {
         // 🟢 ONE-CLICK WORKSPACE & NATIVE IOS HANDOFF (Signed short-lived token)
         if (typeof credentials?.handoffToken === "string" && credentials.handoffToken) {
-          const tenant = await getTenantContext();
+          const hostList = await headers();
+          const host = hostList.get("x-forwarded-host") || hostList.get("host") || "";
+          const { resolveDemoTenantFromHandoffToken } = await import("@/app/lib/demo-tenant");
+          // A fresh practice theater replaces the previous demo cookie. The
+          // handoff token names the theater this sign-in is for.
+          const tenant =
+            (await resolveDemoTenantFromHandoffToken(credentials.handoffToken, host)) ||
+            (await getTenantContext());
           const expectedScope = tenant || "__main__";
 
           const payload = verifyHandoffToken(credentials.handoffToken, expectedScope);

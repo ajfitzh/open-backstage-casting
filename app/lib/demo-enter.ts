@@ -1,9 +1,17 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { signIn } from "@/auth";
 import { createHandoffToken } from "@/app/lib/workspace-handoff";
-import { buildTenantUrl } from "@/app/lib/tenant-utils";
-import { DEMO_PERSONA_COOKIE } from "@/app/lib/demo-mode";
+import { buildTenantUrl, isDemoLandingHost } from "@/app/lib/tenant-utils";
+import { DEMO_PERSONA_COOKIE, demoSigningSecret, isDemoModeEnabled } from "@/app/lib/demo-mode";
 import { demoAccessCookieOptions } from "@/app/lib/demo-passcode";
+import {
+  DEMO_TENANT_COOKIE,
+  createDemoTenantCookieValue,
+  demoTenantCookieOptions,
+} from "@/app/lib/demo-tenant-cookie";
+import { confirmActiveDemoScenarioTenant } from "@/app/lib/demo-tenant";
+import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { loadScenarioPersona } from "@/lib/test-scenarios/builders";
 import type { ScenarioPersona } from "@/lib/test-scenarios/catalog";
 
@@ -19,7 +27,7 @@ export async function requestHostAndProto(): Promise<{ host: string; proto: stri
 export async function enterScenarioTenantAs(input: {
   tenantSlug: string;
   persona: ScenarioPersona;
-}): Promise<never> {
+}): Promise<string | never> {
   const account = await loadScenarioPersona(input.tenantSlug, input.persona);
   if (!account) {
     throw new Error("Scenario persona was not created.");
@@ -41,14 +49,33 @@ export async function enterScenarioTenantAs(input: {
     { email: account.email, name: account.name, tenant: input.tenantSlug },
     { ttlSeconds: 120 }
   );
-  redirect(
-    buildTenantUrl(
-      input.tenantSlug,
-      host,
-      proto,
-      `/api/auth/handoff?token=${encodeURIComponent(token)}`
-    )
-  );
+  const handoffPath = `/api/auth/handoff?token=${encodeURIComponent(token)}`;
+
+  if (isDemoModeEnabled() && isDemoLandingHost(host)) {
+    const active = await confirmActiveDemoScenarioTenant(input.tenantSlug);
+    const org = active ? await getOrganizationBySlugPg(active) : null;
+    const expiresAt = org?.settings?.testScenario?.expiresAt;
+    const secret = demoSigningSecret();
+    const cookieValue =
+      active && expiresAt && secret
+        ? await createDemoTenantCookieValue({ tenantSlug: active, expiresAt, secret })
+        : null;
+    if (!cookieValue) {
+      throw new Error("Practice theater is not available.");
+    }
+    cookieStore.set(DEMO_TENANT_COOKIE, cookieValue, demoTenantCookieOptions(host));
+    // Sign in inside the action. The production client router does not reliably
+    // follow a server-action redirect onto /api or another handoff URL.
+    await signIn("credentials", {
+      handoffToken: token,
+      redirect: false,
+    });
+    // Caller performs a full navigation. A soft redirect leaves the demo
+    // landing route tree on screen because `/` changes meaning with the cookie.
+    return "/";
+  }
+
+  redirect(buildTenantUrl(input.tenantSlug, host, proto, handoffPath));
 }
 
 export function demoHomeUrl(host: string, proto: string): string {

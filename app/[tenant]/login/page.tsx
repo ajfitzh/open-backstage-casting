@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
-import { formatTenantDisplayName, isDemoTenantHost } from "@/app/lib/tenant-utils";
+import { formatTenantDisplayName, isDemoLandingHost, isDemoTenantHost } from "@/app/lib/tenant-utils";
 import {
   QA_TESTER_TENANT,
   getQaTesterAccounts,
@@ -24,7 +24,11 @@ export default async function LoginPage({
   const { tester } = await searchParams;
   const headerStore = await headers();
   const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "";
-  if (isDemoModeEnabled() && isScenarioTenantSlug(tenant) && isDemoTenantHost(host)) {
+  if (
+    isDemoModeEnabled() &&
+    isScenarioTenantSlug(tenant) &&
+    (isDemoTenantHost(host) || isDemoLandingHost(host))
+  ) {
     const org = await getOrganizationBySlugPg(tenant);
     const scenarioName = org?.settings?.testScenario?.name;
     if (scenarioName) {

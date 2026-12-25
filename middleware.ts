@@ -2,14 +2,43 @@ import NextAuth from "next-auth"
 import { authConfig } from "@/auth.config"
 import { NextResponse } from "next/server"
 import { isDemoLandingHost, resolveHostRouting } from "@/app/lib/tenant-utils"
-import { isDemoModeEnabled } from "@/app/lib/demo-mode"
+import { demoSigningSecret, isDemoModeEnabled } from "@/app/lib/demo-mode"
+import { DEMO_TENANT_COOKIE, verifyDemoTenantCookieValue } from "@/app/lib/demo-tenant-cookie"
 
 const { auth } = NextAuth(authConfig)
+
+function rewriteDemoTenant(
+  req: { url: string },
+  tenant: string,
+  pathname: string,
+  search: string,
+  isLoggedIn: boolean
+) {
+  const isOnLoginPage = pathname.startsWith("/login");
+  const isPublicTenantRoute =
+    pathname.startsWith("/audition-form") ||
+    pathname.startsWith("/tickets") ||
+    pathname.startsWith("/classes") ||
+    pathname.startsWith("/archive") ||
+    pathname.startsWith("/playbill") ||
+    pathname.startsWith("/lobby") ||
+    pathname.startsWith("/signup") ||
+    pathname.startsWith("/forgot-password") ||
+    pathname.startsWith("/reset-password");
+
+  if (!isLoggedIn && !isOnLoginPage && !isPublicTenantRoute) {
+    return NextResponse.redirect(new URL("/login", req.url));
+  }
+  if (isLoggedIn && isOnLoginPage) {
+    return NextResponse.redirect(new URL("/", req.url));
+  }
+  return NextResponse.rewrite(new URL(`/${tenant}${pathname}${search}`, req.url));
+}
 
 const STATIC_ASSET_RE =
   /\.(?:ico|png|jpg|jpeg|svg|webp|gif|css|js|map|woff2?|ttf|txt|xml|json)$/i;
 
-export default auth((req) => {
+export default auth(async (req) => {
   const { nextUrl } = req
   const isLoggedIn = Boolean(req.auth?.user)
   const pathname = nextUrl.pathname
@@ -67,6 +96,25 @@ export default auth((req) => {
   // 4. PUBLIC MARKETING SITE LOGIC
   // ==========================================
   if (routing.kind === "marketing") {
+    if (isDemoModeEnabled() && isDemoLandingHost(hostname)) {
+      const demoTenant = await verifyDemoTenantCookieValue(
+        req.cookies.get(DEMO_TENANT_COOKIE)?.value,
+        demoSigningSecret()
+      );
+      const wantsDemoHome =
+        pathname === "/" ||
+        pathname === "" ||
+        pathname.startsWith("/demo-site");
+      if (demoTenant && !pathname.startsWith("/demo-site") && pathname !== "/") {
+        return rewriteDemoTenant(req, demoTenant, pathname, nextUrl.search, isLoggedIn);
+      }
+      if (demoTenant && pathname === "/") {
+        return rewriteDemoTenant(req, demoTenant, pathname, nextUrl.search, isLoggedIn);
+      }
+      if (wantsDemoHome && (pathname === "/" || pathname === "")) {
+        return NextResponse.rewrite(new URL(`/demo-site${nextUrl.search}`, req.url));
+      }
+    }
     if (
       isDemoModeEnabled() &&
       isDemoLandingHost(hostname) &&
