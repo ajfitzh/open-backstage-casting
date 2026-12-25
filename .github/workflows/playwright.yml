@@ -42,6 +42,8 @@ jobs:
       PLAYWRIGHT_HTTP_ORIGIN: "1"
       ENABLE_TEST_SCENARIOS: "true"
       TEST_SCENARIOS_TOKEN: "ci-playwright-scenario-token"
+      DEMO_MODE: "true"
+      DEMO_PASSCODE: ${{ secrets.DEMO_PASSCODE || '2468' }}
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4

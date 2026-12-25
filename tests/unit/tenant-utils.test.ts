@@ -4,6 +4,8 @@ import {
   extractTenantFromHost,
   formatTenantDisplayName,
   buildTenantUrl,
+  isDemoLandingHost,
+  isDemoTenantHost,
   resolveAuthTenantFromHost,
   resolveHostRouting,
 } from '../../app/lib/tenant-utils.ts';
@@ -37,6 +39,20 @@ describe('extractTenantFromHost', () => {
       extractTenantFromHost('cytfred.open-backstage.org', 'production', '1'),
       'cytfred'
     );
+  });
+
+  it('keeps demo landing and nested demo tenants off the production wildcard', () => {
+    assert.equal(extractTenantFromHost('demo.open-backstage.org', 'production'), null);
+    assert.equal(
+      extractTenantFromHost('scn-checkin-ab12.demo.open-backstage.org', 'production'),
+      'scn-checkin-ab12'
+    );
+    assert.equal(extractTenantFromHost('demo.localhost:3001', 'development'), null);
+    assert.equal(
+      extractTenantFromHost('scn-checkin-ab12.demo.localhost:3001', 'development'),
+      'scn-checkin-ab12'
+    );
+    assert.equal(extractTenantFromHost('demo.localhost:3001', 'production', ''), null);
   });
 });
 
@@ -93,6 +109,28 @@ describe('resolveHostRouting', () => {
       tenant: null,
     });
   });
+
+  it('routes the demo landing host and nested scenario tenants', () => {
+    assert.deepEqual(resolveHostRouting('demo.open-backstage.org', 'production', ''), {
+      kind: 'marketing',
+      tenant: null,
+    });
+    assert.deepEqual(
+      resolveHostRouting('scn-auditions-ab12.demo.open-backstage.org', 'production', ''),
+      { kind: 'tenant', tenant: 'scn-auditions-ab12' }
+    );
+    assert.deepEqual(resolveHostRouting('demo.localhost:3001', 'production', '1'), {
+      kind: 'marketing',
+      tenant: null,
+    });
+    assert.deepEqual(
+      resolveHostRouting('scn-auditions-ab12.demo.localhost:3001', 'production', '1'),
+      { kind: 'tenant', tenant: 'scn-auditions-ab12' }
+    );
+    assert.equal(isDemoLandingHost('demo.open-backstage.org', 'production'), true);
+    assert.equal(isDemoTenantHost('scn-auditions-ab12.demo.open-backstage.org', 'production'), true);
+    assert.equal(isDemoTenantHost('qa.open-backstage.org', 'production'), false);
+  });
 });
 
 describe('resolveAuthTenantFromHost', () => {
@@ -114,6 +152,11 @@ describe('resolveAuthTenantFromHost', () => {
     assert.equal(
       resolveAuthTenantFromHost('cytfred.open-backstage.org', 'production', '1'),
       'cytfred'
+    );
+    assert.equal(resolveAuthTenantFromHost('demo.open-backstage.org', 'production', ''), null);
+    assert.equal(
+      resolveAuthTenantFromHost('scn-cast-99.demo.open-backstage.org', 'production', ''),
+      'scn-cast-99'
     );
   });
 });
@@ -148,6 +191,22 @@ describe('buildTenantUrl', () => {
     assert.equal(
       buildTenantUrl('cythouston', 'www.open-backstage.org', 'https', '/login'),
       'https://cythouston.open-backstage.org/login'
+    );
+  });
+
+  it('keeps demo scenario tenants on the demo host family', () => {
+    assert.equal(
+      buildTenantUrl('scn-checkin-ab12', 'demo.open-backstage.org', 'https', '/'),
+      'https://scn-checkin-ab12.demo.open-backstage.org/'
+    );
+    assert.equal(
+      buildTenantUrl(
+        'scn-checkin-ab12',
+        'scn-other-99.demo.open-backstage.org',
+        'https',
+        '/login'
+      ),
+      'https://scn-checkin-ab12.demo.open-backstage.org/login'
     );
   });
 });

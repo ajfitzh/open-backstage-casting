@@ -1,7 +1,8 @@
 import NextAuth from "next-auth"
 import { authConfig } from "@/auth.config"
 import { NextResponse } from "next/server"
-import { resolveHostRouting } from "@/app/lib/tenant-utils"
+import { isDemoLandingHost, resolveHostRouting } from "@/app/lib/tenant-utils"
+import { isDemoModeEnabled } from "@/app/lib/demo-mode"
 
 const { auth } = NextAuth(authConfig)
 
@@ -31,6 +32,7 @@ export default auth((req) => {
     pathname.startsWith("/privacy") ||
     pathname.startsWith("/terms") ||
     pathname.startsWith("/demo") ||
+    pathname.startsWith("/demo-site") ||
     pathname.startsWith("/test-scenarios")
   ) {
     return NextResponse.next();
@@ -65,6 +67,20 @@ export default auth((req) => {
   // 4. PUBLIC MARKETING SITE LOGIC
   // ==========================================
   if (routing.kind === "marketing") {
+    if (
+      isDemoModeEnabled() &&
+      isDemoLandingHost(hostname) &&
+      (pathname === "/" || pathname === "")
+    ) {
+      return NextResponse.rewrite(new URL(`/demo-site${nextUrl.search}`, req.url));
+    }
+    if (
+      isDemoModeEnabled() &&
+      isDemoLandingHost(hostname) &&
+      pathname.startsWith("/demo-site")
+    ) {
+      return NextResponse.next();
+    }
     return NextResponse.rewrite(new URL(`/home${pathname}${nextUrl.search}`, req.url));
   }
 

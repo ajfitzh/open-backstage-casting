@@ -36,6 +36,65 @@ function routeAgainstBase(currentHost: string, baseHost: string): HostRouting | 
   return null;
 }
 
+/** Demo landing host and nested scenario tenants stay off the production wildcard. */
+export const DEMO_LANDING_HOST = 'demo.open-backstage.org';
+export const DEMO_LOCAL_LANDING_HOST = 'demo.localhost';
+
+function demoBaseHosts(
+  nodeEnv: string,
+  playwrightHttpOrigin: string | undefined
+): string[] {
+  const bases = [DEMO_LANDING_HOST];
+  if (allowsLocalhostHosts(nodeEnv, playwrightHttpOrigin)) {
+    bases.push(DEMO_LOCAL_LANDING_HOST);
+  }
+  return bases;
+}
+
+function routeAgainstDemoBases(
+  currentHost: string,
+  nodeEnv: string,
+  playwrightHttpOrigin: string | undefined
+): HostRouting | null {
+  for (const baseHost of demoBaseHosts(nodeEnv, playwrightHttpOrigin)) {
+    const routed = routeAgainstBase(currentHost, baseHost);
+    if (routed) return routed;
+  }
+  return null;
+}
+
+export function isDemoTenantHost(
+  host: string,
+  nodeEnv: string = process.env.NODE_ENV || 'development',
+  playwrightHttpOrigin: string | undefined = process.env.PLAYWRIGHT_HTTP_ORIGIN
+): boolean {
+  const currentHost = (host || '').split(':')[0].trim().toLowerCase();
+  return Boolean(demoTenantBaseForHost(currentHost, nodeEnv, playwrightHttpOrigin)) &&
+    !isDemoLandingHost(host, nodeEnv, playwrightHttpOrigin);
+}
+
+export function isDemoLandingHost(
+  host: string,
+  nodeEnv: string = process.env.NODE_ENV || 'development',
+  playwrightHttpOrigin: string | undefined = process.env.PLAYWRIGHT_HTTP_ORIGIN
+): boolean {
+  const currentHost = (host || '').split(':')[0].trim().toLowerCase();
+  return demoBaseHosts(nodeEnv, playwrightHttpOrigin).includes(currentHost);
+}
+
+function demoTenantBaseForHost(
+  currentHost: string,
+  nodeEnv: string,
+  playwrightHttpOrigin: string | undefined
+): string | null {
+  for (const baseHost of demoBaseHosts(nodeEnv, playwrightHttpOrigin)) {
+    if (currentHost === baseHost || currentHost.endsWith(`.${baseHost}`)) {
+      return baseHost;
+    }
+  }
+  return null;
+}
+
 export function resolveHostRouting(
   host: string,
   nodeEnv: string = process.env.NODE_ENV || 'development',
@@ -43,6 +102,9 @@ export function resolveHostRouting(
 ): HostRouting {
   const currentHost = (host || '').split(':')[0].trim().toLowerCase();
   if (!currentHost) return { kind: 'unknown', tenant: null };
+
+  const demoRoute = routeAgainstDemoBases(currentHost, nodeEnv, playwrightHttpOrigin);
+  if (demoRoute) return demoRoute;
 
   if (nodeEnv === 'production') {
     const productionRoute = routeAgainstBase(currentHost, 'open-backstage.org');
@@ -70,8 +132,18 @@ export function resolveAuthTenantFromHost(
   const allowLocalhost =
     nodeEnv === 'development' || isPlaywrightLocalHttpOrigin(playwrightHttpOrigin);
 
+  const currentHost = host.split(':')[0].trim().toLowerCase();
+  const demoBase = demoTenantBaseForHost(
+    currentHost,
+    nodeEnv || 'development',
+    playwrightHttpOrigin
+  );
+  if (demoBase) {
+    if (currentHost === demoBase) return null;
+    return currentHost.slice(0, -(demoBase.length + 1)) || null;
+  }
+
   if (allowLocalhost && host.includes('localhost')) {
-    const currentHost = host.split(':')[0];
     if (currentHost !== 'localhost') {
       return currentHost.replace('.localhost', '');
     }
@@ -79,7 +151,6 @@ export function resolveAuthTenantFromHost(
   }
 
   const mainDomain = nodeEnv === 'production' ? 'open-backstage.org' : 'localhost:3000';
-  const currentHost = host.split(':')[0];
   const baseHost = mainDomain.split(':')[0];
 
   if (currentHost === baseHost || currentHost === `www.${baseHost}`) {
@@ -98,6 +169,13 @@ export function extractTenantFromHost(
 
   const currentHost = host.split(':')[0].trim().toLowerCase();
   if (!currentHost) return null;
+
+  const demoBase = demoTenantBaseForHost(currentHost, nodeEnv, playwrightHttpOrigin);
+  if (demoBase) {
+    if (currentHost === demoBase) return null;
+    const sub = currentHost.slice(0, -(demoBase.length + 1));
+    return sub && sub !== 'www' ? sub : null;
+  }
 
   if (
     allowsLocalhostHosts(nodeEnv, playwrightHttpOrigin) &&
@@ -157,6 +235,17 @@ export function buildTenantUrl(
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const [rawHostname, port] = (currentHost || '').split(':');
   const hostname = (rawHostname || '').trim().toLowerCase();
+
+  const demoBase = demoTenantBaseForHost(
+    hostname,
+    process.env.NODE_ENV || 'development',
+    process.env.PLAYWRIGHT_HTTP_ORIGIN
+  );
+  if (demoBase) {
+    const portSuffix = port ? `:${port}` : demoBase.endsWith('.localhost') || demoBase === 'demo.localhost' ? ':3001' : '';
+    const scheme = demoBase.endsWith('localhost') ? 'http' : protocol;
+    return `${scheme}://${cleanSlug}.${demoBase}${portSuffix}${cleanPath}`;
+  }
 
   if (hostname === 'localhost' || hostname.endsWith('.localhost') || !hostname) {
     const portSuffix = port ? `:${port}` : ':3001';
