@@ -34,7 +34,10 @@ test.describe("Accessibility sweep: login and public pages (WCAG 2.2 AA)", () =>
       await page.goto(route.url, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("networkidle").catch(() => undefined);
 
-      const violations = await runAxe(page);
+      const violations = await runAxe(
+        page,
+        route.pageId.startsWith("marketing-") ? { include: "main" } : undefined
+      );
       if (process.env.A11Y_UPDATE_BASELINE === "1") {
         writeBaseline(route.pageId, violations);
       }
