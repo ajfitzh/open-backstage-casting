@@ -32,7 +32,7 @@ test("station-pairing-repo default exports with installDbCache", async () => {
       {
         id: 1,
         code: "123456",
-        pollTokenHash: "hash1",
+        pollTokenHash: "a".repeat(64),
         organizationId: 10,
         tenantSlug: "demo-org",
         roomId: "room-1",
@@ -53,7 +53,7 @@ test("station-pairing-repo default exports with installDbCache", async () => {
 
   const inserted = await insertPendingStationPairing({
     code: "123456",
-    pollTokenHash: "hash1",
+    pollTokenHash: "a".repeat(64),
     organizationId: 10,
     expiresAt,
   });
