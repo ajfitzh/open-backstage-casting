@@ -1,0 +1,43 @@
+name: Sync demo branch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Fast-forward demo to main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fast-forward demo to main
+        run: |
+          set -euo pipefail
+          git fetch origin main demo
+
+          if ! git rev-parse --verify --quiet origin/demo >/dev/null; then
+            echo "demo branch is missing on origin; refusing to create or force-push it."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor origin/demo origin/main; then
+            echo "demo has diverged from main; refusing to force-push."
+            echo "demo: $(git rev-parse origin/demo)"
+            echo "main: $(git rev-parse origin/main)"
+            exit 1
+          fi
+
+          if [ "$(git rev-parse origin/demo)" = "$(git rev-parse origin/main)" ]; then
+            echo "demo is already at main ($(git rev-parse --short origin/main))."
+            exit 0
+          fi
+
+          git push origin origin/main:demo
+          echo "Fast-forwarded demo to $(git rev-parse --short origin/main)."

@@ -56,15 +56,13 @@ Do this after the PR is merged. Do not put secret values in git.
 - Create a Neon branch (or database) used only by the demo.
 - Point the demo environment `DATABASE_URL` / `DATABASE_URL_UNPOOLED` at that branch.
 - Do not reuse the Production or QA database.
+- The Vercel build only migrates when `VERCEL_ENV=production`, so migrate the demo database manually with `npm run db:migrate` against the demo `DATABASE_URL` whenever new migrations land.
 
 ### Vercel environment
 
-Use a non-production environment on project `open-backstage-casting`:
+Vercel Hobby has no custom environments. Point the demo at the Preview deployment of the dedicated git branch `demo`. A GitHub Actions workflow fast-forwards `demo` to `main` on every push to `main`.
 
-- a Custom Environment, or
-- a Preview deployment that tracks `main`
-
-`VERCEL_ENV` must not be `production`. Attach these domains to **that** environment:
+`VERCEL_ENV` must not be `production`. Attach these domains to **that** Preview deployment:
 
 - `demo.open-backstage.org`
 - `*.demo.open-backstage.org`
