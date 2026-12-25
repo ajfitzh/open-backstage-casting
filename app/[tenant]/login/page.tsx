@@ -1,5 +1,6 @@
+import { headers } from "next/headers";
 import { getOrganizationBrandingPg } from "@/app/lib/db/phase4-repo";
-import { formatTenantDisplayName } from "@/app/lib/tenant-utils";
+import { formatTenantDisplayName, isDemoTenantHost } from "@/app/lib/tenant-utils";
 import {
   QA_TESTER_TENANT,
   getQaTesterAccounts,
@@ -7,6 +8,10 @@ import {
   resolveQaTesterHandoff,
 } from "@/app/lib/qa-tester-accounts";
 import LoginClient from "./LoginClient";
+import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { isDemoModeEnabled } from "@/app/lib/demo-mode";
+import { isScenarioTenantSlug } from "@/app/lib/test-scenarios-gate";
+import ScenarioPersonaLogin from "@/app/components/ScenarioPersonaLogin";
 
 export default async function LoginPage({
   params,
@@ -17,6 +22,16 @@ export default async function LoginPage({
 }) {
   const { tenant } = await params;
   const { tester } = await searchParams;
+  const headerStore = await headers();
+  const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "";
+  if (isDemoModeEnabled() && isScenarioTenantSlug(tenant) && isDemoTenantHost(host)) {
+    const org = await getOrganizationBySlugPg(tenant);
+    const scenarioName = org?.settings?.testScenario?.name;
+    if (scenarioName) {
+      return <ScenarioPersonaLogin tenantSlug={tenant} scenarioName={scenarioName} />;
+    }
+  }
+
   const branding = await getOrganizationBrandingPg(tenant);
 
   const orgName = branding?.name || formatTenantDisplayName(tenant);

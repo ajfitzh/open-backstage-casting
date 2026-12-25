@@ -43,6 +43,8 @@ Set these on the Vercel **Preview** environment (and QA if it is a preview/non-p
 
 Do **not** set these on Vercel Production. Even if the flag is present, `VERCEL_ENV === "production"` makes every scenario route and `/test-scenarios` return 404.
 
+The family demo at `demo.open-backstage.org` is a separate environment. See `docs/demo-site.md`. Do not point demo visitors at QA.
+
 The picker page uses server actions and does not need the token in the browser. External callers (`POST /api/test/scenarios`, list, delete, enter, cleanup) must send `x-test-scenarios-token` or `Authorization: Bearer …`.
 
 ## Human entry
@@ -86,7 +88,7 @@ Scenario tenants store `expiresAt` 24 hours after creation.
 npm run db:cleanup-scenarios
 ```
 
-Or `POST /api/test/scenarios/cleanup` with the scenario token. Cleanup only deletes `scn-` tenants that carry `settings.testScenario`.
+Or `POST` / `GET /api/test/scenarios/cleanup` with the scenario token. Cleanup only deletes `scn-` tenants that carry `settings.testScenario`. Creating a scenario and loading the demo landing page also delete expired scenario tenants.
 
 ## Phase B (not in this PR)
 

@@ -74,6 +74,8 @@ export async function createScenario(name: string): Promise<ScenarioInstance> {
     throw new Error(`Unknown scenario: ${name}`);
   }
 
+  await cleanupExpiredScenarioTenants().catch(() => undefined);
+
   const catalog = getScenarioCatalogEntry(name);
   const tenantSlug = `${TEST_SCENARIO_SLUG_PREFIX}${name}-${shortId()}`;
   const password = scenarioPassword();
@@ -585,6 +587,17 @@ export async function deleteScenarioTenant(tenantSlug: string): Promise<boolean>
     throw new Error("Refusing to delete a non-scenario tenant.");
   }
   const db = getDb();
+  const [org] = await db
+    .select({
+      id: schema.organizations.id,
+      settings: schema.organizations.settings,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.slug, tenantSlug))
+    .limit(1);
+  if (!org?.settings?.testScenario) {
+    return false;
+  }
   const deleted = await db
     .delete(schema.organizations)
     .where(
