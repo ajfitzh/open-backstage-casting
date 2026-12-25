@@ -45,7 +45,7 @@ Expired `scn-` tenants that carry `settings.testScenario` are deleted:
 - when the demo landing page loads
 - by `POST` or `GET /api/test/scenarios/cleanup` with `TEST_SCENARIOS_TOKEN` or `CRON_SECRET`
 
-Vercel Cron on this project runs against the Production deployment, where scenario routes stay 404. The demo environment therefore relies on opportunistic cleanup. If the demo later lives as Production on its own Vercel project, the hourly cron in `vercel.json` can run there.
+Vercel Cron on this project runs against the Production deployment, where scenario routes stay 404. The demo environment therefore relies on opportunistic cleanup. If the demo later lives as Production on its own Vercel project, the daily cron in `vercel.json` can run there.
 
 ## Infra checklist
 
@@ -97,7 +97,7 @@ Copy the other runtime secrets the app already needs (auth providers, Stripe tes
 
 ### Cron
 
-`vercel.json` schedules hourly `GET /api/test/scenarios/cleanup`. On the current Production-owned project that cron hits Production and correctly 404s. Demo cleanup still happens when visitors open the landing page or start a new theater.
+`vercel.json` schedules a daily `GET /api/test/scenarios/cleanup` (Hobby plans only allow daily cron). On the current Production-owned project that cron hits Production and correctly 404s. Demo cleanup still happens when visitors open the landing page or start a new theater.
 
 ## Local / CI
 
