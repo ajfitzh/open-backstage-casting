@@ -427,6 +427,35 @@ describe("TASK-057 acceptShiftGrant & dropShiftGrant transitions", () => {
     const result = await dropShiftGrant(1, 5, 107, { db: mockDb, now: fixedNow });
     assert.equal(result.droppedAt, originalDroppedAt.toISOString());
   });
+
+  it("lists and resolves grants through the scenario clock when now is omitted", async () => {
+    const { mockDb } = createMockDatabase([
+      {
+        id: 108,
+        organizationId: 1,
+        personId: 5,
+        eventId: 201,
+        productionId: 301,
+        role: "usher",
+        startsAt: new Date("2020-01-01T00:00:00.000Z"),
+        expiresAt: new Date("2099-01-01T00:00:00.000Z"),
+        acceptedAt: new Date("2020-01-01T00:00:00.000Z"),
+        droppedAt: null,
+        createdAt: new Date("2020-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2020-01-01T00:00:00.000Z"),
+      },
+    ]);
+
+    const listed = await listPersonShiftGrants(1, 5, { db: mockDb, includeDropped: false });
+    assert.equal(listed.length, 1);
+    const active = await resolveActiveShiftGrants(1, 5, { db: mockDb, eventId: 201 });
+    assert.equal(active[0]?.status, "active");
+
+    const accepted = await acceptShiftGrant(1, 5, 108, { db: mockDb });
+    assert.equal(accepted.id, 108);
+    const dropped = await dropShiftGrant(1, 5, 108, { db: mockDb });
+    assert.equal(dropped.status, "dropped");
+  });
 });
 
 describe("TASK-057 API contract fixture integrity", () => {

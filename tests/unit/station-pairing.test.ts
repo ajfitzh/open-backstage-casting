@@ -7,9 +7,13 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 import pg from "pg";
 import * as schema from "../../db/schema/index.ts";
 import {
+  approvePendingStationPairing,
   createStationPairingRepo,
+  findTenantRoomForStationPair,
   generateStationSecret,
+  hasUnexpiredPendingStationCode,
   hashStationSecret,
+  insertPendingStationPairing,
   normalizeStationCapabilities,
   verifyStationSecretConstantTime,
   type ClaimedStationEnrollment,
@@ -1179,5 +1183,63 @@ describe("Phase 3: TASK-053 HTTP route handlers & security boundaries", () => {
     assert.equal(losers.length, 5);
     assert.ok(winners[0].accessToken);
     assert.equal(harness.devices.length, 1);
+  });
+});
+
+describe("station pairing Postgres store", () => {
+  it("reads and writes pairing rows through the shared DB cache", async () => {
+    const { installDbCache } = await import("./helpers/db-cache-mock.ts");
+    const expiresAt = new Date(Date.now() + 60_000);
+    const restore = installDbCache({
+      station_device_pairings: [
+        {
+          id: 21,
+          code: "123456",
+          pollTokenHash: hashStationSecret("poll-token"),
+          organizationId: 1,
+          tenantSlug: "demo",
+          roomId: "booth",
+          label: "Booth",
+          capabilities: ["checkin"],
+          overridePinHash: null,
+          status: "pending",
+          stationDeviceId: null,
+          approvedByEmail: null,
+          expiresAt,
+          createdAt: new Date(),
+        },
+      ],
+      organizations: [{ id: 1, slug: "demo" }],
+      station_devices: [{ id: 55 }],
+    });
+    try {
+      assert.equal(await hasUnexpiredPendingStationCode("123456"), true);
+      const inserted = await insertPendingStationPairing({
+        code: "654321",
+        pollTokenHash: hashStationSecret("other"),
+        organizationId: 1,
+        expiresAt,
+      });
+      assert.equal(inserted.id, 21);
+
+      const approved = await approvePendingStationPairing({
+        code: "123456",
+        organizationId: 1,
+        roomId: "booth",
+        label: "Booth iPad",
+        approvedByEmail: "admin@example.com",
+      });
+      assert.equal(approved.ok, true);
+
+      const missingRoom = await findTenantRoomForStationPair("demo", "");
+      assert.equal(missingRoom.ok, false);
+      const room = await findTenantRoomForStationPair("demo", "booth");
+      assert.equal(room.ok, true);
+    } finally {
+      restore();
+      if (!process.env.DATABASE_URL) {
+        // installDbCache sets DATABASE_URL; leave cleanup to the helper restore.
+      }
+    }
   });
 });

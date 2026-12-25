@@ -19,6 +19,10 @@ import {
   isScenarioName,
   scenarioEmail,
 } from "../../lib/test-scenarios/catalog.ts";
+import { now, todayIso } from "../../app/lib/scenario-clock.ts";
+import { rejectIfGated } from "../../app/lib/test-scenarios-http.ts";
+import { withRequestContext } from "./helpers/request-context.ts";
+import { installDbCache } from "./helpers/db-cache-mock.ts";
 
 test("scenario harness stays off unless the explicit flag is set", () => {
   assert.equal(areTestScenariosEnabled({}), false);
@@ -86,6 +90,85 @@ test("scenario clock helpers parse and offset ISO dates", () => {
   assert.equal(toIsoDate(instant!), "2027-05-15");
   assert.equal(toIsoDate(addUtcDays(instant!, 3)), "2027-05-18");
   assert.equal(parseScenarioInstant("not-a-date"), null);
+});
+
+test("scenario clock uses wall time unless a request override is present", async () => {
+  const previous = process.env.ENABLE_TEST_SCENARIOS;
+  delete process.env.ENABLE_TEST_SCENARIOS;
+  const wall = await now();
+  assert.ok(Math.abs(wall.getTime() - Date.now()) < 5_000);
+  assert.match(await todayIso(), /^\d{4}-\d{2}-\d{2}$/);
+
+  process.env.ENABLE_TEST_SCENARIOS = "true";
+  const overridden = await withRequestContext(
+    { headers: { host: "localhost:3001", "x-test-scenario-now": "2026-05-15T16:00:00.000Z" } },
+    () => now()
+  );
+  assert.equal(overridden.toISOString(), "2026-05-15T16:00:00.000Z");
+
+  const cookieNow = await withRequestContext(
+    {
+      headers: { host: "localhost:3001" },
+      cookies: { ob_test_scenario_now: "2026-06-01T00:00:00.000Z" },
+    },
+    () => now()
+  );
+  assert.equal(cookieNow.toISOString(), "2026-06-01T00:00:00.000Z");
+
+  const restoreDb = installDbCache({
+    organizations: [
+      {
+        id: 1,
+        slug: "scn-clock-ab12",
+        settings: { testScenario: { clockNow: "2026-07-04T12:00:00.000Z" } },
+      },
+    ],
+  });
+  try {
+    const tenantNow = await withRequestContext(
+      { headers: { host: "scn-clock-ab12.localhost:3001" } },
+      () => now()
+    );
+    assert.equal(tenantNow.toISOString(), "2026-07-04T12:00:00.000Z");
+  } finally {
+    restoreDb();
+    if (previous === undefined) delete process.env.ENABLE_TEST_SCENARIOS;
+    else process.env.ENABLE_TEST_SCENARIOS = previous;
+  }
+});
+
+test("rejectIfGated returns 404 when disabled and 401 without a token", () => {
+  const previousFlag = process.env.ENABLE_TEST_SCENARIOS;
+  delete process.env.ENABLE_TEST_SCENARIOS;
+  delete process.env.VERCEL_ENV;
+  const disabled = rejectIfGated(new Request("http://localhost/api/test/scenarios"));
+  assert.equal(disabled?.status, 404);
+  if (previousFlag === undefined) delete process.env.ENABLE_TEST_SCENARIOS;
+  else process.env.ENABLE_TEST_SCENARIOS = previousFlag;
+
+  const previous = {
+    ENABLE_TEST_SCENARIOS: process.env.ENABLE_TEST_SCENARIOS,
+    TEST_SCENARIOS_TOKEN: process.env.TEST_SCENARIOS_TOKEN,
+    VERCEL_ENV: process.env.VERCEL_ENV,
+  };
+  process.env.ENABLE_TEST_SCENARIOS = "true";
+  process.env.TEST_SCENARIOS_TOKEN = "secret";
+  delete process.env.VERCEL_ENV;
+  try {
+    const unauthorized = rejectIfGated(new Request("http://localhost/api/test/scenarios"));
+    assert.equal(unauthorized?.status, 401);
+    const allowed = rejectIfGated(
+      new Request("http://localhost/api/test/scenarios", {
+        headers: { "x-test-scenarios-token": "secret" },
+      })
+    );
+    assert.equal(allowed, null);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test("catalog scenarios build forward and use fake persona emails", () => {

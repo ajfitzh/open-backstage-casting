@@ -1,0 +1,2 @@
+process.env.NEXTAUTH_SECRET ??= "test-secret-key-at-least-32-chars-long!!";
+process.env.AUTH_SECRET ??= process.env.NEXTAUTH_SECRET;
