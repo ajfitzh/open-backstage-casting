@@ -41,7 +41,7 @@ Set these on the Vercel **Preview** environment (and QA if it is a preview/non-p
 - `ENABLE_TEST_SCENARIOS=true`
 - `TEST_SCENARIOS_TOKEN` — a long random secret used by API clients outside the browser picker
 
-Do **not** set these on Vercel Production. Even if the flag is present, `VERCEL_ENV === "production"` makes every scenario route and `/test-scenarios` return 404.
+Do **not** set these on the main project’s Vercel Production environment. Even if the flag is present, Production stays 404 unless the deployment is the dedicated demo project described in `docs/demo-site.md`.
 
 The family demo at `demo.open-backstage.org` is a separate environment. See `docs/demo-site.md`. Do not point demo visitors at QA.
 

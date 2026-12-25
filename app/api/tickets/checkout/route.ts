@@ -3,7 +3,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { isPostgresEnabled } from "@/db";
-import { getStripeClient } from "@/app/lib/stripe-helpers";
+import { demoLivePaymentsBlockedResponse, getStripeClient } from "@/app/lib/stripe-helpers";
 import {
   attachStripeSessionToOrderPg,
   createPendingTicketOrderPg,
@@ -34,6 +34,10 @@ import {
 const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
 
 export async function POST(req: NextRequest) {
+  const blocked = demoLivePaymentsBlockedResponse();
+  if (blocked) {
+    return NextResponse.json(blocked, { status: 409 });
+  }
   if (!isPostgresEnabled()) {
     return NextResponse.json({ error: "Ticketing requires PostgreSQL." }, { status: 503 });
   }

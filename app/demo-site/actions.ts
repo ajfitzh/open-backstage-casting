@@ -29,7 +29,7 @@ import {
   verifyDemoAccessCookieValue,
   verifyDemoPasscodeAttempt,
 } from "@/app/lib/demo-passcode";
-import { demoHomeUrl, enterScenarioTenantAs, requestHostAndProto } from "@/app/lib/demo-enter";
+import { enterScenarioTenantAs, requestHostAndProto } from "@/app/lib/demo-enter";
 import { isScenarioTenantSlug } from "@/app/lib/test-scenarios-gate";
 import { extractTenantFromHost } from "@/app/lib/tenant-utils";
 import {
@@ -63,6 +63,15 @@ async function requireDemoAccess(options?: { allowScenarioTenant?: boolean }) {
     const { host } = await requestHostAndProto();
     const tenant = extractTenantFromHost(host);
     if (isScenarioTenantSlug(tenant)) {
+      return;
+    }
+    const { resolveDemoTenantFromCookie } = await import("@/app/lib/demo-tenant");
+    const cookieStore = await cookies();
+    const demoTenant = await resolveDemoTenantFromCookie({
+      host,
+      cookieValue: cookieStore.get("ob_demo_tenant")?.value,
+    });
+    if (demoTenant) {
       return;
     }
   }
@@ -187,6 +196,11 @@ export async function reenterScenarioPersonaAction(formData: FormData) {
 
 export async function backToDemoHomeAction() {
   assertDemoEnabled();
-  const { host, proto } = await requestHostAndProto();
-  redirect(demoHomeUrl(host, proto));
+  const cookieStore = await cookies();
+  cookieStore.set("ob_demo_tenant", "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 }

@@ -8,7 +8,7 @@ export function isValidTenantSlug(value: unknown): value is string {
 }
 
 export function extractTenantFromRequest(request: Request): string | null {
-  const headerHost = request.headers.get('host') || '';
+  const headerHost = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
   const fromHeader = extractTenantFromHost(headerHost);
   if (fromHeader) {
     return fromHeader.trim().toLowerCase();
@@ -20,6 +20,17 @@ export function extractTenantFromRequest(request: Request): string | null {
   } catch {
     return null;
   }
+}
+
+export async function extractTenantFromRequestAsync(request: Request): Promise<string | null> {
+  const fromHost = extractTenantFromRequest(request);
+  if (fromHost) return fromHost;
+  const { resolveDemoTenantFromCookie } = await import('./demo-tenant.ts');
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+  return resolveDemoTenantFromCookie({
+    host,
+    cookieHeader: request.headers.get('cookie'),
+  });
 }
 
 export function validateHostBoundTenant(
@@ -62,9 +73,17 @@ export async function resolveTenant(explicitTenant?: string | null): Promise<str
   try {
     const { headers } = await import('next/headers');
     const headerList = await headers();
-    const host = headerList.get('host') || '';
+    const host = headerList.get('x-forwarded-host') || headerList.get('host') || '';
     const extracted = extractTenantFromHost(host);
     if (extracted) return extracted;
+    const { cookies } = await import('next/headers');
+    const cookieStore = await cookies();
+    const { resolveDemoTenantFromCookie } = await import('./demo-tenant.ts');
+    const demoTenant = await resolveDemoTenantFromCookie({
+      host,
+      cookieValue: cookieStore.get('ob_demo_tenant')?.value,
+    });
+    if (demoTenant) return demoTenant;
   } catch {
     // Outside request context (e.g., unit tests or build-time)
   }

@@ -5,9 +5,9 @@ import { extractTenantFromHost } from "@/app/lib/tenant-utils";
 
 export const dynamic = "force-dynamic";
 
-function resolveTenantFromRequest(req: NextRequest): string {
-  const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "";
-  const extracted = extractTenantFromHost(host);
+async function resolveTenantFromRequest(req: NextRequest): Promise<string> {
+  const { resolveRequestTenant } = await import("@/app/lib/demo-tenant");
+  const extracted = await resolveRequestTenant(req);
   if (extracted) {
     return extracted;
   }
@@ -20,7 +20,7 @@ export async function GET(
   context: { params: Promise<{ slug: string; assetId: string }> }
 ) {
   const { slug, assetId } = await context.params;
-  const tenant = resolveTenantFromRequest(req);
+  const tenant = await resolveTenantFromRequest(req);
 
   // 1. Enforce authentication & canAccessShowScript RBAC
   const access = await loadShowScriptPageData(tenant, slug);

@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { areTestScenariosEnabled } from "@/app/lib/test-scenarios-gate";
-import { isDemoTenantHost } from "@/app/lib/tenant-utils";
+import { isDemoLandingHost, isDemoTenantHost } from "@/app/lib/tenant-utils";
 import { isDemoModeEnabled, DEMO_PERSONA_COOKIE } from "@/app/lib/demo-mode";
 import {
   SCENARIO_PERSONA_SPECS,
@@ -8,11 +8,6 @@ import {
   isScenarioName,
   isScenarioPersona,
 } from "@/lib/test-scenarios/catalog";
-import {
-  backToDemoHomeAction,
-  startOverScenarioAction,
-  switchScenarioRoleAction,
-} from "@/app/demo-site/actions";
 
 export default async function ScenarioBanner({
   tenantSlug,
@@ -29,7 +24,8 @@ export default async function ScenarioBanner({
 
   const headerStore = await headers();
   const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "";
-  const demo = isDemoModeEnabled() && isDemoTenantHost(host);
+  const demo =
+    isDemoModeEnabled() && (isDemoTenantHost(host) || isDemoLandingHost(host));
   const catalog = isScenarioName(scenarioName)
     ? getScenarioCatalogEntry(scenarioName)
     : null;
@@ -47,7 +43,8 @@ export default async function ScenarioBanner({
       </div>
       {demo ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 font-bold">
-          <form action={startOverScenarioAction}>
+          <form method="post" action="/demo-site/enter">
+            <input type="hidden" name="intent" value="start-over" />
             <input type="hidden" name="name" value={scenarioName} />
             {isScenarioPersona(currentPersona) ? (
               <input type="hidden" name="persona" value={currentPersona} />
@@ -60,7 +57,8 @@ export default async function ScenarioBanner({
             </button>
           </form>
           {catalog ? (
-            <form action={switchScenarioRoleAction} className="flex flex-wrap items-center gap-2">
+            <form method="post" action="/demo-site/enter" className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="intent" value="switch" />
               <input type="hidden" name="tenant" value={tenantSlug} />
               <label className="sr-only" htmlFor="demo-switch-role">
                 Switch to another role in this theater
@@ -87,7 +85,8 @@ export default async function ScenarioBanner({
               </button>
             </form>
           ) : null}
-          <form action={backToDemoHomeAction}>
+          <form method="post" action="/demo-site/enter">
+            <input type="hidden" name="intent" value="home" />
             <button
               type="submit"
               className="rounded-lg border border-zinc-950/30 px-3 py-1.5"

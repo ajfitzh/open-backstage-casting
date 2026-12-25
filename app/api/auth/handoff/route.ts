@@ -28,7 +28,14 @@ export async function GET(req: NextRequest) {
   const proto =
     req.headers.get("x-forwarded-proto") ||
     (host.includes("localhost") ? "http" : "https");
-  const tenant = extractTenantFromHost(host);
+  const hostTenant = extractTenantFromHost(host);
+  const { resolveDemoTenantFromCookie } = await import("@/app/lib/demo-tenant");
+  const tenant =
+    hostTenant ||
+    (await resolveDemoTenantFromCookie({
+      host,
+      cookieHeader: req.headers.get("cookie"),
+    }));
   const expectedScope = tenant || "__main__";
 
   if (!token) {

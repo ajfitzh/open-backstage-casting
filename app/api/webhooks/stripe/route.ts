@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type Stripe from 'stripe';
-import { getStripeClient, parseCheckoutMetadata } from '@/app/lib/stripe-helpers';
+import { demoLivePaymentsBlockedResponse, getStripeClient, parseCheckoutMetadata } from '@/app/lib/stripe-helpers';
 import {
   parseBillingMetadata,
   resolvePlanFromSubscriptionStatus,
@@ -100,6 +100,11 @@ export async function POST(req: NextRequest) {
     if (Number.isFinite(parsedLength) && parsedLength > MAX_STRIPE_WEBHOOK_BODY_BYTES) {
       return NextResponse.json({ error: 'Webhook payload too large.' }, { status: 400 });
     }
+  }
+
+  const blocked = demoLivePaymentsBlockedResponse();
+  if (blocked) {
+    return NextResponse.json(blocked, { status: 409 });
   }
 
   const rawBody = await req.text();

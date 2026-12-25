@@ -69,6 +69,10 @@ export default async function TicketOrderConfirmationPage({
   // Fallback fulfillment if buyer lands here before Stripe webhook finishes
   if (data.order.status === "pending" && process.env.STRIPE_SECRET_KEY) {
     try {
+      const { isDemoLiveStripeBlocked } = await import("@/app/lib/demo-mode");
+      if (isDemoLiveStripeBlocked()) {
+        throw new Error("Payments are simulated in the demo. No card is charged.");
+      }
       const stripe = getStripeClient();
       let isPaid = false;
       let paymentIntentId: string | null = null;

@@ -54,9 +54,7 @@ export async function POST(
     };
 
     const hostTenant = normalizeUploadTenant(
-      extractTenantFromHost(
-        request.headers.get("host") || ""
-      )
+      await (await import("@/app/lib/demo-tenant")).resolveRequestTenant(request)
     );
 
     const requestedTenant = normalizeUploadTenant(

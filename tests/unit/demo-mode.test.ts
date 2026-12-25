@@ -21,6 +21,12 @@ import {
   resetMemoryRateLimits,
 } from "../../app/lib/auth-rate-limit.ts";
 import { getDemoJourney, DEMO_JOURNEYS } from "../../lib/test-scenarios/demo-journeys.ts";
+import {
+  createDemoTenantCookieValue,
+  verifyDemoTenantCookieValue,
+} from "../../app/lib/demo-tenant-cookie.ts";
+import { isDemoLiveStripeBlocked } from "../../app/lib/demo-mode.ts";
+import { getStripeClient } from "../../app/lib/stripe-helpers.ts";
 
 const enabledEnv = {
   DEMO_MODE: "true",
@@ -39,7 +45,7 @@ describe("demo mode gate", () => {
     );
   });
 
-  it("never enables demo mode on Vercel Production", () => {
+  it("keeps the main production project closed even if DEMO_MODE leaks", () => {
     assert.equal(
       isDemoModeEnabled({
         DEMO_MODE: "true",
@@ -47,6 +53,40 @@ describe("demo mode gate", () => {
         VERCEL_ENV: "production",
       }),
       false
+    );
+    assert.equal(
+      isDemoModeEnabled({
+        DEMO_MODE: "true",
+        ENABLE_TEST_SCENARIOS: "true",
+        VERCEL_ENV: "production",
+        DEMO_VERCEL_PROJECT_ID: "prj_demo",
+        VERCEL_PROJECT_ID: "prj_main",
+      }),
+      false
+    );
+  });
+
+  it("opens demo mode on the dedicated production demo project", () => {
+    assert.equal(
+      isDemoModeEnabled({
+        DEMO_MODE: "true",
+        ENABLE_TEST_SCENARIOS: "true",
+        VERCEL_ENV: "production",
+        DEMO_VERCEL_PROJECT_ID: "prj_demo",
+        VERCEL_PROJECT_ID: "prj_demo",
+      }),
+      true
+    );
+  });
+
+  it("leaves preview demo behavior unchanged", () => {
+    assert.equal(
+      isDemoModeEnabled({
+        DEMO_MODE: "true",
+        ENABLE_TEST_SCENARIOS: "true",
+        VERCEL_ENV: "preview",
+      }),
+      true
     );
   });
 
@@ -74,6 +114,15 @@ describe("demo passcode", () => {
     assert.equal(
       verifyDemoPasscodeAttempt("1357", { ...enabledEnv, VERCEL_ENV: "production" }),
       false
+    );
+    assert.equal(
+      verifyDemoPasscodeAttempt("1357", {
+        ...enabledEnv,
+        VERCEL_ENV: "production",
+        DEMO_VERCEL_PROJECT_ID: "prj_demo",
+        VERCEL_PROJECT_ID: "prj_demo",
+      }),
+      true
     );
   });
 
@@ -123,6 +172,86 @@ describe("demo rate limits", () => {
     }
     const blocked = await checkRateLimit(key, 5, 60_000);
     assert.equal(blocked.allowed, false);
+  });
+});
+
+describe("demo tenant cookie", () => {
+  it("accepts a signed unexpired scenario tenant and rejects tampering", async () => {
+    const value = await createDemoTenantCookieValue({
+      tenantSlug: "scn-check-in-ab12",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      secret: "demo-test-secret",
+    });
+    assert.ok(value);
+    assert.equal(await verifyDemoTenantCookieValue(value, "demo-test-secret"), "scn-check-in-ab12");
+    assert.equal(await verifyDemoTenantCookieValue(`${value}x`, "demo-test-secret"), null);
+    assert.equal(await verifyDemoTenantCookieValue(value, "other-secret"), null);
+  });
+
+  it("rejects non-scenario tenants and expired cookies", async () => {
+    assert.equal(
+      await createDemoTenantCookieValue({
+        tenantSlug: "qa",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        secret: "demo-test-secret",
+      }),
+      null
+    );
+    const expired = await createDemoTenantCookieValue({
+      tenantSlug: "scn-check-in-ab12",
+      expiresAt: new Date(Date.now() - 1_000).toISOString(),
+      secret: "demo-test-secret",
+    });
+    assert.equal(await verifyDemoTenantCookieValue(expired, "demo-test-secret"), null);
+  });
+});
+
+describe("demo live stripe guard", () => {
+  it("blocks live keys only in demo mode and never needs the full secret", () => {
+    assert.equal(
+      isDemoLiveStripeBlocked({
+        DEMO_MODE: "true",
+        ENABLE_TEST_SCENARIOS: "true",
+        STRIPE_SECRET_KEY: "sk_live_example",
+      }),
+      true
+    );
+    assert.equal(
+      isDemoLiveStripeBlocked({
+        DEMO_MODE: "true",
+        ENABLE_TEST_SCENARIOS: "true",
+        STRIPE_SECRET_KEY: "sk_test_example",
+      }),
+      false
+    );
+    assert.equal(
+      isDemoLiveStripeBlocked({
+        ENABLE_TEST_SCENARIOS: "true",
+        STRIPE_SECRET_KEY: "sk_live_example",
+      }),
+      false
+    );
+  });
+
+  it("refuses to construct a Stripe client when demo mode sees a live key", () => {
+    const previous = {
+      DEMO_MODE: process.env.DEMO_MODE,
+      ENABLE_TEST_SCENARIOS: process.env.ENABLE_TEST_SCENARIOS,
+      STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+      VERCEL_ENV: process.env.VERCEL_ENV,
+    };
+    process.env.DEMO_MODE = "true";
+    process.env.ENABLE_TEST_SCENARIOS = "true";
+    process.env.STRIPE_SECRET_KEY = "sk_live_example";
+    delete process.env.VERCEL_ENV;
+    try {
+      assert.throws(() => getStripeClient(), /Payments are simulated in the demo/);
+    } finally {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });
 
