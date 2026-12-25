@@ -84,6 +84,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@babel/plugin-transform-private-methods": "^7.28.6",
     "@capacitor/cli": "^8.6.3",
     "@eslint/compat": "^1.4.0",
