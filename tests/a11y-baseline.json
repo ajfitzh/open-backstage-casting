@@ -49,9 +49,7 @@
     "qa-tickets::color-contrast::.bg-blue-600\\/10 > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.font-bold",
     "qa-tickets::color-contrast::.gap-3.text-slate-500.font-bold > .text-emerald-600.dark\\:text-emerald-400",
     "qa-tickets::color-contrast::.hover\\:border-slate-300 > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.font-bold",
-    "qa-tickets::color-contrast::.pt-1"
-  ],
-  "staff-analytics": [
+    "qa-tickets::color-contrast::.pt-1",
     "staff-analytics::color-contrast::.gap-1\\.5.max-w-full.min-w-0 > .text-slate-500.dark\\:text-zinc-500.tracking-widest",
     "staff-analytics::color-contrast::.group-hover\\:text-slate-700",
     "staff-analytics::color-contrast::.pl-2.text-zinc-600.text-\\[9px\\]",
@@ -62,9 +60,7 @@
     "staff-analytics::color-contrast::.shadow-sm.gap-4.bg-zinc-900\\/50:nth-child(3) > div:nth-child(5) > .text-sm.text-white.font-bold > .font-normal.text-zinc-600.text-\\[9px\\]",
     "staff-analytics::color-contrast::.text-indigo-500",
     "staff-analytics::color-contrast::.text-violet-500",
-    "staff-analytics::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500"
-  ],
-  "staff-box-office": [
+    "staff-analytics::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500",
     "staff-box-office::color-contrast::.group-hover\\:text-slate-700",
     "staff-box-office::color-contrast::.max-w-full.gap-1\\.5.min-w-0 > .text-slate-500.dark\\:text-zinc-500.tracking-widest",
     "staff-box-office::color-contrast::.px-1",
@@ -80,18 +76,14 @@
     "staff-box-office::label::input[value=\"Orchestra\"]",
     "staff-box-office::select-name::.flex-wrap.gap-2.items-center > .text-zinc-200",
     "staff-box-office::select-name::.flex-wrap.gap-3.justify-between > .flex-wrap.gap-2.items-center > select",
-    "staff-box-office::select-name::.grid-cols-2.sm\\:grid-cols-4 > select"
-  ],
-  "staff-donations": [
+    "staff-box-office::select-name::.grid-cols-2.sm\\:grid-cols-4 > select",
     "staff-donations::color-contrast::.gap-1\\.5.max-w-full.min-w-0 > .text-slate-500.dark\\:text-zinc-500.text-\\[10px\\]",
     "staff-donations::color-contrast::.gap-2.px-2.justify-between > .text-\\[9px\\].text-slate-400.dark\\:text-zinc-500",
     "staff-donations::color-contrast::.group-hover\\:text-slate-700",
     "staff-donations::color-contrast::.px-1",
     "staff-donations::color-contrast::.text-indigo-500",
     "staff-donations::color-contrast::.text-violet-500",
-    "staff-donations::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500"
-  ],
-  "staff-home": [
+    "staff-donations::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500",
     "staff-home::color-contrast::.group-hover\\:text-slate-700",
     "staff-home::color-contrast::.max-w-full.gap-1\\.5.min-w-0 > .text-slate-500.tracking-widest.dark\\:text-zinc-500",
     "staff-home::color-contrast::.px-1",
@@ -99,9 +91,7 @@
     "staff-home::color-contrast::.text-indigo-500",
     "staff-home::color-contrast::.text-violet-500",
     "staff-home::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500",
-    "staff-home::select-name::select"
-  ],
-  "staff-inventory": [
+    "staff-home::select-name::select",
     "staff-inventory::color-contrast::.group-hover\\:text-slate-700",
     "staff-inventory::color-contrast::.max-w-full.gap-1\\.5.min-w-0 > .text-slate-500.dark\\:text-zinc-500.text-\\[10px\\]",
     "staff-inventory::color-contrast::.px-1",
@@ -109,9 +99,7 @@
     "staff-inventory::color-contrast::.text-slate-500.truncate",
     "staff-inventory::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500",
     "staff-inventory::select-name::.ml-1",
-    "staff-inventory::select-name::.text-zinc-200"
-  ],
-  "staff-messages": [
+    "staff-inventory::select-name::.text-zinc-200",
     "staff-messages::color-contrast::.group-hover\\:text-slate-700",
     "staff-messages::color-contrast::.mt-1",
     "staff-messages::color-contrast::.px-1",
@@ -119,12 +107,51 @@
     "staff-messages::color-contrast::.text-\\[10px\\].text-slate-500.tracking-widest",
     "staff-messages::color-contrast::.text-indigo-500",
     "staff-messages::color-contrast::.text-violet-500",
-    "staff-messages::color-contrast::.tracking-tighter.text-\\[10px\\].text-slate-500"
-  ],
-  "staff-reports": [
-    "staff-reports::scrollable-region-focusable::.bg-zinc-950\\/60"
-  ],
-  "staff-reports-ledgers": [
+    "staff-messages::color-contrast::.tracking-tighter.text-\\[10px\\].text-slate-500",
+    "staff-production-foh::color-contrast::.group-hover\\:text-slate-700",
+    "staff-production-foh::color-contrast::.px-1",
+    "staff-production-foh::color-contrast::.text-\\[10px\\].tracking-widest.dark\\:text-zinc-500",
+    "staff-production-foh::color-contrast::.text-slate-400.text-\\[9px\\].tracking-widest",
+    "staff-production-foh::color-contrast::.tracking-tighter.text-\\[10px\\].dark\\:text-zinc-500",
+    "staff-production-foh::label::input[max=\"45\"]",
+    "staff-production-foh::label::input[max=\"60\"]",
+    "staff-production-foh::select-name::select",
+    "staff-production-home::color-contrast::h1",
+    "staff-production-report::color-contrast::.block",
+    "staff-production-report::color-contrast::.gap-1\\.5.max-w-full.min-w-0 > .text-\\[10px\\].dark\\:text-zinc-500.text-slate-500",
+    "staff-production-report::color-contrast::.group-hover\\:text-slate-700",
+    "staff-production-report::color-contrast::.px-1",
+    "staff-production-report::color-contrast::.tracking-tighter.text-\\[10px\\].dark\\:text-zinc-500",
+    "staff-production-schedule::button-name::.p-1\\.5.hover\\:bg-white\\/10.hover\\:text-white:nth-child(1)",
+    "staff-production-schedule::button-name::.p-1\\.5.hover\\:bg-white\\/10.hover\\:text-white:nth-child(3)",
+    "staff-production-schedule::color-contrast::.bg-slate-50 > kbd",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(1) > .text-zinc-700.bg-zinc-900\\/40.z-10",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(2) > .text-zinc-700.bg-zinc-900\\/40.z-10",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(3) > .text-zinc-700.bg-zinc-900\\/40.z-10",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(1)",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(2)",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(3)",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(1) > .text-zinc-700.bg-zinc-900\\/40.z-10",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(2) > .text-zinc-700.bg-zinc-900\\/40.z-10",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(3) > .text-zinc-700.bg-zinc-900\\/40.z-10",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(1)",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(2)",
+    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(3)",
+    "staff-production-schedule::color-contrast::.block",
+    "staff-production-schedule::color-contrast::.group-hover\\:text-slate-700",
+    "staff-production-schedule::color-contrast::.max-w-full.gap-1\\.5.min-w-0 > .tracking-widest.dark\\:text-zinc-500.text-slate-500",
+    "staff-production-schedule::color-contrast::.pt-1.pr-3:nth-child(4)",
+    "staff-production-schedule::color-contrast::.tracking-tighter.dark\\:text-zinc-500.text-slate-500",
+    "staff-production-volunteers::color-contrast::.group-hover\\:text-slate-700",
+    "staff-production-volunteers::color-contrast::.px-1",
+    "staff-production-volunteers::color-contrast::.text-\\[10px\\].tracking-widest.dark\\:text-zinc-500",
+    "staff-production-volunteers::color-contrast::.text-slate-400.text-\\[9px\\].tracking-widest",
+    "staff-production-volunteers::color-contrast::.tracking-tighter.text-\\[10px\\].dark\\:text-zinc-500",
+    "staff-production-volunteers::label::.px-3\\.5",
+    "staff-production-volunteers::label::input[type=\"date\"]",
+    "staff-production-volunteers::label::input[type=\"number\"]",
+    "staff-production-volunteers::label::input[value=\"18:00\"]",
+    "staff-production-volunteers::label::input[value=\"21:30\"]",
     "staff-reports-ledgers::color-contrast::.group-hover\\:text-slate-700",
     "staff-reports-ledgers::color-contrast::.px-1",
     "staff-reports-ledgers::color-contrast::.text-\\[10px\\].tracking-widest.text-slate-500",
@@ -135,9 +162,8 @@
     "staff-reports-ledgers::label::input[value=\"2026-12-26\"]",
     "staff-reports-ledgers::select-name::.flex-wrap.gap-3.items-center > select",
     "staff-reports-ledgers::select-name::.sm\\:grid-cols-3 > div:nth-child(1) > select",
-    "staff-reports-ledgers::select-name::div:nth-child(3) > select"
-  ],
-  "staff-settings": [
+    "staff-reports-ledgers::select-name::div:nth-child(3) > select",
+    "staff-reports::scrollable-region-focusable::.bg-zinc-950\\/60",
     "staff-settings::color-contrast::.gap-1\\.5.max-w-full.min-w-0 > .tracking-widest.text-\\[10px\\].text-slate-500",
     "staff-settings::color-contrast::.gap-4.items-start.justify-between > div:nth-child(1) > .text-sm",
     "staff-settings::color-contrast::.group:nth-child(1) > .mb-2",
@@ -173,9 +199,7 @@
     "staff-settings::label::input[readonly=\"\"]",
     "staff-settings::label::input[type=\"date\"]",
     "staff-settings::label::input[value=\"America/New_York\"]",
-    "staff-settings::label::input[value=\"QA Admin\"]"
-  ],
-  "staff-venues": [
+    "staff-settings::label::input[value=\"QA Admin\"]",
     "staff-venues::color-contrast::.group-hover\\:text-slate-700",
     "staff-venues::color-contrast::.italic.text-zinc-600",
     "staff-venues::color-contrast::.max-w-full.min-w-0.gap-1\\.5 > .text-slate-500.dark\\:text-zinc-500.tracking-widest",
@@ -186,59 +210,5 @@
     "staff-venues::color-contrast::.text-zinc-600.tracking-widest.text-\\[10px\\]",
     "staff-venues::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500",
     "staff-venues::select-name::select"
-  ],
-  "staff-production-foh": [
-    "staff-production-foh::color-contrast::.group-hover\\:text-slate-700",
-    "staff-production-foh::color-contrast::.px-1",
-    "staff-production-foh::color-contrast::.text-\\[10px\\].tracking-widest.dark\\:text-zinc-500",
-    "staff-production-foh::color-contrast::.text-slate-400.text-\\[9px\\].tracking-widest",
-    "staff-production-foh::color-contrast::.tracking-tighter.text-\\[10px\\].dark\\:text-zinc-500",
-    "staff-production-foh::label::input[max=\"45\"]",
-    "staff-production-foh::label::input[max=\"60\"]",
-    "staff-production-foh::select-name::select"
-  ],
-  "staff-production-home": [
-    "staff-production-home::color-contrast::h1"
-  ],
-  "staff-production-report": [
-    "staff-production-report::color-contrast::.block",
-    "staff-production-report::color-contrast::.gap-1\\.5.max-w-full.min-w-0 > .text-\\[10px\\].dark\\:text-zinc-500.text-slate-500",
-    "staff-production-report::color-contrast::.group-hover\\:text-slate-700",
-    "staff-production-report::color-contrast::.px-1",
-    "staff-production-report::color-contrast::.tracking-tighter.text-\\[10px\\].dark\\:text-zinc-500"
-  ],
-  "staff-production-schedule": [
-    "staff-production-schedule::button-name::.p-1\\.5.hover\\:bg-white\\/10.hover\\:text-white:nth-child(1)",
-    "staff-production-schedule::button-name::.p-1\\.5.hover\\:bg-white\\/10.hover\\:text-white:nth-child(3)",
-    "staff-production-schedule::color-contrast::.bg-slate-50 > kbd",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(1) > .text-zinc-700.bg-zinc-900\\/40.z-10",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(2) > .text-zinc-700.bg-zinc-900\\/40.z-10",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(3) > .text-zinc-700.bg-zinc-900\\/40.z-10",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(1)",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(2)",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(1) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(3)",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(1) > .text-zinc-700.bg-zinc-900\\/40.z-10",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(2) > .text-zinc-700.bg-zinc-900\\/40.z-10",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .grid.grid-cols-3.divide-x > .group\\/lane.relative:nth-child(3) > .text-zinc-700.bg-zinc-900\\/40.z-10",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(1)",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(2)",
-    "staff-production-schedule::color-contrast::.bg-zinc-900\\/30.rounded-2xl.border-white\\/10:nth-child(2) > .flex-1.relative.flex > .w-14.text-zinc-600.bg-black\\/20 > .pt-1.pr-3:nth-child(3)",
-    "staff-production-schedule::color-contrast::.block",
-    "staff-production-schedule::color-contrast::.group-hover\\:text-slate-700",
-    "staff-production-schedule::color-contrast::.max-w-full.gap-1\\.5.min-w-0 > .tracking-widest.dark\\:text-zinc-500.text-slate-500",
-    "staff-production-schedule::color-contrast::.pt-1.pr-3:nth-child(4)",
-    "staff-production-schedule::color-contrast::.tracking-tighter.dark\\:text-zinc-500.text-slate-500"
-  ],
-  "staff-production-volunteers": [
-    "staff-production-volunteers::color-contrast::.group-hover\\:text-slate-700",
-    "staff-production-volunteers::color-contrast::.px-1",
-    "staff-production-volunteers::color-contrast::.text-\\[10px\\].tracking-widest.dark\\:text-zinc-500",
-    "staff-production-volunteers::color-contrast::.text-slate-400.text-\\[9px\\].tracking-widest",
-    "staff-production-volunteers::color-contrast::.tracking-tighter.text-\\[10px\\].dark\\:text-zinc-500",
-    "staff-production-volunteers::label::.px-3\\.5",
-    "staff-production-volunteers::label::input[type=\"date\"]",
-    "staff-production-volunteers::label::input[type=\"number\"]",
-    "staff-production-volunteers::label::input[value=\"18:00\"]",
-    "staff-production-volunteers::label::input[value=\"21:30\"]"
   ]
 }
