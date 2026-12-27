@@ -142,8 +142,10 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
             if isCrewOrStaff {
+                Divider()
                 staffIntercomInset
                     .background(Color.stagedSurface)
+                    .clipped()
             }
         }
         .toolbarBackground(Color.stagedCard, for: .tabBar)

@@ -64,10 +64,14 @@ struct IntercomMiniBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(Color.stagedCard)
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.stagedSecondaryText.opacity(0.25), lineWidth: 1)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, 12)
+        .padding(.top, 6)
         .padding(.bottom, 6)
-        .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
         .task(id: connectKey) {
             await connectIfNeeded()
         }

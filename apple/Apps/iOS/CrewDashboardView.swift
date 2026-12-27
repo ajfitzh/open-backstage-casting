@@ -27,7 +27,7 @@ struct CrewDashboardView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 if let errorMessage, !errorMessage.isEmpty {
                     Text(errorMessage)
                         .foregroundStyle(Color.stagedLiveRed)
@@ -39,7 +39,7 @@ struct CrewDashboardView: View {
                 liveFeedCard
                 toolsCard
             }
-            .padding(16)
+            .padding(12)
         }
         .stagedScreenBackground()
         .navigationTitle("Crew")
@@ -143,6 +143,7 @@ struct CrewDashboardView: View {
                             Text(tile.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
                             if intercom.isActiveSpeaker(tile.id) {
                                 Text(intercom.activeSpeakerLabel ?? "Speaking")
                                     .font(.caption)
@@ -156,7 +157,7 @@ struct CrewDashboardView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(12)
+                        .padding(10)
                         .background(Color.stagedSurface)
                         .overlay {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -209,7 +210,7 @@ struct CrewDashboardView: View {
             }
 
             liveFeedPreview
-                .frame(maxWidth: .infinity, minHeight: 140)
+                .frame(maxWidth: .infinity, minHeight: 88)
                 .background(Color.stagedSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -237,7 +238,7 @@ struct CrewDashboardView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
             }
-            .padding(.vertical, 16)
+            .padding(.vertical, 10)
         }
     }
 

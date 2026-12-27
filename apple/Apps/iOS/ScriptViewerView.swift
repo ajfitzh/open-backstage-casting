@@ -205,6 +205,7 @@ struct ScriptViewerView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
+                    .listRowBackground(Color.stagedCard)
                     Section {
                         if document.characters.isEmpty {
                             Text("No characters.")
@@ -220,6 +221,7 @@ struct ScriptViewerView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
+                    .listRowBackground(Color.stagedCard)
                     if document.scenes.isEmpty {
                         Section {
                             Text("This script has no scenes.")
@@ -229,6 +231,7 @@ struct ScriptViewerView: View {
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(Color.stagedSecondaryText)
                         }
+                        .listRowBackground(Color.stagedCard)
                     } else {
                         ForEach(document.scenes, id: \.id) { scene in
                             Section {
@@ -260,6 +263,7 @@ struct ScriptViewerView: View {
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(Color.stagedSecondaryText)
                             }
+                            .listRowBackground(Color.stagedCard)
                             .id(scene.id)
                         }
                     }
@@ -455,19 +459,21 @@ private struct ScriptElementRow: View {
             percent: hidePercent,
             peekedElementIds: isPeeked ? [element.id] : []
         )
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(element.type): \(displayText)")
-                .font(.body)
-            if !characterNames.isEmpty {
-                Text(characterNames)
-                    .font(.caption)
-                    .foregroundStyle(Color.stagedSecondaryText)
+        Button(action: onTapPeek) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(element.type): \(displayText)")
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                if !characterNames.isEmpty {
+                    Text(characterNames)
+                        .font(.caption)
+                        .foregroundStyle(Color.stagedSecondaryText)
+                }
             }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onTapPeek()
-        }
+        .buttonStyle(.plain)
     }
 
     private var characterNames: String {

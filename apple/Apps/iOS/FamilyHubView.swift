@@ -121,7 +121,9 @@ struct FamilyHubView: View {
                 Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                     .font(.subheadline)
                     .foregroundStyle(Color.stagedSecondaryText)
-                RehearsalRow(rehearsal: rehearsal)
+                Text(calledSummary(rehearsal))
+                    .font(.caption)
+                    .foregroundStyle(Color.stagedSecondaryText)
             } else {
                 Text("No upcoming call on the board.")
                     .font(.body)
@@ -136,6 +138,14 @@ struct FamilyHubView: View {
                 .accessibilityHidden(true)
         }
         .stagedCardStyle()
+    }
+
+    private func calledSummary(_ rehearsal: Rehearsal) -> String {
+        let names = rehearsal.calledStudents.map { student in
+            student.roleName.isEmpty ? student.studentName : "\(student.studentName) (\(student.roleName))"
+        }
+        if names.isEmpty { return "Called: no one" }
+        return "Called: \(names.joined(separator: ", "))"
     }
 
     @ViewBuilder

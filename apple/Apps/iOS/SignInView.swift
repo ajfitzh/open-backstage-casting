@@ -64,10 +64,17 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.medium))
+                        .foregroundStyle(Color.stagedAccent)
                         .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.stagedCard)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.stagedAccent, lineWidth: 1.5)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .tint(Color.stagedAccent)
+                .buttonStyle(.plain)
                 .disabled(isWorking)
 
                 if isWorking {

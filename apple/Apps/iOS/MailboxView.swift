@@ -65,6 +65,8 @@ struct MailboxView: View {
                                 .font(.body)
                                 .foregroundStyle(Color.stagedSecondaryText)
                         }
+                        .listRowBackground(Color.stagedCard)
+                        .listRowSeparator(.hidden)
                     }
                     if let banner = pinnedBroadcast(in: mailbox) {
                         Section {
@@ -80,12 +82,16 @@ struct MailboxView: View {
                             }
                             .padding(.vertical, 4)
                         }
+                        .listRowBackground(Color.stagedCard)
+                        .listRowSeparator(.hidden)
                     }
                     Section {
                         Text("\(mailbox.unreadCount) unread")
                             .font(.body)
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                     Section {
                         if mailbox.threads.isEmpty {
                             Text("No messages yet.")
@@ -164,7 +170,7 @@ struct MailboxView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .padding(.horizontal, 4)
         .background(Color.stagedCard)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
