@@ -502,7 +502,7 @@ export default function CastingClient({ tenant, assignments = [], blueprintRoles
             <div className="flex flex-wrap justify-between items-center gap-3 p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/50">
               <div className="flex flex-wrap items-center gap-3 sm:gap-6">
                 <div>
-                    <h2 className="text-base sm:text-lg font-bold text-white">Casting Dashboard</h2>
+                    <h1 className="text-base sm:text-lg font-bold text-white">Casting Dashboard</h1>
                     <p className="text-xs text-zinc-400 font-mono mt-0.5 whitespace-nowrap">{rows.length} ROLES • {allScenes.length} SCENES</p>
                 </div>
                  <div className="flex bg-black/50 p-1 rounded-lg border border-white/10">

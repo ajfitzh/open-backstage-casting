@@ -226,7 +226,7 @@ export default function FamilyProfileClient({
       
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-[2rem] p-8 shadow-md dark:shadow-xl text-white">
          <div>
-            <h2 className="text-3xl font-semibold tracking-tight mb-2">Master Family Profile</h2>
+            <h1 className="text-3xl font-semibold tracking-tight mb-2">Master Family Profile</h1>
             <p className="text-blue-100 text-sm font-medium leading-relaxed max-w-xl">
               Set this up once, and never fill out a paper medical form again. This data automatically securely attaches to your audition and class registrations.
             </p>
@@ -240,9 +240,9 @@ export default function FamilyProfileClient({
             <SunMoon size={18} />
           </div>
           <div>
-            <h3 className="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">
+            <h2 className="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">
               Appearance &amp; Theme
-            </h3>
+            </h2>
             <p className="text-xs font-medium text-slate-600 dark:text-zinc-400">
               Choose Light, Dark, or System appearance for parent-facing pages.
             </p>
@@ -308,7 +308,7 @@ export default function FamilyProfileClient({
                    </div>
                    <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">{person.firstName} {person.lastName}</h3>
+                        <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tighter">{person.firstName} {person.lastName}</h2>
                         {isHighlighted && (
                           <span className="px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-500/20 border border-blue-300 dark:border-blue-500/40 text-sm font-semibold text-blue-800 dark:text-blue-200">
                             Selected
@@ -343,9 +343,9 @@ export default function FamilyProfileClient({
                 
                 {/* Column 1: Logistics */}
                 <div className="space-y-6">
-                   <h4 className="text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
+                   <h3 className="text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
                      <Home size={14} /> Logistics &amp; Contact
-                   </h4>
+                   </h3>
 
                    <div className="space-y-2">
                       <label htmlFor={`dob-${person.id}`} className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">
@@ -479,9 +479,9 @@ export default function FamilyProfileClient({
 
                 {/* Column 2: Medical */}
                 <div className="space-y-6">
-                   <h4 className="text-sm font-semibold text-amber-800 dark:text-amber-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
+                   <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-400 flex items-center gap-2 border-b border-slate-200 dark:border-zinc-800 pb-2">
                      <HeartPulse size={14} /> Medical &amp; Safety
-                   </h4>
+                   </h3>
 
                    <div className="space-y-2">
                       <label className="block text-sm font-semibold text-slate-600 dark:text-zinc-400 flex items-center gap-1">

@@ -246,7 +246,7 @@ export default async function ProductionHubPage({ params }: { params: Promise<{ 
       />
       
       <div className="mt-12 pt-10 border-t border-white/10">
-         <h3 className="text-xs font-semibold uppercase text-zinc-400 mb-4 tracking-wider">Global Progress</h3>
+         <h2 className="text-xs font-semibold uppercase text-zinc-400 mb-4 tracking-wider">Global Progress</h2>
          <WorkflowProgress status={workflowStatus} productionId={production.id} />
       </div>
     </div>

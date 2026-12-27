@@ -54,9 +54,9 @@ export function AuditionPerformerList({
       {Object.entries(grouped).map(([slotLabel, groupPeople]) => (
         <div key={slotLabel} className="space-y-2">
           <div className="sticky top-0 z-10 bg-black/90 backdrop-blur py-1.5 flex items-center justify-between border-b border-white/5">
-            <h3 className="text-[11px] font-black uppercase tracking-widest text-blue-400 flex items-center gap-1.5">
+            <h2 className="text-[11px] font-black uppercase tracking-widest text-blue-400 flex items-center gap-1.5">
               <Clock size={12} /> {slotLabel}
-            </h3>
+            </h2>
             <span className="text-[10px] font-bold text-zinc-500">
               {groupPeople.length} {groupPeople.length === 1 ? "Actor" : "Actors"}
             </span>

@@ -246,7 +246,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                       {student.lobbyNote && <div className="absolute -top-1 -right-1 w-3.5 h-3.5 border-2 border-slate-900 rounded-full bg-indigo-500 animate-pulse"></div>}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="text-white font-black text-lg truncate tracking-tighter">{student.name}</h3>
+                      <h2 className="text-white font-black text-lg truncate tracking-tighter">{student.name}</h2>
                       <p className="text-slate-400 text-xs font-bold mt-0.5 truncate">{student.role || 'Auditionee'} • {student.timeSlot}</p>
                       {student.conflicts && (
                         <p className="text-amber-500 text-[10px] font-bold mt-1 flex items-center gap-1">
@@ -428,7 +428,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
       {viewingForm && (
         <div className="fixed inset-0 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4 z-[100]" onClick={() => setViewingForm(null)}>
           <div className="bg-slate-900 border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl p-6 md:p-8" onClick={e => e.stopPropagation()}>
-            <h3 className="text-xl md:text-2xl font-black text-white mb-4 border-b border-white/5 pb-4">{FORM_TEMPLATES[viewingForm].title}</h3>
+            <h2 className="text-xl md:text-2xl font-black text-white mb-4 border-b border-white/5 pb-4">{FORM_TEMPLATES[viewingForm].title}</h2>
             <p className="text-slate-400 text-sm leading-relaxed mb-8">{FORM_TEMPLATES[viewingForm].text}</p>
             <div className="flex justify-between items-center">
               <span className="text-[10px] font-black text-rose-500 uppercase tracking-[0.2em]">Signature Required</span>

@@ -467,6 +467,7 @@ export default function AnalyticsDashboard({
             </button>
           ) : (
             <>
+              <h1 className="sr-only">Analytics Dashboard</h1>
               <TabButton active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<BarChart2 size={14}/>} label="Overview" />
               <TabButton active={activeTab === 'seasons'} onClick={() => setActiveTab('seasons')} icon={<Landmark size={14}/>} label="Season History" />
             </>
@@ -556,10 +557,10 @@ export default function AnalyticsDashboard({
                       <div className="flex-1 bg-zinc-900/50 border border-white/5 p-6 rounded-[2rem] flex flex-col">
                           <div className="flex justify-between items-start mb-6">
                               <div>
-                                  <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-1 flex items-center gap-2">
+                                  <h2 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-1 flex items-center gap-2">
                                       {chartMode === 'fill' ? <TrendingUp size={14}/> : chartMode === 'sales' ? <BarChart3 size={14}/> : <Calculator size={14}/>} 
                                       {getChartTitle()}
-                                  </h4>
+                                  </h2>
                                   <p className="text-xl font-black text-white">{getChartSub()}</p>
                               </div>
                               <div className="flex bg-zinc-950 border border-white/5 p-1 rounded-lg gap-1">
@@ -602,7 +603,7 @@ export default function AnalyticsDashboard({
 
                       <div className="w-full xl:w-[350px] flex flex-col gap-4">
                           <div className="flex justify-between items-center px-2">
-                             <h3 className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2"><MapPin size={14} className="text-emerald-500"/> Venues</h3>
+                             <h2 className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2"><MapPin size={14} className="text-emerald-500"/> Venues</h2>
                              <span className="text-[9px] text-zinc-500 uppercase font-bold">Adjust Rent</span>
                           </div>
                           <div className="flex-1 overflow-y-auto custom-scrollbar space-y-3 pr-2 max-h-[400px]">
@@ -610,7 +611,7 @@ export default function AnalyticsDashboard({
                                 <div key={v.id} className="bg-zinc-900 border border-white/5 p-4 rounded-xl group hover:border-emerald-500/30 transition-colors">
                                     <div className="flex justify-between items-start mb-2">
                                         <div className="truncate pr-2">
-                                            <h4 className="text-sm font-bold text-white truncate" title={v.name}>{v.name}</h4>
+                                            <h3 className="text-sm font-bold text-white truncate" title={v.name}>{v.name}</h3>
                                             <p className="text-[10px] text-zinc-500 uppercase">{v.capacity} Seats</p>
                                         </div>
                                         <div className={`text-xs font-bold ${v.avgFill > 40 ? 'text-emerald-500' : v.avgFill > 20 ? 'text-amber-500' : 'text-zinc-500'}`}>{v.avgFill}% Fill</div>
@@ -647,7 +648,7 @@ export default function AnalyticsDashboard({
                  
                  <div className="bg-zinc-900/50 border border-white/5 p-6 rounded-[2rem] h-[400px] flex flex-col">
                     <div className="mb-6">
-                        <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-1 flex items-center gap-2"><History size={14}/> Year-Over-Year Growth</h4>
+                        <h2 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-1 flex items-center gap-2"><History size={14}/> Year-Over-Year Growth</h2>
                         <p className="text-xl font-black text-white">Total Tickets Sold by Season</p>
                     </div>
                     <div className="flex-1 w-full min-h-0">
@@ -670,7 +671,7 @@ export default function AnalyticsDashboard({
                  <div className="bg-zinc-900/50 border border-white/5 p-6 rounded-[2rem] h-[300px] flex flex-col">
                     <div className="mb-6 flex justify-between items-end">
                         <div>
-                            <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-1 flex items-center gap-2"><Calendar size={14}/> Seasonal Rhythm</h4>
+                            <h2 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-1 flex items-center gap-2"><Calendar size={14}/> Seasonal Rhythm</h2>
                             <p className="text-xl font-black text-white">Average Tickets Sold (Fall vs Spring)</p>
                         </div>
                         <div className="text-[10px] text-zinc-500 uppercase font-bold tracking-widest bg-zinc-950 px-3 py-1 rounded-lg border border-white/5">Calculated from Selected Era</div>
@@ -739,9 +740,9 @@ function SingleShowView({ show, ticketPrice }: { show: TieredAnalyticsShow, tick
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 bg-zinc-900/50 border border-white/5 p-6 rounded-3xl">
-                <h3 className="text-xs font-black text-white uppercase tracking-widest mb-6 flex items-center gap-2">
+                <h2 className="text-xs font-black text-white uppercase tracking-widest mb-6 flex items-center gap-2">
                     <Zap size={16} className="text-amber-500" /> Sales Velocity
-                </h3>
+                </h2>
                 <div className="h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={velocityData}>

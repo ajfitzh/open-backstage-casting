@@ -183,9 +183,9 @@ export default function StaffSidebar({
             </div>
           ) : (
             <div className="flex flex-col min-w-0">
-              <h1 className="text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate">
+              <span className="block text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate">
                 OPEN<span className="text-slate-900 dark:text-white">BACKSTAGE</span>
-              </h1>
+              </span>
               <span className="text-[9px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-widest group-hover:text-slate-800 dark:group-hover:text-zinc-200">
                 {isSimulating ? (
                   <span className="text-amber-600 dark:text-red-500 animate-pulse">
