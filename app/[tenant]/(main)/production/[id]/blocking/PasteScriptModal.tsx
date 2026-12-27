@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { FileText, Sparkles, X, AlertCircle, Check } from "lucide-react";
 import { parseScriptText } from "@/app/lib/blocking-script";
+import { useDialogA11y } from "@/app/hooks/useDialogA11y";
 
 interface PasteScriptModalProps {
   open: boolean;
@@ -32,6 +33,16 @@ export default function PasteScriptModal({
     existingLineCount > 0 ? "replace" : "replace"
   );
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useDialogA11y({
+    isOpen: open,
+    dialogRef,
+    onClose,
+    initialFocusRef: textareaRef,
+    canClose: !importing,
+  });
 
   const preview = useMemo(() => {
     if (!rawText.trim()) {
@@ -73,6 +84,8 @@ export default function PasteScriptModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
@@ -127,6 +140,7 @@ export default function PasteScriptModal({
           </div>
 
           <textarea
+            ref={textareaRef}
             id="paste-script-textarea"
             value={rawText}
             onChange={(e) => {

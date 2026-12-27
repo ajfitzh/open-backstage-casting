@@ -12,6 +12,7 @@ import {
   type ResolvedQuickJumpItem,
 } from "@/app/lib/nav-config";
 import { DEFAULT_ORG_MODULES, type OrgModules } from "@/app/lib/org-modules";
+import { useDialogA11y } from "@/app/hooks/useDialogA11y";
 
 interface QuickJumpPaletteProps {
   activeProductionId?: string | number | null;
@@ -37,6 +38,14 @@ export default function QuickJumpPalette({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen,
+    dialogRef,
+    onClose: () => setIsOpen(false),
+    initialFocusRef: inputRef,
+  });
 
   const paramId = params?.id ? Number.parseInt(String(params.id), 10) : Number.NaN;
   const propId = activeProductionId ? Number(activeProductionId) : Number.NaN;
@@ -106,8 +115,6 @@ export default function QuickJumpPalette({
           }
           return next;
         });
-      } else if (event.key === "Escape") {
-        setIsOpen(false);
       }
     };
 
@@ -124,13 +131,6 @@ export default function QuickJumpPalette({
       window.removeEventListener(QUICK_JUMP_OPEN_EVENT, handleCustomOpen);
     };
   }, []);
-
-  useEffect(() => {
-    if (isOpen) {
-      const id = window.setTimeout(() => inputRef.current?.focus(), 20);
-      return () => window.clearTimeout(id);
-    }
-  }, [isOpen]);
 
   const activeSelectedIndex =
     filteredItems.length === 0
@@ -165,6 +165,8 @@ export default function QuickJumpPalette({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-[120] flex items-start justify-center pt-[10vh] px-4"
       role="dialog"
       aria-modal="true"

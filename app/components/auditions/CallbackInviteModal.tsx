@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarClock,
@@ -14,6 +14,7 @@ import {
 import { toast } from "@/app/components/ToastProvider";
 import { sendCallbackInvitesAction } from "@/app/actions/audition-panel";
 import type { AuditionDeckPerformer } from "@/app/lib/db/audition-panel-repo";
+import { useDialogA11y } from "@/app/hooks/useDialogA11y";
 
 interface CallbackInviteModalProps {
   tenant: string;
@@ -54,6 +55,14 @@ export default function CallbackInviteModal({
   const [prepNotes, setPrepNotes] = useState("");
   const [confirmResend, setConfirmResend] = useState(false);
   const [sending, setSending] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen: true,
+    dialogRef,
+    onClose,
+    canClose: !sending,
+  });
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const alreadyNotifiedSelected = useMemo(
@@ -129,6 +138,8 @@ export default function CallbackInviteModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
       role="dialog"
@@ -172,7 +183,7 @@ export default function CallbackInviteModal({
                 value={dateTime}
                 onChange={(e) => setDateTime(e.target.value)}
                 placeholder="e.g., Saturday, May 9 • 9:00 AM – 12:30 PM"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-purple-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:border-purple-500"
               />
             </div>
             <div>
@@ -184,7 +195,7 @@ export default function CallbackInviteModal({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="e.g., Kingdom Baptist — Sanctuary & Room 204"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-purple-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:border-purple-500"
               />
             </div>
           </div>
@@ -198,7 +209,7 @@ export default function CallbackInviteModal({
               value={prepNotes}
               onChange={(e) => setPrepNotes(e.target.value)}
               placeholder="Wear dance shoes, bring water, review callback sides posted in the Family Portal..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 outline-none focus:border-purple-500 resize-y"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:border-purple-500 resize-y"
             />
           </div>
 
