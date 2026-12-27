@@ -353,9 +353,10 @@ function InputGroup({
   disabled?: boolean;
   type?: string;
 }) {
+  const inputId = `profile-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
     <div className="group">
-      <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">
+      <label htmlFor={inputId} className="block text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">
         {label}
       </label>
       <div
@@ -376,6 +377,7 @@ function InputGroup({
           {icon}
         </div>
         <input
+          id={inputId}
           type={type}
           value={value}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}

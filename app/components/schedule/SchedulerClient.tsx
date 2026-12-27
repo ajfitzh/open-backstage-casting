@@ -650,9 +650,9 @@ function CalendarView({ sceneData, schedule, setSchedule, currentWeekOffset, set
          
          <main className="flex-1 flex flex-col min-w-0 bg-zinc-950 relative">
              <div className="h-12 border-b border-white/10 bg-zinc-900/50 flex items-center justify-center gap-4 shrink-0">
-                 <button onClick={() => setCurrentWeekOffset((c: number) => c - 1)} className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-zinc-400 hover:text-white"><ChevronLeft size={18}/></button>
+                 <button type="button" aria-label="Previous week" onClick={() => setCurrentWeekOffset((c: number) => c - 1)} className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-zinc-400 hover:text-white"><ChevronLeft size={18}/></button>
                  <span className="text-xs font-black uppercase tracking-widest text-zinc-300 w-48 text-center">{weekLabel}</span>
-                 <button onClick={() => setCurrentWeekOffset((c: number) => c + 1)} className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-zinc-400 hover:text-white"><ChevronRight size={18}/></button>
+                 <button type="button" aria-label="Next week" onClick={() => setCurrentWeekOffset((c: number) => c + 1)} className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-zinc-400 hover:text-white"><ChevronRight size={18}/></button>
              </div>
              
              <div className="flex-1 overflow-y-auto custom-scrollbar bg-zinc-950 p-4">

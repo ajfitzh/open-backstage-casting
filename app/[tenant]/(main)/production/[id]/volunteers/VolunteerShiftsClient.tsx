@@ -549,8 +549,9 @@ export default function VolunteerShiftsClient({
 
             <form onSubmit={handleSaveShift} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-zinc-400 mb-1">Role Name</label>
+                <label htmlFor="shift-role-name" className="block text-xs font-bold text-zinc-400 mb-1">Role Name</label>
                 <input
+                  id="shift-role-name"
                   type="text"
                   required
                   value={roleName}
@@ -561,8 +562,9 @@ export default function VolunteerShiftsClient({
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-3 sm:col-span-1">
-                  <label className="block text-xs font-bold text-zinc-400 mb-1">Date</label>
+                  <label htmlFor="shift-date" className="block text-xs font-bold text-zinc-400 mb-1">Date</label>
                   <input
+                    id="shift-date"
                     type="date"
                     required
                     value={shiftDate}
@@ -571,8 +573,9 @@ export default function VolunteerShiftsClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 mb-1">Start</label>
+                  <label htmlFor="shift-start-time" className="block text-xs font-bold text-zinc-400 mb-1">Start</label>
                   <input
+                    id="shift-start-time"
                     type="time"
                     required
                     value={startTime}
@@ -581,8 +584,9 @@ export default function VolunteerShiftsClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 mb-1">End</label>
+                  <label htmlFor="shift-end-time" className="block text-xs font-bold text-zinc-400 mb-1">End</label>
                   <input
+                    id="shift-end-time"
                     type="time"
                     required
                     value={endTime}
@@ -594,8 +598,9 @@ export default function VolunteerShiftsClient({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 mb-1">Location</label>
+                  <label htmlFor="shift-location" className="block text-xs font-bold text-zinc-400 mb-1">Location</label>
                   <input
+                    id="shift-location"
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
@@ -604,8 +609,9 @@ export default function VolunteerShiftsClient({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-400 mb-1">Capacity</label>
+                  <label htmlFor="shift-capacity" className="block text-xs font-bold text-zinc-400 mb-1">Capacity</label>
                   <input
+                    id="shift-capacity"
                     type="number"
                     min={0}
                     max={200}

@@ -243,7 +243,11 @@ export default function ReportsClient({ report }: { report: ProductionFinancialR
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-white/5 bg-zinc-950/60">
+            <div
+              tabIndex={0}
+              aria-label="Performer fee and ticket ledger"
+              className="overflow-x-auto rounded-2xl border border-white/5 bg-zinc-950/60"
+            >
               <table className="w-full min-w-[520px] text-left text-xs">
                 <thead className="bg-zinc-900/60 text-[10px] font-black uppercase tracking-wider text-zinc-500">
                   <tr>

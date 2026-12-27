@@ -214,17 +214,17 @@ function RosterSidebar({
         <div className="p-3 pb-2">
             <div className="relative">
                 <Search size={12} className="absolute left-2 top-2 text-zinc-600" />
-                <input type="text" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded text-xs pl-7 py-1.5 text-white focus:outline-none focus:border-zinc-700" />
+                <input type="text" aria-label="Search cast members" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full bg-zinc-950 border border-zinc-800 rounded text-xs pl-7 py-1.5 text-white focus:outline-none focus:border-zinc-700" />
             </div>
         </div>
         
         {/* Sorting & Gender */}
         <div className="px-3 pb-2 flex items-center justify-between gap-2">
             <div className="flex bg-zinc-950 rounded border border-zinc-800 p-0.5 gap-[1px]">
-                <button onClick={() => setSortBy("name")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'name' ? 'bg-zinc-800 text-white shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><ArrowDownAZ size={12} /></button>
-                <button onClick={() => setSortBy("vocal")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'vocal' ? 'bg-blue-500/20 text-blue-400 shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><Mic2 size={12} /></button>
-                <button onClick={() => setSortBy("acting")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'acting' ? 'bg-purple-500/20 text-purple-400 shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><Theater size={12} /></button>
-                <button onClick={() => setSortBy("dance")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'dance' ? 'bg-pink-500/20 text-pink-400 shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><Music size={12} /></button>
+                <button type="button" aria-label="Sort by name" onClick={() => setSortBy("name")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'name' ? 'bg-zinc-800 text-white shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><ArrowDownAZ size={12} /></button>
+                <button type="button" aria-label="Sort by vocal score" onClick={() => setSortBy("vocal")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'vocal' ? 'bg-blue-500/20 text-blue-400 shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><Mic2 size={12} /></button>
+                <button type="button" aria-label="Sort by acting score" onClick={() => setSortBy("acting")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'acting' ? 'bg-purple-500/20 text-purple-400 shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><Theater size={12} /></button>
+                <button type="button" aria-label="Sort by dance score" onClick={() => setSortBy("dance")} className={`px-2 py-1.5 rounded flex items-center justify-center ${sortBy === 'dance' ? 'bg-pink-500/20 text-pink-400 shadow' : 'text-zinc-500 hover:text-zinc-300'}`}><Music size={12} /></button>
             </div>
             <div className="flex bg-zinc-950 rounded border border-zinc-800 p-0.5 gap-[1px]">
                 <button onClick={() => setGenderFilter("all")} className={`px-2 py-1.5 rounded text-[9px] font-bold ${genderFilter === 'all' ? 'bg-zinc-800 text-white shadow' : 'text-zinc-500 hover:text-zinc-300'}`}>ALL</button>
@@ -239,6 +239,7 @@ function RosterSidebar({
                 <Ruler size={12} className="text-zinc-500" />
                 <input 
                     type="range" 
+                    aria-label="Maximum height filter"
                     min="36" 
                     max="84" 
                     value={maxHeight} 
@@ -250,6 +251,7 @@ function RosterSidebar({
                 </span>
             </div>
             <select 
+                aria-label="Filter by vocal range"
                 value={rangeFilter} 
                 onChange={(e) => setRangeFilter(e.target.value)}
                 className="w-full bg-zinc-950 border border-zinc-800 text-zinc-400 text-[10px] rounded p-1.5 outline-none focus:border-zinc-600 uppercase font-bold tracking-wider"
@@ -289,7 +291,7 @@ function RosterSidebar({
                 <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-start">
                         <div className="text-xs font-bold text-zinc-200 truncate">{student.name}</div>
-                        <button onClick={(e) => { e.stopPropagation(); onToggleRelease(student.id); }} className="text-zinc-600 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button type="button" aria-label={showReleased ? `Restore ${student.name}` : `Release ${student.name}`} onClick={(e) => { e.stopPropagation(); onToggleRelease(student.id); }} className="text-zinc-600 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
                             {showReleased ? <Undo size={12} /> : <X size={12} />}
                         </button>
                     </div>

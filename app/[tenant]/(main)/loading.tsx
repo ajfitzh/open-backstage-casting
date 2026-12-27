@@ -3,6 +3,7 @@ import React from "react";
 export default function WorkspaceLoading() {
   return (
     <div
+      role="status"
       className="min-h-full bg-zinc-950 p-4 sm:p-6 space-y-6 animate-pulse"
       aria-busy="true"
       aria-label="Loading workspace"

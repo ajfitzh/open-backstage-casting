@@ -218,6 +218,7 @@ export function AuditionDeckFilterBar({
                 <span className="text-[10px] text-zinc-500 font-bold uppercase">Max Ht</span>
                 <input
                   type="range"
+                  aria-label="Maximum height filter"
                   min="36"
                   max="84"
                   value={maxHeight}

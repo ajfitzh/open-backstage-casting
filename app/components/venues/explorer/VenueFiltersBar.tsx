@@ -75,6 +75,7 @@ export function VenueFiltersBar({
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
             <input
               type="text"
+              aria-label="Search venue or city"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search venue or city..."
@@ -84,6 +85,7 @@ export function VenueFiltersBar({
           <div className="flex items-center gap-1.5 bg-zinc-900 border border-white/10 rounded-xl px-2.5 py-1.5">
             <SlidersHorizontal size={12} className="text-zinc-500" />
             <select
+              aria-label="Sort venues"
               value={sortMode}
               onChange={(e) => onSortModeChange(e.target.value as SortMode)}
               className="bg-transparent text-xs font-bold text-zinc-200 outline-none"
