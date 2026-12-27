@@ -63,7 +63,7 @@ jobs:
     - name: Run Playwright Suite against local CI Postgres
       env:
         ENABLE_DEMO_HARNESSES: "true"
-      run: npx playwright test --project=smoke --project=scenarios --reporter=list
+      run: npx playwright test --project=smoke --project=scenarios --project=phone --reporter=list
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:

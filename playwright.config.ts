@@ -143,8 +143,21 @@ export default defineConfig({
     {
       name: "smoke",
       testMatch: /ui-.*\.spec\.ts/,
+      testIgnore: /ui-phone-.*\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
+        ...(process.env.CI || isolated
+          ? {}
+          : { channel: "chrome" as const }),
+        baseURL: origin,
+      },
+    },
+    {
+      name: "phone",
+      testMatch: /ui-phone-.*\.spec\.ts/,
+      use: {
+        ...devices["iPhone 13"],
+        defaultBrowserType: "chromium",
         ...(process.env.CI || isolated
           ? {}
           : { channel: "chrome" as const }),
