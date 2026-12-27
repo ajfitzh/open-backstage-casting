@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { CalendarX2, Loader2, X } from "lucide-react";
 import { toast } from "@/app/components/ToastProvider";
 import { submitFamilyConflictAction } from "@/app/actions/phase2-ops";
@@ -11,6 +11,7 @@ import {
   type FamilyConflictRecord,
   type FamilyRehearsalItem,
 } from "@/app/lib/parent-hub-helpers";
+import { useDialogA11y } from "@/app/hooks/useDialogA11y";
 
 export default function FamilyConflictModal({
   tenant,
@@ -31,6 +32,14 @@ export default function FamilyConflictModal({
   const [conflictType, setConflictType] = useState("Absent");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen: open,
+    dialogRef,
+    onClose: () => setOpen(false),
+    canClose: !saving,
+  });
 
   const selectableRehearsals = useMemo(
     () =>
@@ -96,6 +105,11 @@ export default function FamilyConflictModal({
 
       {open && (
         <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="family-conflict-modal-title"
+          tabIndex={-1}
           className="fixed inset-0 z-[260] bg-slate-950/75 dark:bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !saving && setOpen(false)}
         >
@@ -105,7 +119,10 @@ export default function FamilyConflictModal({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+              <h2
+                id="family-conflict-modal-title"
+                className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white"
+              >
                 Report Schedule Conflict
               </h2>
               <button
@@ -124,7 +141,7 @@ export default function FamilyConflictModal({
                 <select
                   value={studentId}
                   onChange={(e) => setStudentId(Number(e.target.value))}
-                  className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white outline-none focus:border-blue-600"
+                  className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:border-blue-600"
                 >
                   {students.map((s) => (
                     <option key={s.studentId} value={s.studentId}>
@@ -142,7 +159,7 @@ export default function FamilyConflictModal({
                   <select
                     value={selectedEventId}
                     onChange={(e) => setSelectedEventId(e.target.value)}
-                    className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white outline-none focus:border-blue-600"
+                    className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:border-blue-600"
                   >
                     <option value="">General / Custom Date (specify below)</option>
                     {selectableRehearsals.map((ev) => (
@@ -159,7 +176,7 @@ export default function FamilyConflictModal({
                 <select
                   value={conflictType}
                   onChange={(e) => setConflictType(e.target.value)}
-                  className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white outline-none focus:border-blue-600"
+                  className="w-full bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl px-3 py-2.5 text-slate-900 dark:text-white focus:border-blue-600"
                 >
                   <option value="Absent">Full Absence</option>
                   <option value="Late Arrival">Late Arrival</option>
@@ -176,7 +193,7 @@ export default function FamilyConflictModal({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g., May 14 — arriving 30 mins late due to band concert"
-                  className="w-full min-h-[84px] bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl p-3 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-600"
+                  className="w-full min-h-[84px] bg-white dark:bg-zinc-900 border border-slate-300 dark:border-white/10 rounded-xl p-3 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-blue-600"
                 />
               </label>
             </div>
