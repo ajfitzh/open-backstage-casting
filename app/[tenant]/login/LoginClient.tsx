@@ -345,7 +345,7 @@ export default function LoginClient({
               autoCapitalize="none"
               autoCorrect="off"
               placeholder="Email or Username"
-              className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-4 rounded-xl text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all placeholder:text-slate-500 dark:placeholder:text-zinc-400"
+              className="w-full bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-4 rounded-xl text-slate-900 dark:text-white focus:border-blue-500 transition-all placeholder:text-slate-500 dark:placeholder:text-zinc-400"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={isLoading}
