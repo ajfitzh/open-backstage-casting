@@ -409,7 +409,7 @@ export default function CheckInKioskClient({
                             placeholder="Search student name..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            className="w-full bg-blue-700/50 border-2 border-blue-400 rounded-2xl py-3.5 pl-12 pr-4 text-white placeholder:text-blue-300 font-bold text-base outline-none focus:border-white transition-all shadow-inner"
+                            className="w-full bg-blue-700/50 border-2 border-blue-400 rounded-2xl py-3.5 pl-12 pr-4 text-white placeholder:text-blue-300 font-bold text-base focus:border-white transition-all shadow-inner"
                         />
                     </div>
                     <button
