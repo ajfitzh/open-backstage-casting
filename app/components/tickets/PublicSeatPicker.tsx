@@ -59,7 +59,7 @@ export default function PublicSeatPicker({
           </h3>
         </div>
         <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 dark:text-zinc-400">
-          <span className="text-emerald-600 dark:text-emerald-400">{availableCount} available</span>
+          <span className="text-emerald-700 dark:text-emerald-400">{availableCount} available</span>
           {selectedSeatIds.length > 0 && (
             <button
               type="button"

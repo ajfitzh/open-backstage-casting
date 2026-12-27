@@ -190,7 +190,7 @@ export default function PublicArchiveClient({
                       {group.season} Season
                     </h2>
                     {group.status === "Active" && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                         Current Season
                       </span>
                     )}
@@ -266,7 +266,7 @@ export default function PublicArchiveClient({
                             <span>{show.crewCount} Crew</span>
                           )}
                           {show.openingNight && (
-                            <span className="inline-flex items-center gap-1 ml-auto text-slate-400 dark:text-zinc-500">
+                            <span className="inline-flex items-center gap-1 ml-auto text-slate-600 dark:text-zinc-400">
                               <Calendar size={10} /> {show.openingNight}
                             </span>
                           )}

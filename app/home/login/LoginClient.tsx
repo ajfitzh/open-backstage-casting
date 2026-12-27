@@ -159,7 +159,7 @@ export default function MainDomainLoginPage({
 
         <div className="relative flex py-1 items-center">
           <div className="flex-grow border-t border-white/10" />
-          <span className="flex-shrink mx-4 text-zinc-500 text-[10px] font-bold uppercase tracking-widest">
+          <span className="flex-shrink mx-4 text-zinc-400 text-[10px] font-bold uppercase tracking-widest">
             Or find by email
           </span>
           <div className="flex-grow border-t border-white/10" />
@@ -167,7 +167,7 @@ export default function MainDomainLoginPage({
 
         <form onSubmit={handleEmailLookup} className="space-y-3">
           <div className="relative">
-            <Mail size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500" />
+            <Mail size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
             <input
               type="email"
               autoComplete="email"

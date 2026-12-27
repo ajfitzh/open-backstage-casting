@@ -84,7 +84,7 @@ export default function ResetPasswordClient({
         </div>
 
         {!token ? (
-          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-300 text-xs text-center space-y-2">
+          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-300 text-xs text-center space-y-2">
             <AlertCircle size={20} className="mx-auto" />
             <p>Missing reset token. Please open the link from your email or request a new one.</p>
             <Link href="/forgot-password" className="inline-block underline font-semibold text-slate-900 dark:text-white">

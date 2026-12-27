@@ -397,7 +397,7 @@ export default function PublicBoxOfficeClient({
                                 Sold Out
                               </span>
                             ) : (
-                              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                                 {perf.remainingSeats} left
                               </span>
                             )}
@@ -458,7 +458,7 @@ export default function PublicBoxOfficeClient({
                         ? ` • ${formatPerformanceCalendarDate(selectedPerf.perf.performanceDate, timeZone)}`
                         : ""}
                     </p>
-                    <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 pt-1">
+                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 pt-1">
                       ${selectedPerf.perf.ticketPrice.toFixed(2)} each •{" "}
                       {selectedPerf.perf.remainingSeats} seats available
                     </p>
