@@ -222,3 +222,212 @@ test("updateAssignmentCastTrackPg: errors and success", async () => {
   assert.equal(ok.success, true);
   if (ok.success) assert.equal(ok.castTrack, "Cast B");
 });
+
+test("sellDoorTicketsPg: seated success, card_terminal, empty buyer defaults, promo redemption, seat conflict, and rethrow", async () => {
+  // Existing active ticket occupying requested seat -> SeatConflictError caught
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    performances: [basePerf],
+    tickets: [{ seatId: 101, status: "valid" }],
+  });
+  const conflict = await sellDoorTicketsPg("demo-org", 100, {
+    buyerName: "Walkup Buyer",
+    quantity: 1,
+    paymentMethod: "cash",
+    seatIds: [101],
+  });
+  assert.equal(conflict.success, false);
+  if (!conflict.success) assert.equal(conflict.conflict, "seat");
+  restoreCache();
+
+  // Seated card_terminal success with empty buyer defaults, promo redemption, and fallback ticketPrice/label/date
+  let ticketCallCount = 0;
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    performances: [
+      {
+        ...basePerf,
+        ticketPrice: null,
+        totalInventory: null,
+        ticketsSold: null,
+        label: "",
+        performanceDate: "",
+      },
+    ],
+    seats: [
+      { id: 101, section: "Orch", rowLabel: "A", seatNumber: "1", seatType: "standard" },
+    ],
+    promo_codes: [{ id: 9, organizationId: 1, currentUses: 0, maxUses: 10 }],
+    ticket_orders: [{ id: 78 }],
+    tickets: () => {
+      ticketCallCount += 1;
+      // 1st call: conflict select returns []; 2nd call: insert returning minted ticket
+      return ticketCallCount === 1 ? [] : [{ id: 11, code: "SEAT-1" }];
+    },
+  });
+  const okSeated = await sellDoorTicketsPg("demo-org", 100, {
+    buyerName: "",
+    buyerEmail: "",
+    quantity: 1,
+    paymentMethod: "card_terminal",
+    seatIds: [101],
+    promoCodeId: 9,
+    promoUses: 1,
+  });
+  assert.equal(okSeated.success, true);
+  if (okSeated.success) {
+    assert.equal(okSeated.orderId, 78);
+    assert.equal(okSeated.totalCents, 1500);
+    assert.equal(okSeated.performanceLabel, "Performance");
+    assert.equal(okSeated.performanceDate, "");
+    assert.equal(okSeated.tickets.length, 1);
+  }
+  restoreCache();
+
+  // Non-conflict error is rethrown
+  restoreCache = installDbCache(
+    {
+      organizations: [baseOrg],
+      performances: [basePerf],
+    },
+    {
+      insert: () => {
+        throw new Error("DB write failed");
+      },
+    }
+  );
+  await assert.rejects(
+    () =>
+      sellDoorTicketsPg("demo-org", 100, {
+        buyerName: "Walk-Up Guest",
+        quantity: 1,
+        paymentMethod: "cash",
+      }),
+    /DB write failed/
+  );
+});
+
+test("promo codes: list without productionId, comp creation, unique/generic errors, and inactive/maxed validation", async () => {
+  const expiry = new Date("2099-01-01T00:00:00Z");
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    promo_codes: [
+      {
+        id: 12,
+        code: "COMP99",
+        discountType: "comp",
+        discountValue: 100,
+        maxUses: null,
+        currentUses: 0,
+        active: true,
+        expiresAt: expiry,
+      },
+    ],
+  });
+
+  const list = await listPromoCodesPg("demo-org");
+  assert.equal(list.length, 1);
+  assert.equal(list[0].expiresAt, expiry.toISOString());
+
+  const created = await createPromoCodePg("demo-org", {
+    code: "comp99",
+    discountType: "comp",
+    discountValue: 0,
+  });
+  assert.equal(created.success, true);
+  if (created.success) {
+    assert.equal(created.promo.expiresAt, expiry.toISOString());
+  }
+  restoreCache();
+
+  // Unique constraint error
+  restoreCache = installDbCache(
+    { organizations: [baseOrg] },
+    {
+      insert: () => {
+        throw new Error("duplicate key value violates unique constraint");
+      },
+    }
+  );
+  const dup = await createPromoCodePg("demo-org", {
+    code: "DUPCODE",
+    discountType: "percent",
+    discountValue: 10,
+  });
+  assert.equal(dup.success, false);
+  if (!dup.success) {
+    assert.equal(dup.error, 'Promo code "DUPCODE" already exists.');
+  }
+  restoreCache();
+
+  // Generic Error and non-Error throw
+  restoreCache = installDbCache(
+    { organizations: [baseOrg] },
+    {
+      insert: () => {
+        throw new Error("connection lost");
+      },
+    }
+  );
+  const genericErr = await createPromoCodePg("demo-org", {
+    code: "ERRONE",
+    discountType: "percent",
+    discountValue: 10,
+  });
+  assert.deepEqual(genericErr, { success: false, error: "Could not create promo code." });
+  restoreCache();
+
+  restoreCache = installDbCache(
+    { organizations: [baseOrg] },
+    {
+      insert: () => {
+        throw "unexpected";
+      },
+    }
+  );
+  const nonErr = await createPromoCodePg("demo-org", {
+    code: "ERRTWO",
+    discountType: "percent",
+    discountValue: 10,
+  });
+  assert.deepEqual(nonErr, { success: false, error: "Could not create promo code." });
+  restoreCache();
+
+  // Inactive promo validation failure
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    promo_codes: [
+      {
+        id: 13,
+        code: "OLD",
+        discountType: "percent",
+        discountValue: 10,
+        maxUses: 10,
+        currentUses: 0,
+        active: false,
+        expiresAt: null,
+      },
+    ],
+  });
+  assert.equal((await validatePromoCodePg("demo-org", "OLD", 2000, 1)).ok, false);
+  restoreCache();
+
+  // Maxed-out promo validation failure
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    promo_codes: [
+      {
+        id: 14,
+        code: "MAXED",
+        discountType: "percent",
+        discountValue: 10,
+        maxUses: 5,
+        currentUses: 5,
+        active: true,
+        expiresAt: null,
+      },
+    ],
+  });
+  assert.equal((await validatePromoCodePg("demo-org", "MAXED", 2000, 1)).ok, false);
+});
+
