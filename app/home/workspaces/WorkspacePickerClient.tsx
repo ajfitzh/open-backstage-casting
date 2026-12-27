@@ -219,7 +219,7 @@ export default function WorkspacePickerClient({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-zinc-500 font-mono truncate">
+                  <p className="text-xs text-zinc-400 font-mono truncate">
                     {isLaunching
                       ? `Signing into ${org.name}...`
                       : `${org.slug}.open-backstage.org`}
@@ -249,7 +249,7 @@ export default function WorkspacePickerClient({
               <span className="text-base font-black text-zinc-200 group-hover:text-white transition-colors block">
                 Add new organization
               </span>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-400">
                 {isSignedIn
                   ? "Launch a brand-new workspace for another school, theater, or CYT chapter instantly."
                   : "Involved with a different school, theater, or CYT chapter? Request a workspace."}
@@ -306,14 +306,14 @@ export default function WorkspacePickerClient({
                 type="button"
                 onClick={() => setShowAddForm(false)}
                 aria-label="Close new organization form"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-zinc-800"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
               >
                 <X size={16} />
               </button>
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 School / Theater Name *
               </label>
               <input
@@ -326,7 +326,7 @@ export default function WorkspacePickerClient({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Preferred Subdomain (Optional)
               </label>
               <input
@@ -338,7 +338,7 @@ export default function WorkspacePickerClient({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Organization Type
               </label>
               <select
@@ -354,7 +354,7 @@ export default function WorkspacePickerClient({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Your Name *
               </label>
               <input
@@ -367,7 +367,7 @@ export default function WorkspacePickerClient({
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Your Email *
               </label>
               <input
@@ -381,7 +381,7 @@ export default function WorkspacePickerClient({
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Notes (Optional)
               </label>
               <textarea
@@ -417,13 +417,13 @@ export default function WorkspacePickerClient({
                   ? "Other Organizations on Staged"
                   : "Available Organizations"}
               </h2>
-              <p className="text-xs text-zinc-500 mt-0.5">
+              <p className="text-xs text-zinc-400 mt-0.5">
                 Open another school or theater&apos;s login portal or public audition registration.
               </p>
             </div>
             {otherWorkspaces.length > 3 && (
               <div className="relative w-full sm:w-64">
-                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400" />
                 <input
                   type="text"
                   value={search}
@@ -447,7 +447,7 @@ export default function WorkspacePickerClient({
                   </div>
                   <div>
                     <h3 className="text-sm font-black text-white">{org.name}</h3>
-                    <p className="text-xs text-zinc-500 font-mono">{org.slug}.open-backstage.org</p>
+                    <p className="text-xs text-zinc-400 font-mono">{org.slug}.open-backstage.org</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

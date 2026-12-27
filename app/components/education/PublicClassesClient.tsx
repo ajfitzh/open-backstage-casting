@@ -392,11 +392,11 @@ export default function PublicClassesClient({
                   <div className="pt-4 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
                     <div className="text-xs">
                       {cls.isFull ? (
-                        <span className="font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        <span className="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1">
                           <Users size={13} /> Class Full ({cls.waitlistedCount} waitlisted)
                         </span>
                       ) : (
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                           <Users size={13} /> {cls.remaining} of {cls.capacity} spots left
                         </span>
                       )}
