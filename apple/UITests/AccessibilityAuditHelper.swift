@@ -139,7 +139,7 @@ extension XCTestCase {
             let elType = issue.element.map { String(describing: $0.elementType.rawValue) } ?? "none"
             let elLabel = issue.element?.label ?? ""
             let elId = issue.element?.identifier ?? ""
-            let elFrame = issue.element.map { NSStringFromCGRect($0.frame) } ?? ""
+            let elFrame = issue.element.map { "\($0.frame)" } ?? ""
             let allowlisted = A11yAuditBaseline.isAllowlisted(
                 screen: screen,
                 auditType: typeName,
