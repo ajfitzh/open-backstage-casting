@@ -18,7 +18,7 @@ struct RootView: View {
         TabView(selection: $router.selectedTab) {
             staffTabContainer {
                 NavigationStack {
-                    FamilyHubView(model: model)
+                    applyStaffIntercomBar(FamilyHubView(model: model))
                 }
             }
             .tabItem {
@@ -29,7 +29,7 @@ struct RootView: View {
             if isCrewOrStaff {
                 staffTabContainer {
                     NavigationStack {
-                        ScriptViewerView(model: model)
+                        applyStaffIntercomBar(ScriptViewerView(model: model))
                     }
                 }
                 .tabItem {
@@ -41,7 +41,9 @@ struct RootView: View {
                     MailboxView(
                         model: model,
                         targetThreadId: router.targetThreadId,
-                        onConsumedTargetThread: { router.targetThreadId = nil }
+                        onConsumedTargetThread: { router.targetThreadId = nil },
+                        usesInlineTitle: true,
+                        topBar: { staffTopIntercomBar }
                     )
                 }
                 .tabItem {
@@ -51,10 +53,12 @@ struct RootView: View {
 
                 staffTabContainer {
                     NavigationStack {
-                        CrewDashboardView(
-                            model: model,
-                            intercom: intercom,
-                            intercomChannel: $intercomChannel
+                        applyStaffIntercomBar(
+                            CrewDashboardView(
+                                model: model,
+                                intercom: intercom,
+                                intercomChannel: $intercomChannel
+                            )
                         )
                     }
                 }
@@ -137,19 +141,32 @@ struct RootView: View {
 
     @ViewBuilder
     private func staffTabContainer<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(spacing: 0) {
-            content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-            if isCrewOrStaff {
-                Divider()
-                staffIntercomInset
-                    .background(Color.stagedSurface)
-                    .clipped()
-            }
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .toolbarBackground(Color.stagedCard, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+    }
+
+    @ViewBuilder
+    private func applyStaffIntercomBar<Content: View>(_ content: Content) -> some View {
+        if isCrewOrStaff {
+            content
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    staffTopIntercomBar
+                }
+        } else {
+            content
         }
-        .toolbarBackground(Color.stagedCard, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
+    }
+
+    private var staffTopIntercomBar: some View {
+        VStack(spacing: 0) {
+            staffIntercomInset
+            Divider()
+        }
+        .background(Color.stagedSurface)
     }
 
     @ViewBuilder

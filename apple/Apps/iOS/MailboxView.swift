@@ -4,10 +4,12 @@ import SwiftUI
 import UserNotifications
 #endif
 
-struct MailboxView: View {
+struct MailboxView<TopBar: View>: View {
     @ObservedObject var model: AppModel
     var targetThreadId: Int?
-    var onConsumedTargetThread: () -> Void = {}
+    var onConsumedTargetThread: () -> Void
+    var usesInlineTitle: Bool
+    private let topBar: TopBar
 
     @State private var mailbox: Mailbox?
     @State private var errorMessage: String?
@@ -16,10 +18,28 @@ struct MailboxView: View {
     @State private var isOffline = false
     @State private var navigationPath: [Int] = []
 
+    init(
+        model: AppModel,
+        targetThreadId: Int? = nil,
+        onConsumedTargetThread: @escaping () -> Void = {},
+        usesInlineTitle: Bool = false,
+        @ViewBuilder topBar: () -> TopBar
+    ) {
+        self._model = ObservedObject(wrappedValue: model)
+        self.targetThreadId = targetThreadId
+        self.onConsumedTargetThread = onConsumedTargetThread
+        self.usesInlineTitle = usesInlineTitle
+        self.topBar = topBar()
+    }
+
     var body: some View {
         NavigationStack(path: $navigationPath) {
             mailboxList
                 .navigationTitle("Mailbox")
+                .navigationBarTitleDisplayMode(usesInlineTitle ? .inline : .automatic)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    topBar
+                }
                 .navigationDestination(for: Int.self) { threadId in
                     MailboxThreadScreen(model: model, threadId: threadId)
                 }
@@ -465,5 +485,21 @@ private struct SignupSheetBlock: View {
                 }
             }
         }
+    }
+}
+
+extension MailboxView where TopBar == EmptyView {
+    init(
+        model: AppModel,
+        targetThreadId: Int? = nil,
+        onConsumedTargetThread: @escaping () -> Void = {}
+    ) {
+        self.init(
+            model: model,
+            targetThreadId: targetThreadId,
+            onConsumedTargetThread: onConsumedTargetThread,
+            usesInlineTitle: false,
+            topBar: { EmptyView() }
+        )
     }
 }

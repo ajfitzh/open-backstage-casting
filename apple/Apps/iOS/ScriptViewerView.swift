@@ -231,6 +231,10 @@ struct ScriptViewerView: View {
                         Text("Characters")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.stagedSecondaryText)
+                    } footer: {
+                        Color.clear
+                            .frame(height: 24)
+                            .accessibilityHidden(true)
                     }
                     .listRowBackground(Color.stagedCard)
                     .listRowSeparator(.hidden)

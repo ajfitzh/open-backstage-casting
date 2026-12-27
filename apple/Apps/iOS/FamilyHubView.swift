@@ -14,7 +14,7 @@ struct FamilyHubView: View {
         Group {
             if let hub {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 10) {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
@@ -78,7 +78,7 @@ struct FamilyHubView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 10)
                 }
             } else if isLoading {
                 ProgressView("Loading family hub")
@@ -109,7 +109,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func nextCallCard(_ hub: FamilyHub) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Next Call")
                     .font(.headline)
