@@ -9,37 +9,86 @@ struct ProfileSheetView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Account") {
-                    LabeledContent("Name", value: displayName)
-                    LabeledContent("Email", value: displayEmail)
-                    LabeledContent("Role", value: displayRole)
-                    LabeledContent("Workspace", value: model.currentTenant)
+                Section {
+                    LabeledContent {
+                        Text(displayName)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Name")
+                            .font(.body)
+                    }
+                    LabeledContent {
+                        Text(displayEmail)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Email")
+                            .font(.body)
+                    }
+                    LabeledContent {
+                        Text(displayRole)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Role")
+                            .font(.body)
+                    }
+                    LabeledContent {
+                        Text(model.currentTenant)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Workspace")
+                            .font(.body)
+                    }
+                    .accessibilityIdentifier("profile.workspace")
+                } header: {
+                    Text("Account")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
-                Section("Workspace") {
-                    NavigationLink("Switch workspace") {
+                Section {
+                    NavigationLink {
                         WorkspaceSwitcherView(
                             workspaces: currentWorkspaces,
                             activeSlug: model.currentTenant
                         )
+                    } label: {
+                        Text("Switch workspace")
+                            .font(.body)
                     }
+                } header: {
+                    Text("Workspace")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
-                Section("Appearance") {
+                Section {
                     Picker("Theme", selection: $themePreferenceRaw) {
                         ForEach(AppThemeMode.allCases) { mode in
                             Text(mode.label).tag(mode.rawValue)
                         }
                     }
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.navigationLink)
+                    .font(.body)
+                } header: {
+                    Text("Appearance")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
                 Section {
-                    Button("Sign Out", role: .destructive) {
+                    Button(role: .destructive) {
                         Task {
                             await model.signOut()
                             dismiss()
                         }
+                    } label: {
+                        Text("Sign Out")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.stagedLiveRed)
                     }
                 }
             }

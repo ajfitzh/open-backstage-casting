@@ -10,7 +10,8 @@ struct WorkspaceSwitcherView: View {
         List {
             if workspaces.isEmpty {
                 Text("No authorized workspaces found.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
             } else {
                 ForEach(workspaces) { workspace in
                     HStack {
@@ -19,14 +20,17 @@ struct WorkspaceSwitcherView: View {
                                 .font(.headline)
                             Text(workspace.role.capitalized)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                         Spacer()
                         if workspace.slug == activeSlug {
                             Image(systemName: "checkmark")
                                 .foregroundStyle(.tint)
+                                .accessibilityHidden(true)
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(workspace.slug == activeSlug ? "Selected" : "")
                 }
             }
         }

@@ -61,7 +61,10 @@ extension XCTestCase {
 
         try app.performAccessibilityAudit(for: auditTypes) { issue in
             let typeName = formatAuditType(issue.auditType)
-            let lineText = "[IOS-A11Y-ISSUE] screen=\(screen) type=\(typeName) compact=\(issue.compactDescription) detail=\(issue.detailedDescription)"
+            let elType = issue.element.map { String(describing: $0.elementType.rawValue) } ?? "none"
+            let elLabel = issue.element?.label ?? ""
+            let elId = issue.element?.identifier ?? ""
+            let lineText = "[IOS-A11Y-ISSUE] screen=\(screen) type=\(typeName) compact=\(issue.compactDescription) elType=\(elType) elLabel=\(elLabel) elId=\(elId) detail=\(issue.detailedDescription)"
             capturedLines.append(lineText)
             print(lineText)
 

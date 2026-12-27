@@ -63,8 +63,10 @@ final class AuthAndWorkspaceAuditTests: XCTestCase {
 
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["harbor-playhouse"].exists)
-        XCTAssertFalse(app.staticTexts["cytfred"].exists)
+        let harborPredicate = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", "harbor-playhouse", "harbor-playhouse")
+        let cytfredPredicate = NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", "cytfred", "cytfred")
+        XCTAssertTrue(app.descendants(matching: .any).matching(harborPredicate).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(cytfredPredicate).firstMatch.exists)
 
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "profile-sheet", auditTypes: .all)

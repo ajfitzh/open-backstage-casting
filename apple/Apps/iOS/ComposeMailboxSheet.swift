@@ -31,41 +31,67 @@ struct ComposeMailboxSheet: View {
                 } else if !didLoadRecipients {
                     Section {
                         Text(errorMessage ?? "Could not load recipients.")
-                            .foregroundStyle(.red)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedLiveRed)
                     }
                 } else if !canCompose {
                     Section {
                         Text(composeBlockedReason ?? "You do not have permission to compose new messages.")
+                            .font(.body)
                             .foregroundStyle(.primary)
                     }
                 } else {
-                    Section("Recipient") {
+                    Section {
                         if recipients.isEmpty {
                             Text("No recipients available.")
-                                .foregroundStyle(.secondary)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         } else {
                             Picker("To", selection: $selectedRecipientId) {
                                 ForEach(recipients, id: \.id) { recipient in
                                     Text(recipientLabel(recipient))
+                                        .font(.body)
                                         .tag(Optional(recipient.id))
                                 }
                             }
+                            .pickerStyle(.navigationLink)
+                            .font(.body)
                         }
+                    } header: {
+                        Text("Recipient")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
 
-                    Section("Subject") {
-                        TextField("Subject", text: $subject)
+                    Section {
+                        TextField(
+                            "Subject",
+                            text: $subject,
+                            prompt: Text("Subject").foregroundColor(Color.stagedSecondaryText)
+                        )
+                        .font(.body)
+                    } header: {
+                        Text("Subject")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
 
-                    Section("Message") {
+                    Section {
                         TextEditor(text: $messageBody)
+                            .font(.body)
                             .frame(minHeight: 140)
+                            .accessibilityLabel("Message body")
+                    } header: {
+                        Text("Message")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
 
                     if let errorMessage, !errorMessage.isEmpty {
                         Section {
                             Text(errorMessage)
-                                .foregroundStyle(.red)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
                         }
                     }
                 }
@@ -74,24 +100,23 @@ struct ComposeMailboxSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button {
                         dismiss()
+                    } label: {
+                        Text("Cancel")
+                            .font(.body)
                     }
                     .disabled(isSending)
                 }
                 if canCompose && didLoadRecipients {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Send") {
+                        Button {
                             Task { await send() }
+                        } label: {
+                            Text("Send")
+                                .font(.body.weight(.semibold))
                         }
-                        .disabled(
-                            !canCompose ||
-                            isSending ||
-                            isLoading ||
-                            selectedRecipientId == nil ||
-                            subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-                            messageBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        )
+                        .disabled(!canCompose || isSending || isLoading)
                     }
                 }
             }

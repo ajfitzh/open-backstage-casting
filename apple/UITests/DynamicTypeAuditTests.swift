@@ -98,8 +98,9 @@ final class DynamicTypeAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Crew"].waitForExistence(timeout: 15))
-        app.tabBars.buttons["Crew"].tap()
+        let crewTab = app.tabBars.buttons["Crew"]
+        XCTAssertTrue(crewTab.waitForExistence(timeout: 15))
+        crewTab.tap()
         XCTAssertTrue(app.navigationBars["Crew"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-axl-crew", auditTypes: dynamicTypeAuditTypes)

@@ -30,6 +30,7 @@ struct MailboxView: View {
                         } label: {
                             Image(systemName: "square.and.pencil")
                         }
+                        .accessibilityLabel("Compose message")
                     }
                 }
                 .stagedProfileToolbar(model: model)
@@ -61,7 +62,8 @@ struct MailboxView: View {
                     if isOffline {
                         Section {
                             Text("Offline — showing cached data.")
-                                .foregroundStyle(.secondary)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                     }
                     if let banner = pinnedBroadcast(in: mailbox) {
@@ -70,21 +72,24 @@ struct MailboxView: View {
                                 StatusPill(text: broadcastLabel(banner.kind), color: .stagedAmber)
                                 Text(banner.subject)
                                     .font(.headline)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Text(banner.lastMessagePreview)
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
+                                    .foregroundStyle(Color.stagedSecondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(.vertical, 4)
                         }
                     }
                     Section {
                         Text("\(mailbox.unreadCount) unread")
-                            .foregroundStyle(.secondary)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
-                    Section(mailbox.orgName) {
+                    Section {
                         if mailbox.threads.isEmpty {
                             Text("No messages yet.")
+                                .font(.body)
                         } else {
                             ForEach(mailbox.threads, id: \.id) { thread in
                                 NavigationLink(value: thread.id) {
@@ -92,6 +97,10 @@ struct MailboxView: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text(mailbox.orgName)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
                 .scrollContentBackground(.hidden)
@@ -102,14 +111,16 @@ struct MailboxView: View {
                     .stagedScreenBackground()
             } else if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
-                    .foregroundStyle(.red)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedLiveRed)
                     .multilineTextAlignment(.center)
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .stagedScreenBackground()
             } else {
                 Text("No messages yet.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .stagedScreenBackground()
             }
@@ -122,22 +133,35 @@ struct MailboxView: View {
                 .fill(thread.isUnread ? Color.stagedAmber : Color.clear)
                 .frame(width: 8, height: 8)
                 .padding(.top, 6)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(thread.subject)
-                        .fontWeight(thread.isUnread ? .semibold : .regular)
-                    Spacer()
-                    if thread.kind != "direct" {
-                        StatusPill(text: broadcastLabel(thread.kind), color: .stagedAmber)
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        Text(thread.subject)
+                            .font(.body.weight(thread.isUnread ? .semibold : .regular))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        if thread.kind != "direct" {
+                            StatusPill(text: broadcastLabel(thread.kind), color: .stagedAmber)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(thread.subject)
+                            .font(.body.weight(thread.isUnread ? .semibold : .regular))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if thread.kind != "direct" {
+                            StatusPill(text: broadcastLabel(thread.kind), color: .stagedAmber)
+                        }
                     }
                 }
                 Text(thread.lastMessagePreview)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("\(thread.createdByName) · \(thread.lastMessageAt)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 6)
@@ -231,24 +255,30 @@ private struct MailboxThreadScreen: View {
         Group {
             if let detail {
                 List {
-                    Section(detail.thread.subject) {
+                    Section {
                         if detail.messages.isEmpty {
                             Text("No messages in this thread.")
+                                .font(.body)
                         } else {
                             ForEach(detail.messages, id: \.id) { message in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(message.senderName)
                                         .font(.subheadline.weight(.semibold))
                                     Text(message.body)
+                                        .font(.body)
                                     Text(message.createdAt)
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.stagedSecondaryText)
                                 }
                             }
                         }
+                    } header: {
+                        Text(detail.thread.subject)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                     if !detail.signupSheets.isEmpty {
-                        Section("Signups") {
+                        Section {
                             ForEach(detail.signupSheets, id: \.id) { sheet in
                                 SignupSheetBlock(
                                     sheet: sheet,
@@ -258,25 +288,45 @@ private struct MailboxThreadScreen: View {
                                     }
                                 )
                             }
+                        } header: {
+                            Text("Signups")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                     }
-                    Section("Reply") {
+                    Section {
                         if detail.canReply {
-                            TextField("Write a reply", text: $replyText, axis: .vertical)
-                                .lineLimit(3...6)
-                            Button("Send reply") {
+                            TextField(
+                                "Write a reply",
+                                text: $replyText,
+                                prompt: Text("Write a reply").foregroundColor(Color.stagedSecondaryText),
+                                axis: .vertical
+                            )
+                            .font(.body)
+                            .lineLimit(3...6)
+                            Button {
                                 Task { await sendReply() }
+                            } label: {
+                                Text("Send reply")
+                                    .font(.body.weight(.semibold))
+                                    .frame(minHeight: 44, alignment: .leading)
                             }
-                            .disabled(isSending || replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(isSending)
                         } else {
                             Text(detail.replyDisabledReason ?? "Replies are turned off for this thread.")
-                                .foregroundStyle(.secondary)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
+                    } header: {
+                        Text("Reply")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                     if let errorMessage, !errorMessage.isEmpty {
                         Section {
                             Text(errorMessage)
-                                .foregroundStyle(.red)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
                         }
                     }
                 }
@@ -285,13 +335,15 @@ private struct MailboxThreadScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
-                    .foregroundStyle(.red)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedLiveRed)
                     .multilineTextAlignment(.center)
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Text("This thread is empty.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -392,11 +444,16 @@ private struct SignupSheetBlock: View {
                 .font(.headline)
             if sheet.slots.isEmpty {
                 Text("No signup slots.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
             } else {
                 ForEach(sheet.slots, id: \.id) { slot in
-                    Button(slot.filled ? "Unclaim \(slot.label)" : "Claim \(slot.label)") {
+                    Button {
                         onToggle(slot)
+                    } label: {
+                        Text(slot.filled ? "Unclaim \(slot.label)" : "Claim \(slot.label)")
+                            .font(.body)
+                            .frame(minHeight: 44, alignment: .leading)
                     }
                     .disabled(isBusy)
                 }

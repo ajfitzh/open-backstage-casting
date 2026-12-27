@@ -42,9 +42,29 @@ extension Color {
         dark: Color(stagedHex: "181A20"),
         light: Color.white
     )
-    static let stagedAmber = Color(stagedHex: "F59E0B")
-    static let stagedEmerald = Color(stagedHex: "10B981")
-    static let stagedLiveRed = Color(stagedHex: "EF4444")
+    static let stagedAmber = Color.adaptive(
+        dark: Color(stagedHex: "FBBF24"),
+        light: Color(stagedHex: "92400E")
+    )
+    static let stagedEmerald = Color.adaptive(
+        dark: Color(stagedHex: "34D399"),
+        light: Color(stagedHex: "065F46")
+    )
+    static let stagedLiveRed = Color.adaptive(
+        dark: Color(stagedHex: "FCA5A5"),
+        light: Color(stagedHex: "B91C1C")
+    )
+    static let stagedSecondaryText = Color.adaptive(
+        dark: Color(stagedHex: "D1D5DB"),
+        light: Color(stagedHex: "4B5563")
+    )
+    static let stagedAccent = Color.adaptive(
+        dark: Color(stagedHex: "93C5FD"),
+        light: Color(stagedHex: "1D4ED8")
+    )
+    static let stagedAmberFill = Color(stagedHex: "92400E")
+    static let stagedEmeraldFill = Color(stagedHex: "065F46")
+    static let stagedAccentFill = Color(stagedHex: "1D4ED8")
 
     init(stagedHex: String) {
         let hex = stagedHex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
@@ -92,14 +112,16 @@ extension View {
 struct StatusPill: View {
     let text: String
     let color: Color
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text(text)
             .font(.caption.weight(.semibold))
             .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(color.opacity(0.16))
+            .background(color.opacity(colorScheme == .dark ? 0.20 : 0.10))
             .clipShape(Capsule())
     }
 }

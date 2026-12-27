@@ -28,20 +28,23 @@ struct ScriptViewerView: View {
                 if isOffline {
                     Section {
                         Text("Offline — showing cached data.")
-                            .foregroundStyle(.secondary)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
 
-                Section("Production") {
+                Section {
                     if isLoadingSchedule && productions.isEmpty {
                         ProgressView("Loading productions")
                     } else if productions.isEmpty {
                         if let scheduleMessage, !scheduleMessage.isEmpty {
                             Text(scheduleMessage)
-                                .foregroundStyle(.red)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
                         } else {
                             Text("No productions are on the schedule yet.")
-                                .foregroundStyle(.secondary)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                     } else {
                         Button {
@@ -50,16 +53,24 @@ struct ScriptViewerView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(selectedProductionTitle)
+                                        .font(.body)
                                     Text("Tap to switch productions")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.stagedSecondaryText)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.up.chevron.down")
                                     .foregroundStyle(Color.stagedAmber)
+                                    .accessibilityHidden(true)
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
                     }
+                } header: {
+                    Text("Production")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
                 if isLoadingScript && document == nil {
@@ -69,58 +80,97 @@ struct ScriptViewerView: View {
                 } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
                     Section {
                         Text(scriptMessage)
-                            .foregroundStyle(.red)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedLiveRed)
                     }
                 }
 
                 if let document {
-                    Section(document.showTitle) {
+                    Section {
                         Text("License: \(document.licenseStatus)")
+                            .font(.body)
                         Text("Production \(document.productionId)")
-                            .foregroundStyle(.secondary)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
                         if let scriptMessage, !scriptMessage.isEmpty {
                             Text(scriptMessage)
-                                .foregroundStyle(.red)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
                         }
+                    } header: {
+                        Text(document.showTitle)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
-                    Section("Practice") {
+                    Section {
                         Picker("Character", selection: $selectedCharacterId) {
-                            Text("None (show all)").tag("")
+                            Text("None (show all)")
+                                .font(.body)
+                                .tag("")
                             ForEach(document.characters, id: \.id) { character in
-                                Text(character.scriptName).tag(character.id)
+                                Text(character.scriptName)
+                                    .font(.body)
+                                    .tag(character.id)
                             }
                         }
+                        .pickerStyle(.navigationLink)
+                        .font(.body)
                         Picker("Hide Percent", selection: $hidePercent) {
                             ForEach(hidePercents, id: \.self) { percent in
-                                Text("\(percent)%").tag(percent)
+                                Text("\(percent)%")
+                                    .font(.body)
+                                    .tag(percent)
                             }
                         }
-                        .pickerStyle(.segmented)
-                        Button("Practice Companion") {
+                        .pickerStyle(.navigationLink)
+                        .font(.body)
+                        Button {
                             isShowingPractice = true
+                        } label: {
+                            Text("Practice Companion")
+                                .font(.body)
                         }
-                        Button("Blocking") {
+                        Button {
                             isShowingBlocking = true
+                        } label: {
+                            Text("Blocking")
+                                .font(.body)
                         }
+                    } header: {
+                        Text("Practice")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
-                    Section("Characters") {
+                    Section {
                         if document.characters.isEmpty {
                             Text("No characters.")
+                                .font(.body)
                         } else {
                             ForEach(document.characters, id: \.id) { character in
                                 Text(character.scriptName)
+                                    .font(.body)
                             }
                         }
+                    } header: {
+                        Text("Characters")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                     if document.scenes.isEmpty {
-                        Section("Scenes") {
+                        Section {
                             Text("This script has no scenes.")
+                                .font(.body)
+                        } header: {
+                            Text("Scenes")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                     } else {
                         ForEach(document.scenes, id: \.id) { scene in
-                            Section(sceneHeader(scene)) {
+                            Section {
                                 if scene.elements.isEmpty {
                                     Text("This scene has no lines.")
+                                        .font(.body)
                                 } else {
                                     ForEach(scene.elements, id: \.id) { element in
                                         ScriptElementRow(
@@ -141,6 +191,10 @@ struct ScriptViewerView: View {
                                         .onAppear { scrollAnchor = element.id }
                                     }
                                 }
+                            } header: {
+                                Text(sceneHeader(scene))
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
                             .id(scene.id)
                         }
@@ -173,14 +227,16 @@ struct ScriptViewerView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(production.title)
+                                        .font(.body)
                                     Text("Production \(production.id)")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.stagedSecondaryText)
                                 }
                                 Spacer()
                                 if production.id == selectedProductionId {
                                     Image(systemName: "checkmark")
                                         .foregroundStyle(Color.stagedAmber)
+                                        .accessibilityHidden(true)
                                 }
                             }
                         }
@@ -337,10 +393,11 @@ private struct ScriptElementRow: View {
         )
         VStack(alignment: .leading, spacing: 4) {
             Text("\(element.type): \(displayText)")
+                .font(.body)
             if !characterNames.isEmpty {
                 Text(characterNames)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
             }
         }
         .contentShape(Rectangle())

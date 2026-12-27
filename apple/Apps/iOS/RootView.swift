@@ -19,6 +19,11 @@ struct RootView: View {
             NavigationStack {
                 FamilyHubView(model: model)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isCrewOrStaff {
+                    staffIntercomInset
+                }
+            }
             .tabItem {
                 Label("Today", systemImage: "sun.max")
             }
@@ -27,6 +32,9 @@ struct RootView: View {
             if isCrewOrStaff {
                 NavigationStack {
                     ScriptViewerView(model: model)
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    staffIntercomInset
                 }
                 .tabItem {
                     Label("Script", systemImage: "text.book.closed")
@@ -38,6 +46,9 @@ struct RootView: View {
                     targetThreadId: router.targetThreadId,
                     onConsumedTargetThread: { router.targetThreadId = nil }
                 )
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    staffIntercomInset
+                }
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
                 }
@@ -49,6 +60,9 @@ struct RootView: View {
                         intercom: intercom,
                         intercomChannel: $intercomChannel
                     )
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    staffIntercomInset
                 }
                 .tabItem {
                     Label("Crew", systemImage: "person.3.sequence")
@@ -82,24 +96,13 @@ struct RootView: View {
                 .tag(iOSAppTab.script)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isCrewOrStaff {
-                IntercomMiniBar(
-                    model: model,
-                    session: intercom,
-                    grant: intercomGrant,
-                    channel: intercomChannel,
-                    onOpenIntercom: { isShowingIntercom = true }
-                )
-            }
-        }
         .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
                 if let grant = intercomGrant {
                     IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
                 } else {
                     Text("Accept a shift grant to use crew intercom.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.stagedSecondaryText)
                         .padding()
                         .navigationTitle("Crew Intercom")
                 }
@@ -127,6 +130,17 @@ struct RootView: View {
         .onDisappear {
             Task { await intercom.disconnect() }
         }
+    }
+
+    @ViewBuilder
+    private var staffIntercomInset: some View {
+        IntercomMiniBar(
+            model: model,
+            session: intercom,
+            grant: intercomGrant,
+            channel: intercomChannel,
+            onOpenIntercom: { isShowingIntercom = true }
+        )
     }
 
     private var isCrewOrStaff: Bool {

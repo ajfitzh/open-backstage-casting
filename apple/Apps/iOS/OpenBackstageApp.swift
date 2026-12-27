@@ -118,6 +118,7 @@ struct OpenBackstageApp: App {
                 }
             }
             .preferredColorScheme(effectiveColorScheme)
+            .tint(Color.stagedAccent)
             .task {
                 #if canImport(UIKit) && canImport(UserNotifications)
                 OpenBackstageAppDelegate.appModel = model

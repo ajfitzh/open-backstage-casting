@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SignInView: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var tenantDraft = ""
     @State private var statusMessage: String?
@@ -19,13 +20,27 @@ struct SignInView: View {
                 Text("Staged")
                     .font(.largeTitle.bold())
                 Text("Sign in to your theater workspace.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
 
-                TextField("Workspace slug (optional)", text: $tenantDraft)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(isWorking)
+                TextField(
+                    "Workspace slug (optional)",
+                    text: $tenantDraft,
+                    prompt: Text("Workspace slug (optional)").foregroundColor(Color.stagedSecondaryText)
+                )
+                .font(.body)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .background(Color.stagedCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(Color.stagedSecondaryText.opacity(0.45), lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .disabled(isWorking)
 
                 SignInWithAppleButton(.signIn) { request in
                     request.requestedScopes = [.fullName, .email]
@@ -35,18 +50,20 @@ struct SignInView: View {
                         await handle(outcome)
                     }
                 }
-                .signInWithAppleButtonStyle(.black)
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
                 .frame(maxWidth: .infinity)
-                .frame(height: 48)
+                .frame(minHeight: 48)
                 .disabled(isWorking)
 
                 Button {
                     Task { await unlockWithFaceID() }
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
-                        .frame(maxWidth: .infinity)
+                        .font(.body.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .tint(Color.stagedAccent)
                 .disabled(isWorking)
 
                 if isWorking {
@@ -55,7 +72,8 @@ struct SignInView: View {
 
                 if let statusMessage, !statusMessage.isEmpty {
                     Text(statusMessage)
-                        .foregroundStyle(.red)
+                        .font(.body)
+                        .foregroundStyle(Color.stagedLiveRed)
                         .multilineTextAlignment(.leading)
                 }
 
@@ -63,10 +81,15 @@ struct SignInView: View {
                     Text("Choose a workspace")
                         .font(.headline)
                     ForEach(workspaces, id: \.slug) { workspace in
-                        Button(workspace.name) {
+                        Button {
                             Task { await exchange(tenant: workspace.slug) }
+                        } label: {
+                            Text(workspace.name)
+                                .font(.body.weight(.semibold))
+                                .frame(minHeight: 44)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Color.stagedAccentFill)
                         .disabled(isWorking)
                     }
                 }

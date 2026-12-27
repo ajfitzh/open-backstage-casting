@@ -52,7 +52,8 @@ struct CrewDashboardView: View {
                     IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
                 } else {
                     Text("Accept a shift grant to use crew intercom.")
-                        .foregroundStyle(.secondary)
+                        .font(.body)
+                        .foregroundStyle(Color.stagedSecondaryText)
                         .padding()
                         .navigationTitle("Crew Intercom")
                 }
@@ -69,7 +70,8 @@ struct CrewDashboardView: View {
                     TicketScannerView(apiClient: model.client, eventId: eventId)
                 } else {
                     Text("No event is available to scan.")
-                        .foregroundStyle(.secondary)
+                        .font(.body)
+                        .foregroundStyle(Color.stagedSecondaryText)
                         .padding()
                         .navigationTitle("Ticket Scanner")
                 }
@@ -98,15 +100,16 @@ struct CrewDashboardView: View {
             }
             Text(holdToTalkDetail)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.stagedSecondaryText)
             Button {
                 isShowingIntercom = true
             } label: {
                 Label("Open Intercom", systemImage: "mic.fill")
-                    .frame(maxWidth: .infinity)
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.stagedAmber)
+            .tint(Color.stagedAmberFill)
         }
         .stagedCardStyle()
     }
@@ -136,6 +139,7 @@ struct CrewDashboardView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Image(systemName: tile.icon)
                                 .foregroundStyle(Color.stagedAmber)
+                                .accessibilityHidden(true)
                             Text(tile.title)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
@@ -148,10 +152,10 @@ struct CrewDashboardView: View {
                             {
                                 Text(intercom.isMuted ? "Muted" : "Live")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .padding(12)
                         .background(Color.stagedSurface)
                         .overlay {
@@ -162,6 +166,7 @@ struct CrewDashboardView: View {
                                 )
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -183,17 +188,29 @@ struct CrewDashboardView: View {
             }
 
             if cameras.count > 1 {
-                Picker("Camera", selection: $selectedFeedKey) {
+                HStack(spacing: 8) {
                     ForEach(cameras) { camera in
-                        Text(camera.label).tag(camera.key)
+                        let isSelected = selectedFeedKey == camera.key
+                        Button {
+                            selectedFeedKey = camera.key
+                        } label: {
+                            Text(camera.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .background(isSelected ? Color.stagedAccentFill : Color.stagedSurface)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
                 }
-                .pickerStyle(.segmented)
             }
 
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.stagedSurface)
-                .frame(height: 140)
+                .frame(minHeight: 140)
                 .overlay {
                     liveFeedPreview
                 }
@@ -213,13 +230,15 @@ struct CrewDashboardView: View {
             VStack(spacing: 8) {
                 Image(systemName: "video.slash")
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .accessibilityHidden(true)
                 Text(stageFeedError ?? "No live stream is broadcasting.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 12)
             }
+            .padding(.vertical, 16)
         }
     }
 
@@ -258,14 +277,18 @@ struct CrewDashboardView: View {
                 Image(systemName: icon)
                     .foregroundStyle(Color.stagedAmber)
                     .frame(width: 24)
+                    .accessibilityHidden(true)
                 Text(title)
+                    .font(.body)
                     .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .accessibilityHidden(true)
             }
-            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

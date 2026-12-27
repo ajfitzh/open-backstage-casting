@@ -78,21 +78,27 @@ final class PrimaryTabsAuditTests: XCTestCase {
         }
 
         // Script tab
-        app.tabBars.buttons["Script"].tap()
+        let scriptTab = app.tabBars.buttons["Script"]
+        XCTAssertTrue(scriptTab.waitForExistence(timeout: 10))
+        scriptTab.tap()
         XCTAssertTrue(app.navigationBars["Script Viewer"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-script-\(theme)", auditTypes: .all)
         }
 
         // Mailbox tab
-        app.tabBars.buttons["Mailbox"].tap()
+        let mailboxTab = app.tabBars.buttons["Mailbox"]
+        XCTAssertTrue(mailboxTab.waitForExistence(timeout: 10))
+        mailboxTab.tap()
         XCTAssertTrue(app.navigationBars["Mailbox"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-mailbox-\(theme)", auditTypes: .all)
         }
 
         // Crew tab
-        app.tabBars.buttons["Crew"].tap()
+        let crewTab = app.tabBars.buttons["Crew"]
+        XCTAssertTrue(crewTab.waitForExistence(timeout: 10))
+        crewTab.tap()
         XCTAssertTrue(app.navigationBars["Crew"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Hold-to-Talk"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {

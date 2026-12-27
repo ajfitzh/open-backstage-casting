@@ -22,34 +22,75 @@ struct StationModeView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Station") {
-                    LabeledContent("Room", value: roomLabel)
-                    LabeledContent("Status", value: isRevoked ? "revoked" : heartbeatStatus)
-                    if let lastHeartbeatAt {
-                        LabeledContent("Last Heartbeat", value: lastHeartbeatAt)
+                Section {
+                    LabeledContent {
+                        Text(roomLabel)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Room")
+                            .font(.body)
                     }
+                    LabeledContent {
+                        Text(isRevoked ? "revoked" : heartbeatStatus)
+                            .font(.body)
+                            .foregroundStyle(isRevoked ? Color.stagedLiveRed : Color.stagedSecondaryText)
+                    } label: {
+                        Text("Status")
+                            .font(.body)
+                    }
+                    if let lastHeartbeatAt {
+                        LabeledContent {
+                            Text(lastHeartbeatAt)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
+                        } label: {
+                            Text("Last Heartbeat")
+                                .font(.body)
+                        }
+                    }
+                } header: {
+                    Text("Station")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
                 if isRevoked {
                     Section {
                         Text("This station device has been revoked by staff.")
-                            .foregroundStyle(.red)
-                        Button("Sign Out", role: .destructive) {
+                            .font(.body)
+                            .foregroundStyle(Color.stagedLiveRed)
+                        Button(role: .destructive) {
                             Task { await model.signOut() }
+                        } label: {
+                            Text("Sign Out")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.stagedLiveRed)
+                                .frame(minHeight: 44, alignment: .leading)
                         }
                     }
                 } else {
-                    Section("Controls") {
-                        Button("Send Heartbeat Now") {
+                    Section {
+                        Button {
                             Task { await sendHeartbeat() }
+                        } label: {
+                            Text("Send Heartbeat Now")
+                                .font(.body)
                         }
-                        Button("Override PIN (Unavailable)") {
+                        Button {
                             isShowingPinPrompt = true
+                        } label: {
+                            Text("Override PIN (Unavailable)")
+                                .font(.body)
                         }
                         .disabled(true)
                         Text("PIN override requires server verification (endpoint pending).")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } header: {
+                        Text("Controls")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
 
@@ -57,7 +98,7 @@ struct StationModeView: View {
                     Section {
                         Text(statusMessage)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
             }
