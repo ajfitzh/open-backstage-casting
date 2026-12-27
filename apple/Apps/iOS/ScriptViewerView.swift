@@ -103,27 +103,91 @@ struct ScriptViewerView: View {
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                     Section {
-                        Picker("Character", selection: $selectedCharacterId) {
-                            Text("None (show all)")
-                                .font(.body)
-                                .tag("")
-                            ForEach(document.characters, id: \.id) { character in
-                                Text(character.scriptName)
+                        let characterLabel = document.characters
+                            .first(where: { $0.id == selectedCharacterId })?.scriptName ?? "None (show all)"
+                        NavigationLink {
+                            List {
+                                Button {
+                                    selectedCharacterId = ""
+                                } label: {
+                                    HStack {
+                                        Text("None (show all)")
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        if selectedCharacterId.isEmpty {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(Color.stagedAccent)
+                                                .accessibilityHidden(true)
+                                        }
+                                    }
+                                    .frame(minHeight: 44)
+                                }
+                                .accessibilityAddTraits(selectedCharacterId.isEmpty ? .isSelected : [])
+                                ForEach(document.characters, id: \.id) { character in
+                                    Button {
+                                        selectedCharacterId = character.id
+                                    } label: {
+                                        HStack {
+                                            Text(character.scriptName)
+                                                .font(.body)
+                                                .foregroundStyle(.primary)
+                                            Spacer()
+                                            if selectedCharacterId == character.id {
+                                                Image(systemName: "checkmark")
+                                                    .foregroundStyle(Color.stagedAccent)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .frame(minHeight: 44)
+                                    }
+                                    .accessibilityAddTraits(selectedCharacterId == character.id ? .isSelected : [])
+                                }
+                            }
+                            .navigationTitle("Character")
+                        } label: {
+                            HStack {
+                                Text("Character")
                                     .font(.body)
-                                    .tag(character.id)
+                                Spacer()
+                                Text(characterLabel)
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
                         }
-                        .pickerStyle(.navigationLink)
-                        .font(.body)
-                        Picker("Hide Percent", selection: $hidePercent) {
-                            ForEach(hidePercents, id: \.self) { percent in
-                                Text("\(percent)%")
+                        NavigationLink {
+                            List {
+                                ForEach(hidePercents, id: \.self) { percent in
+                                    Button {
+                                        hidePercent = percent
+                                    } label: {
+                                        HStack {
+                                            Text("\(percent)%")
+                                                .font(.body)
+                                                .foregroundStyle(.primary)
+                                            Spacer()
+                                            if hidePercent == percent {
+                                                Image(systemName: "checkmark")
+                                                    .foregroundStyle(Color.stagedAccent)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .frame(minHeight: 44)
+                                    }
+                                    .accessibilityAddTraits(hidePercent == percent ? .isSelected : [])
+                                }
+                            }
+                            .navigationTitle("Hide Percent")
+                        } label: {
+                            HStack {
+                                Text("Hide Percent")
                                     .font(.body)
-                                    .tag(percent)
+                                Spacer()
+                                Text("\(hidePercent)%")
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
                         }
-                        .pickerStyle(.navigationLink)
-                        .font(.body)
                         Button {
                             isShowingPractice = true
                         } label: {

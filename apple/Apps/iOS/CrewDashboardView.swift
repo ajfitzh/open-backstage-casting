@@ -208,12 +208,10 @@ struct CrewDashboardView: View {
                 }
             }
 
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.stagedSurface)
-                .frame(minHeight: 140)
-                .overlay {
-                    liveFeedPreview
-                }
+            liveFeedPreview
+                .frame(maxWidth: .infinity, minHeight: 140)
+                .background(Color.stagedSurface)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .stagedCardStyle()
         .onChange(of: selectedFeedKey) { _, _ in
@@ -236,6 +234,7 @@ struct CrewDashboardView: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.stagedSecondaryText)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
             }
             .padding(.vertical, 16)

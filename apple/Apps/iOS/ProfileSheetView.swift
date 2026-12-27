@@ -26,6 +26,9 @@ struct ProfileSheetView: View {
                         Text("Email")
                             .font(.body)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Account email address")
+                    .accessibilityValue(displayEmail)
                     LabeledContent {
                         Text(displayRole)
                             .font(.body)
@@ -66,13 +69,39 @@ struct ProfileSheetView: View {
                 }
 
                 Section {
-                    Picker("Theme", selection: $themePreferenceRaw) {
-                        ForEach(AppThemeMode.allCases) { mode in
-                            Text(mode.label).tag(mode.rawValue)
+                    NavigationLink {
+                        List {
+                            ForEach(AppThemeMode.allCases) { mode in
+                                Button {
+                                    themePreferenceRaw = mode.rawValue
+                                } label: {
+                                    HStack {
+                                        Text(mode.label)
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        if themePreferenceRaw == mode.rawValue {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(Color.stagedAccent)
+                                                .accessibilityHidden(true)
+                                        }
+                                    }
+                                    .frame(minHeight: 44)
+                                }
+                                .accessibilityAddTraits(themePreferenceRaw == mode.rawValue ? .isSelected : [])
+                            }
+                        }
+                        .navigationTitle("Theme")
+                    } label: {
+                        HStack {
+                            Text("Theme")
+                                .font(.body)
+                            Spacer()
+                            Text(themePreferenceLabel)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                     }
-                    .pickerStyle(.navigationLink)
-                    .font(.body)
                 } header: {
                     Text("Appearance")
                         .font(.footnote.weight(.semibold))
@@ -102,6 +131,10 @@ struct ProfileSheetView: View {
                 }
             }
         }
+    }
+
+    private var themePreferenceLabel: String {
+        (AppThemeMode(rawValue: themePreferenceRaw) ?? .system).label
     }
 
     private var displayName: String {

@@ -14,7 +14,10 @@ final class AuthAndWorkspaceAuditTests: XCTestCase {
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         XCTAssertTrue(app.staticTexts["Staged"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.textFields["Workspace slug (optional)"].exists)
+        let slugField = app.textFields["Workspace slug (optional)"].exists
+            ? app.textFields["Workspace slug (optional)"]
+            : app.textViews["Workspace slug (optional)"]
+        XCTAssertTrue(slugField.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Unlock with Face ID"].exists)
 
         if #available(iOS 17.0, *) {

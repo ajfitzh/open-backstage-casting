@@ -26,9 +26,11 @@ struct SignInView: View {
                 TextField(
                     "Workspace slug (optional)",
                     text: $tenantDraft,
-                    prompt: Text("Workspace slug (optional)").foregroundColor(Color.stagedSecondaryText)
+                    prompt: Text("Workspace slug (optional)").foregroundColor(Color.stagedSecondaryText),
+                    axis: .vertical
                 )
                 .font(.body)
+                .lineLimit(1...2)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .padding(.horizontal, 12)
@@ -40,6 +42,8 @@ struct SignInView: View {
                         .stroke(Color.stagedSecondaryText.opacity(0.45), lineWidth: 1)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityLabel("Workspace slug (optional)")
+                .accessibilityIdentifier("signin.workspaceSlug")
                 .disabled(isWorking)
 
                 SignInWithAppleButton(.signIn) { request in

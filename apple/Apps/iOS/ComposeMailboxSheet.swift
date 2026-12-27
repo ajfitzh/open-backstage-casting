@@ -47,15 +47,42 @@ struct ComposeMailboxSheet: View {
                                 .font(.body)
                                 .foregroundStyle(Color.stagedSecondaryText)
                         } else {
-                            Picker("To", selection: $selectedRecipientId) {
-                                ForEach(recipients, id: \.id) { recipient in
-                                    Text(recipientLabel(recipient))
+                            let selectedLabel = recipients
+                                .first(where: { $0.id == selectedRecipientId })
+                                .map { recipientLabel($0) } ?? "Choose"
+                            NavigationLink {
+                                List {
+                                    ForEach(recipients, id: \.id) { recipient in
+                                        Button {
+                                            selectedRecipientId = recipient.id
+                                        } label: {
+                                            HStack {
+                                                Text(recipientLabel(recipient))
+                                                    .font(.body)
+                                                    .foregroundStyle(.primary)
+                                                Spacer()
+                                                if selectedRecipientId == recipient.id {
+                                                    Image(systemName: "checkmark")
+                                                        .foregroundStyle(Color.stagedAccent)
+                                                        .accessibilityHidden(true)
+                                                }
+                                            }
+                                            .frame(minHeight: 44)
+                                        }
+                                        .accessibilityAddTraits(selectedRecipientId == recipient.id ? .isSelected : [])
+                                    }
+                                }
+                                .navigationTitle("Recipient")
+                            } label: {
+                                HStack {
+                                    Text("To")
                                         .font(.body)
-                                        .tag(Optional(recipient.id))
+                                    Spacer()
+                                    Text(selectedLabel)
+                                        .font(.body)
+                                        .foregroundStyle(Color.stagedSecondaryText)
                                 }
                             }
-                            .pickerStyle(.navigationLink)
-                            .font(.body)
                         }
                     } header: {
                         Text("Recipient")

@@ -19,6 +19,12 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         // UIKit invokes this on the main thread. The notification center is main-actor isolated.
         MainActor.assumeIsolated {
             UNUserNotificationCenter.current().delegate = self
+            let tabBarAppearance = UITabBarAppearance()
+            tabBarAppearance.configureWithOpaqueBackground()
+            tabBarAppearance.backgroundColor = UIColor(Color.stagedCard)
+            UITabBar.appearance().standardAppearance = tabBarAppearance
+            UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
+            UITabBar.appearance().isTranslucent = false
         }
         return true
     }
