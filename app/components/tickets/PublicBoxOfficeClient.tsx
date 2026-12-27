@@ -505,7 +505,7 @@ export default function PublicBoxOfficeClient({
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                          className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white"
+                          className="w-11 h-11 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white"
                           aria-label="Decrease quantity"
                         >
                           <Minus size={15} />
@@ -516,7 +516,7 @@ export default function PublicBoxOfficeClient({
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => Math.min(maxAllowed, q + 1))}
-                          className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white"
+                          className="w-11 h-11 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-300 dark:border-white/10 flex items-center justify-center text-slate-900 dark:text-white"
                           aria-label="Increase quantity"
                         >
                           <Plus size={15} />
@@ -730,7 +730,7 @@ export default function PublicBoxOfficeClient({
                     <button
                       type="submit"
                       disabled={submitting || (seatMap.hasSeatingMap && selectedSeatIds.length === 0)}
-                      className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg transition-all"
+                      className="w-full min-h-[44px] py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 shadow-lg transition-all"
                     >
                       {submitting ? (
                         <Loader2 size={16} className="animate-spin" />
