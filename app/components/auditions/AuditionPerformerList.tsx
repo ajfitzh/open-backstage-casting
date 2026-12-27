@@ -185,7 +185,7 @@ export function AuditionPerformerList({
                         </div>
                       </>
                     ) : (
-                      <span className="text-[10px] font-bold text-zinc-600 uppercase">
+                      <span className="text-[10px] font-bold text-zinc-400 uppercase">
                         Unscored
                       </span>
                     )}

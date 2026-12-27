@@ -186,7 +186,7 @@ export default function StaffSidebar({
               <h1 className="text-sm font-black tracking-tighter text-blue-600 dark:text-blue-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors truncate">
                 OPEN<span className="text-slate-900 dark:text-white">BACKSTAGE</span>
               </h1>
-              <span className="text-[9px] font-bold text-slate-500 dark:text-zinc-500 uppercase tracking-widest group-hover:text-slate-700 dark:group-hover:text-zinc-400">
+              <span className="text-[9px] font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-widest group-hover:text-slate-800 dark:group-hover:text-zinc-200">
                 {isSimulating ? (
                   <span className="text-amber-600 dark:text-red-500 animate-pulse">
                     GOD MODE ACTIVE
@@ -222,7 +222,7 @@ export default function StaffSidebar({
 
             {!isCollapsed && (
               <div className="px-2 pt-2 border-t border-slate-200/80 dark:border-white/5 space-y-1">
-                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 block">
+                <span className="text-[9px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 block">
                   {activePhase.label}
                 </span>
                 {activeProductionTitle && (
@@ -276,7 +276,7 @@ export default function StaffSidebar({
             {/* Context Zone Banner (Expanded mode only) */}
             {!isCollapsed && zone === "production" && (
               <div className="px-2 flex items-center justify-between gap-2">
-                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 shrink-0">
+                <span className="text-[9px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 shrink-0">
                   Active Production
                 </span>
                 {activeProductionTitle && (
@@ -301,7 +301,7 @@ export default function StaffSidebar({
 
             {!isCollapsed && zone === "organization" && (
               <div className="px-2">
-                <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+                <span className="text-[9px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400">
                   Organization
                 </span>
               </div>
@@ -355,7 +355,7 @@ export default function StaffSidebar({
                       className="w-full flex items-center justify-between px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                     >
                       <span className={`truncate ${section.accent}`}>{section.title}</span>
-                      <span className="text-slate-400 dark:text-zinc-500 shrink-0">
+                      <span className="text-slate-600 dark:text-zinc-400 shrink-0">
                         {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                       </span>
                     </button>
@@ -417,7 +417,7 @@ export default function StaffSidebar({
               {!isCollapsed && <span className="truncate">Quick Jump</span>}
             </span>
             {!isCollapsed && (
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700">
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700">
                 ⌘K
               </kbd>
             )}

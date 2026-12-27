@@ -73,11 +73,11 @@ export function VenueCard({
             <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-zinc-600">
               <Building2 size={22} />
             </div>
-            <span className="text-xs font-bold text-zinc-500">
+            <span className="text-xs font-bold text-zinc-400">
               General Admission / No Seat Map Yet
             </span>
             {effectiveCap > 0 && (
-              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-600">
+              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
                 Est. {effectiveCap.toLocaleString()} capacity
               </span>
             )}
@@ -148,7 +148,7 @@ export function VenueCard({
               <span className="truncate">{venue.address}</span>
             </p>
           ) : (
-            <p className="text-[11px] text-zinc-600 italic">Address not recorded</p>
+            <p className="text-[11px] text-zinc-400 italic">Address not recorded</p>
           )}
 
           {/* Market Proximity Badge */}
@@ -162,7 +162,7 @@ export function VenueCard({
                 <Car size={10} />~{venue.marketProximity.avgDriveMinutes}m avg •{" "}
                 {venue.marketProximity.fitTier}
               </span>
-              <span className="text-[10px] font-semibold text-zinc-500">
+              <span className="text-[10px] font-semibold text-zinc-400">
                 {venue.marketProximity.pctWithin20Min}% &le;20m
               </span>
             </div>

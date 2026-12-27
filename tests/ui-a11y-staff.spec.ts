@@ -44,7 +44,17 @@ test.describe("Accessibility sweep: director and staff pages (WCAG 2.2 AA)", () 
         await page.goto(`${QA_ORIGIN}${route.path}`, {
           waitUntil: "domcontentloaded",
         });
-        await page.waitForLoadState("networkidle").catch(() => undefined);
+        await page.waitForLoadState("load").catch(() => undefined);
+        await page
+          .locator("main .animate-pulse")
+          .first()
+          .waitFor({ state: "detached", timeout: 15_000 })
+          .catch(() => undefined);
+        await page
+          .locator("h1, h2")
+          .first()
+          .waitFor({ state: "visible", timeout: 15_000 })
+          .catch(() => undefined);
 
         const violations = await runAxe(page);
         if (process.env.A11Y_UPDATE_BASELINE === "1") {
@@ -72,16 +82,22 @@ test.describe("Accessibility sweep: director and staff pages (WCAG 2.2 AA)", () 
 
     const failures: string[] = [];
     for (const route of PRODUCTION_ROUTES) {
-      if (route.pageId === "staff-production-daily-call") {
-        // fixme: axe-core analyze() times out on /daily-call in CI headless Chromium
-        continue;
-      }
       await test.step(route.pageId, async () => {
         await page.goto(
           `${QA_ORIGIN}/production/${productionId}${route.suffix}`,
           { waitUntil: "domcontentloaded" }
         );
-        await page.waitForLoadState("networkidle").catch(() => undefined);
+        await page.waitForLoadState("load").catch(() => undefined);
+        await page
+          .locator("main .animate-pulse")
+          .first()
+          .waitFor({ state: "detached", timeout: 15_000 })
+          .catch(() => undefined);
+        await page
+          .locator("h1, h2")
+          .first()
+          .waitFor({ state: "visible", timeout: 15_000 })
+          .catch(() => undefined);
 
         const violations = await runAxe(page);
         if (process.env.A11Y_UPDATE_BASELINE === "1") {

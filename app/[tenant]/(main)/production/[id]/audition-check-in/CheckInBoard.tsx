@@ -173,7 +173,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
         {/* HEADER & STATS */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 shrink-0">
           <div>
-            <Link href={`/`} className="text-xs font-bold text-slate-500 hover:text-white flex items-center gap-1 transition-colors w-fit mb-4">
+            <Link href={`/`} className="text-xs font-bold text-slate-400 hover:text-white flex items-center gap-1 transition-colors w-fit mb-4">
               <ChevronLeft size={16} /> Back to Dashboard
             </Link>
             <h1 className="text-3xl md:text-5xl font-black text-white uppercase italic tracking-tighter leading-none">
@@ -185,15 +185,15 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
           <div className="flex gap-2 bg-slate-900 p-2 rounded-2xl border border-slate-800">
              <div className="px-4 py-2 bg-slate-950 rounded-xl text-center">
                <span className="block text-2xl font-black text-emerald-400">{stats.checkedIn}</span>
-               <span className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">In</span>
+               <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold">In</span>
              </div>
              <div className="px-4 py-2 bg-slate-950 rounded-xl text-center">
                <span className="block text-2xl font-black text-amber-400">{stats.late}</span>
-               <span className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Late</span>
+               <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold">Late</span>
              </div>
              <div className="px-4 py-2 bg-slate-950 rounded-xl text-center">
-               <span className="block text-2xl font-black text-slate-600">{stats.pending}</span>
-               <span className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">Wait</span>
+               <span className="block text-2xl font-black text-slate-300">{stats.pending}</span>
+               <span className="text-[9px] uppercase tracking-widest text-slate-400 font-bold">Wait</span>
              </div>
           </div>
         </div>
@@ -237,7 +237,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                 <div 
                   key={student.id} onClick={() => handleOpenModal(student)} 
                   className={`flex justify-between items-center p-4 rounded-2xl transition-all group cursor-pointer border hover:border-indigo-500/50 ${
-                    student.status !== 'Pending' ? 'opacity-50 bg-slate-900/50 border-slate-800' : 'bg-slate-900 border-slate-700'
+                    student.status !== 'Pending' ? 'bg-slate-900/80 border-emerald-500/30' : 'bg-slate-900 border-slate-700'
                   }`}
                 >
                   <div className="flex items-center gap-4 min-w-0 pr-4">
@@ -367,18 +367,18 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
               {/* Contact Info Editing */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Parent Phone</label>
+                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Parent Phone</label>
                   <input type="text" value={activeStudent.phone || ''} onChange={(e) => handleReassign(activeStudent.id, 'phone', e.target.value)} className="w-full bg-slate-950 border border-slate-800 text-white px-4 py-2.5 rounded-xl text-sm focus:ring-1 ring-indigo-500 outline-none" />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Parent Email</label>
+                  <label className="text-[9px] font-black text-slate-400 uppercase tracking-widest ml-1">Parent Email</label>
                   <input type="email" value={activeStudent.email || ''} onChange={(e) => handleReassign(activeStudent.id, 'email', e.target.value)} className="w-full bg-slate-950 border border-slate-800 text-white px-4 py-2.5 rounded-xl text-sm focus:ring-1 ring-indigo-500 outline-none" />
                 </div>
               </div>
 
               {/* Paperwork Logic */}
               <div className="space-y-3">
-                <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Outstanding Paperwork</p>
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Outstanding Paperwork</p>
                 {!activeStudent.missingForms || activeStudent.missingForms.length === 0 ? (
                   <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-xs font-bold text-center">All Forms Complete</div>
                 ) : (
@@ -391,7 +391,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
                           <span className="text-sm font-bold text-rose-100">{form}</span>
                         </div>
                         <div className="flex gap-2">
-                          <button onClick={() => setViewingForm(form)} className="px-4 py-2 bg-slate-800 text-slate-400 text-[10px] font-bold rounded-lg uppercase tracking-widest hover:text-white transition-colors flex-1 md:flex-none">Preview</button>
+                          <button onClick={() => setViewingForm(form)} className="px-4 py-2 bg-slate-800 text-slate-200 text-[10px] font-bold rounded-lg uppercase tracking-widest hover:text-white transition-colors flex-1 md:flex-none">Preview</button>
                           <button onClick={() => handleSendLink(form)} disabled={isSent} className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all flex-1 md:flex-none ${isSent ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-600 text-white hover:bg-rose-500 shadow-lg'}`}>{isSent ? 'Sent' : 'Re-send Link'}</button>
                         </div>
                       </div>
@@ -406,17 +406,17 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
             {activeStudent.status === 'Pending' ? (
               <div className="p-4 md:p-6 border-t border-slate-800 bg-slate-900 flex justify-between items-center shrink-0">
                 <div className="flex gap-2">
-                  <button onClick={() => handleUpdateStatus(activeStudent.id, 'No Show')} className="px-4 py-3 rounded-xl font-black text-slate-500 hover:text-rose-400 hover:bg-rose-400/10 text-[10px] uppercase tracking-widest transition-all">No-Show</button>
+                  <button onClick={() => handleUpdateStatus(activeStudent.id, 'No Show')} className="px-4 py-3 rounded-xl font-black text-slate-400 hover:text-rose-400 hover:bg-rose-400/10 text-[10px] uppercase tracking-widest transition-all">No-Show</button>
                   <button onClick={() => handleUpdateStatus(activeStudent.id, 'Late')} className="px-4 py-3 rounded-xl font-black text-amber-500/60 hover:text-amber-400 hover:bg-amber-400/10 text-[10px] uppercase tracking-widest transition-all">Mark Late</button>
                 </div>
                 <div className="flex gap-4 items-center">
-                  <button onClick={() => setActiveStudent(null)} className="font-bold text-slate-500 hover:text-white text-xs transition-colors p-2 hidden md:block">Cancel</button>
+                  <button onClick={() => setActiveStudent(null)} className="font-bold text-slate-400 hover:text-white text-xs transition-colors p-2 hidden md:block">Cancel</button>
                   <button onClick={() => handleUpdateStatus(activeStudent.id, 'Checked In')} className="px-8 py-3.5 rounded-xl font-black text-white bg-indigo-600 text-[10px] uppercase tracking-[0.2em] shadow-lg hover:bg-indigo-500 transition-all active:scale-95">Verify & Check In</button>
                 </div>
               </div>
             ) : (
               <div className="p-6 border-t border-slate-800 bg-slate-950 flex justify-between items-center shrink-0">
-                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Status: <span className="text-white ml-2 px-2 py-1 bg-slate-800 rounded">{activeStudent.status}</span></p>
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Status: <span className="text-white ml-2 px-2 py-1 bg-slate-800 rounded">{activeStudent.status}</span></p>
                 <button onClick={() => handleUpdateStatus(activeStudent.id, 'Pending')} className="px-6 py-2 rounded-xl font-black text-rose-500 border border-rose-500/20 text-[10px] uppercase tracking-widest hover:bg-rose-500 hover:text-white transition-all">Undo Check-In</button>
               </div>
             )}

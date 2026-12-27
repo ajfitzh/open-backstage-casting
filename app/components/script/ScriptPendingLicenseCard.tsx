@@ -72,7 +72,7 @@ export default function ScriptPendingLicenseCard({
               </a>
             </div>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-zinc-500">
+            <p className="text-xs text-slate-600 dark:text-zinc-400">
               {isStaff
                 ? "Drop a licensed script PDF below or link a Google Drive folder to enable the Script Reader and 3D Blocking Board."
                 : "Check back soon once your production team publishes the rehearsal script."}

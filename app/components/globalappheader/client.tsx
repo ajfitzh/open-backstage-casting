@@ -310,7 +310,7 @@ export default function GlobalHeaderClient({
               }`}
             >
               <div className="flex items-center gap-1.5 max-w-full min-w-0">
-                <span className="text-[10px] font-black text-slate-500 dark:text-zinc-500 uppercase tracking-widest shrink-0">
+                <span className="text-[10px] font-black text-slate-600 dark:text-zinc-400 uppercase tracking-widest shrink-0">
                   Production
                 </span>
                 {isViewingHistorical ? (
@@ -337,7 +337,7 @@ export default function GlobalHeaderClient({
                 {isPending ? (
                   <Loader2 size={13} className="text-blue-600 dark:text-blue-400 animate-spin shrink-0" />
                 ) : (
-                  <ChevronsUpDown size={13} className="text-slate-500 dark:text-zinc-500 shrink-0" />
+                  <ChevronsUpDown size={13} className="text-slate-600 dark:text-zinc-400 shrink-0" />
                 )}
               </div>
             </button>
@@ -433,7 +433,7 @@ export default function GlobalHeaderClient({
                   {searchQuery.trim() ? (
                     <div className="space-y-1">
                       {searchResults.length === 0 ? (
-                        <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-500">
+                        <div className="py-8 text-center text-xs text-slate-600 dark:text-zinc-400">
                           No productions match &ldquo;{searchQuery.trim()}&rdquo;
                         </div>
                       ) : (
@@ -453,7 +453,7 @@ export default function GlobalHeaderClient({
                     /* TAB: CURRENT */
                     <div className="space-y-5">
                       {groupedData.currentCount === 0 && (
-                        <div className="py-6 text-center text-xs text-slate-500 dark:text-zinc-500">
+                        <div className="py-6 text-center text-xs text-slate-600 dark:text-zinc-400">
                           No active or upcoming productions. Switch to History to browse past shows.
                         </div>
                       )}
@@ -509,7 +509,7 @@ export default function GlobalHeaderClient({
                     /* TAB: HISTORY */
                     <div className="space-y-1.5">
                       {groupedData.archiveCount === 0 && (
-                        <div className="py-6 text-center text-xs text-slate-500 dark:text-zinc-500">
+                        <div className="py-6 text-center text-xs text-slate-600 dark:text-zinc-400">
                           No historical productions archived yet.
                         </div>
                       )}
@@ -538,7 +538,7 @@ export default function GlobalHeaderClient({
                               </div>
                               <ChevronRight
                                 size={13}
-                                className="text-slate-500 dark:text-zinc-500 group-open:rotate-90 transition-transform duration-200 shrink-0"
+                                className="text-slate-600 dark:text-zinc-400 group-open:rotate-90 transition-transform duration-200 shrink-0"
                               />
                             </summary>
                             <div className="p-1.5 space-y-1">
@@ -593,7 +593,7 @@ export default function GlobalHeaderClient({
           >
             <Search size={14} />
             <span className="hidden sm:inline text-xs font-semibold">Jump</span>
-            <kbd className="hidden sm:inline px-1 py-0.5 text-[9px] font-mono font-bold rounded bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 text-slate-500 dark:text-zinc-500">
+            <kbd className="hidden sm:inline px-1 py-0.5 text-[9px] font-mono font-bold rounded bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400">
               ⌘K
             </kbd>
           </button>
@@ -618,7 +618,7 @@ export default function GlobalHeaderClient({
                 </span>
                 <span
                   className={`text-[10px] font-black uppercase tracking-tighter ${
-                    isSimulating ? 'text-amber-600 dark:text-amber-400 animate-pulse' : 'text-slate-500 dark:text-zinc-500'
+                    isSimulating ? 'text-amber-600 dark:text-amber-400 animate-pulse' : 'text-slate-600 dark:text-zinc-400'
                   }`}
                 >
                   {effectiveRole || 'Guest'}
@@ -641,7 +641,7 @@ export default function GlobalHeaderClient({
             {isProfileOpen && (
               <div className="absolute top-full right-0 mt-2 w-52 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded-xl shadow-2xl p-1 z-50 animate-in fade-in slide-in-from-top-2">
                 <div className="px-3 py-2 border-b border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-zinc-950/50 rounded-t-lg mb-1">
-                  <p className="text-[9px] font-black text-slate-500 dark:text-zinc-500 uppercase tracking-widest mb-0.5">
+                  <p className="text-[9px] font-black text-slate-600 dark:text-zinc-400 uppercase tracking-widest mb-0.5">
                     Session Account
                   </p>
                   <p className="text-[11px] font-bold text-slate-900 dark:text-white truncate">
@@ -724,7 +724,7 @@ export default function GlobalHeaderClient({
                 >
                   {zone === 'production' && (
                     <div className="px-2 flex items-center justify-between gap-2">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500 shrink-0">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 shrink-0">
                         Active Production
                       </span>
                       {activeShow?.title && (
@@ -744,7 +744,7 @@ export default function GlobalHeaderClient({
                   )}
                   {zone === 'organization' && (
                     <div className="px-2">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 dark:text-zinc-500">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400">
                         Organization
                       </span>
                     </div>
@@ -769,7 +769,7 @@ export default function GlobalHeaderClient({
                             className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
                           >
                             <span className={`truncate ${section.accent}`}>{section.title}</span>
-                            <span className="text-slate-400 dark:text-zinc-500 shrink-0">
+                            <span className="text-slate-600 dark:text-zinc-400 shrink-0">
                               {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                             </span>
                           </button>
@@ -958,7 +958,7 @@ function ContextButton({
         >
           {prod.title}
         </div>
-        <div className="text-[10px] font-semibold text-slate-500 dark:text-zinc-500 truncate flex items-center gap-1.5">
+        <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-400 truncate flex items-center gap-1.5">
           {prod.productionSession && (
             <span className="text-[9px] font-black uppercase tracking-wider text-slate-600 dark:text-zinc-400">
               {prod.productionSession}

@@ -139,7 +139,7 @@ export default function WorkflowProgress({
             Close <X size={12} />
           </button>
         ) : (
-          <span className="text-[10px] font-medium text-zinc-600 hidden sm:inline">
+          <span className="text-[10px] font-medium text-zinc-400 hidden sm:inline">
             Click a milestone to update
           </span>
         )}

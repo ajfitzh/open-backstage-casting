@@ -666,13 +666,13 @@ function CalendarView({ sceneData, schedule, setSchedule, currentWeekOffset, set
                                  {col.day === 'Fri' ? 'Friday Evening' : 'Saturday Full-Day'}
                              </div>
                              <div className="flex-1 relative flex">
-                                 <div className="w-14 bg-black/20 border-r border-white/5 text-[10px] text-zinc-600 font-mono text-right py-2 shrink-0">
+                                 <div className="w-14 bg-black/20 border-r border-white/5 text-[10px] text-zinc-400 font-mono text-right py-2 shrink-0">
                                      {col.slots.filter((s) => s.m === 0).map((s) => (<div key={s.val} style={{ height: '128px' }} className="pr-3 pt-1">{s.h > 12 ? s.h-12 : s.h} {s.h >= 12 ? 'PM' : 'AM'}</div>))}
                                  </div>
                                  <div className="flex-1 grid grid-cols-3 divide-x divide-white/5 relative">
                                      {TRACKS.map((track) => (
                                          <div key={track} className="relative group/lane">
-                                              <div className="absolute top-0 inset-x-0 p-1 text-[9px] font-black uppercase text-center text-zinc-700 bg-zinc-900/40 z-10 pointer-events-none">{track}</div>
+                                              <div className="absolute top-0 inset-x-0 p-1 text-[9px] font-black uppercase text-center text-zinc-300 bg-zinc-900/70 z-10 pointer-events-none">{track}</div>
                                               
                                               {col.slots.map((slot) => (
                                                   <div key={slot.val} className={`h-8 border-b border-white/[0.02] transition-colors ${draggedSceneId || draggedItemId ? 'hover:bg-blue-500/10' : ''}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => handleDrop(e, col.day, slot.h, slot.m, track)}/>

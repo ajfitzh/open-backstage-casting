@@ -80,7 +80,7 @@ export function MailboxThreadList({
           <div className="p-8 text-center">
             <Mail size={28} className="mx-auto text-slate-300 dark:text-zinc-700 mb-3" />
             <p className="text-sm font-bold text-slate-700 dark:text-zinc-300">No messages here</p>
-            <p className="text-xs text-slate-500 dark:text-zinc-500 mt-1">
+            <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
               {isStudent
                 ? "Class and cast announcements from your coordinators will appear here."
                 : "Start a conversation with a coordinator or send a class signup sheet."}
