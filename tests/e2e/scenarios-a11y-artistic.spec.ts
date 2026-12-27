@@ -26,7 +26,7 @@ test.describe("Accessibility sweep: artistic and casting pages (WCAG 2.2 AA)", (
     await page.goto(`${origin}/production/${scenario.productionId}/auditions`, {
       waitUntil: "domcontentloaded",
     });
-    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.waitForLoadState("load").catch(() => undefined);
 
     const violations = await runAxe(page);
     if (process.env.A11Y_UPDATE_BASELINE === "1") {
@@ -49,7 +49,7 @@ test.describe("Accessibility sweep: artistic and casting pages (WCAG 2.2 AA)", (
         await page.goto(`${origin}${route.path(scenario.productionId)}`, {
           waitUntil: "domcontentloaded",
         });
-        await page.waitForLoadState("networkidle").catch(() => undefined);
+        await page.waitForLoadState("load").catch(() => undefined);
 
         const violations = await runAxe(page);
         if (process.env.A11Y_UPDATE_BASELINE === "1") {
