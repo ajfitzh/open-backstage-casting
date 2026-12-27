@@ -73,6 +73,15 @@ struct SignInView: View {
             }
             .padding()
         }
+        .onAppear {
+            #if DEBUG
+            if UITestConfig.current?.mode == .signInWorkspaces, workspaces.isEmpty {
+                workspaces = UITestConfig.signInWorkspaceChoices
+                pendingIdentityToken = "uitest-apple-identity-token"
+                statusMessage = "Multiple workspaces match your account. Choose one to continue."
+            }
+            #endif
+        }
     }
 
     @MainActor

@@ -74,7 +74,12 @@ struct ProfileSheetView: View {
     }
 
     private var currentWorkspaces: [AuthorizedWorkspaceDTO] {
-        [
+        #if DEBUG
+        if let testWorkspaces = UITestConfig.current?.authorizedWorkspaces {
+            return testWorkspaces
+        }
+        #endif
+        return [
             AuthorizedWorkspaceDTO(
                 slug: model.currentTenant,
                 name: model.currentTenant,

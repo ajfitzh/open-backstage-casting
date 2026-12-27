@@ -32,7 +32,7 @@ public final class APIClient: Sendable {
         }
     }
 
-    init(baseURL: URL, tokenStore: any TokenStoring, transport: @escaping Transport) {
+    public init(baseURL: URL, tokenStore: any TokenStoring, transport: @escaping Transport) {
         self.baseURL = baseURL
         self.tokenStore = tokenStore
         self.transport = transport
@@ -668,7 +668,7 @@ public final class APIClient: Sendable {
         )
     }
 
-    typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
+    public typealias Transport = @Sendable (URLRequest) async throws -> (Data, Int)
 
     private func send<Response: Decodable>(
         path: String,
