@@ -105,9 +105,9 @@ export default function FamilyConflictModal({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-white">
                 Report Schedule Conflict
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

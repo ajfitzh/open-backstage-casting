@@ -467,7 +467,7 @@ export default function CheckInKioskClient({
                                     {isAbsent ? <UserMinus size={24} /> : <UserCheck size={24} />}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <h3 className="text-lg font-black text-white truncate">{actor.name}</h3>
+                                    <h2 className="text-lg font-black text-white truncate">{actor.name}</h2>
                                     <p className="text-[10px] font-bold uppercase tracking-widest truncate text-zinc-500">
                                         {actor.role}
                                     </p>

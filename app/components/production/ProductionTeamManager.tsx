@@ -316,9 +316,9 @@ export default function ProductionTeamManager({
             className="p-5 rounded-2xl bg-zinc-900/80 border border-blue-500/30 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-widest text-blue-400">
+              <h2 className="text-xs font-black uppercase tracking-widest text-blue-400">
                 Add New Staff Person to Directory
-              </h3>
+              </h2>
               <button type="button" onClick={() => setShowNewPerson(false)} className="text-zinc-500 hover:text-white">
                 <X size={16} />
               </button>
@@ -365,9 +365,9 @@ export default function ProductionTeamManager({
             className="p-5 rounded-2xl bg-zinc-900/80 border border-purple-500/30 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-widest text-purple-400">
+              <h2 className="text-xs font-black uppercase tracking-widest text-purple-400">
                 Create Custom Staff Position
-              </h3>
+              </h2>
               <button type="button" onClick={() => setShowNewPosition(false)} className="text-zinc-500 hover:text-white">
                 <X size={16} />
               </button>
@@ -513,9 +513,9 @@ export default function ProductionTeamManager({
                       className="text-left max-w-full group/name cursor-pointer"
                       title={`View ${member.name}'s profile`}
                     >
-                      <h3 className="font-bold text-white group-hover/name:text-blue-300 group-hover/name:underline underline-offset-2 truncate transition-colors">
+                      <h2 className="font-bold text-white group-hover/name:text-blue-300 group-hover/name:underline underline-offset-2 truncate transition-colors">
                         {member.name}
-                      </h3>
+                      </h2>
                     </button>
                     <p className="text-emerald-400 text-xs font-bold uppercase tracking-wider mb-2 truncate">
                       {member.roleName}
@@ -595,9 +595,9 @@ export default function ProductionTeamManager({
             className="w-full max-w-md bg-zinc-900 border border-white/10 rounded-2xl p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black uppercase tracking-widest text-white">
+              <h2 className="text-sm font-black uppercase tracking-widest text-white">
                 Swap or Reassign Team Slot
-              </h3>
+              </h2>
               <button type="button" onClick={() => setEditingMember(null)} className="text-zinc-500 hover:text-white">
                 <X size={16} />
               </button>

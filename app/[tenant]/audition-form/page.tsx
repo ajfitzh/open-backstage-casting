@@ -24,7 +24,7 @@ export default async function PublicAuditionPage(props: { params: Promise<{ tena
         className="min-h-screen bg-[#faf6f1] dark:bg-zinc-950 text-slate-900 dark:text-white flex flex-col items-center justify-center p-4"
       >
         <div className="bg-white dark:bg-zinc-900 p-8 rounded-3xl text-center max-w-md border border-slate-200 dark:border-zinc-800 shadow-sm dark:shadow-xl">
-          <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2 tracking-tight">Auditions Closed</h2>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white mb-2 tracking-tight">Auditions Closed</h1>
           <p className="text-slate-600 dark:text-zinc-400 text-sm font-medium">
             We aren&apos;t currently accepting auditions for any upcoming shows. Please check back later! </p>
         </div>

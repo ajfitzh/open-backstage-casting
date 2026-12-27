@@ -846,17 +846,17 @@ export default async function DashboardPage({ params }: { params: Promise<{ tena
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="space-y-2.5">
-             <h3 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-blue-500" /> Daily Workspace</h3>
+             <h2 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-blue-500" /> Daily Workspace</h2>
              <ActionCard href={`/production/${show.id}/schedule`} title="Rehearsal Schedule" desc="View and create calls, times, and conflicts" icon={<Calendar size={18} className="text-blue-400"/>} color="bg-blue-400"/>
              <ActionCard href={`/production/${show.id}/casting`} title="Casting & Auditions" desc="Manage auditions, callbacks and cast grid" icon={<Users size={18} className="text-indigo-400"/>} color="bg-indigo-400"/>
         </div>
         <div className="space-y-2.5">
-            <h3 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-emerald-500" /> Logistics &amp; Wardrobe</h3>
+            <h2 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-emerald-500" /> Logistics &amp; Wardrobe</h2>
             <ActionCard href={`/production/${show.id}/roster`} title="Master Roster" desc="Contact info, compliance and status tracker" icon={<Users size={18} className="text-emerald-400"/>} color="bg-emerald-400"/>
             <ActionCard href={`/production/${show.id}/costumes`} title="Wardrobe & QR Inventory" desc="Measurements, garment stock, QR labels & scanner" icon={<Scissors size={18} className="text-pink-400"/>} color="bg-pink-400"/>
         </div>
         <div className="space-y-2.5">
-             <h3 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-amber-500" /> Academy &amp; Season</h3>
+             <h2 className="text-sm font-semibold text-zinc-500 ml-2 flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-amber-500" /> Academy &amp; Season</h2>
              <ActionCard href="/education" title="Class Manager" desc="Weekly attendance status and enrollment" icon={<GraduationCap size={18} className="text-pink-400"/>} color="bg-pink-400"/>
              <ActionCard href="/season-planner" title="Season Planner" desc="Plan multi-show seasons, staffing & reports" icon={<LayoutGrid size={18} className="text-purple-400"/>} color="bg-purple-400"/>
         </div>
@@ -905,7 +905,7 @@ function ActionCard({ href, title, desc, icon, color }: {
             <div className="flex items-center gap-3.5 relative z-10">
                 <div className="p-3 bg-black/40 rounded-xl border border-white/5 group-hover:scale-105 group-hover:bg-black/60 transition-all duration-300 shrink-0">{icon}</div>
                 <div className="flex-1 min-w-0">
-                    <h4 className="font-black text-white text-sm group-hover:text-white transition-colors tracking-tight">{title}</h4>
+                    <h3 className="font-black text-white text-sm group-hover:text-white transition-colors tracking-tight">{title}</h3>
                     <p className="text-[11px] text-zinc-500 font-medium line-clamp-1">{desc}</p>
                 </div>
                 <ChevronRight size={16} className="text-zinc-800 group-hover:text-white transition-all transform group-hover:translate-x-1 shrink-0" />

@@ -49,9 +49,9 @@ export default function MarketingPage() {
             <div className="w-11 h-11 bg-blue-500/10 text-blue-400 rounded-xl flex items-center justify-center mb-5 border border-blue-500/20">
               <Database size={22} />
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white mb-2.5">
+            <h2 className="text-lg font-bold tracking-tight text-white mb-2.5">
               Tenant-Isolated PostgreSQL
-            </h3>
+            </h2>
             <p className="text-zinc-300 text-sm leading-relaxed">
               Every theater runs on clean, exportable relational tables with zero vendor lock-in.
               Admins control rosters, staff roles, schedules, and financial CSV exports directly.
@@ -62,9 +62,9 @@ export default function MarketingPage() {
             <div className="w-11 h-11 bg-emerald-500/10 text-emerald-400 rounded-xl flex items-center justify-center mb-5 border border-emerald-500/20">
               <Server size={22} />
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white mb-2.5">
+            <h2 className="text-lg font-bold tracking-tight text-white mb-2.5">
               Auditions to Opening Night
-            </h3>
+            </h2>
             <p className="text-zinc-300 text-sm leading-relaxed">
               Multi-judge scoring panels, live video recording, callback comparisons, QR check-in,
               Stripe box office ticketing, and print-ready saddle-stitch playbills.
@@ -75,9 +75,9 @@ export default function MarketingPage() {
             <div className="w-11 h-11 bg-purple-500/10 text-purple-400 rounded-xl flex items-center justify-center mb-5 border border-purple-500/20">
               <GraduationCap size={22} />
             </div>
-            <h3 className="text-lg font-bold tracking-tight text-white mb-2.5">
+            <h2 className="text-lg font-bold tracking-tight text-white mb-2.5">
               Built for Youth &amp; Community Theater
-            </h3>
+            </h2>
             <p className="text-zinc-300 text-sm leading-relaxed">
               Purpose-built for youth theater organizations, community stages, and school drama
               departments managing large casts, parent committees, and academy classes.

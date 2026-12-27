@@ -318,7 +318,7 @@ export default function AuditionWizardClient({
       <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 pb-20">
         <div className="bg-white dark:bg-zinc-900 p-8 sm:p-12 rounded-[2rem] sm:rounded-[3rem] shadow-md dark:shadow-2xl text-center max-w-lg w-full border border-slate-200 dark:border-zinc-800">
           <CheckCircle2 size={64} className="text-emerald-600 dark:text-emerald-500 mx-auto mb-6" />
-          <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white mb-4">Wish Granted!</h2>
+          <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white mb-4">Wish Granted!</h1>
           
           <div className="space-y-4 mb-6">
             <p className="text-blue-700 dark:text-blue-400 font-black text-lg sm:text-2xl uppercase italic tracking-tight">
@@ -346,7 +346,7 @@ export default function AuditionWizardClient({
             <div className="mt-8 mb-8 p-6 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-300 dark:border-emerald-500/30 rounded-2xl flex items-center gap-3 text-left">
                <CheckCircle2 className="text-emerald-700 dark:text-emerald-500 shrink-0" size={24} />
                <div>
-                 <h4 className="text-emerald-900 dark:text-emerald-400 font-black uppercase tracking-widest text-sm">Account Secured</h4>
+                 <h2 className="text-emerald-900 dark:text-emerald-400 font-black uppercase tracking-widest text-sm">Account Secured</h2>
                  <p className="text-emerald-800 dark:text-emerald-400/90 text-xs font-medium mt-1">Your password is set. You can now securely log in when the Cast List drops!</p>
                </div>
             </div>
@@ -355,9 +355,9 @@ export default function AuditionWizardClient({
               <div className="flex items-start gap-4">
                 <Lock className="text-amber-700 dark:text-amber-500 shrink-0 mt-1" size={24} />
                 <div className="w-full">
-                  <h4 className="text-amber-950 dark:text-amber-400 font-black uppercase tracking-widest text-sm mb-1">
+                  <h2 className="text-amber-950 dark:text-amber-400 font-black uppercase tracking-widest text-sm mb-1">
                     Secure Your Family Hub
-                  </h4>
+                  </h2>
                   <p className="text-slate-700 dark:text-zinc-400 text-xs font-medium mb-4">
                     To securely view the cast list when it drops and accept roles, you need to secure this email address with a password.
                   </p>
@@ -390,9 +390,9 @@ export default function AuditionWizardClient({
               <div className="flex items-start gap-4">
                 <Lock className="text-slate-500 dark:text-zinc-500 shrink-0 mt-1" size={24} />
                 <div className="w-full">
-                  <h4 className="text-slate-900 dark:text-white font-black uppercase tracking-widest text-sm mb-1">
+                  <h2 className="text-slate-900 dark:text-white font-black uppercase tracking-widest text-sm mb-1">
                     {accountSetup === "has_password" ? "Sign In To Your Family Hub" : "Finish Account Setup"}
-                  </h4>
+                  </h2>
                   <p className="text-slate-600 dark:text-zinc-400 text-xs font-medium mb-4">
                     {accountSetup === "has_password"
                       ? "This email already has a password. Sign in to view the cast list, or reset your password if you need a new one."
@@ -499,7 +499,7 @@ export default function AuditionWizardClient({
           <div className="bg-white dark:bg-zinc-900 shadow-sm dark:shadow-xl rounded-[1.5rem] sm:rounded-[2.5rem] p-6 sm:p-10 max-w-xl mx-auto border border-slate-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 duration-300">
              <div className="text-center mb-6 sm:mb-8">
               <Search size={40} className="text-blue-600 dark:text-blue-500 mx-auto mb-4" />
-              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Welcome</h2>
+              <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Welcome</h1>
               <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm font-medium">Verify your email to find your family profile.</p>
             </div>
             <form className="space-y-4 sm:space-y-6" onSubmit={(e) => { e.preventDefault(); handleUnlockProfile(); }}>
@@ -530,16 +530,16 @@ export default function AuditionWizardClient({
           <div className="bg-white dark:bg-zinc-900 shadow-sm dark:shadow-xl rounded-[1.5rem] sm:rounded-[2.5rem] p-6 sm:p-10 max-w-2xl mx-auto border border-slate-200 dark:border-zinc-800 animate-in fade-in zoom-in-95 duration-300">
              <div className="text-center mb-8">
               <User size={40} className="text-blue-600 dark:text-blue-500 mx-auto mb-4" />
-              <h2 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Your Hub</h2>
+              <h1 className="text-2xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white">Your Hub</h1>
               <p className="text-slate-600 dark:text-zinc-400 mt-2 text-sm font-medium">Signed in as <span className="font-bold text-slate-900 dark:text-white">{lookupData.email}</span></p>
             </div>
             
             {linkedChildren.length > 0 && (
               <div className="mb-8 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-950/60 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-zinc-300">
+                  <h2 className="text-xs font-black uppercase tracking-widest text-slate-700 dark:text-zinc-300">
                     Who is auditioning?
-                  </h3>
+                  </h2>
                   <button
                     type="button"
                     onClick={() => {
@@ -622,7 +622,7 @@ export default function AuditionWizardClient({
                   return (
                     <div key={audition.id} className="bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-4 sm:p-5 rounded-2xl flex items-start justify-between gap-4">
                         <div className="flex-1">
-                          <h4 className="font-black text-lg text-slate-900 dark:text-white tracking-tighter">{audition.name}</h4>
+                          <h2 className="font-black text-lg text-slate-900 dark:text-white tracking-tighter">{audition.name}</h2>
                           <p className="text-xs text-slate-600 dark:text-zinc-400 font-bold flex items-center gap-2 mt-1"><Clock size={12} className="text-blue-600 dark:text-blue-500" /> {audition.time}</p>
                           
                           {/* 🟢 FIX: At-a-glance conflicts view */}

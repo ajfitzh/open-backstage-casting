@@ -67,7 +67,7 @@ export default function NightlyReportClient({
         return (
             <div className="bg-emerald-900/20 border border-emerald-500/30 rounded-3xl p-12 text-center animate-in zoom-in-95">
                 <CheckCircle2 size={48} className="text-emerald-500 mx-auto mb-4" />
-                <h2 className="text-2xl font-black text-white tracking-tighter mb-2">Report Sent!</h2>
+                <h1 className="text-2xl font-black text-white tracking-tighter mb-2">Report Sent!</h1>
                 <p className="text-emerald-400/80 font-medium">The nightly summary has been emailed to {castEmails.length} cast and crew members.</p>
             </div>
         );
@@ -76,9 +76,9 @@ export default function NightlyReportClient({
     return (
         <div className="bg-zinc-900 border border-white/5 rounded-3xl p-6 sm:p-8 shadow-xl max-w-4xl mx-auto space-y-8">
             <div>
-                <h2 className="text-2xl font-black text-white tracking-tighter flex items-center gap-2 mb-1">
+                <h1 className="text-2xl font-black text-white tracking-tighter flex items-center gap-2 mb-1">
                     <BookOpen className="text-blue-500" /> Director&apos;s Nightly Report
-                </h2>
+                </h1>
                 <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">
                     {todayEvent?.name || "Today's Rehearsal"} • {new Date().toLocaleDateString()}
                 </p>
@@ -88,9 +88,9 @@ export default function NightlyReportClient({
                 {/* Panel 1: Auto-Generated Data */}
                 <div className="space-y-6">
                     <div className="bg-zinc-950 border border-white/5 rounded-2xl p-5">
-                        <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3 flex items-center gap-2">
+                        <h2 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3 flex items-center gap-2">
                             <Users size={14} className="text-emerald-500" /> Today&apos;s Absences
-                        </h3>
+                        </h2>
                         {absences.length === 0 ? (
                             <p className="text-sm font-bold text-emerald-400">Perfect attendance today!</p>
                         ) : (
@@ -106,9 +106,9 @@ export default function NightlyReportClient({
                     </div>
 
                     <div className="bg-zinc-950 border border-white/5 rounded-2xl p-5">
-                        <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3 flex items-center gap-2">
+                        <h2 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3 flex items-center gap-2">
                             <Mic size={14} className="text-purple-500" /> Scenes Worked
-                        </h3>
+                        </h2>
                         {scenesWorked?.length === 0 ? (
                             <p className="text-sm text-zinc-500">No scenes explicitly scheduled for today.</p>
                         ) : (
@@ -125,9 +125,9 @@ export default function NightlyReportClient({
 
                 {/* Panel 2: Director's Input */}
                 <div className="bg-zinc-950 border border-white/5 rounded-2xl p-5 flex flex-col">
-                    <h3 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3 flex items-center gap-2">
+                    <h2 className="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3 flex items-center gap-2">
                         <AlertTriangle size={14} className="text-blue-500" /> Rehearsal Notes & Homework
-                    </h3>
+                    </h2>
                     <textarea 
                         value={directorNotes}
                         onChange={(e) => setDirectorNotes(e.target.value)}

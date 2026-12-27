@@ -183,9 +183,9 @@ export default function ReportsClient({ report }: { report: ProductionFinancialR
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Performance Box Office Breakdown */}
           <div className="lg:col-span-5 bg-zinc-900/60 border border-white/10 rounded-3xl p-6 space-y-4">
-            <h3 className="text-sm font-black uppercase tracking-widest text-blue-400 flex items-center gap-2">
+            <h2 className="text-sm font-black uppercase tracking-widest text-blue-400 flex items-center gap-2">
               <Ticket size={16} /> Performance Box Office ({performances.length})
-            </h3>
+            </h2>
             {performances.length === 0 ? (
               <p className="text-xs text-zinc-500 py-6 text-center">
                 No performances configured yet. Add showtimes in Box Office &amp; QR.
@@ -224,9 +224,9 @@ export default function ReportsClient({ report }: { report: ProductionFinancialR
           {/* Production Fee Payment Ledger */}
           <div className="lg:col-span-7 bg-zinc-900/60 border border-white/10 rounded-3xl p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-sm font-black uppercase tracking-widest text-emerald-400 flex items-center gap-2">
+              <h2 className="text-sm font-black uppercase tracking-widest text-emerald-400 flex items-center gap-2">
                 <TrendingUp size={16} /> Production Fees &amp; Ticket Credits
-              </h3>
+              </h2>
               <div className="flex gap-1 bg-zinc-950 p-1 rounded-xl border border-white/10">
                 {(["all", "paid", "unpaid"] as const).map((f) => (
                   <button
@@ -310,9 +310,9 @@ export default function ReportsClient({ report }: { report: ProductionFinancialR
       {/* TAB: CAST ROSTER */}
       {activeTab === "cast" && (
         <div className="bg-zinc-900/50 border border-white/10 rounded-3xl p-6">
-          <h3 className="text-lg font-black text-white uppercase tracking-tight mb-4">
+          <h2 className="text-lg font-black text-white uppercase tracking-tight mb-4">
             Cast Composition ({ledger.length})
-          </h3>
+          </h2>
           <div className="overflow-x-auto rounded-2xl border border-white/5 bg-zinc-950/50">
             <table className="w-full min-w-[480px] text-left text-sm">
               <thead className="bg-zinc-900/50 text-xs font-black uppercase tracking-widest text-zinc-500">
