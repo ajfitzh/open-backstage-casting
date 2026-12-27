@@ -13,9 +13,11 @@ import {
   authorizeTenantStaff,
   canAccessOtherHouseholds,
   decidePasswordChange,
+  emailsMatch,
   isGuestOnlyAccount,
   resolveActorEmail,
   resolveIntercomTenantRole,
+  resolveTenantScopedRole,
   resolveTenantWorkspaceAdmission,
   isPasswordResetCompletionPurpose,
   type PasswordTokenProof,
@@ -645,5 +647,75 @@ describe("tenant workspace admission", () => {
     assert.ok(mailboxIdx > deniedIdx);
     assert.ok(prodIdx > deniedIdx);
     assert.equal(layout.includes("preserveNonAdminSessionRole"), false);
+  });
+});
+
+describe("p0-auth helper edge cases", () => {
+  it("normalizes and compares emails safely in emailsMatch", () => {
+    assert.equal(emailsMatch(null, "a@qa.test"), false);
+    assert.equal(emailsMatch(undefined, undefined), false);
+    assert.equal(emailsMatch("", ""), false);
+    assert.equal(emailsMatch("  Alice@QA.TEST ", "alice@qa.test"), true);
+    assert.equal(emailsMatch("alice@qa.test", "bob@qa.test"), false);
+  });
+
+  it("denies missing account and empty sessionEmail in decidePasswordChange and authorizeFamilyRead", () => {
+    const missing = decidePasswordChange({
+      intent: "set_password",
+      accountExists: false,
+      hasPassword: false,
+      roles: ["Guest"],
+      targetEmail: "nobody@qa.test",
+      sessionEmail: null,
+      token: null,
+    });
+    assert.equal(missing.ok, false);
+
+    const emptyEmail = authorizeFamilyRead({
+      authenticated: true,
+      sessionEmail: "   ",
+      requestedEmail: "parent@qa.test",
+      tenantCanViewOtherHouseholds: true,
+    });
+    assert.equal(emptyEmail.ok, false);
+  });
+
+  it("resolves tenant-scoped roles without leaking foreign admin sessions", () => {
+    assert.equal(
+      resolveTenantScopedRole({ sessionRole: "Guest", profileRole: "SuperAdmin" }),
+      "SuperAdmin"
+    );
+    assert.equal(
+      resolveTenantScopedRole({ sessionRole: "Guest", profileRole: ["Director", "Staff"] }),
+      "Director, Staff"
+    );
+    assert.equal(
+      resolveTenantScopedRole({ sessionRole: "SuperAdmin", profileRole: null }),
+      "SuperAdmin"
+    );
+    assert.equal(
+      resolveTenantScopedRole({
+        sessionRole: "Parent/Guardian",
+        profileRole: null,
+        preserveNonAdminSessionRole: true,
+      }),
+      "Parent/Guardian"
+    );
+    assert.equal(
+      resolveTenantScopedRole({
+        sessionRole: "Admin",
+        profileRole: null,
+        preserveNonAdminSessionRole: true,
+        fallback: "Guest",
+      }),
+      "Guest"
+    );
+    assert.equal(
+      resolveTenantScopedRole({
+        sessionRole: "Admin",
+        profileRole: null,
+      }),
+      ""
+    );
   });
 });
