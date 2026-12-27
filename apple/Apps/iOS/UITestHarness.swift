@@ -465,7 +465,10 @@ private enum UITestFixtures {
               "productionId": 101,
               "watchEnabled": true,
               "liveKit": null,
-              "feeds": []
+              "feeds": [
+                { "key": "stage", "label": "Stage", "liveKit": null },
+                { "key": "lobby", "label": "Lobby", "liveKit": null }
+              ]
             }
             """
             return (Data(json.utf8), 200)
