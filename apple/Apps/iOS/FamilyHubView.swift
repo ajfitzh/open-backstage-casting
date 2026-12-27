@@ -14,7 +14,7 @@ struct FamilyHubView: View {
         Group {
             if let hub {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
@@ -28,6 +28,7 @@ struct FamilyHubView: View {
                         sectionCard(title: hub.orgName) {
                             Text(hub.viewer.name)
                                 .font(.body)
+                                .foregroundStyle(.primary)
                             Text("\(hub.viewer.role) · \(hub.viewer.scope)")
                                 .font(.subheadline)
                                 .foregroundStyle(Color.stagedSecondaryText)
@@ -43,6 +44,7 @@ struct FamilyHubView: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(member.name)
                                             .font(.body)
+                                            .foregroundStyle(.primary)
                                         Text(member.roles.joined(separator: ", "))
                                             .font(.subheadline)
                                             .foregroundStyle(Color.stagedSecondaryText)
@@ -75,7 +77,8 @@ struct FamilyHubView: View {
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
             } else if isLoading {
                 ProgressView("Loading family hub")
@@ -272,6 +275,7 @@ struct RehearsalRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rehearsal.productionTitle)
                 .font(.body)
+                .foregroundStyle(.primary)
             Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
                 .font(.subheadline)
             Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")

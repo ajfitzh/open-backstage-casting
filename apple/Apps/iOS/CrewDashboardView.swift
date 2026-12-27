@@ -210,7 +210,7 @@ struct CrewDashboardView: View {
             }
 
             liveFeedPreview
-                .frame(maxWidth: .infinity, minHeight: 88)
+                .frame(maxWidth: .infinity, minHeight: 112)
                 .background(Color.stagedSurface)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
@@ -238,7 +238,7 @@ struct CrewDashboardView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 12)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 14)
         }
     }
 

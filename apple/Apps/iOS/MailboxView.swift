@@ -70,7 +70,7 @@ struct MailboxView: View {
                     }
                     if let banner = pinnedBroadcast(in: mailbox) {
                         Section {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 StatusPill(text: broadcastLabel(banner.kind), color: .stagedAmber)
                                 Text(banner.subject)
                                     .font(.headline)
@@ -80,7 +80,7 @@ struct MailboxView: View {
                                     .foregroundStyle(Color.stagedSecondaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 2)
                         }
                         .listRowBackground(Color.stagedCard)
                         .listRowSeparator(.hidden)
@@ -140,7 +140,7 @@ struct MailboxView: View {
                 .frame(width: 8, height: 8)
                 .padding(.top, 6)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 ViewThatFits(in: .horizontal) {
                     HStack {
                         Text(thread.subject)

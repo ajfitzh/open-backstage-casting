@@ -73,6 +73,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
 
         // Today tab
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-today-\(theme)", auditTypes: .all)
         }
@@ -82,6 +83,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
         XCTAssertTrue(scriptTab.waitForExistence(timeout: 10))
         scriptTab.tap()
         XCTAssertTrue(app.navigationBars["Script Viewer"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Peter Pan Jr."].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-script-\(theme)", auditTypes: .all)
         }
@@ -91,6 +93,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
         XCTAssertTrue(mailboxTab.waitForExistence(timeout: 10))
         mailboxTab.tap()
         XCTAssertTrue(app.navigationBars["Mailbox"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-mailbox-\(theme)", auditTypes: .all)
         }
@@ -101,6 +104,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
         crewTab.tap()
         XCTAssertTrue(app.navigationBars["Crew"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Hold-to-Talk"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Stage"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-crew-\(theme)", auditTypes: .all)
         }

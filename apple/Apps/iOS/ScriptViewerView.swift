@@ -31,6 +31,8 @@ struct ScriptViewerView: View {
                             .font(.body)
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                 }
 
                 Section {
@@ -72,17 +74,23 @@ struct ScriptViewerView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.stagedSecondaryText)
                 }
+                .listRowBackground(Color.stagedCard)
+                .listRowSeparator(.hidden)
 
                 if isLoadingScript && document == nil {
                     Section {
                         ProgressView("Loading script")
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                 } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
                     Section {
                         Text(scriptMessage)
                             .font(.body)
                             .foregroundStyle(Color.stagedLiveRed)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                 }
 
                 if let document {
@@ -102,6 +110,8 @@ struct ScriptViewerView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                     Section {
                         let characterLabel = document.characters
                             .first(where: { $0.id == selectedCharacterId })?.scriptName ?? "None (show all)"
@@ -206,6 +216,7 @@ struct ScriptViewerView: View {
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                     .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                     Section {
                         if document.characters.isEmpty {
                             Text("No characters.")
@@ -222,6 +233,7 @@ struct ScriptViewerView: View {
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                     .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                     if document.scenes.isEmpty {
                         Section {
                             Text("This script has no scenes.")
@@ -232,6 +244,7 @@ struct ScriptViewerView: View {
                                 .foregroundStyle(Color.stagedSecondaryText)
                         }
                         .listRowBackground(Color.stagedCard)
+                        .listRowSeparator(.hidden)
                     } else {
                         ForEach(document.scenes, id: \.id) { scene in
                             Section {
@@ -264,6 +277,7 @@ struct ScriptViewerView: View {
                                     .foregroundStyle(Color.stagedSecondaryText)
                             }
                             .listRowBackground(Color.stagedCard)
+                            .listRowSeparator(.hidden)
                             .id(scene.id)
                         }
                     }

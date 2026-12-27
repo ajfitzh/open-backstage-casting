@@ -59,7 +59,7 @@ enum A11yAuditBaseline {
         A11yBaselineEntry(screen: "tab-parent-mailbox-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "1 unread", reason: "iOS 18.5 List row text"),
         A11yBaselineEntry(screen: "tab-staff-mailbox-light", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "1 unread", reason: "iOS 18.5 List row text"),
         A11yBaselineEntry(screen: "tab-staff-mailbox-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "1 unread", reason: "iOS 18.5 List row text"),
-        // List buttons in ScriptViewerView (verified 0 at AccessibilityXL on dt-axl-script)
+        // List buttons & header in ScriptViewerView (verified 0 at AccessibilityXL on dt-axl-script)
         A11yBaselineEntry(screen: "dt-default-script", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "Practice Companion", reason: "iOS 18.5 default-size List button"),
         A11yBaselineEntry(screen: "tab-parent-script-light", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "Practice Companion", reason: "iOS 18.5 default-size List button"),
         A11yBaselineEntry(screen: "tab-parent-script-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "Practice Companion", reason: "iOS 18.5 default-size List button"),
@@ -70,6 +70,11 @@ enum A11yAuditBaseline {
         A11yBaselineEntry(screen: "tab-parent-script-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "Blocking", reason: "iOS 18.5 default-size List button"),
         A11yBaselineEntry(screen: "tab-staff-script-light", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "Blocking", reason: "iOS 18.5 default-size List button"),
         A11yBaselineEntry(screen: "tab-staff-script-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "Blocking", reason: "iOS 18.5 default-size List button"),
+        A11yBaselineEntry(screen: "dt-default-script", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "PRACTICE", reason: "iOS 18.5 default-size List section header"),
+        A11yBaselineEntry(screen: "tab-parent-script-light", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "PRACTICE", reason: "iOS 18.5 default-size List section header"),
+        A11yBaselineEntry(screen: "tab-parent-script-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "PRACTICE", reason: "iOS 18.5 default-size List section header"),
+        A11yBaselineEntry(screen: "tab-staff-script-light", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "PRACTICE", reason: "iOS 18.5 default-size List section header"),
+        A11yBaselineEntry(screen: "tab-staff-script-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "PRACTICE", reason: "iOS 18.5 default-size List section header"),
         // Crew channel tiles (verified 0 at AccessibilityXL on dt-axl-crew)
         A11yBaselineEntry(screen: "tab-staff-crew-light", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "House", reason: "iOS 18.5 default-size channel tile"),
         A11yBaselineEntry(screen: "tab-staff-crew-dark", auditTypeContains: "dynamicType", descriptionContains: "partially unsupported", elementLabelContains: "House", reason: "iOS 18.5 default-size channel tile"),
@@ -120,6 +125,7 @@ extension XCTestCase {
         line: UInt = #line
     ) throws {
         continueAfterFailure = true
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         let strictMode =
             A11yAuditBaseline.enforceZeroViolations ||
             ProcessInfo.processInfo.environment["IOS_A11Y_STRICT"] == "1"
@@ -133,6 +139,7 @@ extension XCTestCase {
             let elType = issue.element.map { String(describing: $0.elementType.rawValue) } ?? "none"
             let elLabel = issue.element?.label ?? ""
             let elId = issue.element?.identifier ?? ""
+            let elFrame = issue.element.map { NSStringFromCGRect($0.frame) } ?? ""
             let allowlisted = A11yAuditBaseline.isAllowlisted(
                 screen: screen,
                 auditType: typeName,
@@ -144,7 +151,7 @@ extension XCTestCase {
             } else {
                 unallowlistedCount += 1
             }
-            let lineText = "[IOS-A11Y-ISSUE] screen=\(screen) type=\(typeName) allowlisted=\(allowlisted) compact=\(issue.compactDescription) elType=\(elType) elLabel=\(elLabel) elId=\(elId) detail=\(issue.detailedDescription)"
+            let lineText = "[IOS-A11Y-ISSUE] screen=\(screen) type=\(typeName) allowlisted=\(allowlisted) compact=\(issue.compactDescription) elType=\(elType) elLabel=\(elLabel) elId=\(elId) elFrame=\(elFrame) detail=\(issue.detailedDescription)"
             capturedLines.append(lineText)
             print(lineText)
 
