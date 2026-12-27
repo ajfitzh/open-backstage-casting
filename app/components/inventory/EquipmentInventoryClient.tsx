@@ -387,6 +387,7 @@ export default function EquipmentInventoryClient({
 
             {productions.length > 0 && (
               <select
+                aria-label="Filter equipment by production"
                 value={showFilterId}
                 onChange={(e) => setShowFilterId(Number(e.target.value))}
                 className="bg-zinc-950 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-zinc-200"
@@ -420,6 +421,7 @@ export default function EquipmentInventoryClient({
               </button>
             ))}
             <select
+              aria-label="Filter equipment by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="ml-1 px-3 py-1.5 rounded-lg bg-zinc-950 border border-white/10 text-xs font-bold text-zinc-300"

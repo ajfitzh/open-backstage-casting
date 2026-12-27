@@ -622,10 +622,11 @@ export default function FohControlClient({ initialDashboard }: FohControlClientP
 
             {/* Intermission & Status Override */}
             <div className="space-y-3">
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
+              <label htmlFor="foh-status-override" className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
                 Display Status Override
               </label>
               <select
+                id="foh-status-override"
                 value={lobbyConfig.statusOverride}
                 onChange={(e) =>
                   setLobbyConfig((prev) => ({
@@ -700,10 +701,11 @@ export default function FohControlClient({ initialDashboard }: FohControlClientP
             {/* Slide Rotation Timing & Visibility */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1">
+                <label htmlFor="foh-slide-duration" className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1">
                   Slide Duration (sec)
                 </label>
                 <input
+                  id="foh-slide-duration"
                   type="number"
                   min={5}
                   max={60}
@@ -721,10 +723,11 @@ export default function FohControlClient({ initialDashboard }: FohControlClientP
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1">
+                <label htmlFor="foh-intermission-minutes" className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1">
                   Intermission Length (min)
                 </label>
                 <input
+                  id="foh-intermission-minutes"
                   type="number"
                   min={5}
                   max={45}

@@ -630,10 +630,11 @@ export default function FamilyLedgersClient({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 mb-1">
+                    <label htmlFor="ledger-entry-category" className="block text-xs font-bold text-zinc-400 mb-1">
                       Category
                     </label>
                     <select
+                      id="ledger-entry-category"
                       value={entryCategory}
                       onChange={(e) =>
                         setEntryCategory(e.target.value as LedgerEntryCategory)
@@ -648,10 +649,11 @@ export default function FamilyLedgersClient({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 mb-1">
+                    <label htmlFor="ledger-entry-amount" className="block text-xs font-bold text-zinc-400 mb-1">
                       Amount (USD)
                     </label>
                     <input
+                      id="ledger-entry-amount"
                       type="text"
                       required
                       value={entryDollars}
@@ -661,10 +663,11 @@ export default function FamilyLedgersClient({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 mb-1">
+                    <label htmlFor="ledger-entry-production" className="block text-xs font-bold text-zinc-400 mb-1">
                       Production (Optional)
                     </label>
                     <select
+                      id="ledger-entry-production"
                       value={entryProductionId}
                       onChange={(e) => setEntryProductionId(e.target.value)}
                       className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
@@ -681,10 +684,11 @@ export default function FamilyLedgersClient({
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-zinc-400 mb-1">
+                    <label htmlFor="ledger-entry-description" className="block text-xs font-bold text-zinc-400 mb-1">
                       Description
                     </label>
                     <input
+                      id="ledger-entry-description"
                       type="text"
                       required
                       value={entryDescription}
@@ -694,10 +698,11 @@ export default function FamilyLedgersClient({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 mb-1">
+                    <label htmlFor="ledger-entry-date" className="block text-xs font-bold text-zinc-400 mb-1">
                       Entry Date
                     </label>
                     <input
+                      id="ledger-entry-date"
                       type="date"
                       required
                       value={entryDate}
@@ -706,10 +711,11 @@ export default function FamilyLedgersClient({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-zinc-400 mb-1">
+                    <label htmlFor="ledger-entry-due-date" className="block text-xs font-bold text-zinc-400 mb-1">
                       Due Date (Opt.)
                     </label>
                     <input
+                      id="ledger-entry-due-date"
                       type="date"
                       value={entryDueDate}
                       onChange={(e) => setEntryDueDate(e.target.value)}
@@ -721,6 +727,7 @@ export default function FamilyLedgersClient({
                 <div className="flex items-center justify-between gap-3">
                   <input
                     type="text"
+                    aria-label="Reference note"
                     value={entryReferenceNote}
                     onChange={(e) => setEntryReferenceNote(e.target.value)}
                     placeholder="Reference note (e.g. Check #1042, Scholarship Grant — no card numbers)"
@@ -853,6 +860,7 @@ export default function FamilyLedgersClient({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-3">
                       <select
+                        aria-label="Season pass season"
                         value={passSeasonId}
                         onChange={(e) => setPassSeasonId(e.target.value)}
                         className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
@@ -929,6 +937,7 @@ export default function FamilyLedgersClient({
                     {pass.evaluation.status === "active" && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         <select
+                          aria-label="Production for pass redemption"
                           value={
                             redeemProdByPass[pass.id] ??
                             (initialDashboard.productions[0]

@@ -190,17 +190,19 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+            <label htmlFor="branding-primary-color" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
               Primary Accent Color
             </label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
+                aria-label="Primary accent color picker"
                 value={primaryColor}
                 onChange={(e) => setPrimaryColor(e.target.value)}
                 className="w-10 h-10 rounded-lg bg-zinc-950 border border-white/10 cursor-pointer"
               />
               <input
+                id="branding-primary-color"
                 type="text"
                 value={primaryColor}
                 onChange={(e) => setPrimaryColor(e.target.value)}
@@ -210,10 +212,11 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+            <label htmlFor="branding-logo-url" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
               Logo URL
             </label>
             <input
+              id="branding-logo-url"
               type="url"
               value={logoUrl}
               onChange={(e) => setLogoUrl(e.target.value)}
@@ -223,10 +226,11 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+            <label htmlFor="branding-contact-email" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
               Public Contact Email
             </label>
             <input
+              id="branding-contact-email"
               type="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
@@ -236,10 +240,11 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+            <label htmlFor="branding-website-url" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
               Website URL
             </label>
             <input
+              id="branding-website-url"
               type="url"
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
@@ -249,10 +254,11 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+            <label htmlFor="branding-timezone" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
               Timezone
             </label>
             <input
+              id="branding-timezone"
               type="text"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
@@ -261,10 +267,11 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
           </div>
 
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+            <label htmlFor="branding-committees" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
               Default Committees (comma-separated)
             </label>
             <input
+              id="branding-committees"
               type="text"
               value={committeeTemplates}
               onChange={(e) => setCommitteeTemplates(e.target.value)}
@@ -274,10 +281,11 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
         </div>
 
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+          <label htmlFor="branding-waiver-text" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
             Custom Family Waiver / Release Text
           </label>
           <textarea
+            id="branding-waiver-text"
             rows={2}
             value={waiverText}
             onChange={(e) => setWaiverText(e.target.value)}

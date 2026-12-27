@@ -486,6 +486,7 @@ export default function FamilyHubStudentCard({ student, show, tenant, userEmail,
                   <div className="flex gap-2">
                      <input 
                         type="number" 
+                        aria-label="Tickets sold"
                         min="0"
                         value={editTickets}
                         onChange={(e) => setEditTickets(parseInt(e.target.value) || 0)}

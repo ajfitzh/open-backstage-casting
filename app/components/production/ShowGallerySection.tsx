@@ -154,6 +154,7 @@ export default function ShowGallerySection({
         {canUpload && (
           <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Gallery upload category"
               value={uploadCategory}
               onChange={(e) =>
                 setUploadCategory(e.target.value as "Playbill" | "Production Still" | "Cast Photo")
