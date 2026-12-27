@@ -38,8 +38,6 @@ private func formatAuditType(_ auditType: XCUIAccessibilityAuditType) -> String 
     if auditType.contains(.dynamicType) { names.append("dynamicType") }
     if auditType.contains(.textClipped) { names.append("textClipped") }
     if auditType.contains(.elementDetection) { names.append("elementDetection") }
-    if auditType.contains(.parentChild) { names.append("parentChild") }
-    if auditType.contains(.action) { names.append("action") }
     return names.isEmpty ? "raw(\(auditType.rawValue))" : names.joined(separator: ",")
 }
 
