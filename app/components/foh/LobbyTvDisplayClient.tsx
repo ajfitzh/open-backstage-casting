@@ -498,12 +498,17 @@ export default function LobbyTvDisplayClient({
               type="button"
               onClick={() => setSlideIndex(idx)}
               aria-label={`Show slide ${idx + 1}`}
-              className={`h-2.5 rounded-full transition-all ${
-                idx === safeSlideIndex
-                  ? "w-10 bg-amber-400"
-                  : "w-2.5 bg-zinc-700 hover:bg-zinc-500"
-              }`}
-            />
+              className="group min-w-[24px] min-h-[24px] flex items-center justify-center rounded-full"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2.5 rounded-full transition-all ${
+                  idx === safeSlideIndex
+                    ? "w-10 bg-amber-400"
+                    : "w-2.5 bg-zinc-700 group-hover:bg-zinc-500"
+                }`}
+              />
+            </button>
           ))}
           <span className="ml-3 text-xs font-bold uppercase tracking-widest text-zinc-500">
             Slide {safeSlideIndex + 1} / {slides.length}

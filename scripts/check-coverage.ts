@@ -7,9 +7,9 @@ export interface CoverageThresholds {
 }
 
 export const DEFAULT_THRESHOLDS: CoverageThresholds = {
-  lines: 80,
-  branches: 65,
-  functions: 75,
+  lines: 94,
+  branches: 78,
+  functions: 90,
 };
 
 export function parseCoverageReport(

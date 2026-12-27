@@ -1,24 +1,4 @@
 {
   "version": 1,
-  "fingerprints": [
-    "qa-classes::nested-interactive::article:nth-child(1)",
-    "qa-classes::nested-interactive::article:nth-child(10)",
-    "qa-classes::nested-interactive::article:nth-child(11)",
-    "qa-classes::nested-interactive::article:nth-child(12)",
-    "qa-classes::nested-interactive::article:nth-child(13)",
-    "qa-classes::nested-interactive::article:nth-child(14)",
-    "qa-classes::nested-interactive::article:nth-child(15)",
-    "qa-classes::nested-interactive::article:nth-child(16)",
-    "qa-classes::nested-interactive::article:nth-child(2)",
-    "qa-classes::nested-interactive::article:nth-child(3)",
-    "qa-classes::nested-interactive::article:nth-child(4)",
-    "qa-classes::nested-interactive::article:nth-child(5)",
-    "qa-classes::nested-interactive::article:nth-child(7)",
-    "qa-classes::nested-interactive::article:nth-child(8)",
-    "qa-classes::nested-interactive::article:nth-child(9)",
-    "qa-lobby::target-size::button[aria-label=\"Show slide 2\"]",
-    "qa-lobby::target-size::button[aria-label=\"Show slide 3\"]",
-    "qa-lobby::target-size::button[aria-label=\"Show slide 4\"]",
-    "qa-lobby::target-size::button[aria-label=\"Show slide 5\"]"
-  ]
+  "fingerprints": []
 }

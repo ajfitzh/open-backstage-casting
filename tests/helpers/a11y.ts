@@ -135,12 +135,20 @@ export function assertAgainstBaseline(
   }
 
   if (unexpected.length > 0) {
+    const hasBaselineForPage = baseline.fingerprints.some((fp) =>
+      fp.startsWith(`${pageId}::`)
+    );
     throw new Error(
-      [
-        `New accessibility violation(s) on "${pageId}" not in tests/a11y-baseline.json:`,
-        ...unexpected.map((line) => `  - ${line}`),
-        `Run with A11Y_UPDATE_BASELINE=1 to record intentionally during burn-down.`,
-      ].join("\n")
+      hasBaselineForPage
+        ? [
+            `New accessibility violation(s) on "${pageId}" not in tests/a11y-baseline.json:`,
+            ...unexpected.map((line) => `  - ${line}`),
+            `Run with A11Y_UPDATE_BASELINE=1 to record intentionally during burn-down.`,
+          ].join("\n")
+        : [
+            `Accessibility violation(s) on "${pageId}" (zero-violation gate):`,
+            ...unexpected.map((line) => `  - ${line}`),
+          ].join("\n")
     );
   }
 }

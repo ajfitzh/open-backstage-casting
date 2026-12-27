@@ -328,18 +328,9 @@ export default function PublicClassesClient({
               return (
                 <article
                   key={cls.id}
-                  role="button"
-                  tabIndex={0}
                   onClick={() => {
                     setSelected(cls);
                     setError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelected(cls);
-                      setError(null);
-                    }
                   }}
                   className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 hover:border-blue-500/50 rounded-3xl p-6 flex flex-col justify-between gap-5 shadow-sm dark:shadow-none cursor-pointer transition-colors text-left"
                 >
