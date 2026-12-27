@@ -317,6 +317,16 @@
     "staff-venues::color-contrast::.text-violet-500",
     "staff-venues::color-contrast::.text-zinc-600.tracking-widest.text-\\[10px\\]",
     "staff-venues::color-contrast::.tracking-tighter.text-slate-500.dark\\:text-zinc-500",
-    "staff-venues::select-name::select"
+    "staff-venues::select-name::select",
+    "tickets-public-show::color-contrast::.bg-blue-600\\/10 > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.text-\\[11px\\]",
+    "tickets-public-show::color-contrast::.hover\\:border-slate-300.dark\\:hover\\:border-white\\/25.text-left:nth-child(2) > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.text-\\[11px\\]",
+    "tickets-public-show::color-contrast::.hover\\:border-slate-300.dark\\:hover\\:border-white\\/25.text-left:nth-child(3) > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.text-\\[11px\\]",
+    "tickets-public-show::color-contrast::.pt-1",
+    "tickets-public-show::select-name::select",
+    "tickets-public::color-contrast::.bg-blue-600\\/10 > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.text-\\[11px\\]",
+    "tickets-public::color-contrast::.hover\\:border-slate-300.dark\\:hover\\:border-white\\/25.text-left:nth-child(2) > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.text-\\[11px\\]",
+    "tickets-public::color-contrast::.hover\\:border-slate-300.dark\\:hover\\:border-white\\/25.text-left:nth-child(3) > .text-right.shrink-0 > .text-emerald-600.dark\\:text-emerald-400.text-\\[11px\\]",
+    "tickets-public::color-contrast::.pt-1",
+    "tickets-public::select-name::select"
   ]
 }
