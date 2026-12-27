@@ -78,13 +78,36 @@ targets:
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         "EXCLUDED_ARCHS[sdk=appletvsimulator*]": x86_64
+  OpenBackstageiOSUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: UITests
+    dependencies:
+      - target: OpenBackstageiOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.openbackstage.ios.uitests
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: OpenBackstageiOS
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 schemes:
   OpenBackstageiOS:
     build:
       targets:
         OpenBackstageiOS: all
+        OpenBackstageiOSUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - OpenBackstageiOSUITests
     archive:
       config: Release
     management:
