@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import {
   createDisplayToken,
   createMobileAccessToken,
+  createMobileRefreshToken,
   createStationAccessToken,
+  mapRoleToScope,
   MobileAuthError,
   requireMobileBearer,
   STATION_TOKEN_TTL_SECONDS,
   verifyBearerToken,
+  verifyMobileRefreshToken,
 } from "../../app/lib/mobile-bearer.ts";
 import type { ActiveStationDeviceRecord } from "../../app/lib/db/station-devices-repo.ts";
 
@@ -269,5 +272,111 @@ describe("TASK-054 Station Bearer Auth & Revocation", () => {
     assert.equal(principal.role, "Display");
     assert.equal(principal.scope, "display");
     assert.equal(principal.productionId, 77);
+  });
+
+  it("maps roles to scopes accurately", () => {
+    assert.equal(mapRoleToScope("Admin"), "staff");
+    assert.equal(mapRoleToScope("Director"), "staff");
+    assert.equal(mapRoleToScope("Student"), "actor");
+    assert.equal(mapRoleToScope("Cast Member"), "actor");
+    assert.equal(mapRoleToScope("Parent/Guardian"), "parent");
+    assert.equal(mapRoleToScope(null), "parent");
+  });
+
+  it("verifies and rejects malformed, tampered, expired, and mismatched refresh tokens", () => {
+    const nowMs = Date.UTC(2026, 5, 1, 12, 0, 0);
+    const refresh = createMobileRefreshToken(
+      {
+        email: "parent@qa.test",
+        name: "Parent QA",
+        tenant: "Demo-Org",
+        role: "Parent/Guardian",
+        pwdFingerprint: "fp123",
+      },
+      { ttlSeconds: 60, nowMs }
+    );
+    const verified = verifyMobileRefreshToken(refresh, "demo-org", { nowMs: nowMs + 1000 });
+    assert.ok(verified);
+    assert.equal(verified.email, "parent@qa.test");
+    assert.equal(verified.tenant, "demo-org");
+    assert.equal(verified.pwdFingerprint, "fp123");
+
+    // Wrong tenant
+    assert.equal(verifyMobileRefreshToken(refresh, "other-org", { nowMs }), null);
+    // Expired
+    assert.equal(verifyMobileRefreshToken(refresh, "demo-org", { nowMs: nowMs + 61_000 }), null);
+    // Malformed & tampered
+    assert.equal(verifyBearerToken(""), null);
+    assert.equal(verifyBearerToken("only-one-part"), null);
+    assert.equal(verifyBearerToken("a."), null);
+    assert.equal(verifyBearerToken(`${refresh}x`), null);
+    // Access token rejected as refresh token
+    const access = createMobileAccessToken(
+      { email: "parent@qa.test", tenant: "demo-org", pwdFingerprint: "fp123" },
+      { ttlSeconds: 60, nowMs }
+    );
+    assert.equal(verifyMobileRefreshToken(access, "demo-org", { nowMs }), null);
+  });
+
+  it("rejects missing header, non-Bearer header, empty token, invalid token, and disallowed display token", async () => {
+    const noHeader = new Request("http://demo-org.localhost/api/v1/schedule");
+    await assert.rejects(() => requireMobileBearer(noHeader), (err: unknown) => {
+      assert.ok(err instanceof MobileAuthError);
+      assert.equal(err.status, 401);
+      return true;
+    });
+
+    const badScheme = new Request("http://demo-org.localhost/api/v1/schedule", {
+      headers: { Authorization: "Basic abc" },
+    });
+    await assert.rejects(() => requireMobileBearer(badScheme), (err: unknown) => {
+      assert.ok(err instanceof MobileAuthError);
+      assert.equal(err.status, 401);
+      return true;
+    });
+
+    const emptyBearer = new Request("http://demo-org.localhost/api/v1/schedule", {
+      headers: { Authorization: "Bearer    " },
+    });
+    await assert.rejects(() => requireMobileBearer(emptyBearer), (err: unknown) => {
+      assert.ok(err instanceof MobileAuthError);
+      assert.equal(err.status, 401);
+      return true;
+    });
+
+    const invalidBearer = new Request("http://demo-org.localhost/api/v1/schedule", {
+      headers: { Authorization: "Bearer bad.token" },
+    });
+    await assert.rejects(() => requireMobileBearer(invalidBearer), (err: unknown) => {
+      assert.ok(err instanceof MobileAuthError);
+      assert.equal(err.status, 401);
+      return true;
+    });
+
+    const displayToken = createDisplayToken({ tenant: "demo-org", productionId: 7 });
+    const displayReq = new Request("http://demo-org.localhost/api/v1/schedule", {
+      headers: { Authorization: `Bearer ${displayToken}` },
+    });
+    await assert.rejects(
+      () => requireMobileBearer(displayReq, ["parent", "staff"]),
+      (err: unknown) => {
+        assert.ok(err instanceof MobileAuthError);
+        assert.equal(err.status, 403);
+        return true;
+      }
+    );
+
+    const refreshToken = createMobileRefreshToken({ email: "a@qa.test", tenant: "demo-org" });
+    const refreshReq = new Request("http://demo-org.localhost/api/v1/schedule", {
+      headers: { Authorization: `Bearer ${refreshToken}` },
+    });
+    await assert.rejects(
+      () => requireMobileBearer(refreshReq, ["parent"]),
+      (err: unknown) => {
+        assert.ok(err instanceof MobileAuthError);
+        assert.equal(err.status, 401);
+        return true;
+      }
+    );
   });
 });

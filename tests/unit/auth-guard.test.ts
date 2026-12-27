@@ -99,4 +99,113 @@ describe("auth guard runtime", () => {
       }
     );
   });
+
+  it("denies anonymous callers on requirePermission, requireStaffAccess, and requireAdminAccess", async () => {
+    await withRequestContext({ headers: { host: "localhost:3001" } }, async () => {
+      const perm = await requirePermission("demo", "view_financials");
+      assert.deepEqual(perm, { ok: false, error: "Unauthorized: please sign in." });
+      const staff = await requireStaffAccess("demo");
+      assert.deepEqual(staff, { ok: false, error: "Unauthorized: please sign in." });
+      const admin = await requireAdminAccess("demo");
+      assert.deepEqual(admin, { ok: false, error: "Unauthorized: please sign in." });
+    });
+  });
+
+  it("grants production-scoped permission via show_team lookup and enforces tenant/role isolation matrix", async () => {
+    // 1. Parent granted manage_casting on production 4 via show_team roleName=Director
+    restoreDb = installDbCache({
+      organizations: [{ id: 1, slug: "demo", name: "Demo" }],
+      people: [
+        {
+          id: 21,
+          baserowId: 210,
+          organizationId: 1,
+          email: "parent-dir@qa.test",
+          roles: ["Parent/Guardian"],
+          fullName: "Parent Director",
+        },
+      ],
+      productions: [{ id: 4, baserowId: 40, organizationId: 1, title: "Show" }],
+      show_team: [{ id: 1, organizationId: 1, personId: 21, productionId: 4, roleName: "Director" }],
+    });
+    const parentDirToken = await sessionCookie({
+      email: "parent-dir@qa.test",
+      role: "Parent/Guardian",
+    });
+    await withRequestContext(
+      { headers: { host: "localhost:3001" }, cookies: { "authjs.session-token": parentDirToken } },
+      async () => {
+        const allowed = await requirePermission("demo", "manage_casting", 4);
+        assert.equal(allowed.ok, true);
+        const deniedNoProd = await requirePermission("demo", "manage_casting");
+        assert.equal(deniedNoProd.ok, false);
+        const deniedStaff = await requireStaffAccess("demo");
+        assert.equal(deniedStaff.ok, false);
+        const deniedAdmin = await requireAdminAccess("demo");
+        assert.equal(deniedAdmin.ok, false);
+      }
+    );
+    restoreDb();
+
+    // 2. checkin@qa.test (Check In Team): allowed view_checkin, denied financials & admin
+    restoreDb = installDbCache({
+      organizations: [{ id: 1, slug: "qa", name: "QA" }],
+      people: [
+        {
+          id: 31,
+          organizationId: 1,
+          email: "checkin@qa.test",
+          roles: ["Check In Team"],
+          fullName: "Checkin Volunteer",
+        },
+      ],
+    });
+    const checkinToken = await sessionCookie({
+      email: "checkin@qa.test",
+      role: "Check In Team",
+    });
+    await withRequestContext(
+      { headers: { host: "localhost:3001" }, cookies: { "authjs.session-token": checkinToken } },
+      async () => {
+        assert.equal((await requirePermission("qa", "view_checkin")).ok, true);
+        assert.equal((await requirePermission("qa", "view_financials")).ok, false);
+        assert.equal((await requireAdminAccess("qa")).ok, false);
+      }
+    );
+    restoreDb();
+
+    // 3. Tenant A admin session hitting Tenant B (no profile in Tenant B) -> denied
+    restoreDb = installDbCache({
+      organizations: [{ id: 2, slug: "tenant-b", name: "Tenant B" }],
+      people: [],
+    });
+    const tenantAAdminToken = await sessionCookie({
+      email: "admin-a@qa.test",
+      role: "Admin",
+    });
+    await withRequestContext(
+      { headers: { host: "localhost:3001" }, cookies: { "authjs.session-token": tenantAAdminToken } },
+      async () => {
+        assert.equal((await requireAdminAccess("tenant-b")).ok, false);
+        assert.equal((await requireStaffAccess("tenant-b")).ok, false);
+        assert.equal((await requirePermission("tenant-b", "manage_casting")).ok, false);
+      }
+    );
+
+    // 4. Platform SuperAdmin hitting Tenant B (no profile in Tenant B) -> allowed
+    const superAdminToken = await sessionCookie({
+      email: "super@qa.test",
+      role: "SuperAdmin",
+    });
+    await withRequestContext(
+      { headers: { host: "localhost:3001" }, cookies: { "authjs.session-token": superAdminToken } },
+      async () => {
+        const perm = await requirePermission("tenant-b", "view_financials");
+        assert.equal(perm.ok, true);
+        if (perm.ok) assert.equal(perm.user.role, "SuperAdmin");
+        assert.equal((await requireStaffAccess("tenant-b")).ok, true);
+        assert.equal((await requireAdminAccess("tenant-b")).ok, true);
+      }
+    );
+  });
 });
