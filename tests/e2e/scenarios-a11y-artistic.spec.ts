@@ -27,6 +27,15 @@ test.describe("Accessibility sweep: artistic and casting pages (WCAG 2.2 AA)", (
       waitUntil: "domcontentloaded",
     });
     await page.waitForLoadState("load").catch(() => undefined);
+    await page
+      .locator('[aria-label="Loading workspace"]')
+      .waitFor({ state: "detached", timeout: 15_000 })
+      .catch(() => undefined);
+    await page
+      .locator("h1, h2")
+      .first()
+      .waitFor({ state: "visible", timeout: 10_000 })
+      .catch(() => undefined);
 
     const violations = await runAxe(page);
     if (process.env.A11Y_UPDATE_BASELINE === "1") {
@@ -50,6 +59,15 @@ test.describe("Accessibility sweep: artistic and casting pages (WCAG 2.2 AA)", (
           waitUntil: "domcontentloaded",
         });
         await page.waitForLoadState("load").catch(() => undefined);
+        await page
+          .locator('[aria-label="Loading workspace"]')
+          .waitFor({ state: "detached", timeout: 15_000 })
+          .catch(() => undefined);
+        await page
+          .locator("h1, h2")
+          .first()
+          .waitFor({ state: "visible", timeout: 10_000 })
+          .catch(() => undefined);
 
         const violations = await runAxe(page);
         if (process.env.A11Y_UPDATE_BASELINE === "1") {

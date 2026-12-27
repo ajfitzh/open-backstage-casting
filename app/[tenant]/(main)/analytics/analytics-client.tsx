@@ -122,7 +122,7 @@ const ShowContextTooltip = ({ active, payload }: {
                 <div className="space-y-1.5">
                     <div className="flex justify-between items-center">
                         <span className="text-xs text-zinc-400">Total Tickets</span>
-                        <span className="text-xs font-bold text-white">{data.sales} <span className="text-[9px] text-zinc-600 font-normal">/ {Math.round(data.capacity)} cap</span></span>
+                        <span className="text-xs font-bold text-white">{data.sales} <span className="text-[9px] text-zinc-400 font-normal">/ {Math.round(data.capacity)} cap</span></span>
                     </div>
                     <div className="flex justify-between items-center">
                         <span className="text-xs text-zinc-400">Fill Rate</span>
@@ -453,7 +453,7 @@ export default function AnalyticsDashboard({
                <div className="w-px h-6 bg-white/5" />
                <div>
                   <div className="text-[9px] text-zinc-500 uppercase tracking-widest">Avg Size</div>
-                  <div className="text-sm font-bold text-white">{stat.avgSold.toLocaleString()} <span className="text-[9px] text-zinc-600 font-normal">tix</span></div>
+                  <div className="text-sm font-bold text-white">{stat.avgSold.toLocaleString()} <span className="text-[9px] text-zinc-400 font-normal">tix</span></div>
                </div>
            </div>
         ))}
@@ -508,7 +508,7 @@ export default function AnalyticsDashboard({
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 group-focus-within:text-white transition-colors" size={14} />
                 <input 
                   type="text" placeholder="Search shows..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-                  className="bg-zinc-900 border border-zinc-800 rounded-full pl-9 pr-4 py-1.5 text-xs font-bold text-white placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 w-48 transition-all"
+                  className="bg-zinc-900 border border-zinc-800 rounded-full pl-9 pr-4 py-1.5 text-xs font-bold text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50 w-48 transition-all"
                 />
               </div>
             )}
@@ -616,7 +616,7 @@ export default function AnalyticsDashboard({
                                         <div className={`text-xs font-bold ${v.avgFill > 40 ? 'text-emerald-500' : v.avgFill > 20 ? 'text-amber-500' : 'text-zinc-500'}`}>{v.avgFill}% Fill</div>
                                     </div>
                                     <div className="flex items-center gap-2 mt-2 bg-zinc-950 rounded-lg p-1 border border-zinc-800">
-                                        <span className="text-[9px] font-bold text-zinc-600 pl-2 uppercase">Rent $</span>
+                                        <span className="text-[9px] font-bold text-zinc-400 pl-2 uppercase">Rent $</span>
                                         <input type="text" className="bg-transparent text-xs font-bold text-white w-full focus:outline-none" value={rentEstimates[v.name] || ""} placeholder="0" onChange={(e) => handleRentChange(v.name, e.target.value)} />
                                     </div>
                                 </div>

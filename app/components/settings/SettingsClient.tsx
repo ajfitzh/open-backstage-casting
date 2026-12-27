@@ -99,13 +99,13 @@ export default function SettingsClient({
           <h1 className="text-xl font-black italic tracking-tighter text-slate-900 dark:text-white">
             SETTINGS
           </h1>
-          <p className="text-xs text-slate-600 dark:text-zinc-500 font-medium">
+          <p className="text-xs text-slate-600 dark:text-zinc-400 font-medium">
             Manage your backstage identity
           </p>
         </div>
 
         <div className="space-y-1">
-          <p className="px-4 text-[10px] font-bold uppercase text-slate-500 dark:text-zinc-600 tracking-widest mt-4 mb-2">
+          <p className="px-4 text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-widest mt-4 mb-2">
             Account
           </p>
           <TabButton id="profile" label="My Profile" icon={<User size={18} />} active={safeTab} onClick={setActiveTab} />
@@ -119,7 +119,7 @@ export default function SettingsClient({
 
         {canSeeSystem && (
           <div className="space-y-1 animate-in slide-in-from-left-2 fade-in duration-300">
-            <p className="px-4 text-[10px] font-bold uppercase text-slate-500 dark:text-zinc-600 tracking-widest mt-6 mb-2">
+            <p className="px-4 text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-widest mt-6 mb-2">
               System
             </p>
             <TabButton id="context" label="Workspace & Shows" icon={<Monitor size={18} />} active={safeTab} onClick={setActiveTab} />
@@ -266,7 +266,7 @@ function TabButton({
         ${
           isActive
             ? 'text-blue-700 bg-blue-50 dark:text-white dark:bg-zinc-800'
-            : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-950 dark:text-zinc-500 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-300'
+            : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-950 dark:text-zinc-400 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-200'
         }
       `}
     >

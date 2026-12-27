@@ -10,14 +10,14 @@ export default function NotFound() {
         
         {/* Sleek, subtle 404 background */}
         <div className="relative">
-          <h1 className="text-7xl md:text-9xl font-black text-zinc-900 tracking-tighter select-none">404</h1>
+          <h1 className="text-7xl md:text-9xl font-black text-zinc-500 tracking-tighter select-none">404</h1>
         </div>
 
         <div className="space-y-3 relative z-10 -mt-12 md:-mt-16">
           <h2 className="text-2xl md:text-3xl font-black uppercase italic tracking-tighter text-zinc-100">
             Off Script.
           </h2>
-          <p className="text-zinc-500 font-medium text-sm md:text-base leading-relaxed max-w-sm mx-auto">
+          <p className="text-zinc-400 font-medium text-sm md:text-base leading-relaxed max-w-sm mx-auto">
             We couldn&apos;t find the page you&apos;re looking for. It might have been moved, deleted, or is still in rehearsals.
           </p>
         </div>

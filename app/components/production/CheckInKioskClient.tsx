@@ -366,7 +366,7 @@ export default function CheckInKioskClient({
             <div className="bg-blue-600 rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row items-center justify-between gap-5 shadow-xl text-white">
                 <div>
                     <div className="flex flex-wrap items-center gap-2 mb-2 justify-center lg:justify-start">
-                        <span className="px-3 py-1 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
+                        <span className="px-3 py-1 bg-blue-950/60 text-white rounded-full text-[10px] font-black uppercase tracking-widest backdrop-blur-md">
                             Live Kiosk Mode
                         </span>
                         <span className="px-3 py-1 bg-emerald-500/25 border border-emerald-300/30 rounded-full text-[10px] font-black uppercase tracking-widest">
@@ -386,7 +386,7 @@ export default function CheckInKioskClient({
                             <button
                                 type="button"
                                 onClick={() => void flushOfflineQueue()}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/20 hover:bg-white/30 text-[10px] font-black uppercase tracking-widest transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-950/60 hover:bg-blue-950/80 text-white text-[10px] font-black uppercase tracking-widest transition-colors"
                             >
                                 <RefreshCw size={11} /> Sync Now
                             </button>
@@ -395,7 +395,7 @@ export default function CheckInKioskClient({
                     <h1 className="text-3xl md:text-4xl font-black uppercase italic tracking-tighter text-center lg:text-left leading-none mb-1">
                         {event.name}
                     </h1>
-                    <p className="text-blue-200 font-medium text-center lg:text-left flex items-center justify-center lg:justify-start gap-2 text-sm">
+                    <p className="text-blue-50 font-medium text-center lg:text-left flex items-center justify-center lg:justify-start gap-2 text-sm">
                         <Clock size={16} /> {new Date(event.date).toLocaleDateString()} • {event.startTime} - {event.endTime}
                     </p>
                 </div>

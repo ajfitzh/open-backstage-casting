@@ -152,7 +152,7 @@ export function ProfileSection({ tenant, initialUser }: ProfileSectionProps) {
             <h2 className="text-2xl font-black uppercase italic tracking-tighter text-slate-900 dark:text-white">
               Profile &amp; Contact
             </h2>
-            <p className="text-slate-600 dark:text-zinc-500 text-sm">
+            <p className="text-slate-600 dark:text-zinc-400 text-sm">
               Manage your personal contact information.
             </p>
           </div>
@@ -270,7 +270,7 @@ export function ProfileSection({ tenant, initialUser }: ProfileSectionProps) {
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-zinc-500">
+            <p className="text-[11px] text-slate-600 dark:text-zinc-400">
               Take a photo or choose from your library (JPG, PNG, or WebP).
             </p>
           </div>
@@ -355,7 +355,7 @@ function InputGroup({
 }) {
   return (
     <div className="group">
-      <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-500 tracking-widest mb-2">
+      <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-zinc-400 tracking-widest mb-2">
         {label}
       </label>
       <div
@@ -363,7 +363,7 @@ function InputGroup({
           flex items-center gap-3 px-4 py-3 rounded-xl border transition-all
           ${
             disabled
-              ? 'bg-slate-100 border-slate-200 text-slate-500 dark:bg-zinc-900/30 dark:border-white/5 dark:text-zinc-600 cursor-not-allowed'
+              ? 'bg-slate-100 border-slate-200 text-slate-600 dark:bg-zinc-900/30 dark:border-white/5 dark:text-zinc-400 cursor-not-allowed'
               : 'bg-white border-slate-300 text-slate-900 group-hover:border-slate-400 focus-within:border-blue-600 dark:bg-black/20 dark:border-white/10 dark:text-white dark:group-hover:border-white/20 dark:focus-within:border-blue-500/50 dark:focus-within:bg-black/40'
           }
         `}

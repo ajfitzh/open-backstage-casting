@@ -270,7 +270,7 @@ export default function ProductionTeamManager({
               <ArrowLeft size={16} className="mr-2" /> Back to Dashboard
             </Link>
             <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tighter text-white">
-              {showTitle} <span className="text-zinc-600">Production Team</span>
+              {showTitle} <span className="text-zinc-400">Production Team</span>
             </h1>
             <p className="text-zinc-400 text-sm mt-1">
               {team.length} Artistic &amp; Production Team Members
