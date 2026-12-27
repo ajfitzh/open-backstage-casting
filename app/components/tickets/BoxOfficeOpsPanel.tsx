@@ -208,7 +208,7 @@ export default function BoxOfficeOpsPanel({
         <button
           type="submit"
           disabled={selling || !perfId}
-          className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+          className="w-full min-h-[44px] bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
         >
           {selling ? <Loader2 size={14} className="animate-spin" /> : <Ticket size={14} />}
           Issue {qty} Door Ticket{qty > 1 ? "s" : ""}
