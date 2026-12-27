@@ -117,6 +117,13 @@ test("cancelTicketOrderPg and getOrderForResendPg: error and success branches", 
 
   restoreCache = installDbCache({
     organizations: [baseOrg],
+    ticket_orders: [{ id: 1, status: "canceled", quantity: 2, performanceId: 10 }],
+  });
+  assert.equal((await cancelTicketOrderPg("demo-org", 1)).success, false);
+  restoreCache();
+
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
     ticket_orders: [
       { id: 1, status: "paid", quantity: 2, performanceId: 10, productionId: 20, buyerName: "Pat", buyerEmail: "pat@e.com" },
     ],
@@ -134,6 +141,24 @@ test("cancelTicketOrderPg and getOrderForResendPg: error and success branches", 
   const resend = await getOrderForResendPg("demo-org", 1);
   assert.ok(resend);
   assert.deepEqual(resend.codes, ["ABC"]);
+  restoreCache();
+
+  // Fallback labels when performance, production, and tickets are missing
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    ticket_orders: [
+      { id: 2, status: "paid", quantity: 1, performanceId: 99, productionId: 88, buyerName: "Sam", buyerEmail: "sam@e.com" },
+    ],
+    performances: [],
+    productions: [],
+    tickets: [],
+  });
+  const resendFallback = await getOrderForResendPg("demo-org", 2);
+  assert.ok(resendFallback);
+  assert.equal(resendFallback.productionTitle, "Production");
+  assert.equal(resendFallback.performanceLabel, "Performance");
+  assert.equal(resendFallback.performanceDate, "");
+  assert.deepEqual(resendFallback.codes, []);
 });
 
 test("promo code CRUD and validation", async () => {
