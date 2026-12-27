@@ -61,6 +61,12 @@ export async function runAxe(
   }));
 }
 
+export function normalizeTargetSelector(target: string[]): string {
+  return target
+    .join(" ")
+    .replace(/\[value="\d{4}-\d{2}-\d{2}"\]/g, '[value="<date>"]');
+}
+
 export function violationFingerprints(
   pageId: string,
   violations: AxeViolationSummary[]
@@ -68,7 +74,7 @@ export function violationFingerprints(
   const out = new Set<string>();
   for (const v of violations) {
     for (const node of v.nodes) {
-      const targetKey = node.target.join(" ");
+      const targetKey = normalizeTargetSelector(node.target);
       out.add(`${pageId}::${v.id}::${targetKey}`);
     }
   }
@@ -120,7 +126,7 @@ export function assertAgainstBaseline(
 
   for (const v of violations) {
     for (const node of v.nodes) {
-      const targetKey = node.target.join(" ");
+      const targetKey = normalizeTargetSelector(node.target);
       const fp = `${pageId}::${v.id}::${targetKey}`;
       if (!allowed.has(fp)) {
         unexpected.push(`${fp} (${v.impact ?? "unknown"}: ${v.help})`);
