@@ -170,3 +170,122 @@ test("scanTicketAtDoorPg: invalid, empty, wrong_performance, void, already_scann
   });
   assert.equal((await scanTicketAtDoorPg("demo-org", "T-001", "usher")).outcome, "already_scanned");
 });
+
+test("createPendingTicketOrderPg: defaults when optional fields omitted or referrer missing", async () => {
+  restoreCache = installDbCache({
+    people: [],
+    ticket_orders: [{ ...baseOrder, id: 51, seatIds: [], promoCodeId: null }],
+  });
+  const created = await createPendingTicketOrderPg({
+    organizationId: 1,
+    productionId: 20,
+    performanceId: 10,
+    referredByExternalPersonId: 999,
+    buyerName: "Sam Buyer",
+    buyerEmail: "sam@example.com",
+    quantity: 1,
+    unitPriceCents: 2000,
+    totalCents: 2000,
+  });
+  assert.equal(created.id, 51);
+});
+
+test("fulfillTicketOrderPg: alreadyFulfilled, promo redemption, reserved seats, seat conflicts, and fallbacks", async () => {
+  // alreadyFulfilled: tx.update(...).returning() returns []
+  let orderQueryCount = 0;
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    ticket_orders: () => {
+      orderQueryCount += 1;
+      // 1st call is select order; 2nd call is atomic pending->paid update returning []
+      return orderQueryCount === 1 ? [{ ...baseOrder, status: "paid" }] : [];
+    },
+    productions: [],
+    performances: [],
+    tickets: [{ id: 1, code: "T1" }],
+  });
+  const already = await fulfillTicketOrderPg("demo-org", 50, null);
+  assert.equal(already.success, true);
+  if (already.success) {
+    assert.equal(already.alreadyFulfilled, true);
+    assert.equal(already.productionTitle, "Production");
+    assert.equal(already.productionLocation, "Demo Org");
+    assert.equal(already.performanceLabel, "General Admission");
+    assert.equal(already.performanceDate, "");
+  }
+  restoreCache();
+
+  // Single-ticket order with promo redemption and reserved seats (no conflict)
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    ticket_orders: [
+      {
+        ...baseOrder,
+        quantity: 1,
+        promoCodeId: 3,
+        seatIds: [101],
+        stripePaymentIntentId: null,
+      },
+    ],
+    promo_codes: [{ id: 3, organizationId: 1, code: "SAVE5", currentUses: 0, maxUses: 10 }],
+    productions: [baseProd],
+    performances: [basePerf],
+    seats: [{ id: 101, section: "Orchestra", rowLabel: "A", seatNumber: "1", seatType: "standard" }],
+    tickets: [],
+  });
+  const seated = await fulfillTicketOrderPg("demo-org", 50, "pi_new");
+  assert.equal(seated.success, true);
+  if (seated.success) {
+    assert.equal(seated.alreadyFulfilled, false);
+  }
+  restoreCache();
+
+  // Duplicate seatIds inside the same order -> SeatConflictError caught
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    ticket_orders: [{ ...baseOrder, quantity: 2, seatIds: [101, 101] }],
+    productions: [baseProd],
+    performances: [basePerf],
+    seats: [{ id: 101, section: "Orchestra", rowLabel: "A", seatNumber: "1", seatType: "standard" }],
+    tickets: [],
+  });
+  const dupSeat = await fulfillTicketOrderPg("demo-org", 50, "pi_dup");
+  assert.equal(dupSeat.success, false);
+  if (!dupSeat.success) {
+    assert.equal(dupSeat.conflict, "seat");
+  }
+  restoreCache();
+
+  // Existing active ticket occupying requested seat -> SeatConflictError caught
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    ticket_orders: [{ ...baseOrder, quantity: 1, seatIds: [101] }],
+    productions: [baseProd],
+    performances: [basePerf],
+    seats: [{ id: 101, section: "Orchestra", rowLabel: "A", seatNumber: "1", seatType: "standard" }],
+    tickets: [{ id: 99, seatId: 101, status: "valid" }],
+  });
+  const takenSeat = await fulfillTicketOrderPg("demo-org", 50, "pi_taken");
+  assert.equal(takenSeat.success, false);
+  if (!takenSeat.success) {
+    assert.equal(takenSeat.conflict, "seat");
+  }
+});
+
+test("getTicketOrderBySessionIdPg: fallback labels when prod/perf missing", async () => {
+  restoreCache = installDbCache({
+    organizations: [baseOrg],
+    ticket_orders: [baseOrder],
+    productions: [],
+    performances: [],
+    tickets: [],
+  });
+  const found = await getTicketOrderBySessionIdPg("demo-org", "cs_test_123");
+  assert.ok(found);
+  assert.equal(found.productionTitle, "Production");
+  assert.equal(found.productionLocation, "Demo Org");
+  assert.equal(found.performanceLabel, "General Admission");
+  assert.equal(found.performanceDate, "");
+  assert.equal(found.tickets.length, 0);
+});
+
