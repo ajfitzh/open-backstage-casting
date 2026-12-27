@@ -27,7 +27,7 @@ all files                                             |   92.45 |    70.12 |    
 
   it("passes evaluation when all metrics exceed thresholds", () => {
     const result = evaluateCoverage(
-      { lines: 85, branches: 70, functions: 80 },
+      { lines: 95, branches: 79, functions: 91 },
       DEFAULT_THRESHOLDS
     );
     assert.equal(result.ok, true);
@@ -36,7 +36,7 @@ all files                                             |   92.45 |    70.12 |    
 
   it("flags violations when any metric drops below threshold", () => {
     const result = evaluateCoverage(
-      { lines: 75, branches: 60, functions: 70 },
+      { lines: 90, branches: 75, functions: 85 },
       DEFAULT_THRESHOLDS
     );
     assert.equal(result.ok, false);
