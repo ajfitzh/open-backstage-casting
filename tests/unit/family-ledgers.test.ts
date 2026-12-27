@@ -492,4 +492,115 @@ describe("Milestone G2 ledger leftovers", () => {
     const rollup = computeOrganizationLedgerRollup([summary], [exhausted], "2026-11-01");
     assert.equal(rollup.exhaustedPassesCount, 1);
   });
+
+  it("covers season pass status, redemption errors/defaults, restore, and account filters", () => {
+    const activeNullExpiry = makePass({ expiresDate: null, totalCredits: 3 });
+    assert.equal(evaluateSeasonPassStatus(activeNullExpiry, "2026-11-01").status, "active");
+
+    const revoked = makePass({ revoked: true });
+    assert.equal(evaluateSeasonPassStatus(revoked, "2026-11-01").status, "revoked");
+    assert.equal(
+      redeemSeasonPassCredits(revoked, {
+        credits: 1,
+        productionTitle: "Show",
+        referenceDate: "2026-11-01",
+      }).ok,
+      false
+    );
+
+    const expired = makePass({ expiresDate: "2026-01-01" });
+    assert.equal(evaluateSeasonPassStatus(expired, "2026-11-01").status, "expired");
+    const expiredRes = redeemSeasonPassCredits(expired, {
+      credits: 1,
+      productionTitle: "Show",
+      referenceDate: "2026-11-01",
+    });
+    assert.equal(expiredRes.ok, false);
+    if (!expiredRes.ok) assert.equal(expiredRes.code, "pass_expired");
+
+    const low = makePass({ totalCredits: 1 });
+    const invalidCredits = redeemSeasonPassCredits(low, {
+      credits: 0,
+      productionTitle: "Show",
+      referenceDate: "2026-11-01",
+    });
+    assert.equal(invalidCredits.ok, false);
+    if (!invalidCredits.ok) assert.equal(invalidCredits.code, "invalid_credits");
+
+    const insufficientSingular = redeemSeasonPassCredits(
+      makePass({ totalCredits: 0 }),
+      { credits: 1, productionTitle: "Show", referenceDate: "2026-11-01" }
+    );
+    assert.equal(insufficientSingular.ok, false);
+    if (!insufficientSingular.ok) assert.equal(insufficientSingular.code, "insufficient_credits");
+
+    const insufficientPlural = redeemSeasonPassCredits(low, {
+      credits: 2,
+      productionTitle: "Show",
+      referenceDate: "2026-11-01",
+    });
+    assert.equal(insufficientPlural.ok, false);
+    if (!insufficientPlural.ok) assert.equal(insufficientPlural.code, "insufficient_credits");
+
+    // Success with auto-generated redemptionId, default productionTitle, and omitted redeemedBy
+    const ok = redeemSeasonPassCredits(activeNullExpiry, {
+      credits: 2,
+      productionTitle: "  ",
+      referenceDate: "2026-11-01",
+    });
+    assert.equal(ok.ok, true);
+    if (ok.ok) {
+      assert.equal(ok.redemption.productionTitle, "Production");
+      assert.equal(ok.remainingCredits, 1);
+      assert.equal(restoreSeasonPassRedemption(ok.updatedPass, "missing").ok, false);
+      const restored = restoreSeasonPassRedemption(ok.updatedPass, ok.redemption.id);
+      assert.equal(restored.ok, true);
+      if (restored.ok) assert.equal(restored.restoredCredits, 2);
+    }
+
+    const dueSummary = computeFamilyLedgerSummary(1, [makeEntry({ familyId: 1 })], "2026-11-01");
+    const paidSummary = computeFamilyLedgerSummary(2, [], "2026-11-01");
+    const creditSummary = computeFamilyLedgerSummary(
+      3,
+      [makeEntry({ familyId: 3, category: "payment", amountCents: 5000 })],
+      "2026-11-01"
+    );
+    const views: FamilyAccountView[] = [
+      {
+        familyId: 1,
+        familyName: "Rivera Family",
+        email: "rivera@qa.test",
+        studentCount: 1,
+        studentNames: ["Maya"],
+        ledger: dueSummary,
+        passes: [],
+        hasActivePass: true,
+      },
+      {
+        familyId: 2,
+        familyName: "Patel Family",
+        email: "patel@qa.test",
+        studentCount: 1,
+        studentNames: ["Leo"],
+        ledger: paidSummary,
+        passes: [],
+        hasActivePass: false,
+      },
+      {
+        familyId: 3,
+        familyName: "Kim Family",
+        email: "kim@qa.test",
+        studentCount: 1,
+        studentNames: ["Sora"],
+        ledger: creditSummary,
+        passes: [],
+        hasActivePass: false,
+      },
+    ];
+    assert.equal(filterFamilyAccounts(views, "balance-due").length, 1);
+    assert.equal(filterFamilyAccounts(views, "paid-in-full").length, 1);
+    assert.equal(filterFamilyAccounts(views, "credit").length, 1);
+    assert.equal(filterFamilyAccounts(views, "pass-holder").length, 1);
+    assert.equal(filterFamilyAccounts(views, "all", "rivera").length, 1);
+  });
 });
