@@ -333,7 +333,11 @@ export default function LoginClient({
           </div>
 
           <form onSubmit={handleCredentialsLogin} className="space-y-3">
+            <label htmlFor="tenant-login-email" className="sr-only">
+              Email or Username
+            </label>
             <input
+              id="tenant-login-email"
               type="text"
               autoComplete="username"
               autoCapitalize="none"
@@ -345,7 +349,11 @@ export default function LoginClient({
               disabled={isLoading}
               required
             />
+            <label htmlFor="tenant-login-password" className="sr-only">
+              Password
+            </label>
             <input
+              id="tenant-login-password"
               type="password"
               autoComplete="current-password"
               placeholder="Password"

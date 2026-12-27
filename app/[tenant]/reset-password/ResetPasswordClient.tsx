@@ -112,6 +112,7 @@ export default function ResetPasswordClient({
             )}
             <input
               type="password"
+              aria-label="New password"
               required
               minLength={8}
               value={password}
@@ -121,6 +122,7 @@ export default function ResetPasswordClient({
             />
             <input
               type="password"
+              aria-label="Confirm new password"
               required
               minLength={8}
               value={confirm}

@@ -166,6 +166,7 @@ export default function SeatingMapBuilder({
         <div className="flex flex-wrap items-center gap-2">
           {venues.length > 0 && (
             <select
+              aria-label="Select venue for seating map"
               value={selectedVenueId}
               onChange={(e) => setSelectedVenueId(Number(e.target.value))}
               className="bg-zinc-950 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white"
@@ -192,10 +193,11 @@ export default function SeatingMapBuilder({
       {/* Quick Grid Generator */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-zinc-950 border border-white/10 rounded-xl p-3.5 items-end">
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+          <label htmlFor="seating-map-section" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
             Section
           </label>
           <input
+            id="seating-map-section"
             type="text"
             value={sectionName}
             onChange={(e) => setSectionName(e.target.value)}
@@ -203,10 +205,11 @@ export default function SeatingMapBuilder({
           />
         </div>
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+          <label htmlFor="seating-map-rows" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
             Rows (1–26)
           </label>
           <input
+            id="seating-map-rows"
             type="number"
             min={1}
             max={26}
@@ -216,10 +219,11 @@ export default function SeatingMapBuilder({
           />
         </div>
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
+          <label htmlFor="seating-map-seats-per-row" className="block text-[10px] font-black uppercase tracking-wider text-zinc-400 mb-1">
             Seats / Row
           </label>
           <input
+            id="seating-map-seats-per-row"
             type="number"
             min={1}
             max={30}

@@ -241,6 +241,7 @@ export default function BoxOfficeOpsPanel({
 
         <form onSubmit={handleCreatePromo} className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <input
+            aria-label="Promo code"
             required
             value={newCode}
             onChange={(e) => setNewCode(e.target.value.toUpperCase())}
@@ -248,6 +249,7 @@ export default function BoxOfficeOpsPanel({
             className="bg-zinc-950 border border-white/10 rounded-xl px-3 py-2 text-white font-mono uppercase"
           />
           <select
+            aria-label="Promo discount type"
             value={newType}
             onChange={(e) => setNewType(e.target.value as PromoDiscountType)}
             className="bg-zinc-950 border border-white/10 rounded-xl px-2.5 py-2 text-white"
@@ -257,6 +259,7 @@ export default function BoxOfficeOpsPanel({
             <option value="comp">100% Comp</option>
           </select>
           <input
+            aria-label="Promo discount value"
             type="number"
             min={0}
             max={newType === "percent" ? 100 : 500}

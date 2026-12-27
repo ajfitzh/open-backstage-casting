@@ -141,6 +141,7 @@ export default function PublicArchiveClient({
               />
               <input
                 type="text"
+                aria-label="Search shows, seasons, or venues"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search shows, seasons, or venues..."
@@ -149,6 +150,7 @@ export default function PublicArchiveClient({
             </div>
 
             <select
+              aria-label="Filter by season"
               value={selectedSeason}
               onChange={(e) => setSelectedSeason(e.target.value)}
               className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-blue-500"

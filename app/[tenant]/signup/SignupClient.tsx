@@ -111,6 +111,7 @@ export default function SignupClient({
           <div className="grid grid-cols-2 gap-4">
             <input
               type="text"
+              aria-label="First Name"
               placeholder="First Name"
               value={formData.firstName}
               onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
@@ -118,6 +119,7 @@ export default function SignupClient({
             />
             <input
               type="text"
+              aria-label="Last Name"
               placeholder="Last Name"
               value={formData.lastName}
               onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
@@ -126,6 +128,7 @@ export default function SignupClient({
           </div>
           <input
             type="email"
+            aria-label="Email Address"
             placeholder="Email Address"
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -133,6 +136,7 @@ export default function SignupClient({
           />
           <input
             type="password"
+            aria-label="Create a Password"
             placeholder="Create a Password"
             value={formData.password}
             onChange={(e) => setFormData({ ...formData, password: e.target.value })}
