@@ -45,7 +45,7 @@ export default async function VenuesPage({
   const initialVenueLeases = normalizeVenueLeases(org?.settings?.venueLeases);
 
   return (
-    <main className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
       <VenueExplorerClient
         tenant={tenant}
         venues={bundle.venues}
@@ -54,6 +54,6 @@ export default async function VenuesPage({
         initialCostEstimates={initialCostEstimates}
         initialVenueLeases={initialVenueLeases}
       />
-    </main>
+    </div>
   );
 }

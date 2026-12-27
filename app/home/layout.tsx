@@ -23,7 +23,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
             </div>
           </Link>
 
-          <nav className="flex items-center gap-2 sm:gap-5 text-sm font-semibold shrink-0">
+          <nav aria-label="Marketing Navigation" className="flex items-center gap-2 sm:gap-5 text-sm font-semibold shrink-0">
             <Link
               href="/workspaces?choose=1"
               className="hidden sm:inline-flex items-center px-3 min-h-[44px] text-zinc-300 hover:text-white transition-colors text-xs uppercase tracking-wider whitespace-nowrap"
@@ -47,7 +47,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
       </header>
 
       {/* PAGE CONTENT */}
-      <main className="flex-1 pt-16 sm:pt-20">
+      <main id="main-content" tabIndex={-1} className="flex-1 pt-16 sm:pt-20 focus:outline-none">
         {children}
       </main>
 

@@ -46,7 +46,7 @@ export default async function PublicLobbyDisplayPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <main className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none">
         Lobby Display is temporarily unavailable.
       </main>
     );

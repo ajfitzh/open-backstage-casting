@@ -216,7 +216,7 @@ export default async function MainLayout({
                   />
                 )}
               </KioskChromeGate>
-              <main data-app-scroll-root="" className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-[#faf6f1] dark:bg-zinc-950 safe-bottom">
+              <main id="main-content" tabIndex={-1} data-app-scroll-root="" className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain relative custom-scrollbar bg-[#faf6f1] dark:bg-zinc-950 safe-bottom focus:outline-none">
                 {children}
               </main>
               {modal}

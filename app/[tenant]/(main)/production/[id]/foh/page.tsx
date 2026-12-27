@@ -29,9 +29,9 @@ export default async function ProductionFohPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <main className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
+      <div className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
         Front-of-House Check-In &amp; Lobby Control requires PostgreSQL.
-      </main>
+      </div>
     );
   }
 

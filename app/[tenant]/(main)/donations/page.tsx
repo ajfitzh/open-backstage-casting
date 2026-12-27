@@ -43,7 +43,7 @@ export default async function DonationsPage({
   }));
 
   return (
-    <main className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
       <DonationsClient
         tenant={tenant}
         orgName={data.org.name}
@@ -51,6 +51,6 @@ export default async function DonationsPage({
         productions={data.productions}
         summary={data.summary}
       />
-    </main>
+    </div>
   );
 }

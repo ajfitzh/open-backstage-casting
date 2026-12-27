@@ -29,9 +29,9 @@ export default async function ProductionVolunteerShiftsPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <main className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
+      <div className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
         Volunteer Shift &amp; Compliance Manager requires PostgreSQL.
-      </main>
+      </div>
     );
   }
 

@@ -628,7 +628,7 @@ function CalendarView({ sceneData, schedule, setSchedule, currentWeekOffset, set
 
   return (
     <div className="flex h-full">
-         <aside className="w-72 border-r border-white/10 flex flex-col bg-zinc-900 shrink-0 z-20 shadow-xl">
+         <aside aria-label="Schedule tools" className="w-72 border-r border-white/10 flex flex-col bg-zinc-900 shrink-0 z-20 shadow-xl">
              <div className="p-4 border-b border-white/10">
                 <div className="relative">
                     <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500"/>
@@ -648,7 +648,7 @@ function CalendarView({ sceneData, schedule, setSchedule, currentWeekOffset, set
              </div>
          </aside>
          
-         <main className="flex-1 flex flex-col min-w-0 bg-zinc-950 relative">
+         <div className="flex-1 flex flex-col min-w-0 bg-zinc-950 relative">
              <div className="h-12 border-b border-white/10 bg-zinc-900/50 flex items-center justify-center gap-4 shrink-0">
                  <button type="button" aria-label="Previous week" onClick={() => setCurrentWeekOffset((c: number) => c - 1)} className="p-1.5 hover:bg-white/10 rounded-full transition-colors text-zinc-400 hover:text-white"><ChevronLeft size={18}/></button>
                  <span className="text-xs font-black uppercase tracking-widest text-zinc-300 w-48 text-center">{weekLabel}</span>
@@ -736,7 +736,7 @@ function CalendarView({ sceneData, schedule, setSchedule, currentWeekOffset, set
                      })}
                  </div>
              </div>
-         </main>
+         </div>
     </div>
   );
 }

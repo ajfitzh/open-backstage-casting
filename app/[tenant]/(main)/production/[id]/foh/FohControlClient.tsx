@@ -280,7 +280,7 @@ export default function FohControlClient({ initialDashboard }: FohControlClientP
   };
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
       <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-zinc-800 pb-5">
         <div>
@@ -858,6 +858,6 @@ export default function FohControlClient({ initialDashboard }: FohControlClientP
           onClose={() => setShowCameraScanner(false)}
         />
       )}
-    </main>
+    </div>
   );
 }

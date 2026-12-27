@@ -207,7 +207,7 @@ export default async function AnalyticsPage({
     });
 
   return (
-    <main className="h-full min-h-screen bg-zinc-950 text-zinc-100 flex flex-col overflow-hidden">
+    <div className="h-full min-h-screen bg-zinc-950 text-zinc-100 flex flex-col overflow-hidden">
       <AnalyticsDashboard
         tenant={tenant}
         performanceData={rawData}
@@ -217,6 +217,6 @@ export default async function AnalyticsPage({
         initialRentEstimates={enrichment?.savedRentByVenueName || {}}
         venueIdByName={enrichment?.venueIdByName || {}}
       />
-    </main>
+    </div>
   );
 }

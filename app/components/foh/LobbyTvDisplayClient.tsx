@@ -191,7 +191,7 @@ export default function LobbyTvDisplayClient({
   }, [nowMs]);
 
   return (
-    <main className="min-h-screen w-full bg-zinc-950 text-white flex flex-col justify-between overflow-hidden select-none">
+    <main id="main-content" tabIndex={-1} className="min-h-screen w-full bg-zinc-950 text-white flex flex-col justify-between overflow-hidden select-none focus:outline-none">
       {/* 16:9 High-Contrast TV Header Bar */}
       <header className="px-8 lg:px-14 pt-6 pb-4 flex items-center justify-between border-b border-zinc-800/80 bg-zinc-950/90">
         <div className="flex items-center gap-4 min-w-0">
