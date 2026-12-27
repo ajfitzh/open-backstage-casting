@@ -22,7 +22,7 @@ export default function TermsOfService() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-3xl mx-auto px-6 py-16">
+      <main id="main-content" tabIndex={-1} className="max-w-3xl mx-auto px-6 py-16 focus:outline-none">
         
         <div className="mb-12">
           <h1 className="text-4xl font-black text-white tracking-tighter mb-4">Terms of Service</h1>

@@ -357,7 +357,7 @@ export default function FamilyLedgersClient({
   };
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-screen bg-zinc-950 text-white p-4 sm:p-6 lg:p-8 space-y-6">
       <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-zinc-800 pb-5">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
@@ -1026,6 +1026,6 @@ export default function FamilyLedgersClient({
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }

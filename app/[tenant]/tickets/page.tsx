@@ -27,12 +27,14 @@ export default async function PublicTicketsPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <div
+      <main
+        id="main-content"
+        tabIndex={-1}
         data-theme-surface="parent"
-        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none"
       >
         Box office ticketing is temporarily unavailable.
-      </div>
+      </main>
     );
   }
 
@@ -43,18 +45,20 @@ export default async function PublicTicketsPage({
 
   if (!data) {
     return (
-      <div
+      <main
+        id="main-content"
+        tabIndex={-1}
         data-theme-surface="parent"
-        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none"
       >
         Organization not found.
-      </div>
+      </main>
     );
   }
 
   return (
     <div data-theme-surface="parent" className="min-h-screen bg-slate-50 dark:bg-zinc-950">
-      <div className="max-w-6xl mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-3">
+      <header className="max-w-6xl mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-3">
         <Link
           href="/"
           className="text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors"
@@ -62,17 +66,19 @@ export default async function PublicTicketsPage({
           ← Back to Hub
         </Link>
         <ParentThemeToggle variant="compact" />
-      </div>
-      <PublicBoxOfficeClient
-        tenant={tenant}
-        orgName={data.orgName}
-        shows={data.shows}
-        initialProductionId={initialProductionId}
-        wasCanceled={resolvedSearch?.canceled === "1"}
-        logoUrl={branding?.logoUrl || ""}
-        primaryColor={branding?.primaryColor || ""}
-        timeZone={branding?.timezone || ""}
-      />
+      </header>
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
+        <PublicBoxOfficeClient
+          tenant={tenant}
+          orgName={data.orgName}
+          shows={data.shows}
+          initialProductionId={initialProductionId}
+          wasCanceled={resolvedSearch?.canceled === "1"}
+          logoUrl={branding?.logoUrl || ""}
+          primaryColor={branding?.primaryColor || ""}
+          timeZone={branding?.timezone || ""}
+        />
+      </main>
     </div>
   );
 }

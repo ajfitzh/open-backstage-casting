@@ -168,7 +168,7 @@ export default async function TicketOrderConfirmationPage({
   );
 
   return (
-    <div data-theme-surface="parent">
+    <main id="main-content" tabIndex={-1} data-theme-surface="parent" className="focus:outline-none">
       <OrderTicketsClient
         orgName={data.orgName}
         orderId={data.order.id}
@@ -186,6 +186,6 @@ export default async function TicketOrderConfirmationPage({
         logoUrl={branding?.logoUrl || ""}
         primaryColor={branding?.primaryColor || ""}
       />
-    </div>
+    </main>
   );
 }

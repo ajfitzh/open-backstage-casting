@@ -56,7 +56,7 @@ export default async function BoxOfficePage({
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-zinc-950 p-4 sm:p-6 lg:p-8">
       <BoxOfficeClient
         tenant={tenant}
         productionId={dashboard.productionId}
@@ -69,6 +69,6 @@ export default async function BoxOfficePage({
         initialOrders={dashboard.orders}
         timeZone={branding?.timezone || ""}
       />
-    </main>
+    </div>
   );
 }

@@ -34,7 +34,7 @@ export default async function ScenarioBanner({
   const personaLabel = new Map(SCENARIO_PERSONA_SPECS.map((spec) => [spec.key, spec.label]));
 
   return (
-    <div className="shrink-0 z-40 bg-amber-500 text-zinc-950 px-4 py-2 text-xs font-bold">
+    <div role="region" aria-label="Scenario banner" className="shrink-0 z-40 bg-amber-500 text-zinc-950 px-4 py-2 text-xs font-bold">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span>
           Scenario tenant {tenantSlug}: {scenarioName}

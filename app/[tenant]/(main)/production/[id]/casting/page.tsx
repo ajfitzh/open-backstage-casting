@@ -40,7 +40,7 @@ export default async function CastingPage(props: { params: Promise<{ tenant: str
     }
 
     return (
-      <main className="min-h-[60vh] bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
+      <div className="min-h-[60vh] bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
         <div className="w-16 h-16 bg-zinc-900 border border-zinc-800 rounded-2xl flex items-center justify-center mb-4 text-2xl">
           🔒
         </div>
@@ -51,7 +51,7 @@ export default async function CastingPage(props: { params: Promise<{ tenant: str
           You need casting management access for this production to view the
           Casting Dashboard.
         </p>
-      </main>
+      </div>
     );
   }
 

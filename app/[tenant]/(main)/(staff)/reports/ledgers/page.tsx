@@ -21,18 +21,18 @@ export default async function FamilyLedgersPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <main className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
+      <div className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
         Unified Family Ledgers &amp; Season Passes require PostgreSQL.
-      </main>
+      </div>
     );
   }
 
   const dashboard = await getFamilyLedgersDashboardPg(tenant);
   if (!dashboard) {
     return (
-      <main className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
+      <div className="min-h-screen bg-zinc-950 p-10 text-center text-zinc-400">
         Organization ledger data could not be loaded.
-      </main>
+      </div>
     );
   }
 

@@ -14,12 +14,14 @@ export default async function PublicArchivePage({
 
   if (!isPostgresEnabled()) {
     return (
-      <div
+      <main
+        id="main-content"
+        tabIndex={-1}
         data-theme-surface="parent"
-        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none"
       >
         Show archive is temporarily unavailable.
-      </div>
+      </main>
     );
   }
 
@@ -29,22 +31,24 @@ export default async function PublicArchivePage({
   ]);
   if (!data) {
     return (
-      <div
+      <main
+        id="main-content"
+        tabIndex={-1}
         data-theme-surface="parent"
-        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center"
+        className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none"
       >
         Organization not found.
-      </div>
+      </main>
     );
   }
 
   return (
-    <div data-theme-surface="parent">
+    <main id="main-content" tabIndex={-1} data-theme-surface="parent" className="focus:outline-none">
       <PublicArchiveClient
         data={data}
         logoUrl={branding?.logoUrl || ""}
         primaryColor={branding?.primaryColor || ""}
       />
-    </div>
+    </main>
   );
 }

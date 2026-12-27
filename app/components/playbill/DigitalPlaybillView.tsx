@@ -289,7 +289,7 @@ export default function DigitalPlaybillView({
         )}
 
         {/* Active Section Body */}
-        <main className="px-4 pt-5 space-y-6">
+        <main id="main-content" tabIndex={-1} className="px-4 pt-5 space-y-6 focus:outline-none">
           {tabs.length === 0 && (
             <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white/50 dark:bg-zinc-900/50 p-8 text-center shadow-xs dark:shadow-none">
               <Theater className="w-8 h-8 text-slate-400 dark:text-zinc-500 mx-auto mb-3" />

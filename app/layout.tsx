@@ -35,6 +35,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className="bg-zinc-950 text-zinc-100 min-h-screen antialiased font-sans"
         suppressHydrationWarning={true}
       >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[300] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-600 focus:text-white focus:text-sm focus:font-semibold focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+        >
+          Skip to content
+        </a>
         <CapacitorBootstrap />
         <ParentThemeColorMeta />
         <ToastProvider>{children}</ToastProvider>

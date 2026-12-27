@@ -29,7 +29,7 @@ export default async function RosterPage({
 
   if (isNaN(showId)) {
     return (
-      <main className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
+      <div className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
         <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4 text-red-500">
           <span className="text-2xl">⚠️</span>
         </div>
@@ -37,7 +37,7 @@ export default async function RosterPage({
         <p className="text-zinc-400 max-w-md">
           The production ID provided in the URL is invalid. Please return to the Show Hub.
         </p>
-      </main>
+      </div>
     );
   }
 
@@ -47,7 +47,7 @@ export default async function RosterPage({
       redirect("/login");
     }
     return (
-      <main className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
+      <div className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
         <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mb-4">
           <span className="text-2xl">🔒</span>
         </div>
@@ -55,7 +55,7 @@ export default async function RosterPage({
         <p className="text-zinc-400 max-w-md">
           You need casting access for this production to view the roster and organization directory.
         </p>
-      </main>
+      </div>
     );
   }
 
@@ -92,7 +92,7 @@ export default async function RosterPage({
 
   if (!production) {
     return (
-      <main className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
+      <div className="h-full bg-zinc-950 flex flex-col items-center justify-center p-10 text-center">
         <div className="w-16 h-16 bg-zinc-800 rounded-full flex items-center justify-center mb-4">
           <span className="text-2xl">📋</span>
         </div>
@@ -100,7 +100,7 @@ export default async function RosterPage({
         <p className="text-zinc-400 max-w-md">
           We couldn&apos;t find a production matching ID <strong>{showId}</strong> in the {tenant} database.
         </p>
-      </main>
+      </div>
     );
   }
 
@@ -215,7 +215,7 @@ interface RosterStudentRef {
   }
 
   return (
-    <main className="h-full bg-zinc-950">
+    <div className="h-full bg-zinc-950">
       <ComplianceDashboard
         tenant={tenant}
         productionId={showId}
@@ -242,6 +242,6 @@ interface RosterStudentRef {
         onChangeTimeSlot={handleChangeTimeSlot}
         onAssignMissingNumbers={handleAssignMissingNumbers}
       />
-    </main>
+    </div>
   );
 }

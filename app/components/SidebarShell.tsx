@@ -57,7 +57,8 @@ export default function SidebarShell({ children }: { children: React.ReactNode }
   
   return (
     <SidebarContext.Provider value={{ isCollapsed }}>
-      <aside 
+      <aside
+        aria-label="Workspace sidebar"
         className={`
           hidden md:flex h-full shrink-0 z-50 flex-col relative
           transition-all duration-300 ease-[cubic-bezier(0.25,1,0.5,1)]

@@ -33,7 +33,7 @@ export default async function ActivePublicLobbyDisplayPage({
 
   if (!isPostgresEnabled()) {
     return (
-      <main className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none">
         Lobby Display is temporarily unavailable.
       </main>
     );
@@ -42,7 +42,7 @@ export default async function ActivePublicLobbyDisplayPage({
   const bundle = await getActivePublicLobbyDisplayBundlePg(tenant);
   if (!bundle) {
     return (
-      <main className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center">
+      <main id="main-content" tabIndex={-1} className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center p-8 text-center focus:outline-none">
         No active production was found for this organization&apos;s Lobby Display.
       </main>
     );

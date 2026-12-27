@@ -30,9 +30,9 @@ export default async function TeamListPage({
   const productionId = parseInt(id, 10);
   if (!Number.isFinite(productionId) || productionId <= 0) {
     return (
-      <main className="min-h-[60vh] bg-zinc-950 flex items-center justify-center p-10 text-white">
+      <div className="min-h-[60vh] bg-zinc-950 flex items-center justify-center p-10 text-white">
         <p className="font-bold">Invalid production.</p>
-      </main>
+      </div>
     );
   }
 

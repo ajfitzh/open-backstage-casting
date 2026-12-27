@@ -20,7 +20,7 @@ export default async function ProductionScriptPage({
 
   if (result.status === "not_found") {
     return (
-      <main className="min-h-[70vh] bg-zinc-950 text-white flex flex-col items-center justify-center p-8 text-center space-y-3">
+      <div className="min-h-[70vh] bg-zinc-950 text-white flex flex-col items-center justify-center p-8 text-center space-y-3">
         <h1 className="text-xl font-black tracking-tight">Production Script Not Found</h1>
         <p className="text-sm text-zinc-400 max-w-md">
           We couldn&apos;t find a production matching this link.
@@ -31,13 +31,13 @@ export default async function ProductionScriptPage({
         >
           Return to Show Hub
         </Link>
-      </main>
+      </div>
     );
   }
 
   if (result.status === "forbidden") {
     return (
-      <main className="min-h-[70vh] bg-zinc-950 text-white flex flex-col items-center justify-center p-8 text-center space-y-4">
+      <div className="min-h-[70vh] bg-zinc-950 text-white flex flex-col items-center justify-center p-8 text-center space-y-4">
         <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center">
           <Lock size={24} className="text-red-400" />
         </div>
@@ -54,7 +54,7 @@ export default async function ProductionScriptPage({
         >
           Return to Dashboard
         </Link>
-      </main>
+      </div>
     );
   }
 
