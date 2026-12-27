@@ -92,3 +92,49 @@ jobs:
             echo "apple/project.yml produced schemes, and none were iOS or tvOS simulator schemes." >&2
             exit 1
           fi
+
+      - name: Run iOS UI & accessibility audit tests
+        if: steps.detect.outputs.project == '1'
+        run: |
+          set -o pipefail
+          SIM_ID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)
+          preferred = ["iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro", "iPhone 15"]
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          candidates.sort(reverse=True)
+          for pref in preferred:
+              for _, name, udid in candidates:
+                  if name == pref:
+                      print(udid)
+                      sys.exit(0)
+          if candidates:
+              print(candidates[0][2])
+              sys.exit(0)
+          sys.exit(1)
+          ')"
+          echo "Selected iPhone Simulator UDID: ${SIM_ID}"
+          set +e
+          xcodebuild test \
+            -project apple/OpenBackstage.xcodeproj \
+            -scheme OpenBackstageiOS \
+            -destination "platform=iOS Simulator,id=${SIM_ID}" \
+            -only-testing:OpenBackstageiOSUITests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee /tmp/ios-uitest.log
+          TEST_EXIT=$?
+          set -e
+          {
+            echo "## iOS Accessibility Audit Report"
+            echo
+            echo '```text'
+            grep -E '\[IOS-A11Y-(ISSUE|SUMMARY)\]' /tmp/ios-uitest.log || echo "No [IOS-A11Y-*] lines recorded."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -E '\[IOS-A11Y-(ISSUE|SUMMARY)\]' /tmp/ios-uitest.log || true
+          exit "${TEST_EXIT}"

@@ -11,4 +11,14 @@ final class OpenBackstageSmokeTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     }
+
+    func testSignInScreenAccessibilityAudit() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.staticTexts["Staged"].waitForExistence(timeout: 15))
+        if #available(iOS 17.0, *) {
+            try runAccessibilityAudit(app: app, screen: "sign-in", auditTypes: .all)
+        }
+    }
 }
