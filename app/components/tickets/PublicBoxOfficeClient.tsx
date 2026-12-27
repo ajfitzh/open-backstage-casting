@@ -538,7 +538,7 @@ export default function PublicBoxOfficeClient({
                         value={buyerName}
                         onChange={(e) => setBuyerName(e.target.value)}
                         placeholder="Jane Doe"
-                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-500"
+                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-blue-500"
                       />
                     </div>
                     <div>
@@ -552,7 +552,7 @@ export default function PublicBoxOfficeClient({
                         value={buyerEmail}
                         onChange={(e) => setBuyerEmail(e.target.value)}
                         placeholder="family@example.com"
-                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-500"
+                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-blue-500"
                       />
                     </div>
 
@@ -565,7 +565,7 @@ export default function PublicBoxOfficeClient({
                           id="public-ticket-credit-cast"
                           value={referredByPersonId}
                           onChange={(e) => setReferredByPersonId(e.target.value)}
-                          className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                          className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-blue-500"
                         >
                           <option value="">General Box Office</option>
                           {selectedPerf.show.castMembers.map((actor) => (
@@ -587,7 +587,7 @@ export default function PublicBoxOfficeClient({
                         value={promoCode}
                         onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
                         placeholder="CASTFAMILY or COMP"
-                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-500"
+                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-blue-500"
                       />
                     </div>
 
@@ -651,7 +651,7 @@ export default function PublicBoxOfficeClient({
                             value={customDonationDollars}
                             onChange={(e) => setCustomDonationDollars(e.target.value)}
                             placeholder="15"
-                            className="w-full bg-white dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl pl-7 pr-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-rose-500"
+                            className="w-full bg-white dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl pl-7 pr-3 py-2 text-sm text-slate-900 dark:text-white focus:border-rose-500"
                           />
                         </div>
                       )}
