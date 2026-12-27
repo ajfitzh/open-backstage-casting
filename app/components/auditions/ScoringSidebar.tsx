@@ -71,7 +71,7 @@ function NormalizedAudioPlayer({ src }: { src: string }) {
         preload="metadata"
         crossOrigin="anonymous"
         src={src}
-        className="w-full outline-none h-9"
+        className="w-full h-9"
         onPlay={handlePlay}
       />
       {isNormalized && !error && (
@@ -567,7 +567,7 @@ export default function ScoringSidebar({
               setCurrentScores((s) => ({ ...s, suggestedRoles: e.target.value }))
             }
             placeholder="e.g., Belle, Gaston, Featured Dancer..."
-            className="w-full bg-zinc-900 border border-white/10 px-3 py-2 rounded-xl text-xs text-white placeholder:text-zinc-600 focus:border-blue-500 outline-none"
+            className="w-full bg-zinc-900 border border-white/10 px-3 py-2 rounded-xl text-xs text-white placeholder:text-zinc-600 focus:border-blue-500"
           />
           {blueprintRoles.length > 0 && (
             <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto custom-scrollbar">
@@ -602,7 +602,7 @@ export default function ScoringSidebar({
             <MessageSquare size={12} /> Your Judge Notes
           </label>
           <textarea
-            className="w-full bg-zinc-900 border border-white/10 p-3 rounded-xl text-xs min-h-[84px] focus:border-blue-500 outline-none resize-none placeholder:text-zinc-600 text-white"
+            className="w-full bg-zinc-900 border border-white/10 p-3 rounded-xl text-xs min-h-[84px] focus:border-blue-500 resize-none placeholder:text-zinc-600 text-white"
             placeholder={`Notes on ${selectedPerson.name} (stored separately under your ballot)...`}
             value={currentScores.notes}
             onChange={(e) => setCurrentScores((s) => ({ ...s, notes: e.target.value }))}

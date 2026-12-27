@@ -90,7 +90,7 @@ export function AuditionDeckFilterBar({
               value={judgeRole}
               onChange={(e) => onJudgeRoleChange(e.target.value as JudgeRole)}
               aria-label="Judge Discipline"
-              className="bg-zinc-900 border border-white/10 rounded px-2 py-0.5 text-[10px] font-black uppercase text-zinc-200 outline-none cursor-pointer"
+              className="bg-zinc-900 border border-white/10 rounded px-2 py-0.5 text-[10px] font-black uppercase text-zinc-200 cursor-pointer"
             >
               <option value="Director">Director (Acting)</option>
               <option value="Music">Music Director (Vocal)</option>
@@ -185,7 +185,7 @@ export function AuditionDeckFilterBar({
               <input
                 value={searchQuery}
                 onChange={(e) => onSearchQueryChange(e.target.value)}
-                className="w-full bg-zinc-900 border border-white/10 rounded-xl py-2 pl-9 pr-3 text-xs focus:border-blue-500 outline-none text-white placeholder:text-zinc-500"
+                className="w-full bg-zinc-900 border border-white/10 rounded-xl py-2 pl-9 pr-3 text-xs focus:border-blue-500 text-white placeholder:text-zinc-500"
                 placeholder="Search name, #number, song, or preferred role..."
               />
             </div>
@@ -236,7 +236,7 @@ export function AuditionDeckFilterBar({
                 value={rangeFilter}
                 onChange={(e) => onRangeFilterChange(e.target.value)}
                 aria-label="Filter by Vocal Range"
-                className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-300 text-[10px] outline-none uppercase font-bold cursor-pointer shrink-0"
+                className="bg-zinc-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-zinc-300 text-[10px] uppercase font-bold cursor-pointer shrink-0"
               >
                 <option value="all">Any Range</option>
                 <option value="soprano">Soprano</option>

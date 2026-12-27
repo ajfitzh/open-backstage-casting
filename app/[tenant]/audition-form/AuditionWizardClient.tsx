@@ -369,7 +369,7 @@ export default function AuditionWizardClient({
                       required
                       minLength={8}
                       autoComplete="new-password"
-                      className="flex-1 bg-white dark:bg-zinc-950 border border-amber-300 dark:border-amber-500/30 rounded-xl px-4 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 outline-none focus:border-blue-600"
+                      className="flex-1 bg-white dark:bg-zinc-950 border border-amber-300 dark:border-amber-500/30 rounded-xl px-4 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-blue-600"
                     />
                     <button 
                       type="submit"
@@ -509,7 +509,7 @@ export default function AuditionWizardClient({
                 placeholder="Parent Email"
                 value={lookupData.email}
                 onChange={e => setLookupData({...lookupData, email: e.target.value})}
-                className="w-full rounded-xl sm:rounded-2xl border border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 p-4 sm:p-5 font-bold outline-none focus:border-blue-600 shadow-xs"
+                className="w-full rounded-xl sm:rounded-2xl border border-slate-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 p-4 sm:p-5 font-bold focus:border-blue-600 shadow-xs"
               />
               <button
                 type="submit"
