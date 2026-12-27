@@ -263,6 +263,7 @@ export default function BoxOfficeClient({
 
           <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Filter door scanner by performance"
               value={scanPerfId}
               onChange={(e) => setScanPerfId(Number(e.target.value))}
               className="bg-zinc-950 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-zinc-200"
@@ -293,6 +294,7 @@ export default function BoxOfficeClient({
         >
           <input
             type="text"
+            aria-label="Manual ticket code"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             placeholder="Or type / USB-scan ticket code (e.g. OBT-A1B2-C3D4)..."
@@ -348,10 +350,11 @@ export default function BoxOfficeClient({
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="lg:col-span-2">
-              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
+              <label htmlFor="perf-label" className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Performance Label *
               </label>
               <input
+                id="perf-label"
                 required
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
@@ -360,10 +363,11 @@ export default function BoxOfficeClient({
               />
             </div>
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
+              <label htmlFor="perf-date" className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Date *
               </label>
               <input
+                id="perf-date"
                 required
                 type="date"
                 value={perfDate}
@@ -372,10 +376,11 @@ export default function BoxOfficeClient({
               />
             </div>
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
+              <label htmlFor="perf-capacity" className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Seat Cap *
               </label>
               <input
+                id="perf-capacity"
                 required
                 type="number"
                 min={1}
@@ -385,10 +390,11 @@ export default function BoxOfficeClient({
               />
             </div>
             <div>
-              <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
+              <label htmlFor="perf-price" className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">
                 Price (USD) *
               </label>
               <input
+                id="perf-price"
                 required
                 type="number"
                 min={1}
@@ -402,8 +408,9 @@ export default function BoxOfficeClient({
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-2">
-              <label className="text-[10px] font-bold uppercase text-zinc-400">Doors Open:</label>
+              <label htmlFor="perf-doors-open" className="text-[10px] font-bold uppercase text-zinc-400">Doors Open:</label>
               <input
+                id="perf-doors-open"
                 value={doorsOpenAt}
                 onChange={(e) => setDoorsOpenAt(e.target.value)}
                 placeholder="6:30 PM"

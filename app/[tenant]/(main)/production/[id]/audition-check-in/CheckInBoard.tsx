@@ -203,7 +203,7 @@ export default function CheckInBoard({ tenant, productionTitle, initialCast }: {
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
             <input 
-              type="text" placeholder="Search by name or song..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+              type="text" aria-label="Search auditionees by name or song" placeholder="Search by name or song..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-900 border border-slate-800 text-white p-4 sm:p-5 pl-12 rounded-2xl text-base sm:text-lg font-bold outline-none focus:border-indigo-500 focus:ring-1 ring-indigo-500 transition-colors"
             />
           </div>

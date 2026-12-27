@@ -405,6 +405,7 @@ export default function CheckInKioskClient({
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-300" size={20} />
                         <input 
                             type="text" 
+                            aria-label="Search student name"
                             placeholder="Search student name..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
@@ -478,6 +479,8 @@ export default function CheckInKioskClient({
                                 {!isCheckedIn && !isAbsent && (
                                     <>
                                         <button 
+                                            type="button"
+                                            aria-label={`Tap In ${actor.name}`}
                                             onClick={() => handleAction(actor.personId, "IN")}
                                             disabled={isProcessing}
                                             className="col-span-2 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-black text-sm uppercase tracking-widest active:scale-95 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-50 select-none touch-manipulation [-webkit-touch-callout:none]"
@@ -485,6 +488,8 @@ export default function CheckInKioskClient({
                                             <UserCheck size={18} /> Tap In
                                         </button>
                                         <button 
+                                            type="button"
+                                            aria-label={`Mark ${actor.name} Absent`}
                                             onClick={() => handleAction(actor.personId, "ABSENT")}
                                             disabled={isProcessing}
                                             className="col-span-2 py-3 mt-1 bg-zinc-950 border border-zinc-800 hover:border-red-500 text-zinc-500 hover:text-red-500 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all select-none touch-manipulation [-webkit-touch-callout:none]"
@@ -496,6 +501,8 @@ export default function CheckInKioskClient({
 
                                 {isCheckedIn && !isCheckedOut && !isAbsent && (
                                     <button 
+                                        type="button"
+                                        aria-label={`Tap Out ${actor.name}`}
                                         onClick={() => handleAction(actor.personId, "OUT")}
                                         disabled={isProcessing}
                                         className="col-span-2 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black text-sm uppercase tracking-widest active:scale-95 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-50 select-none touch-manipulation [-webkit-touch-callout:none]"

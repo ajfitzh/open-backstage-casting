@@ -23,11 +23,6 @@
     "artistic-casting::label::.accent-blue-500",
     "artistic-casting::select-name::select",
     "artistic-script::aria-prohibited-attr::.min-h-full",
-    "checkin-box-office::label::input[max=\"26\"]",
-    "checkin-box-office::label::input[max=\"30\"]",
-    "checkin-box-office::label::input[value=\"Orchestra\"]",
-    "checkin-box-office::select-name::.flex-wrap.gap-2.items-center > .text-zinc-200",
-    "checkin-box-office::select-name::form > select",
     "parent-home::label::input",
     "parent-settings::label::.group:nth-child(3) > .group-hover\\:border-slate-400.focus-within\\:border-blue-600.dark\\:bg-black\\/20 > .bg-transparent[value=\"\"][type=\"text\"]",
     "parent-settings::label::.group:nth-child(5) > .group-hover\\:border-slate-400.focus-within\\:border-blue-600.dark\\:bg-black\\/20 > .bg-transparent[value=\"\"][type=\"text\"]",
@@ -35,7 +30,6 @@
     "parent-settings::label::input[readonly=\"\"]",
     "parent-settings::label::input[type=\"date\"]",
     "parent-settings::label::input[value=\"Pat Parent\"]",
-    "qa-archive::select-name::select",
     "qa-classes::nested-interactive::article:nth-child(1)",
     "qa-classes::nested-interactive::article:nth-child(10)",
     "qa-classes::nested-interactive::article:nth-child(11)",
@@ -98,8 +92,6 @@
     "staff-settings::label::input[type=\"date\"]",
     "staff-settings::label::input[value=\"America/New_York\"]",
     "staff-settings::label::input[value=\"QA Admin\"]",
-    "staff-venues::select-name::select",
-    "tickets-public-show::select-name::select",
-    "tickets-public::select-name::select"
+    "staff-venues::select-name::select"
   ]
 }

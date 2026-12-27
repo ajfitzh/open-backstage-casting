@@ -528,10 +528,11 @@ export default function PublicBoxOfficeClient({
                   {/* Buyer Info */}
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1">
+                      <label htmlFor="public-ticket-buyer-name" className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1">
                         Full Name *
                       </label>
                       <input
+                        id="public-ticket-buyer-name"
                         required
                         type="text"
                         value={buyerName}
@@ -541,10 +542,11 @@ export default function PublicBoxOfficeClient({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1">
+                      <label htmlFor="public-ticket-buyer-email" className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1">
                         Email for QR Tickets *
                       </label>
                       <input
+                        id="public-ticket-buyer-email"
                         required
                         type="email"
                         value={buyerEmail}
@@ -556,10 +558,11 @@ export default function PublicBoxOfficeClient({
 
                     {selectedPerf.show.castMembers.length > 0 && (
                       <div>
-                        <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1 flex items-center gap-1">
+                        <label htmlFor="public-ticket-credit-cast" className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1 flex items-center gap-1">
                           <Users size={11} /> Credit a Cast Member (Optional)
                         </label>
                         <select
+                          id="public-ticket-credit-cast"
                           value={referredByPersonId}
                           onChange={(e) => setReferredByPersonId(e.target.value)}
                           className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-300 dark:border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:border-blue-500"
@@ -575,10 +578,11 @@ export default function PublicBoxOfficeClient({
                     )}
 
                     <div>
-                      <label className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1">
+                      <label htmlFor="public-ticket-promo-code" className="block text-[10px] font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 mb-1">
                         Promo / Comp Code (Optional)
                       </label>
                       <input
+                        id="public-ticket-promo-code"
                         type="text"
                         value={promoCode}
                         onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
@@ -640,6 +644,7 @@ export default function PublicBoxOfficeClient({
                           </span>
                           <input
                             type="number"
+                            aria-label="Custom donation amount in dollars"
                             min="1"
                             step="1"
                             inputMode="decimal"
