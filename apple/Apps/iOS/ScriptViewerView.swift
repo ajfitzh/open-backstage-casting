@@ -221,10 +221,17 @@ struct ScriptViewerView: View {
                         if document.characters.isEmpty {
                             Text("No characters.")
                                 .font(.body)
+                                .foregroundStyle(.primary)
                         } else {
                             ForEach(document.characters, id: \.id) { character in
-                                Text(character.scriptName)
-                                    .font(.body)
+                                HStack(spacing: 10) {
+                                    Image(systemName: "person.fill")
+                                        .foregroundStyle(Color.stagedAmber)
+                                        .accessibilityHidden(true)
+                                    Text(character.scriptName)
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                }
                             }
                         }
                     } header: {
