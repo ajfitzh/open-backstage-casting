@@ -94,6 +94,11 @@ struct RootView: View {
                 staffTabContainer {
                     NavigationStack {
                         ScriptViewerView(model: model)
+                            .safeAreaInset(edge: .top, spacing: 0) {
+                                Color.stagedSurface
+                                    .frame(height: 20)
+                                    .accessibilityHidden(true)
+                            }
                     }
                 }
                 .tabItem {
