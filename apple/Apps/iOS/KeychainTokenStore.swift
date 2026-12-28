@@ -8,6 +8,7 @@ final class KeychainTokenStore: TokenStoring, Sendable {
     private let service = "org.openbackstage.ios"
     private let sessionAccount = "session"
     private let biometricAccount = "biometric"
+    private let demoPasscodeAccount = "demo-passcode"
 
     func load() async -> StoredSession? {
         guard let data = copy(account: sessionAccount) else { return nil }
@@ -28,26 +29,50 @@ final class KeychainTokenStore: TokenStoring, Sendable {
         remove(account: sessionAccount)
     }
 
-    func loadBiometricCredential() -> (token: String, tenant: String)? {
+    func loadBiometricCredential() -> (token: String, tenant: String, serverURL: String?)? {
         guard let data = copy(account: biometricAccount),
               let credential = try? JSONDecoder().decode(BiometricCredential.self, from: data),
               !credential.token.isEmpty,
               !credential.tenant.isEmpty
         else { return nil }
-        return (credential.token, credential.tenant)
+        return (credential.token, credential.tenant, credential.serverURL)
     }
 
-    func saveBiometricCredential(token: String, tenant: String) {
+    func saveBiometricCredential(token: String, tenant: String, serverURL: String? = nil) {
         let trimmedToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTenant = tenant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedServer = serverURL?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedToken.isEmpty, !trimmedTenant.isEmpty else { return }
-        let credential = BiometricCredential(token: trimmedToken, tenant: trimmedTenant)
+        let credential = BiometricCredential(
+            token: trimmedToken,
+            tenant: trimmedTenant,
+            serverURL: (trimmedServer?.isEmpty == false) ? trimmedServer : nil
+        )
         guard let data = try? JSONEncoder().encode(credential) else { return }
         write(account: biometricAccount, data: data)
     }
 
     func clearBiometricCredential() {
         remove(account: biometricAccount)
+    }
+
+    func loadDemoPasscode() -> String? {
+        guard let data = copy(account: demoPasscodeAccount),
+              let value = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty
+        else { return nil }
+        return value
+    }
+
+    func saveDemoPasscode(_ passcode: String) {
+        let digits = passcode.filter(\.isNumber)
+        guard digits.count == 4, let data = digits.data(using: .utf8) else { return }
+        write(account: demoPasscodeAccount, data: data)
+    }
+
+    func clearDemoPasscode() {
+        remove(account: demoPasscodeAccount)
     }
 
     private func query(account: String) -> [String: Any] {
@@ -85,4 +110,5 @@ final class KeychainTokenStore: TokenStoring, Sendable {
 private struct BiometricCredential: Codable, Sendable, Equatable {
     var token: String
     var tenant: String
+    var serverURL: String?
 }

@@ -81,4 +81,87 @@ final class Phase3DecodingTests: XCTestCase {
         XCTAssertEqual(NotificationRouting.route(kind: "broadcast")?.refreshMailbox, true)
         XCTAssertNil(NotificationRouting.route(kind: "unknown"))
     }
+
+    func testQAAndDemoQuickAuthClientAndDecoding() async throws {
+        let capture = QuickAuthRequestCapture()
+        let store = MemoryTokenStore()
+        let qaBaseURL = URL(string: "https://open-backstage.org")!
+        let qaClient = APIClient(baseURL: qaBaseURL, tokenStore: store) { request in
+            await capture.append(request)
+            let path = request.url?.path ?? ""
+            if path == "/api/v1/auth/qa-accounts" {
+                return (
+                    Data("""
+                    {"enabled":true,"tenant":"qa","accounts":[{"label":"Dana Director","role":"Director","email":"director@qa.test"}]}
+                    """.utf8),
+                    200
+                )
+            }
+            return (
+                Data("""
+                {"accessToken":"qa-acc","refreshToken":"qa-ref","biometricToken":"qa-bio","expiresIn":900,"tokenType":"Bearer","tenant":"qa","email":"director@qa.test","name":"Dana Director","role":"Director","scope":"staff"}
+                """.utf8),
+                200
+            )
+        }
+
+        let qaList = try await qaClient.qaAccounts()
+        XCTAssertTrue(qaList.enabled)
+        XCTAssertEqual(qaList.accounts.first?.email, "director@qa.test")
+
+        let qaSession = try await qaClient.exchangeQATester(email: "director@qa.test")
+        XCTAssertEqual(qaSession.biometricToken, "qa-bio")
+        let storedQA = await store.load()
+        XCTAssertEqual(storedQA?.tenant, "qa")
+        XCTAssertEqual(storedQA?.serverURL, "https://open-backstage.org")
+
+        let demoBaseURL = URL(string: "https://demo.open-backstage.org")!
+        let demoClient = APIClient(baseURL: demoBaseURL, tokenStore: store) { request in
+            await capture.append(request)
+            let path = request.url?.path ?? ""
+            if request.httpMethod == "GET" && path == "/api/v1/auth/demo-scenario" {
+                return (
+                    Data("""
+                    {"ok":true,"journeys":[{"id":"casting-night","title":"Casting night","summary":"Review cast","scenario":"casting-night","persona":"artistic"}],"scenarios":[{"name":"casting-night","title":"Casting night","summary":"Draft cast","clockNow":"2027-02-15T19:00:00.000Z","personas":["director","artistic"]}],"personas":[{"key":"director","label":"Director"},{"key":"artistic","label":"Artistic Team"}]}
+                    """.utf8),
+                    200
+                )
+            }
+            return (
+                Data("""
+                {"accessToken":"demo-acc","refreshToken":"demo-ref","biometricToken":"demo-bio","expiresIn":900,"tokenType":"Bearer","tenant":"scn-casting-night-abc123","email":"artistic@scn-casting-night-abc123.scn.test","name":"Artie Score","role":"Staff","scope":"staff","orgName":"Scenario Theater (Casting night)","scenarioName":"casting-night","persona":"artistic"}
+                """.utf8),
+                200
+            )
+        }
+
+        let catalog = try await demoClient.demoScenarioCatalog()
+        XCTAssertTrue(catalog.ok)
+        XCTAssertEqual(catalog.journeys.first?.id, "casting-night")
+
+        let entered = try await demoClient.enterDemoJourney(journeyId: "casting-night", passcode: "1357")
+        XCTAssertEqual(entered.scenarioName, "casting-night")
+        XCTAssertEqual(entered.persona, "artistic")
+        let storedDemo = await store.load()
+        XCTAssertEqual(storedDemo?.serverURL, "https://demo.open-backstage.org")
+        XCTAssertEqual(storedDemo?.scenarioName, "casting-night")
+        XCTAssertEqual(storedDemo?.persona, "artistic")
+
+        _ = try await demoClient.switchDemoPersona(tenant: "scn-casting-night-abc123", persona: "director")
+        let allRequests = await capture.all()
+        let switchReq = try XCTUnwrap(allRequests.last)
+        XCTAssertEqual(switchReq.value(forHTTPHeaderField: "Authorization"), "Bearer demo-acc")
+    }
+}
+
+private actor QuickAuthRequestCapture {
+    var requests: [URLRequest] = []
+
+    func append(_ request: URLRequest) {
+        requests.append(request)
+    }
+
+    func all() -> [URLRequest] {
+        requests
+    }
 }

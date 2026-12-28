@@ -5,6 +5,10 @@ struct ProfileSheetView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @AppStorage("staged.colorScheme") private var themePreferenceRaw = AppThemeMode.system.rawValue
+    #if DEBUG
+    @State private var isSwitchingRole = false
+    @State private var switchError: String?
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -46,11 +50,92 @@ struct ProfileSheetView: View {
                             .font(.body)
                     }
                     .accessibilityIdentifier("profile.workspace")
+                    if model.isDemoServer {
+                        LabeledContent {
+                            Text(model.session?.scenarioName ?? "Practice Theater")
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
+                        } label: {
+                            Text("Demo World")
+                                .font(.body)
+                        }
+                    }
                 } header: {
                     Text("Account")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Color.stagedSecondaryText)
                 }
+
+                #if DEBUG
+                if !UITestConfig.isActive, model.currentTenant.lowercased() == "qa", !model.isDemoServer {
+                    Section {
+                        if let switchError {
+                            Text(switchError)
+                                .font(.caption)
+                                .foregroundStyle(Color.stagedLiveRed)
+                        }
+                        ForEach(Self.qaRoleChoices, id: \.email) { choice in
+                            Button {
+                                Task { await switchToQA(choice.email) }
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(choice.role)
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                        Text(choice.label)
+                                            .font(.caption)
+                                            .foregroundStyle(Color.stagedSecondaryText)
+                                    }
+                                    Spacer()
+                                    if displayEmail.lowercased() == choice.email {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(Color.stagedAccent)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(minHeight: 44)
+                            }
+                            .disabled(isSwitchingRole)
+                        }
+                    } header: {
+                        Text("Switch QA Role")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    }
+                } else if !UITestConfig.isActive, model.isDemoServer, model.currentTenant.hasPrefix("scn-") {
+                    Section {
+                        if let switchError {
+                            Text(switchError)
+                                .font(.caption)
+                                .foregroundStyle(Color.stagedLiveRed)
+                        }
+                        ForEach(Self.demoRoleChoices, id: \.key) { choice in
+                            Button {
+                                Task { await switchToDemoPersona(choice.key) }
+                            } label: {
+                                HStack {
+                                    Text(choice.label)
+                                        .font(.body)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    if model.session?.persona == choice.key {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(Color.stagedAccent)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .frame(minHeight: 44)
+                            }
+                            .disabled(isSwitchingRole)
+                        }
+                    } header: {
+                        Text("Switch Practice Theater Role")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    }
+                }
+                #endif
 
                 Section {
                     NavigationLink {
@@ -132,6 +217,51 @@ struct ProfileSheetView: View {
             }
         }
     }
+
+    #if DEBUG
+    @MainActor
+    private func switchToQA(_ email: String) async {
+        isSwitchingRole = true
+        defer { isSwitchingRole = false }
+        switchError = nil
+        do {
+            try await model.signInQATester(email: email)
+            dismiss()
+        } catch {
+            switchError = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func switchToDemoPersona(_ persona: String) async {
+        isSwitchingRole = true
+        defer { isSwitchingRole = false }
+        switchError = nil
+        do {
+            try await model.switchActiveDemoPersona(persona)
+            dismiss()
+        } catch {
+            switchError = model.message(for: error)
+        }
+    }
+
+    private static let qaRoleChoices: [QATesterAccount] = [
+        QATesterAccount(label: "Dana Director", role: "Director", email: "director@qa.test"),
+        QATesterAccount(label: "QA Admin", role: "Admin", email: "admin@qa.test"),
+        QATesterAccount(label: "Miles Music", role: "Staff (Music Director)", email: "music@qa.test"),
+        QATesterAccount(label: "Casey Checkin", role: "Check In Team", email: "checkin@qa.test"),
+        QATesterAccount(label: "Pat Parent", role: "Parent/Guardian", email: "parent@qa.test"),
+    ]
+
+    private static let demoRoleChoices: [DemoPersonaOption] = [
+        DemoPersonaOption(key: "director", label: "Director"),
+        DemoPersonaOption(key: "artistic", label: "Artistic Team"),
+        DemoPersonaOption(key: "volunteerCoordinator", label: "Volunteer Coordinator"),
+        DemoPersonaOption(key: "checkin", label: "Check-In Volunteer"),
+        DemoPersonaOption(key: "parent", label: "Parent / Family"),
+        DemoPersonaOption(key: "customer", label: "Ticket Customer"),
+    ]
+    #endif
 
     private var themePreferenceLabel: String {
         (AppThemeMode(rawValue: themePreferenceRaw) ?? .system).label
