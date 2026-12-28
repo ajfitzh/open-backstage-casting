@@ -24,14 +24,14 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         return true
     }
 
+    private static let liquidGlassCapsuleTag = 0x57A6ED01
+
     @MainActor
-    private static func configureLiquidGlassTabBar() {
+    static func makeLiquidGlassTabBarAppearance() -> UITabBarAppearance {
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = UIColor(Color.stagedSurface)
         appearance.shadowColor = .clear
-        appearance.shadowImage = UIImage()
-        appearance.backgroundImage = makeFloatingCapsuleTabBarImage()
         appearance.selectionIndicatorImage = makeActiveTabPillImage()
 
         let selectedColor = UIColor(Color.stagedAccent)
@@ -52,6 +52,12 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
             itemAppearance.normal.titleTextAttributes = [.foregroundColor: normalColor]
         }
 
+        return appearance
+    }
+
+    @MainActor
+    private static func configureLiquidGlassTabBar() {
+        let appearance = makeLiquidGlassTabBarAppearance()
         let tabBar = UITabBar.appearance()
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance
@@ -59,90 +65,37 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
     }
 
     @MainActor
-    private static func makeFloatingCapsuleTabBarImage() -> UIImage {
-        let size = CGSize(width: 120, height: 83)
-        let capInsets = UIEdgeInsets(top: 54, left: 48, bottom: 2, right: 48)
+    static func applyLiquidGlassChrome(to tabBar: UITabBar) {
+        let appearance = makeLiquidGlassTabBarAppearance()
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+        tabBar.isTranslucent = false
 
-        func render(isDark: Bool) -> UIImage {
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 3
-            format.opaque = true
-            let renderer = UIGraphicsImageRenderer(size: size, format: format)
-            let image = renderer.image { context in
-                let cg = context.cgContext
-
-                let surface = isDark
-                    ? UIColor(red: 14 / 255, green: 15 / 255, blue: 18 / 255, alpha: 1)
-                    : UIColor(red: 242 / 255, green: 242 / 255, blue: 247 / 255, alpha: 1)
-                surface.setFill()
-                cg.fill(CGRect(origin: .zero, size: size))
-
-                let pillRect = CGRect(x: 12, y: 1, width: 96, height: 50)
-                let pillPath = UIBezierPath(roundedRect: pillRect, cornerRadius: 25)
-
-                // Soft ambient drop shadow beneath the floating capsule
-                cg.saveGState()
-                let shadowColor = isDark
-                    ? UIColor.black.withAlphaComponent(0.42).cgColor
-                    : UIColor.black.withAlphaComponent(0.10).cgColor
-                cg.setShadow(offset: CGSize(width: 0, height: 4), blur: 10, color: shadowColor)
-                (isDark
-                    ? UIColor(red: 24 / 255, green: 26 / 255, blue: 32 / 255, alpha: 1)
-                    : UIColor.white).setFill()
-                pillPath.fill()
-                cg.restoreGState()
-
-                // Frosted vertical glass gradient inside the capsule
-                cg.saveGState()
-                pillPath.addClip()
-                let topColor = isDark
-                    ? UIColor(red: 35 / 255, green: 39 / 255, blue: 52 / 255, alpha: 1).cgColor
-                    : UIColor.white.cgColor
-                let bottomColor = isDark
-                    ? UIColor(red: 24 / 255, green: 26 / 255, blue: 32 / 255, alpha: 1).cgColor
-                    : UIColor(red: 245 / 255, green: 246 / 255, blue: 250 / 255, alpha: 1).cgColor
-                let colorSpace = CGColorSpaceCreateDeviceRGB()
-                if let gradient = CGGradient(
-                    colorsSpace: colorSpace,
-                    colors: [topColor, bottomColor] as CFArray,
-                    locations: [0, 1]
-                ) {
-                    cg.drawLinearGradient(
-                        gradient,
-                        start: CGPoint(x: pillRect.midX, y: pillRect.minY),
-                        end: CGPoint(x: pillRect.midX, y: pillRect.maxY),
-                        options: []
-                    )
-                }
-
-                // Subtle top specular inner sheen
-                let sheenColor = isDark
-                    ? UIColor.white.withAlphaComponent(0.12)
-                    : UIColor.white.withAlphaComponent(0.90)
-                let sheenPath = UIBezierPath(
-                    roundedRect: pillRect.insetBy(dx: 1, dy: 1),
-                    cornerRadius: 24
-                )
-                sheenColor.setStroke()
-                sheenPath.lineWidth = 0.75
-                sheenPath.stroke()
-                cg.restoreGState()
-
-                // Crisp 1pt specular outer rim
-                let strokeColor = isDark
-                    ? UIColor.white.withAlphaComponent(0.20)
-                    : UIColor.black.withAlphaComponent(0.08)
-                strokeColor.setStroke()
-                pillPath.lineWidth = 1
-                pillPath.stroke()
-            }
-            return image.resizableImage(withCapInsets: capInsets, resizingMode: .stretch)
+        let capsule: TabBarFloatingCapsuleView
+        if let existing = tabBar.viewWithTag(liquidGlassCapsuleTag) as? TabBarFloatingCapsuleView {
+            capsule = existing
+        } else {
+            let created = TabBarFloatingCapsuleView(frame: .zero)
+            created.tag = liquidGlassCapsuleTag
+            capsule = created
         }
 
-        let asset = UIImageAsset()
-        asset.register(render(isDark: false), with: UITraitCollection(userInterfaceStyle: .light))
-        asset.register(render(isDark: true), with: UITraitCollection(userInterfaceStyle: .dark))
-        return asset.image(with: UITraitCollection(userInterfaceStyle: .light))
+        if tabBar.bounds.width > 24 {
+            let safeBottom = tabBar.safeAreaInsets.bottom
+            let barContentHeight = max(49, tabBar.bounds.height - safeBottom)
+            let pillHeight = min(52, barContentHeight + 2)
+            let pillY = max(0, (barContentHeight - pillHeight) / 2)
+            let pillWidth = max(0, tabBar.bounds.width - 24)
+            capsule.frame = CGRect(x: 12, y: pillY, width: pillWidth, height: pillHeight)
+        }
+
+        if let firstButton = tabBar.subviews.first(where: { $0 is UIControl }) {
+            tabBar.insertSubview(capsule, belowSubview: firstButton)
+        } else if capsule.superview == nil {
+            tabBar.insertSubview(capsule, at: min(1, tabBar.subviews.count))
+        }
+
+        capsule.applyThemeColors()
     }
 
     @MainActor
@@ -229,6 +182,60 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
             _ = NotificationRouter.shared.handleNotification(userInfo: userInfo)
         }
         completionHandler([.banner, .badge, .sound])
+    }
+}
+
+private final class TabBarFloatingCapsuleView: UIView {
+    private let fillView = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+        backgroundColor = .clear
+
+        fillView.isUserInteractionEnabled = false
+        fillView.isAccessibilityElement = false
+        fillView.accessibilityElementsHidden = true
+        fillView.clipsToBounds = true
+        fillView.layer.cornerCurve = .continuous
+        fillView.layer.borderWidth = 1
+        fillView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        fillView.frame = bounds
+        addSubview(fillView)
+
+        layer.shadowOffset = CGSize(width: 0, height: 3)
+        layer.shadowRadius = 8
+
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TabBarFloatingCapsuleView, _) in
+            view.applyThemeColors()
+        }
+
+        applyThemeColors()
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let radius = bounds.height / 2
+        fillView.frame = bounds
+        fillView.layer.cornerRadius = radius
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
+        applyThemeColors()
+    }
+
+    func applyThemeColors() {
+        let isDark = traitCollection.userInterfaceStyle == .dark
+        fillView.backgroundColor = UIColor(Color.stagedCard).resolvedColor(with: traitCollection)
+        fillView.layer.borderColor = (isDark
+            ? UIColor.white.withAlphaComponent(0.18)
+            : UIColor.black.withAlphaComponent(0.08)).cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = isDark ? 0.36 : 0.09
     }
 }
 #endif
