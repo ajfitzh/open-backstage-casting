@@ -25,8 +25,6 @@ struct CrewDashboardView: View {
         ("house", "House", "building.2"),
     ]
 
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -111,7 +109,7 @@ struct CrewDashboardView: View {
                 Label("Open Intercom", systemImage: "mic.fill")
                     .font(.body.weight(.semibold))
             }
-            .buttonStyle(StagedTintedPillButtonStyle(tint: .stagedAmber))
+            .buttonStyle(StagedTintedPillButtonStyle(tone: .amber))
         }
         .stagedHeroCardStyle(accent: intercom.isMuted ? .stagedAmber : .stagedEmerald)
     }
@@ -199,17 +197,15 @@ struct CrewDashboardView: View {
                         } label: {
                             Text(camera.label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? Color.stagedAccent : Color.primary)
+                                .foregroundStyle(isSelected ? StagedPillTone.accent.foreground : Color.primary)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
-                                    isSelected
-                                        ? Color.stagedAccent.opacity(colorScheme == .dark ? 0.20 : 0.12)
-                                        : Color.stagedSurface
+                                    isSelected ? StagedPillTone.accent.background : Color.stagedSurface
                                 )
                                 .overlay {
                                     Capsule()
                                         .strokeBorder(
-                                            isSelected ? Color.stagedAccent.opacity(0.45) : Color.stagedGlassStrokeTop,
+                                            isSelected ? StagedPillTone.accent.border : Color.stagedGlassStrokeTop,
                                             lineWidth: 1
                                         )
                                 }

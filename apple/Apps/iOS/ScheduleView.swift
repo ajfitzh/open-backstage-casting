@@ -102,7 +102,7 @@ struct ScheduleView: View {
                 Label("Subscribe", systemImage: "square.and.arrow.up")
                     .font(.body.weight(.semibold))
             }
-            .buttonStyle(StagedTintedPillButtonStyle(tint: .stagedAmber))
+            .buttonStyle(StagedTintedPillButtonStyle(tone: .amber))
             .disabled(schedule.items.isEmpty)
         }
         .stagedCardStyle()

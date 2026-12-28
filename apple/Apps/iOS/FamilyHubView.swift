@@ -170,7 +170,7 @@ struct FamilyHubView: View {
                 Label("QR Check-In", systemImage: "qrcode.viewfinder")
                     .font(.body.weight(.semibold))
             }
-            .buttonStyle(StagedTintedPillButtonStyle(tint: .stagedEmerald))
+            .buttonStyle(StagedTintedPillButtonStyle(tone: .emerald))
         }
         .stagedCardStyle()
     }

@@ -113,16 +113,7 @@ struct StagedCardStyle: ViewModifier {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ZStack {
-                    Color.stagedCard
-                    LinearGradient(
-                        colors: [Color.stagedGlassSheen, .clear],
-                        startPoint: .top,
-                        endPoint: .center
-                    )
-                }
-            }
+            .background(Color.stagedCard)
             .clipShape(shape)
             .overlay {
                 shape.strokeBorder(
@@ -134,7 +125,7 @@ struct StagedCardStyle: ViewModifier {
                     lineWidth: 1
                 )
             }
-            .shadow(color: Color.stagedGlassShadow, radius: 10, x: 0, y: 4)
+            .shadow(color: Color.stagedGlassShadow, radius: 6, x: 0, y: 2)
     }
 }
 
@@ -147,64 +138,90 @@ struct StagedHeroCardStyle: ViewModifier {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ZStack {
-                    Color.stagedCard
-                    RadialGradient(
-                        colors: [
-                            accent.opacity(colorScheme == .dark ? 0.14 : 0.07),
-                            .clear,
-                        ],
-                        center: .topTrailing,
-                        startRadius: 8,
-                        endRadius: 190
-                    )
-                    LinearGradient(
-                        colors: [Color.stagedGlassSheen, .clear],
-                        startPoint: .top,
-                        endPoint: .center
-                    )
-                }
-            }
+            .background(Color.stagedCard)
             .clipShape(shape)
             .overlay {
                 shape.strokeBorder(
                     LinearGradient(
-                        colors: [Color.stagedGlassStrokeTop, Color.stagedGlassStrokeBottom],
+                        colors: [
+                            accent.opacity(colorScheme == .dark ? 0.55 : 0.35),
+                            Color.stagedGlassStrokeTop,
+                            Color.stagedGlassStrokeBottom,
+                        ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1
+                    lineWidth: 1.25
                 )
             }
-            .shadow(color: Color.stagedGlassShadow, radius: 10, x: 0, y: 4)
+            .shadow(color: accent.opacity(colorScheme == .dark ? 0.16 : 0.08), radius: 10, x: 0, y: 4)
+    }
+}
+
+enum StagedPillTone {
+    case amber
+    case emerald
+    case accent
+
+    var background: Color {
+        switch self {
+        case .amber:
+            return Color.adaptive(dark: Color(stagedHex: "2E220D"), light: Color(stagedHex: "FEF3C7"))
+        case .emerald:
+            return Color.adaptive(dark: Color(stagedHex: "0D2B24"), light: Color(stagedHex: "DCFCE7"))
+        case .accent:
+            return Color.adaptive(dark: Color(stagedHex: "152542"), light: Color(stagedHex: "DBEAFE"))
+        }
+    }
+
+    var foreground: Color {
+        switch self {
+        case .amber:
+            return Color.adaptive(dark: Color(stagedHex: "FDE68A"), light: Color(stagedHex: "78350F"))
+        case .emerald:
+            return Color.adaptive(dark: Color(stagedHex: "6EE7B7"), light: Color(stagedHex: "065F46"))
+        case .accent:
+            return Color.adaptive(dark: Color(stagedHex: "BFDBFE"), light: Color(stagedHex: "1E3A8A"))
+        }
+    }
+
+    var border: Color {
+        switch self {
+        case .amber:
+            return Color.adaptive(
+                dark: Color(stagedHex: "FBBF24").opacity(0.45),
+                light: Color(stagedHex: "92400E").opacity(0.28)
+            )
+        case .emerald:
+            return Color.adaptive(
+                dark: Color(stagedHex: "34D399").opacity(0.45),
+                light: Color(stagedHex: "065F46").opacity(0.28)
+            )
+        case .accent:
+            return Color.adaptive(
+                dark: Color(stagedHex: "93C5FD").opacity(0.48),
+                light: Color(stagedHex: "1D4ED8").opacity(0.28)
+            )
+        }
     }
 }
 
 struct StagedTintedPillButtonStyle: ButtonStyle {
-    let tint: Color
-    @Environment(\.colorScheme) private var colorScheme
+    let tone: StagedPillTone
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(tint)
+            .foregroundStyle(tone.foreground)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background {
-                Capsule()
-                    .fill(Color.stagedCard.opacity(colorScheme == .dark ? 0.5 : 0.6))
-                    .overlay {
-                        Capsule()
-                            .fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.12))
-                    }
-            }
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(tone.background, in: Capsule())
             .overlay {
                 Capsule()
-                    .strokeBorder(tint.opacity(colorScheme == .dark ? 0.42 : 0.28), lineWidth: 1)
+                    .strokeBorder(tone.border, lineWidth: 1)
             }
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.80 : (isEnabled ? 1.0 : 0.5))

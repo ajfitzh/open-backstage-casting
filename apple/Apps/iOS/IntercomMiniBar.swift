@@ -38,7 +38,7 @@ struct IntercomMiniBar: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(statusLine)
-                            .font(.caption)
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
@@ -92,16 +92,7 @@ struct IntercomMiniBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background {
-            ZStack {
-                Color.stagedCard
-                LinearGradient(
-                    colors: [Color.stagedGlassSheen, .clear],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-        }
+        .background(Color.stagedCard)
         .clipShape(Capsule())
         .overlay {
             Capsule()
@@ -114,7 +105,7 @@ struct IntercomMiniBar: View {
                     lineWidth: 1
                 )
         }
-        .shadow(color: Color.stagedGlassShadow, radius: 10, x: 0, y: 4)
+        .shadow(color: Color.stagedGlassShadow, radius: 4, x: 0, y: 2)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .task(id: connectKey) {

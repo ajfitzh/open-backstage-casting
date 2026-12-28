@@ -27,7 +27,7 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
     @MainActor
     private static func configureLiquidGlassTabBar() {
         let appearance = UITabBarAppearance()
-        appearance.configureWithTransparentBackground()
+        appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = UIColor(Color.stagedSurface)
         appearance.shadowColor = .clear
         appearance.shadowImage = UIImage()
