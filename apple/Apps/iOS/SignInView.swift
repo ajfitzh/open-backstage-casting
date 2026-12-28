@@ -15,7 +15,6 @@ struct SignInView: View {
     @State private var pendingIdentityToken: String?
     @State private var pendingFullName: String?
 
-    #if DEBUG
     @State private var qaAccounts: [QATesterAccount] = Self.fallbackQAAccounts
     @State private var demoPasscode = ""
     @State private var demoJourneys: [DemoJourneyOption] = Self.fallbackDemoJourneys
@@ -25,7 +24,6 @@ struct SignInView: View {
     @State private var selectedScenarioPersona = "director"
     @State private var isShowingAllScenarios = false
     @State private var didLoadQuickAuthCatalog = false
-    #endif
 
     var body: some View {
         ScrollView {
