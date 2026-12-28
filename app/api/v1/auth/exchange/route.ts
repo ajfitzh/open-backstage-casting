@@ -5,12 +5,14 @@ import { findWorkspacesForEmail } from "@/app/lib/tenant-directory";
 import {
   verifyBiometricToken,
   computeCredentialFingerprint,
+  createBiometricToken,
 } from "@/app/lib/workspace-handoff";
 import {
   createMobileAccessToken,
   createMobileRefreshToken,
   mapRoleToScope,
 } from "@/app/lib/mobile-bearer";
+import { resolveMobileQaTesterRequest } from "@/app/lib/mobile-quick-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,7 @@ export async function POST(req: NextRequest) {
       fullName?: string;
       tenant?: string;
       biometricToken?: string;
+      email?: string;
     };
     let body: ExchangeBody | null = null;
 
@@ -55,9 +58,9 @@ export async function POST(req: NextRequest) {
     }
 
     const method = body.method;
-    if (method !== "apple" && method !== "biometric") {
+    if (method !== "apple" && method !== "biometric" && method !== "qa-tester") {
       return NextResponse.json(
-        { error: "Invalid exchange method. Must be 'apple' or 'biometric'." },
+        { error: "Invalid exchange method. Must be 'apple', 'biometric', or 'qa-tester'." },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
@@ -66,6 +69,77 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Invalid workspace selection." },
         { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (method === "qa-tester") {
+      const resolved = resolveMobileQaTesterRequest({
+        email: body.email,
+        tenant: body.tenant,
+      });
+      if (!resolved.ok) {
+        return NextResponse.json(
+          { error: resolved.error },
+          { status: resolved.status, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const member = await findUserByEmail(resolved.tenant, resolved.account.email);
+      if (!member) {
+        return NextResponse.json(
+          { error: "QA tester account not found. Has the QA tenant been seeded?" },
+          { status: 404, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const memberName = member.name || resolved.account.label || resolved.account.email;
+      const memberRole = member.role || resolved.account.role || "Parent";
+      const scope = mapRoleToScope(memberRole);
+      const pwdFingerprint = computeCredentialFingerprint(member.appPassword);
+
+      const accessToken = createMobileAccessToken({
+        email: member.email,
+        name: memberName,
+        tenant: resolved.tenant,
+        role: memberRole,
+        scope,
+        productionId: null,
+        pwdFingerprint,
+      });
+
+      const refreshToken = createMobileRefreshToken({
+        email: member.email,
+        name: memberName,
+        tenant: resolved.tenant,
+        role: memberRole,
+        scope,
+        productionId: null,
+        pwdFingerprint,
+      });
+
+      const biometricToken = createBiometricToken(
+        {
+          email: member.email,
+          name: memberName,
+          tenant: resolved.tenant,
+        },
+        { passwordHash: member.appPassword ?? null }
+      );
+
+      return NextResponse.json(
+        {
+          accessToken,
+          refreshToken,
+          biometricToken,
+          expiresIn: 900,
+          tokenType: "Bearer",
+          tenant: resolved.tenant,
+          email: member.email,
+          name: memberName,
+          role: memberRole,
+          scope,
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -179,10 +253,20 @@ export async function POST(req: NextRequest) {
         pwdFingerprint,
       });
 
+      const biometricToken = createBiometricToken(
+        {
+          email: verified.email,
+          name: memberName,
+          tenant: resolvedTenant,
+        },
+        { passwordHash: appPasswordHash ?? null }
+      );
+
       return NextResponse.json(
         {
           accessToken,
           refreshToken,
+          biometricToken,
           expiresIn: 900,
           tokenType: "Bearer",
           tenant: resolvedTenant,
@@ -261,10 +345,20 @@ export async function POST(req: NextRequest) {
       pwdFingerprint,
     });
 
+    const biometricToken = createBiometricToken(
+      {
+        email: verified.email,
+        name: memberName,
+        tenant,
+      },
+      { passwordHash: member.appPassword ?? null }
+    );
+
     return NextResponse.json(
       {
         accessToken,
         refreshToken,
+        biometricToken,
         expiresIn: 900,
         tokenType: "Bearer",
         tenant,

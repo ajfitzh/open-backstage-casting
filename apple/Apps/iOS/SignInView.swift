@@ -10,9 +10,22 @@ struct SignInView: View {
     @State private var tenantDraft = ""
     @State private var statusMessage: String?
     @State private var isWorking = false
+    @State private var workingLabel = "Signing in"
     @State private var workspaces: [WorkspaceChoice] = []
     @State private var pendingIdentityToken: String?
     @State private var pendingFullName: String?
+
+    #if DEBUG
+    @State private var qaAccounts: [QATesterAccount] = Self.fallbackQAAccounts
+    @State private var demoPasscode = ""
+    @State private var demoJourneys: [DemoJourneyOption] = Self.fallbackDemoJourneys
+    @State private var demoScenarios: [DemoScenarioOption] = Self.fallbackDemoScenarios
+    @State private var demoPersonas: [DemoPersonaOption] = Self.fallbackDemoPersonas
+    @State private var selectedScenarioName = "casting-night"
+    @State private var selectedScenarioPersona = "director"
+    @State private var isShowingAllScenarios = false
+    @State private var didLoadQuickAuthCatalog = false
+    #endif
 
     var body: some View {
         ScrollView {
@@ -64,7 +77,7 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.medium))
-                        .foregroundStyle(Color.stagedAccent)
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.stagedAccent)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.stagedCard)
                         .overlay(
@@ -78,7 +91,7 @@ struct SignInView: View {
                 .disabled(isWorking)
 
                 if isWorking {
-                    ProgressView("Signing in")
+                    ProgressView(workingLabel)
                 }
 
                 if let statusMessage, !statusMessage.isEmpty {
@@ -104,6 +117,12 @@ struct SignInView: View {
                         .disabled(isWorking)
                     }
                 }
+
+                #if DEBUG
+                if !UITestConfig.isActive {
+                    qaAndDemoQuickLoginSection
+                }
+                #endif
             }
             .padding()
         }
@@ -113,6 +132,13 @@ struct SignInView: View {
                 workspaces = UITestConfig.signInWorkspaceChoices
                 pendingIdentityToken = "uitest-apple-identity-token"
                 statusMessage = "Multiple workspaces match your account. Choose one to continue."
+            }
+            if !UITestConfig.isActive, !didLoadQuickAuthCatalog {
+                didLoadQuickAuthCatalog = true
+                if demoPasscode.isEmpty, let saved = model.tokens.loadDemoPasscode() {
+                    demoPasscode = saved
+                }
+                Task { await loadQuickAuthCatalog() }
             }
             #endif
         }
@@ -137,11 +163,13 @@ struct SignInView: View {
             statusMessage = "Sign in with Apple again to choose a workspace."
             return
         }
+        workingLabel = "Signing in"
         isWorking = true
         defer { isWorking = false }
         statusMessage = nil
         do {
-            _ = try await model.client.exchangeApple(
+            model.setBaseURL(AppModel.defaultBaseURL)
+            let auth = try await model.client.exchangeApple(
                 identityToken: identityToken,
                 fullName: pendingFullName,
                 tenant: tenant
@@ -149,7 +177,7 @@ struct SignInView: View {
             workspaces = []
             pendingIdentityToken = nil
             pendingFullName = nil
-            await model.adoptStoredSession()
+            await model.adoptAuthSession(auth, serverURL: AppModel.defaultBaseURL)
             if model.session == nil {
                 statusMessage = "Signed in, but the session could not be stored."
             }
@@ -170,6 +198,7 @@ struct SignInView: View {
             return
         }
 
+        workingLabel = "Signing in"
         isWorking = true
         defer { isWorking = false }
         statusMessage = nil
@@ -180,14 +209,24 @@ struct SignInView: View {
             )
             guard accepted else { return }
             guard let credential = model.tokens.loadBiometricCredential() else {
+                if AppEnvironment.showsQATools {
+                    workingLabel = "Signing into QA"
+                    try await model.signInQATester(email: "director@qa.test")
+                    if model.session == nil {
+                        statusMessage = "QA sign-in succeeded, but the session could not be stored."
+                    }
+                    return
+                }
                 statusMessage = "No Face ID credential is saved on this device. Sign in with Apple."
                 return
             }
-            _ = try await model.client.exchangeBiometric(
+            let targetURL = credential.serverURL.flatMap { URL(string: $0) } ?? AppModel.defaultBaseURL
+            model.setBaseURL(targetURL)
+            let auth = try await model.client.exchangeBiometric(
                 biometricToken: credential.token,
                 tenant: credential.tenant
             )
-            await model.adoptStoredSession()
+            await model.adoptAuthSession(auth, serverURL: targetURL)
             if model.session == nil {
                 statusMessage = "Face ID succeeded, but the session could not be stored."
             }
@@ -206,6 +245,394 @@ struct SignInView: View {
             return false
         }
     }
+
+    private var qaAndDemoQuickLoginSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Divider()
+                .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("QA Quick Login")
+                    .font(.headline)
+                Text("Sign directly into the live QA theater (qa.open-backstage.org) and enroll Face ID.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.stagedSecondaryText)
+
+                ForEach(qaAccounts) { account in
+                    Button {
+                        Task { await signInQA(account) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: Self.iconForRole(account.role))
+                                .foregroundStyle(Color.stagedAccent)
+                                .frame(width: 22)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(account.role)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text("\(account.label) · \(account.email)")
+                                    .font(.footnote)
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.stagedSecondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.stagedCard)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.stagedSecondaryText.opacity(0.35), lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("signin.qa.\(account.email)")
+                }
+            }
+
+            Divider()
+                .padding(.vertical, 4)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Quick-Create Testing Worlds")
+                    .font(.headline)
+                Text("Spin up a fresh temporary theater on demo.open-backstage.org for casting, auditions, check-in, or family testing.")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.stagedSecondaryText)
+
+                TextField(
+                    "4-digit demo passcode",
+                    text: $demoPasscode,
+                    prompt: Text("4-digit demo passcode").foregroundColor(Color.stagedSecondaryText),
+                    axis: .vertical
+                )
+                .keyboardType(.numberPad)
+                .textContentType(.oneTimeCode)
+                .font(.body)
+                .lineLimit(1...2)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(minHeight: 44)
+                .background(Color.stagedCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(Color.stagedSecondaryText.opacity(0.45), lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityLabel("4-digit demo passcode")
+                .accessibilityIdentifier("signin.demo.passcode")
+                .disabled(isWorking)
+
+                if isWorking {
+                    ProgressView(workingLabel)
+                } else if let statusMessage, !statusMessage.isEmpty {
+                    Text(statusMessage)
+                        .font(.body)
+                        .foregroundStyle(Color.stagedLiveRed)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                ForEach(demoJourneys) { journey in
+                    Button {
+                        Task { await launchJourney(journey) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: Self.iconForJourney(journey.id))
+                                .foregroundStyle(Color.stagedAccent)
+                                .frame(width: 22)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(journey.title)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(journey.summary)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.stagedSecondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                            Image(systemName: "plus.circle")
+                                .foregroundStyle(Color.stagedAccent)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(Color.stagedCard)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(Color.stagedSecondaryText.opacity(0.35), lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("signin.demo.journey.\(journey.id)")
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Button {
+                        isShowingAllScenarios.toggle()
+                    } label: {
+                        HStack {
+                            Text("All lifecycle scenarios")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: isShowingAllScenarios ? "chevron.up" : "chevron.down")
+                                .foregroundStyle(Color.stagedSecondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("signin.demo.toggleAllScenarios")
+
+                    if isShowingAllScenarios {
+                        Picker("Scenario", selection: $selectedScenarioName) {
+                            ForEach(demoScenarios) { scenario in
+                                Text(scenario.title).tag(scenario.name)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(minHeight: 44)
+                        .disabled(isWorking)
+                        .onChange(of: selectedScenarioName) { _, newValue in
+                            if let scenario = demoScenarios.first(where: { $0.name == newValue }),
+                               !scenario.personas.contains(selectedScenarioPersona),
+                               let firstPersona = scenario.personas.first
+                            {
+                                selectedScenarioPersona = firstPersona
+                            }
+                        }
+
+                        Picker("Role", selection: $selectedScenarioPersona) {
+                            ForEach(availablePersonasForSelectedScenario) { persona in
+                                Text(persona.label).tag(persona.key)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(minHeight: 44)
+                        .disabled(isWorking)
+
+                        Button {
+                            Task { await launchSelectedScenario() }
+                        } label: {
+                            Label("Create & Enter Practice Theater", systemImage: "sparkles")
+                                .font(.body.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.stagedAccentFill)
+                        .disabled(isWorking)
+                        .accessibilityIdentifier("signin.demo.createScenario")
+                    }
+                }
+                .padding(12)
+                .background(Color.stagedCard)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(Color.stagedSecondaryText.opacity(0.35), lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("signin.qa.section")
+    }
+
+    private var availablePersonasForSelectedScenario: [DemoPersonaOption] {
+        guard let scenario = demoScenarios.first(where: { $0.name == selectedScenarioName }) else {
+            return demoPersonas
+        }
+        let filtered = demoPersonas.filter { scenario.personas.contains($0.key) }
+        return filtered.isEmpty ? demoPersonas : filtered
+    }
+
+    @MainActor
+    private func loadQuickAuthCatalog() async {
+        let qaClient = APIClient(baseURL: AppModel.defaultBaseURL, tokenStore: MemoryTokenStore())
+        if let response = try? await qaClient.qaAccounts(), response.enabled, !response.accounts.isEmpty {
+            qaAccounts = response.accounts
+        }
+
+        let demoClient = APIClient(baseURL: AppModel.demoBaseURL, tokenStore: MemoryTokenStore())
+        if let catalog = try? await demoClient.demoScenarioCatalog(), catalog.ok {
+            if !catalog.journeys.isEmpty {
+                demoJourneys = catalog.journeys
+            }
+            if !catalog.scenarios.isEmpty {
+                demoScenarios = catalog.scenarios
+            }
+            if !catalog.personas.isEmpty {
+                demoPersonas = catalog.personas
+            }
+        }
+    }
+
+    @MainActor
+    private func signInQA(_ account: QATesterAccount) async {
+        workingLabel = "Signing into QA as \(account.label)"
+        isWorking = true
+        defer { isWorking = false }
+        statusMessage = nil
+        do {
+            try await model.signInQATester(email: account.email)
+            if model.session == nil {
+                statusMessage = "QA sign-in succeeded, but the session could not be stored."
+            }
+        } catch {
+            statusMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func launchJourney(_ journey: DemoJourneyOption) async {
+        let digits = demoPasscode.filter(\.isNumber)
+        guard digits.count == 4 else {
+            statusMessage = "Enter the 4-digit demo passcode first."
+            return
+        }
+        workingLabel = "Building practice theater…"
+        isWorking = true
+        defer { isWorking = false }
+        statusMessage = nil
+        do {
+            try await model.launchDemoJourney(journeyId: journey.id, passcode: digits)
+            if model.session == nil {
+                statusMessage = "Practice theater created, but the session could not be stored."
+            }
+        } catch {
+            statusMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func launchSelectedScenario() async {
+        let digits = demoPasscode.filter(\.isNumber)
+        guard digits.count == 4 else {
+            statusMessage = "Enter the 4-digit demo passcode first."
+            return
+        }
+        workingLabel = "Building practice theater…"
+        isWorking = true
+        defer { isWorking = false }
+        statusMessage = nil
+        do {
+            try await model.launchDemoScenario(
+                scenario: selectedScenarioName,
+                persona: selectedScenarioPersona,
+                passcode: digits
+            )
+            if model.session == nil {
+                statusMessage = "Practice theater created, but the session could not be stored."
+            }
+        } catch {
+            statusMessage = model.message(for: error)
+        }
+    }
+
+    private static func iconForRole(_ role: String) -> String {
+        let lower = role.lowercased()
+        if lower.contains("admin") { return "shield.lefthalf.filled" }
+        if lower.contains("director") { return "theatermasks" }
+        if lower.contains("music") { return "music.note" }
+        if lower.contains("check") { return "checkmark.circle" }
+        return "figure.2.and.child.holdinghands"
+    }
+
+    private static func iconForJourney(_ id: String) -> String {
+        switch id {
+        case "check-in": return "qrcode.viewfinder"
+        case "auditions": return "mic"
+        case "casting-night": return "list.bullet.rectangle"
+        case "family": return "figure.2.and.child.holdinghands"
+        case "tickets": return "ticket"
+        default: return "sparkles"
+        }
+    }
+
+    private static let fallbackQAAccounts: [QATesterAccount] = [
+        QATesterAccount(label: "Dana Director", role: "Director", email: "director@qa.test"),
+        QATesterAccount(label: "QA Admin", role: "Admin", email: "admin@qa.test"),
+        QATesterAccount(label: "Miles Music", role: "Staff (Music Director)", email: "music@qa.test"),
+        QATesterAccount(label: "Casey Checkin", role: "Check In Team", email: "checkin@qa.test"),
+        QATesterAccount(label: "Pat Parent", role: "Parent/Guardian", email: "parent@qa.test"),
+    ]
+
+    private static let fallbackDemoJourneys: [DemoJourneyOption] = [
+        DemoJourneyOption(
+            id: "check-in",
+            title: "Try check-in in a fresh theater",
+            summary: "You are a volunteer on opening day. Tap kids in as they arrive.",
+            scenario: "volunteer-check-in",
+            persona: "checkin"
+        ),
+        DemoJourneyOption(
+            id: "auditions",
+            title: "Try being the director at auditions",
+            summary: "Auditions are open. Score a singer and look around the audition deck.",
+            scenario: "auditions-open",
+            persona: "director"
+        ),
+        DemoJourneyOption(
+            id: "casting-night",
+            title: "Try casting night with the artistic team",
+            summary: "Roles are drafted. Review the cast list before it is published.",
+            scenario: "casting-night",
+            persona: "artistic"
+        ),
+        DemoJourneyOption(
+            id: "family",
+            title: "Try the parent and family view",
+            summary: "See the week from a family's side: schedule, call times, and check-in.",
+            scenario: "rehearsals-week-1",
+            persona: "parent"
+        ),
+        DemoJourneyOption(
+            id: "tickets",
+            title: "Try buying a ticket",
+            summary: "You are a customer. Performances are on sale in this practice theater.",
+            scenario: "tickets-on-sale",
+            persona: "customer"
+        ),
+    ]
+
+    private static let fallbackDemoScenarios: [DemoScenarioOption] = [
+        DemoScenarioOption(name: "auditions-open", title: "Auditions open", summary: "Registration open, empty cast.", clockNow: "2027-02-01T18:00:00.000Z", personas: ["director", "artistic", "parent"]),
+        DemoScenarioOption(name: "callbacks", title: "Callbacks", summary: "Callback list ready.", clockNow: "2027-02-08T18:00:00.000Z", personas: ["director", "artistic", "parent"]),
+        DemoScenarioOption(name: "casting-night", title: "Casting night", summary: "Draft cast list ready for review.", clockNow: "2027-02-15T19:00:00.000Z", personas: ["director", "artistic", "parent"]),
+        DemoScenarioOption(name: "rehearsals-week-1", title: "Rehearsal week 1", summary: "Published cast, week 1 calls.", clockNow: "2027-02-22T18:00:00.000Z", personas: ["director", "artistic", "parent", "checkin"]),
+        DemoScenarioOption(name: "rehearsals-week-5", title: "Rehearsal week 5", summary: "Mid-process rehearsals.", clockNow: "2027-03-22T18:00:00.000Z", personas: ["director", "artistic", "parent", "checkin"]),
+        DemoScenarioOption(name: "tech-week", title: "Tech week", summary: "Three days before opening.", clockNow: "2027-05-12T18:00:00.000Z", personas: ["director", "artistic", "parent", "checkin", "volunteerCoordinator"]),
+        DemoScenarioOption(name: "volunteer-check-in", title: "Volunteer check-in", summary: "Opening-day check-in kiosk.", clockNow: "2027-05-15T16:00:00.000Z", personas: ["checkin", "volunteerCoordinator", "director", "parent"]),
+        DemoScenarioOption(name: "tickets-on-sale", title: "Tickets on sale", summary: "Performances on sale.", clockNow: "2027-04-20T15:00:00.000Z", personas: ["customer", "director", "parent"]),
+        DemoScenarioOption(name: "ticket-purchased", title: "Ticket purchased", summary: "Paid general-admission order.", clockNow: "2027-04-21T15:00:00.000Z", personas: ["customer", "director"]),
+    ]
+
+    private static let fallbackDemoPersonas: [DemoPersonaOption] = [
+        DemoPersonaOption(key: "director", label: "Director"),
+        DemoPersonaOption(key: "artistic", label: "Artistic Team"),
+        DemoPersonaOption(key: "volunteerCoordinator", label: "Volunteer Coordinator"),
+        DemoPersonaOption(key: "checkin", label: "Check-In Volunteer"),
+        DemoPersonaOption(key: "parent", label: "Parent / Family"),
+        DemoPersonaOption(key: "customer", label: "Ticket Customer"),
+    ]
 }
 
 private struct AppleSignInOutcome: Sendable {

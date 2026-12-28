@@ -113,6 +113,7 @@ struct OpenBackstageApp: App {
                     StationModeView(model: model, roomLabel: "Stage Door Check-In")
                 } else {
                     RootView(model: model)
+                        .id(model.sessionIdentity)
                 }
             }
             .onOpenURL { url in
@@ -136,15 +137,40 @@ struct OpenBackstageApp: App {
     }
 }
 
+enum AppEnvironment {
+    static var isTestFlightOrDebug: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
+
+    static var isRunningUITests: Bool {
+        #if DEBUG
+        return UITestConfig.isActive
+        #else
+        return false
+        #endif
+    }
+
+    static var showsQATools: Bool {
+        isTestFlightOrDebug && !isRunningUITests
+    }
+}
+
 final class AppModel: ObservableObject {
+    static let defaultBaseURL = URL(string: "https://open-backstage.org") ?? URL(fileURLWithPath: "/")
+    static let demoBaseURL = URL(string: "https://demo.open-backstage.org") ?? URL(fileURLWithPath: "/")
+
     @Published private(set) var session: StoredSession?
     @Published private(set) var didRestore = false
 
-    let client: APIClient
+    private(set) var client: APIClient
     let tokens: KeychainTokenStore
     private let sessionStore: any TokenStoring
     let offlineStore: OfflineStore
-    let offlineMonitor: OfflineMonitor
+    private(set) var offlineMonitor: OfflineMonitor
 
     var isStationRevokedPreview: Bool {
         #if DEBUG
@@ -158,10 +184,26 @@ final class AppModel: ObservableObject {
         session?.tenant ?? "default"
     }
 
+    var activeServerURL: URL {
+        client.baseURL
+    }
+
+    var isDemoServer: Bool {
+        let host = client.baseURL.host?.lowercased() ?? ""
+        return host == "demo.open-backstage.org" || host.hasSuffix(".demo.open-backstage.org") || host == "demo.localhost"
+    }
+
+    var sessionIdentity: String {
+        let server = session?.serverURL ?? client.baseURL.absoluteString
+        let tenant = session?.tenant ?? ""
+        let email = session?.email ?? ""
+        return "\(server)|\(tenant)|\(email)"
+    }
+
     init() {
         let tokens = KeychainTokenStore()
         self.tokens = tokens
-        let baseURL = URL(string: "https://open-backstage.org") ?? URL(fileURLWithPath: "/")
+        let baseURL = Self.defaultBaseURL
         #if DEBUG
         if let testConfig = UITestConfig.current {
             let memStore = MemoryTokenStore(session: testConfig.initialSession)
@@ -188,9 +230,28 @@ final class AppModel: ObservableObject {
     }
 
     @MainActor
+    func setBaseURL(_ url: URL) {
+        #if DEBUG
+        if UITestConfig.isActive { return }
+        #endif
+        guard client.baseURL != url else { return }
+        offlineMonitor.stop()
+        client = APIClient(baseURL: url, tokenStore: sessionStore)
+        offlineMonitor = OfflineMonitor(store: offlineStore, sender: client)
+        offlineMonitor.start()
+    }
+
+    @MainActor
     func restore() async {
         guard !didRestore else { return }
-        session = await sessionStore.load()
+        let loaded = await sessionStore.load()
+        if let rawServer = loaded?.serverURL,
+           let url = URL(string: rawServer),
+           url.scheme == "https" || url.scheme == "http"
+        {
+            setBaseURL(url)
+        }
+        session = loaded
         didRestore = true
     }
 
@@ -198,6 +259,58 @@ final class AppModel: ObservableObject {
     func adoptStoredSession() async {
         session = await sessionStore.load()
         didRestore = true
+    }
+
+    @MainActor
+    func adoptAuthSession(_ auth: AuthSession, serverURL: URL) async {
+        if let biometricToken = auth.biometricToken, !biometricToken.isEmpty {
+            tokens.saveBiometricCredential(
+                token: biometricToken,
+                tenant: auth.tenant,
+                serverURL: serverURL.absoluteString
+            )
+        }
+        await adoptStoredSession()
+    }
+
+    @MainActor
+    func signInQATester(email: String) async throws {
+        setBaseURL(Self.defaultBaseURL)
+        let auth = try await client.exchangeQATester(email: email, tenant: "qa")
+        await adoptAuthSession(auth, serverURL: Self.defaultBaseURL)
+    }
+
+    @MainActor
+    func launchDemoJourney(journeyId: String, passcode: String) async throws {
+        setBaseURL(Self.demoBaseURL)
+        let auth = try await client.enterDemoJourney(journeyId: journeyId, passcode: passcode)
+        tokens.saveDemoPasscode(passcode)
+        await adoptAuthSession(auth, serverURL: Self.demoBaseURL)
+    }
+
+    @MainActor
+    func launchDemoScenario(scenario: String, persona: String?, passcode: String) async throws {
+        setBaseURL(Self.demoBaseURL)
+        let auth = try await client.enterDemoScenario(
+            scenario: scenario,
+            persona: persona,
+            passcode: passcode
+        )
+        tokens.saveDemoPasscode(passcode)
+        await adoptAuthSession(auth, serverURL: Self.demoBaseURL)
+    }
+
+    @MainActor
+    func switchActiveDemoPersona(_ persona: String) async throws {
+        guard let tenant = session?.tenant, tenant.hasPrefix("scn-") else { return }
+        setBaseURL(Self.demoBaseURL)
+        let savedPasscode = tokens.loadDemoPasscode()
+        let auth = try await client.switchDemoPersona(
+            tenant: tenant,
+            persona: persona,
+            passcode: savedPasscode
+        )
+        await adoptAuthSession(auth, serverURL: Self.demoBaseURL)
     }
 
     /// Writes the live viewer role back into Keychain so the next launch can
@@ -225,6 +338,7 @@ final class AppModel: ObservableObject {
     func signOut() async {
         await NotificationRouter.shared.unregisterCurrentDevice(client: client)
         await sessionStore.clear()
+        setBaseURL(Self.defaultBaseURL)
         session = nil
     }
 

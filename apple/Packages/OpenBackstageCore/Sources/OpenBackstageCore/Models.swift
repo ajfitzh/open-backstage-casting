@@ -4,6 +4,7 @@
 public struct AuthSession: Codable, Sendable, Equatable {
     public var accessToken: String
     public var refreshToken: String
+    public var biometricToken: String?
     public var expiresIn: Int
     public var tokenType: String
     public var tenant: String
@@ -11,6 +12,91 @@ public struct AuthSession: Codable, Sendable, Equatable {
     public var name: String
     public var role: String
     public var scope: String
+    public var orgName: String?
+    public var scenarioName: String?
+    public var persona: String?
+}
+
+public struct QATesterAccount: Codable, Sendable, Equatable, Identifiable {
+    public var id: String { email }
+    public var label: String
+    public var role: String
+    public var email: String
+
+    public init(label: String, role: String, email: String) {
+        self.label = label
+        self.role = role
+        self.email = email
+    }
+}
+
+public struct QAAccountsResponse: Codable, Sendable, Equatable {
+    public var enabled: Bool
+    public var tenant: String
+    public var accounts: [QATesterAccount]
+}
+
+public struct DemoJourneyOption: Codable, Sendable, Equatable, Identifiable {
+    public var id: String
+    public var title: String
+    public var summary: String
+    public var scenario: String
+    public var persona: String
+
+    public init(
+        id: String,
+        title: String,
+        summary: String,
+        scenario: String,
+        persona: String
+    ) {
+        self.id = id
+        self.title = title
+        self.summary = summary
+        self.scenario = scenario
+        self.persona = persona
+    }
+}
+
+public struct DemoScenarioOption: Codable, Sendable, Equatable, Identifiable {
+    public var id: String { name }
+    public var name: String
+    public var title: String
+    public var summary: String
+    public var clockNow: String
+    public var personas: [String]
+
+    public init(
+        name: String,
+        title: String,
+        summary: String,
+        clockNow: String,
+        personas: [String]
+    ) {
+        self.name = name
+        self.title = title
+        self.summary = summary
+        self.clockNow = clockNow
+        self.personas = personas
+    }
+}
+
+public struct DemoPersonaOption: Codable, Sendable, Equatable, Identifiable {
+    public var id: String { key }
+    public var key: String
+    public var label: String
+
+    public init(key: String, label: String) {
+        self.key = key
+        self.label = label
+    }
+}
+
+public struct DemoScenarioCatalogResponse: Codable, Sendable, Equatable {
+    public var ok: Bool
+    public var journeys: [DemoJourneyOption]
+    public var scenarios: [DemoScenarioOption]
+    public var personas: [DemoPersonaOption]
 }
 
 public struct FamilyViewer: Codable, Sendable, Equatable {
