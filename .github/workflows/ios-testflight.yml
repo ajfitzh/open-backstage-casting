@@ -2,6 +2,15 @@ name: iOS TestFlight
 
 "on":
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner target (GitHub hosted macos-15 or your self-hosted Mac ARM64)"
+        required: false
+        default: "macos-15"
+        type: choice
+        options:
+          - macos-15
+          - self-hosted
   push:
     branches: [main]
     paths:
@@ -18,7 +27,7 @@ concurrency:
 jobs:
   deploy-testflight:
     name: Archive & Upload iOS to TestFlight
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner == 'macos-15') && fromJSON('["macos-15"]') || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     timeout-minutes: 45
     env:
       SCHEME: OpenBackstageiOS
@@ -64,6 +73,7 @@ jobs:
           fi
 
       - name: Unlock login keychain
+        if: ${{ github.event_name == 'push' || inputs.runner == 'self-hosted' }}
         env:
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
