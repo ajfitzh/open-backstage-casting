@@ -77,7 +77,7 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.medium))
-                        .foregroundStyle(Color.stagedAccent)
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.stagedAccent)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Color.stagedCard)
                         .overlay(
@@ -274,7 +274,7 @@ struct SignInView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(Color.stagedSecondaryText)
+                                    .foregroundStyle(.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
