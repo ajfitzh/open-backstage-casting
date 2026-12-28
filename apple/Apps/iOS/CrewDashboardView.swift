@@ -219,7 +219,7 @@ struct CrewDashboardView: View {
             }
 
             liveFeedPreview
-                .frame(maxWidth: .infinity, minHeight: 88)
+                .frame(maxWidth: .infinity, minHeight: 110)
                 .background(Color.stagedSurface)
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)

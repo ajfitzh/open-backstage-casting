@@ -64,11 +64,37 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(
+                            Color.adaptive(
+                                dark: Color(stagedHex: "BFDBFE"),
+                                light: Color.white
+                            )
+                        )
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(
+                            Color.adaptive(
+                                dark: Color(stagedHex: "152542"),
+                                light: Color.stagedAccentFill
+                            ),
+                            in: Capsule()
+                        )
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(
+                                    Color.adaptive(
+                                        dark: Color(stagedHex: "93C5FD").opacity(0.48),
+                                        light: Color.stagedAccentFill
+                                    ),
+                                    lineWidth: 1
+                                )
+                        }
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(Color.stagedAccentFill)
+                .buttonStyle(.plain)
                 .disabled(isWorking)
 
                 if isWorking {
