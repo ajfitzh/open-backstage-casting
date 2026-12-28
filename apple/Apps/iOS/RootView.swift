@@ -71,8 +71,6 @@ struct RootView: View {
                     ScheduleView(model: model)
                 }
                 .clipped()
-                .toolbarBackground(Color.stagedCard, for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Schedule", systemImage: "calendar")
                 }
@@ -84,8 +82,6 @@ struct RootView: View {
                     onConsumedTargetThread: { router.targetThreadId = nil }
                 )
                 .clipped()
-                .toolbarBackground(Color.stagedCard, for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
                 }
@@ -148,8 +144,6 @@ struct RootView: View {
         content()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            .toolbarBackground(Color.stagedCard, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
     }
 
     @ViewBuilder
@@ -166,11 +160,8 @@ struct RootView: View {
     }
 
     private var staffTopIntercomBar: some View {
-        VStack(spacing: 0) {
-            staffIntercomInset
-            Divider()
-        }
-        .background(Color.stagedSurface)
+        staffIntercomInset
+            .background(Color.stagedSurface)
     }
 
     @ViewBuilder

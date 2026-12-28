@@ -25,6 +25,8 @@ struct CrewDashboardView: View {
         ("house", "House", "building.2"),
     ]
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
@@ -39,7 +41,9 @@ struct CrewDashboardView: View {
                 liveFeedCard
                 toolsCard
             }
-            .padding(12)
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
         }
         .stagedScreenBackground()
         .navigationTitle("Crew")
@@ -106,12 +110,10 @@ struct CrewDashboardView: View {
             } label: {
                 Label("Open Intercom", systemImage: "mic.fill")
                     .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.stagedAmberFill)
+            .buttonStyle(StagedTintedPillButtonStyle(tint: .stagedAmber))
         }
-        .stagedCardStyle()
+        .stagedHeroCardStyle(accent: intercom.isMuted ? .stagedAmber : .stagedEmerald)
     }
 
     private var holdToTalkDetail: String {
@@ -160,13 +162,13 @@ struct CrewDashboardView: View {
                         .padding(10)
                         .background(Color.stagedSurface)
                         .overlay {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(
-                                    intercom.isActiveSpeaker(tile.id) ? Color.stagedEmerald : Color.clear,
-                                    lineWidth: 2
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(
+                                    intercom.isActiveSpeaker(tile.id) ? Color.stagedEmerald : Color.stagedGlassStrokeTop,
+                                    lineWidth: intercom.isActiveSpeaker(tile.id) ? 2 : 1
                                 )
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -197,11 +199,22 @@ struct CrewDashboardView: View {
                         } label: {
                             Text(camera.label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                                .foregroundStyle(isSelected ? Color.stagedAccent : Color.primary)
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(isSelected ? Color.stagedAccentFill : Color.stagedSurface)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .contentShape(Rectangle())
+                                .background(
+                                    isSelected
+                                        ? Color.stagedAccent.opacity(colorScheme == .dark ? 0.20 : 0.12)
+                                        : Color.stagedSurface
+                                )
+                                .overlay {
+                                    Capsule()
+                                        .strokeBorder(
+                                            isSelected ? Color.stagedAccent.opacity(0.45) : Color.stagedGlassStrokeTop,
+                                            lineWidth: 1
+                                        )
+                                }
+                                .clipShape(Capsule())
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -212,7 +225,11 @@ struct CrewDashboardView: View {
             liveFeedPreview
                 .frame(maxWidth: .infinity, minHeight: 88)
                 .background(Color.stagedSurface)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.stagedGlassStrokeTop, lineWidth: 1)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .stagedCardStyle()
         .onChange(of: selectedFeedKey) { _, _ in

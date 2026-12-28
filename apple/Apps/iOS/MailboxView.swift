@@ -203,7 +203,11 @@ struct MailboxView<TopBar: View>: View {
         .padding(.vertical, 4)
         .padding(.horizontal, 4)
         .background(Color.stagedCard)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.stagedGlassStrokeTop, lineWidth: 1)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
     }

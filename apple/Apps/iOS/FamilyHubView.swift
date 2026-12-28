@@ -78,7 +78,8 @@ struct FamilyHubView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .padding(.top, 10)
+                    .padding(.bottom, 22)
                 }
             } else if isLoading {
                 ProgressView("Loading family hub")
@@ -140,7 +141,7 @@ struct FamilyHubView: View {
                 .padding(.vertical, 12)
                 .accessibilityHidden(true)
         }
-        .stagedCardStyle()
+        .stagedHeroCardStyle(accent: .stagedAmber)
     }
 
     private func calledSummary(_ rehearsal: Rehearsal) -> String {
@@ -168,10 +169,8 @@ struct FamilyHubView: View {
             } label: {
                 Label("QR Check-In", systemImage: "qrcode.viewfinder")
                     .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.stagedEmeraldFill)
+            .buttonStyle(StagedTintedPillButtonStyle(tint: .stagedEmerald))
         }
         .stagedCardStyle()
     }

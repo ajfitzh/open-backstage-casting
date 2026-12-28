@@ -66,6 +66,24 @@ extension Color {
     static let stagedEmeraldFill = Color(stagedHex: "065F46")
     static let stagedAccentFill = Color(stagedHex: "1D4ED8")
 
+    // Liquid Glass surface tokens
+    static let stagedGlassStrokeTop = Color.adaptive(
+        dark: Color.white.opacity(0.18),
+        light: Color.black.opacity(0.08)
+    )
+    static let stagedGlassStrokeBottom = Color.adaptive(
+        dark: Color.white.opacity(0.05),
+        light: Color.black.opacity(0.04)
+    )
+    static let stagedGlassSheen = Color.adaptive(
+        dark: Color.white.opacity(0.05),
+        light: Color.white.opacity(0.65)
+    )
+    static let stagedGlassShadow = Color.adaptive(
+        dark: Color.black.opacity(0.32),
+        light: Color.black.opacity(0.07)
+    )
+
     init(stagedHex: String) {
         let hex = stagedHex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var value: UInt64 = 0
@@ -91,17 +109,116 @@ extension Color {
 
 struct StagedCardStyle: ViewModifier {
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.stagedCard)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background {
+                ZStack {
+                    Color.stagedCard
+                    LinearGradient(
+                        colors: [Color.stagedGlassSheen, .clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                }
+            }
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.stagedGlassStrokeTop, Color.stagedGlassStrokeBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+            }
+            .shadow(color: Color.stagedGlassShadow, radius: 10, x: 0, y: 4)
+    }
+}
+
+struct StagedHeroCardStyle: ViewModifier {
+    let accent: Color
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    Color.stagedCard
+                    RadialGradient(
+                        colors: [
+                            accent.opacity(colorScheme == .dark ? 0.14 : 0.07),
+                            .clear,
+                        ],
+                        center: .topTrailing,
+                        startRadius: 8,
+                        endRadius: 190
+                    )
+                    LinearGradient(
+                        colors: [Color.stagedGlassSheen, .clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                }
+            }
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.stagedGlassStrokeTop, Color.stagedGlassStrokeBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+            }
+            .shadow(color: Color.stagedGlassShadow, radius: 10, x: 0, y: 4)
+    }
+}
+
+struct StagedTintedPillButtonStyle: ButtonStyle {
+    let tint: Color
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(tint)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background {
+                Capsule()
+                    .fill(Color.stagedCard.opacity(colorScheme == .dark ? 0.5 : 0.6))
+                    .overlay {
+                        Capsule()
+                            .fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.12))
+                    }
+            }
+            .overlay {
+                Capsule()
+                    .strokeBorder(tint.opacity(colorScheme == .dark ? 0.42 : 0.28), lineWidth: 1)
+            }
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.80 : (isEnabled ? 1.0 : 0.5))
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 extension View {
     func stagedCardStyle() -> some View {
         modifier(StagedCardStyle())
+    }
+
+    func stagedHeroCardStyle(accent: Color) -> some View {
+        modifier(StagedHeroCardStyle(accent: accent))
     }
 
     func stagedScreenBackground() -> some View {
@@ -123,6 +240,10 @@ struct StatusPill: View {
             .padding(.vertical, 5)
             .background(color.opacity(colorScheme == .dark ? 0.20 : 0.10))
             .clipShape(Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(color.opacity(colorScheme == .dark ? 0.34 : 0.22), lineWidth: 0.75)
+            }
     }
 }
 
