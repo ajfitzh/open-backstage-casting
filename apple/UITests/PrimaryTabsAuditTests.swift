@@ -34,6 +34,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
         // Today tab
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Household"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-parent-today-\(theme)", auditTypes: .all)
         }
@@ -74,6 +75,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
         // Today tab
         XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Household"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-today-\(theme)", auditTypes: .all)
         }

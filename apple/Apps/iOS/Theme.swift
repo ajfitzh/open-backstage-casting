@@ -55,7 +55,7 @@ extension Color {
         light: Color(stagedHex: "B91C1C")
     )
     static let stagedSecondaryText = Color.adaptive(
-        dark: Color(stagedHex: "D1D5DB"),
+        dark: Color(stagedHex: "E5E7EB"),
         light: Color(stagedHex: "4B5563")
     )
     static let stagedAccent = Color.adaptive(

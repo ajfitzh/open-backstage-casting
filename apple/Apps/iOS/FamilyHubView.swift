@@ -46,7 +46,7 @@ struct FamilyHubView: View {
                                             .font(.body)
                                             .foregroundStyle(.primary)
                                         Text(member.roles.joined(separator: ", "))
-                                            .font(.subheadline)
+                                            .font(.subheadline.weight(.medium))
                                             .foregroundStyle(Color.stagedSecondaryText)
                                     }
                                 }

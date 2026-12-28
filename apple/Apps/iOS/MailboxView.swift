@@ -34,12 +34,7 @@ struct MailboxView<TopBar: View>: View {
 
     var body: some View {
         NavigationStack(path: $navigationPath) {
-            mailboxList
-                .navigationTitle("Mailbox")
-                .navigationBarTitleDisplayMode(usesInlineTitle ? .inline : .automatic)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    topBar
-                }
+            mailboxContent
                 .navigationDestination(for: Int.self) { threadId in
                     MailboxThreadScreen(model: model, threadId: threadId)
                 }
@@ -71,6 +66,21 @@ struct MailboxView<TopBar: View>: View {
         }
         .onChange(of: NotificationRouter.shared.mailboxRefreshID) { _, _ in
             Task { await reload() }
+        }
+    }
+
+    @ViewBuilder
+    private var mailboxContent: some View {
+        if usesInlineTitle {
+            mailboxList
+                .navigationTitle("Mailbox")
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    topBar
+                }
+        } else {
+            mailboxList
+                .navigationTitle("Mailbox")
         }
     }
 

@@ -233,7 +233,7 @@ struct ScriptViewerView: View {
                             .foregroundStyle(Color.stagedSecondaryText)
                     } footer: {
                         Color.clear
-                            .frame(height: 24)
+                            .frame(height: 56)
                             .accessibilityHidden(true)
                     }
                     .listRowBackground(Color.stagedCard)

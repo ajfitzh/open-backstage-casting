@@ -91,12 +91,11 @@ struct RootView: View {
                 }
                 .tag(iOSAppTab.mailbox)
 
-                NavigationStack {
-                    ScriptViewerView(model: model)
+                staffTabContainer {
+                    NavigationStack {
+                        ScriptViewerView(model: model)
+                    }
                 }
-                .clipped()
-                .toolbarBackground(Color.stagedCard, for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Script", systemImage: "text.book.closed")
                 }
