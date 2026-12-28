@@ -26,22 +26,28 @@ struct CrewDashboardView: View {
     ]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                if let errorMessage, !errorMessage.isEmpty {
-                    Text(errorMessage)
-                        .foregroundStyle(Color.stagedLiveRed)
-                        .stagedCardStyle()
-                }
+        VStack(spacing: 0) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if let errorMessage, !errorMessage.isEmpty {
+                        Text(errorMessage)
+                            .foregroundStyle(Color.stagedLiveRed)
+                            .stagedCardStyle()
+                    }
 
-                holdToTalkCard
-                channelGrid
-                liveFeedCard
-                toolsCard
+                    holdToTalkCard
+                    channelGrid
+                    liveFeedCard
+                    toolsCard
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
+            .clipped()
+            Color.stagedSurface
+                .frame(height: 1)
+                .accessibilityHidden(true)
         }
         .stagedScreenBackground()
         .navigationTitle("Crew")

@@ -66,11 +66,6 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
 
     @MainActor
     static func applyLiquidGlassChrome(to tabBar: UITabBar) {
-        let appearance = makeLiquidGlassTabBarAppearance()
-        tabBar.standardAppearance = appearance
-        tabBar.scrollEdgeAppearance = appearance
-        tabBar.isTranslucent = false
-
         let capsule: TabBarFloatingCapsuleView
         if let existing = tabBar.viewWithTag(liquidGlassCapsuleTag) as? TabBarFloatingCapsuleView {
             capsule = existing
@@ -80,22 +75,25 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
             capsule = created
         }
 
+        if capsule.superview == nil {
+            if let firstButton = tabBar.subviews.first(where: { $0 is UIControl }) {
+                tabBar.insertSubview(capsule, belowSubview: firstButton)
+            } else {
+                tabBar.insertSubview(capsule, at: min(1, tabBar.subviews.count))
+            }
+        }
+
         if tabBar.bounds.width > 24 {
             let safeBottom = tabBar.safeAreaInsets.bottom
             let barContentHeight = max(49, tabBar.bounds.height - safeBottom)
             let pillHeight = min(52, barContentHeight + 2)
             let pillY = max(0, (barContentHeight - pillHeight) / 2)
             let pillWidth = max(0, tabBar.bounds.width - 24)
-            capsule.frame = CGRect(x: 12, y: pillY, width: pillWidth, height: pillHeight)
+            let targetFrame = CGRect(x: 12, y: pillY, width: pillWidth, height: pillHeight)
+            if capsule.frame != targetFrame {
+                capsule.frame = targetFrame
+            }
         }
-
-        if let firstButton = tabBar.subviews.first(where: { $0 is UIControl }) {
-            tabBar.insertSubview(capsule, belowSubview: firstButton)
-        } else if capsule.superview == nil {
-            tabBar.insertSubview(capsule, at: min(1, tabBar.subviews.count))
-        }
-
-        capsule.applyThemeColors()
     }
 
     @MainActor

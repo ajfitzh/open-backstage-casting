@@ -16,26 +16,32 @@ struct ScheduleView: View {
     var body: some View {
         Group {
             if let schedule {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if isOffline {
-                            Text("Offline — showing cached data.")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.stagedSecondaryText)
-                                .stagedCardStyle()
+                VStack(spacing: 0) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if isOffline {
+                                Text("Offline — showing cached data.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.stagedSecondaryText)
+                                    .stagedCardStyle()
+                            }
+
+                            if let productionId = schedule.productionId {
+                                productionCard(productionId)
+                            }
+
+                            calendarSubscribeCard(schedule)
+
+                            callBoard(schedule)
                         }
-
-                        if let productionId = schedule.productionId {
-                            productionCard(productionId)
-                        }
-
-                        calendarSubscribeCard(schedule)
-
-                        callBoard(schedule)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 28)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 28)
+                    .clipped()
+                    Color.stagedSurface
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
                 }
             } else if isLoading {
                 ProgressView("Loading schedule")
@@ -345,15 +351,14 @@ private struct CallBoardRow: View {
     private func badge(_ text: String, icon: String) -> some View {
         Label(text, systemImage: icon)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(Color.stagedAmber)
+            .foregroundStyle(StagedPillTone.amber.foreground)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.stagedAmber.opacity(colorScheme == .dark ? 0.20 : 0.10))
-            .clipShape(Capsule())
+            .background(StagedPillTone.amber.background, in: Capsule())
             .overlay {
                 Capsule()
-                    .strokeBorder(Color.stagedAmber.opacity(colorScheme == .dark ? 0.34 : 0.22), lineWidth: 0.75)
+                    .strokeBorder(StagedPillTone.amber.border, lineWidth: 0.75)
             }
     }
 }

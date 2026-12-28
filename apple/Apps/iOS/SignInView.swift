@@ -63,18 +63,9 @@ struct SignInView: View {
                     Task { await unlockWithFaceID() }
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Color.stagedAccent)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.stagedCard)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(Color.stagedAccent, lineWidth: 1.5)
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .contentShape(Rectangle())
+                        .font(.body.weight(.semibold))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(StagedTintedPillButtonStyle(tone: .accent))
                 .disabled(isWorking)
 
                 if isWorking {
@@ -107,6 +98,7 @@ struct SignInView: View {
             }
             .padding()
         }
+        .stagedScreenBackground()
         .onAppear {
             #if DEBUG
             if UITestConfig.current?.mode == .signInWorkspaces, workspaces.isEmpty {
