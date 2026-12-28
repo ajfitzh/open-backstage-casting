@@ -35,7 +35,7 @@ struct CrewDashboardView: View {
                 }
 
                 holdToTalkCard
-                channelGrid
+                channelStrip
                 liveFeedCard
                 toolsCard
             }
@@ -48,40 +48,46 @@ struct CrewDashboardView: View {
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }
-        .sheet(isPresented: $isShowingIntercom) {
-            NavigationStack {
-                if let grant = activeGrant {
-                    IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
-                } else {
-                    Text("Accept a shift grant to use crew intercom.")
-                        .font(.body)
-                        .foregroundStyle(Color.stagedSecondaryText)
-                        .padding()
-                        .navigationTitle("Crew Intercom")
-                }
+        .navigationDestination(isPresented: $isShowingIntercom) {
+            if let grant = activeGrant {
+                IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
+                    .toolbar(.hidden, for: .tabBar)
+            } else {
+                Text("Accept a shift grant to use crew intercom.")
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stagedScreenBackground()
+                    .navigationTitle("Crew Intercom")
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
         .sheet(isPresented: $isShowingDailyCall) {
             NavigationStack {
                 StaffDailyCallView(events: dailyEvents)
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
         .sheet(isPresented: $isShowingScanner) {
             NavigationStack {
                 if let eventId = scannerEventId {
                     TicketScannerView(apiClient: model.client, eventId: eventId)
+                        .toolbar(.hidden, for: .tabBar)
                 } else {
                     Text("No event is available to scan.")
                         .font(.body)
                         .foregroundStyle(Color.stagedSecondaryText)
                         .padding()
                         .navigationTitle("Ticket Scanner")
+                        .toolbar(.hidden, for: .tabBar)
                 }
             }
         }
         .sheet(isPresented: $isShowingStageCaller) {
             NavigationStack {
                 StageCallerRemoteView()
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
         .onChange(of: intercomChannel) { _, newChannel in
@@ -124,53 +130,61 @@ struct CrewDashboardView: View {
         return "Open the crew intercom and hold to speak on \(channelTitle(intercomChannel))."
     }
 
-    private var channelGrid: some View {
+    private var channelStrip: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Channels")
                 .font(.headline)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(channelTiles, id: \.id) { tile in
-                    Button {
-                        intercomChannel = tile.id == "lighting" || tile.id == "sound" || tile.id == "house"
-                            ? "booth"
-                            : tile.id
-                        isShowingIntercom = true
-                    } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Image(systemName: tile.icon)
-                                .foregroundStyle(Color.stagedAmber)
-                                .accessibilityHidden(true)
-                            Text(tile.title)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if intercom.isActiveSpeaker(tile.id) {
-                                Text(intercom.activeSpeakerLabel ?? "Speaking")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.stagedEmerald)
-                            } else if CrewIntercomSession.normalizedChannel(intercomChannel) == CrewIntercomSession.normalizedChannel(tile.id),
-                                      intercom.isConnected
-                            {
-                                Text(intercom.isMuted ? "Muted" : "Live")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.stagedSecondaryText)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(channelTiles, id: \.id) { tile in
+                        let isActiveSpeaker = intercom.isActiveSpeaker(tile.id)
+                        let isCurrentChannel = CrewIntercomSession.normalizedChannel(intercomChannel) == CrewIntercomSession.normalizedChannel(tile.id)
+                        Button {
+                            intercomChannel = tile.id == "lighting" || tile.id == "sound" || tile.id == "house"
+                                ? "booth"
+                                : tile.id
+                            isShowingIntercom = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: tile.icon)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(isActiveSpeaker ? Color.stagedEmerald : Color.stagedAmber)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(tile.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                        .fixedSize(horizontal: true, vertical: true)
+                                    if isActiveSpeaker {
+                                        Text(intercom.activeSpeakerLabel ?? "Speaking")
+                                            .font(.caption)
+                                            .foregroundStyle(Color.stagedEmerald)
+                                            .fixedSize(horizontal: true, vertical: true)
+                                    } else if isCurrentChannel, intercom.isConnected {
+                                        Text(intercom.isMuted ? "Muted" : "Live")
+                                            .font(.caption)
+                                            .foregroundStyle(Color.stagedSecondaryText)
+                                            .fixedSize(horizontal: true, vertical: true)
+                                    }
+                                }
                             }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .background(Color.stagedSurface, in: Capsule())
+                            .overlay {
+                                Capsule()
+                                    .strokeBorder(
+                                        isActiveSpeaker ? Color.stagedEmerald : Color.stagedGlassStrokeTop,
+                                        lineWidth: isActiveSpeaker ? 2 : 1
+                                    )
+                            }
+                            .contentShape(Capsule())
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(10)
-                        .background(Color.stagedSurface)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(
-                                    intercom.isActiveSpeaker(tile.id) ? Color.stagedEmerald : Color.stagedGlassStrokeTop,
-                                    lineWidth: intercom.isActiveSpeaker(tile.id) ? 2 : 1
-                                )
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.vertical, 2)
             }
         }
         .stagedCardStyle()
@@ -219,7 +233,7 @@ struct CrewDashboardView: View {
             }
 
             liveFeedPreview
-                .frame(maxWidth: .infinity, minHeight: 110)
+                .frame(maxWidth: .infinity, minHeight: 205)
                 .background(Color.stagedSurface)
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)

@@ -6,6 +6,7 @@ import SwiftUI
 struct AttendanceSheetView: View {
     @ObservedObject var model: AppModel
     let hub: FamilyHub?
+    var isPushed: Bool = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var people: [AttendanceRosterPerson] = []
@@ -17,57 +18,66 @@ struct AttendanceSheetView: View {
     @State private var rosterEventId: Int?
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        headerCard
-                        searchField
-                        if let errorMessage, !errorMessage.isEmpty {
-                            Text(errorMessage)
-                                .font(.subheadline)
-                                .foregroundStyle(Color.stagedLiveRed)
-                                .stagedCardStyle()
+        if isPushed {
+            attendanceContent
+        } else {
+            NavigationStack {
+                attendanceContent
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { dismiss() }
                         }
-                        rosterCard
                     }
-                    .padding(16)
-                }
+            }
+        }
+    }
 
-                scanBar
-            }
-            .stagedScreenBackground()
-            .navigationTitle("Attendance")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            .task { await reloadRoster() }
-            .refreshable { await reloadRoster() }
-            .sheet(isPresented: $isShowingScanner, onDismiss: {
-                Task { await reloadRoster() }
-            }) {
-                NavigationStack {
-                    if let eventId = scannerEventId {
-                        TicketScannerView(apiClient: model.client, eventId: eventId)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button("Done") { isShowingScanner = false }
-                                }
-                            }
-                    } else {
-                        Text("No rehearsal is available for check-in yet.")
-                            .foregroundStyle(.secondary)
-                            .padding()
-                            .navigationTitle("Scan QR Badge")
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button("Done") { isShowingScanner = false }
-                                }
-                            }
+    private var attendanceContent: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    headerCard
+                    searchField
+                    if let errorMessage, !errorMessage.isEmpty {
+                        Text(errorMessage)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.stagedLiveRed)
+                            .stagedCardStyle()
                     }
+                    rosterCard
+                }
+                .padding(16)
+            }
+
+            scanBar
+        }
+        .stagedScreenBackground()
+        .navigationTitle("Attendance")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .task { await reloadRoster() }
+        .refreshable { await reloadRoster() }
+        .sheet(isPresented: $isShowingScanner, onDismiss: {
+            Task { await reloadRoster() }
+        }) {
+            NavigationStack {
+                if let eventId = scannerEventId {
+                    TicketScannerView(apiClient: model.client, eventId: eventId)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { isShowingScanner = false }
+                            }
+                        }
+                } else {
+                    Text("No rehearsal is available for check-in yet.")
+                        .foregroundStyle(.secondary)
+                        .padding()
+                        .navigationTitle("Scan QR Badge")
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { isShowingScanner = false }
+                            }
+                        }
                 }
             }
         }

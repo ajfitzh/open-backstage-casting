@@ -20,64 +20,68 @@ struct FamilyHubView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(Color.stagedSecondaryText)
                                 .stagedCardStyle()
+                                .padding(.horizontal, 16)
                         }
 
-                        nextCallCard(hub)
-                        checkInCard(hub)
+                        upcomingCallsCarousel(hub)
 
-                        sectionCard(title: hub.orgName) {
-                            Text(hub.viewer.name)
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                            Text("\(hub.viewer.role) · \(hub.viewer.scope)")
-                                .font(.subheadline)
-                                .foregroundStyle(Color.stagedSecondaryText)
-                        }
+                        VStack(alignment: .leading, spacing: 10) {
+                            checkInCard(hub)
 
-                        sectionCard(title: "Household") {
-                            if hub.members.isEmpty {
-                                Text("No household members yet.")
+                            sectionCard(title: hub.orgName) {
+                                Text(hub.viewer.name)
                                     .font(.body)
+                                    .foregroundStyle(.primary)
+                                Text("\(hub.viewer.role) · \(hub.viewer.scope)")
+                                    .font(.subheadline)
                                     .foregroundStyle(Color.stagedSecondaryText)
-                            } else {
-                                ForEach(hub.members, id: \.id) { member in
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(member.name)
-                                            .font(.body)
-                                            .foregroundStyle(.primary)
-                                        Text(member.roles.joined(separator: ", "))
-                                            .font(.subheadline.weight(.medium))
-                                            .foregroundStyle(Color.stagedSecondaryText)
+                            }
+
+                            sectionCard(title: "Household") {
+                                if hub.members.isEmpty {
+                                    Text("No household members yet.")
+                                        .font(.body)
+                                        .foregroundStyle(Color.stagedSecondaryText)
+                                } else {
+                                    ForEach(hub.members, id: \.id) { member in
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(member.name)
+                                                .font(.body)
+                                                .foregroundStyle(.primary)
+                                            Text(member.roles.joined(separator: ", "))
+                                                .font(.subheadline.weight(.medium))
+                                                .foregroundStyle(Color.stagedSecondaryText)
+                                        }
+                                    }
+                                }
+                            }
+
+                            sectionCard(title: "Rehearsals") {
+                                if hub.rehearsals.isEmpty {
+                                    Text("No rehearsals yet.")
+                                        .font(.body)
+                                        .foregroundStyle(Color.stagedSecondaryText)
+                                } else {
+                                    ForEach(hub.rehearsals, id: \.eventId) { rehearsal in
+                                        RehearsalRow(rehearsal: rehearsal)
+                                    }
+                                }
+                            }
+
+                            sectionCard(title: "Conflicts") {
+                                if hub.conflicts.isEmpty {
+                                    Text("No conflicts yet.")
+                                        .font(.body)
+                                        .foregroundStyle(Color.stagedSecondaryText)
+                                } else {
+                                    ForEach(hub.conflicts, id: \.id) { conflict in
+                                        conflictRow(conflict)
                                     }
                                 }
                             }
                         }
-
-                        sectionCard(title: "Rehearsals") {
-                            if hub.rehearsals.isEmpty {
-                                Text("No rehearsals yet.")
-                                    .font(.body)
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                            } else {
-                                ForEach(hub.rehearsals, id: \.eventId) { rehearsal in
-                                    RehearsalRow(rehearsal: rehearsal)
-                                }
-                            }
-                        }
-
-                        sectionCard(title: "Conflicts") {
-                            if hub.conflicts.isEmpty {
-                                Text("No conflicts yet.")
-                                    .font(.body)
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                            } else {
-                                ForEach(hub.conflicts, id: \.id) { conflict in
-                                    conflictRow(conflict)
-                                }
-                            }
-                        }
+                        .padding(.horizontal, 16)
                     }
-                    .padding(.horizontal, 16)
                     .padding(.top, 10)
                     .padding(.bottom, 22)
                 }
@@ -103,45 +107,98 @@ struct FamilyHubView: View {
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }
-        .sheet(isPresented: $isShowingCheckIn) {
-            AttendanceSheetView(model: model, hub: hub)
+        .navigationDestination(isPresented: $isShowingCheckIn) {
+            AttendanceSheetView(model: model, hub: hub, isPushed: true)
+                .toolbar(.hidden, for: .tabBar)
         }
     }
 
     @ViewBuilder
-    private func nextCallCard(_ hub: FamilyHub) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Next Call")
-                    .font(.headline)
-                Spacer()
-                StatusPill(text: "Today", color: .stagedAmber)
-            }
-            if let rehearsal = hub.rehearsals.first {
-                Text(rehearsal.productionTitle)
-                    .font(.title3.weight(.semibold))
-                Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
-                    .font(.subheadline)
-                Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.stagedSecondaryText)
-                Text(calledSummary(rehearsal))
-                    .font(.caption)
-                    .foregroundStyle(Color.stagedSecondaryText)
-            } else {
+    private func upcomingCallsCarousel(_ hub: FamilyHub) -> some View {
+        if hub.rehearsals.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Next Call")
+                        .font(.headline)
+                    Spacer()
+                    StatusPill(text: "Today", color: .stagedAmber)
+                }
                 Text("No upcoming call on the board.")
                     .font(.body)
                     .foregroundStyle(Color.stagedSecondaryText)
             }
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.stagedAmber)
+                    .frame(width: 4)
+                    .padding(.vertical, 12)
+                    .accessibilityHidden(true)
+            }
+            .stagedHeroCardStyle(accent: .stagedAmber)
+            .padding(.horizontal, 16)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(Array(hub.rehearsals.enumerated()), id: \.element.eventId) { index, rehearsal in
+                        callCarouselCard(rehearsal, isPrimary: index == 0)
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                let factor: CGFloat = hub.rehearsals.count > 1 ? 0.88 : 1.0
+                                return max(240, width * factor)
+                            }
+                    }
+                }
+                .scrollTargetLayout()
+                .padding(.vertical, 4)
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
         }
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(Color.stagedAmber)
-                .frame(width: 4)
-                .padding(.vertical, 12)
-                .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func callCarouselCard(_ rehearsal: Rehearsal, isPrimary: Bool) -> some View {
+        let baseCard = VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(isPrimary ? "Next Call" : "Upcoming")
+                    .font(.headline)
+                Spacer()
+                StatusPill(
+                    text: isPrimary ? "Today" : rehearsal.eventType.capitalized,
+                    color: isPrimary ? .stagedAmber : .stagedSecondaryText
+                )
+            }
+            Text(rehearsal.productionTitle)
+                .font(.title3.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
+                .font(.subheadline)
+                .foregroundStyle(Color.stagedSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(calledSummary(rehearsal))
+                .font(.caption)
+                .foregroundStyle(Color.stagedSecondaryText)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .stagedHeroCardStyle(accent: .stagedAmber)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(isPrimary ? "Next call: \(rehearsal.productionTitle)" : "Upcoming call: \(rehearsal.productionTitle)")
+
+        if isPrimary {
+            baseCard
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.stagedAmber)
+                        .frame(width: 4)
+                        .padding(.vertical, 12)
+                        .accessibilityHidden(true)
+                }
+                .stagedHeroCardStyle(accent: .stagedAmber)
+        } else {
+            baseCard
+                .stagedCardStyle()
+        }
     }
 
     private func calledSummary(_ rehearsal: Rehearsal) -> String {

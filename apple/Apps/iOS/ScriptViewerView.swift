@@ -155,6 +155,7 @@ struct ScriptViewerView: View {
                                 }
                             }
                             .navigationTitle("Character")
+                            .toolbar(.hidden, for: .tabBar)
                         } label: {
                             HStack {
                                 Text("Character")
@@ -188,6 +189,7 @@ struct ScriptViewerView: View {
                                 }
                             }
                             .navigationTitle("Hide Percent")
+                            .toolbar(.hidden, for: .tabBar)
                         } label: {
                             HStack {
                                 Text("Hide Percent")
@@ -259,6 +261,24 @@ struct ScriptViewerView: View {
                     } else {
                         ForEach(document.scenes, id: \.id) { scene in
                             Section {
+                                if !scene.elements.isEmpty {
+                                    NavigationLink {
+                                        ScriptSceneReaderView(
+                                            scene: scene,
+                                            title: sceneHeader(scene),
+                                            document: document,
+                                            selectedCharacterId: selectedCharacterId,
+                                            hidePercent: hidePercent,
+                                            peekedIds: $peekedIds
+                                        )
+                                        .toolbar(.hidden, for: .tabBar)
+                                    } label: {
+                                        Label("Focus Reading Mode", systemImage: "book.pages")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(Color.stagedAccent)
+                                            .frame(minHeight: 44)
+                                    }
+                                }
                                 if scene.elements.isEmpty {
                                     Text("This scene has no lines.")
                                         .font(.body)
@@ -511,4 +531,42 @@ private struct ScriptElementRow: View {
 private struct ScriptProduction: Identifiable, Hashable {
     let id: Int
     let title: String
+}
+
+private struct ScriptSceneReaderView: View {
+    let scene: ScriptScene
+    let title: String
+    let document: ScriptDocument
+    let selectedCharacterId: String
+    let hidePercent: Int
+    @Binding var peekedIds: Set<String>
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(scene.elements, id: \.id) { element in
+                    ScriptElementRow(
+                        element: element,
+                        document: document,
+                        selectedCharacterId: selectedCharacterId,
+                        hidePercent: hidePercent,
+                        isPeeked: peekedIds.contains(element.id),
+                        onTapPeek: {
+                            if peekedIds.contains(element.id) {
+                                peekedIds.remove(element.id)
+                            } else {
+                                peekedIds.insert(element.id)
+                            }
+                        }
+                    )
+                    .stagedCardStyle()
+                }
+            }
+            .padding(16)
+        }
+        .stagedScreenBackground()
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+    }
 }
