@@ -63,6 +63,7 @@ jobs:
         if: steps.detect.outputs.project == '1'
         run: |
           set -euo pipefail
+          export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
           if ! command -v xcodegen >/dev/null 2>&1; then
             brew install xcodegen
           fi
@@ -73,8 +74,14 @@ jobs:
             exit 1
           fi
           extra_flags=()
+          has_tvos_sdk=1
           if [[ "${{ inputs.is_self_hosted }}" == "true" ]]; then
-            extra_flags+=("EXCLUDED_ARCHS=")
+            if [[ "$(uname -m)" == "x86_64" ]]; then
+              extra_flags+=("EXCLUDED_ARCHS=")
+            fi
+            if ! xcodebuild -showsdks 2>/dev/null | grep -qi "appletvsimulator"; then
+              has_tvos_sdk=0
+            fi
           fi
           schemes_file="$(mktemp)"
           xcodebuild -list -project "${project}" | awk '
@@ -94,6 +101,10 @@ jobs:
             [[ -z "${scheme}" ]] && continue
             lower="$(printf '%s' "${scheme}" | tr '[:upper:]' '[:lower:]')"
             if [[ "${lower}" == *tvos* ]]; then
+              if [[ "${has_tvos_sdk}" == "0" ]]; then
+                echo "Skipping ${scheme} on self-hosted runner (tvOS Simulator SDK not installed)."
+                continue
+              fi
               destination="generic/platform=tvOS Simulator"
             elif [[ "${lower}" == *ios* ]]; then
               destination="generic/platform=iOS Simulator"
@@ -144,7 +155,7 @@ jobs:
           ')"
           echo "Selected iPhone Simulator UDID: ${SIM_ID}"
           extra_flags=()
-          if [[ "${{ inputs.is_self_hosted }}" == "true" ]]; then
+          if [[ "${{ inputs.is_self_hosted }}" == "true" && "$(uname -m)" == "x86_64" ]]; then
             extra_flags+=("EXCLUDED_ARCHS=")
           fi
           UITEST_LOG="${RUNNER_TEMP:-/tmp}/ios-uitest.log"

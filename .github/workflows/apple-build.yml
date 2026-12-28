@@ -33,19 +33,48 @@ jobs:
       timeout_minutes: 35
       is_self_hosted: false
 
+  macos-queue-watchdog:
+    name: Watch macOS runner queue
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
+      (github.event_name != 'workflow_dispatch' || inputs.runner != 'self-hosted')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      fallback: ${{ steps.watch.outputs.fallback }}
+    steps:
+      - name: Wait for macos-15 pickup
+        id: watch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Poll for up to 2 minutes (8 x 15s) for hosted macos-15 to leave "queued".
+          for i in 1 2 3 4 5 6 7 8; do
+            sleep 15
+            state="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs" \
+              --jq '[.jobs[] | select(.name | startswith("SwiftPM and simulator builds"))][0].status // "queued"')"
+            echo "Check ${i}/8: hosted macos-15 status=${state}"
+            if [[ "${state}" != "queued" ]]; then
+              echo "Hosted macos-15 picked up the job (status=${state}); self-hosted backup not needed."
+              echo "fallback=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "Hosted macos-15 is still queued after 120s; activating self-hosted macOS backup."
+          echo "fallback=true" >> "$GITHUB_OUTPUT"
+
   apple-build-self-hosted:
     name: Self-hosted macOS backup
-    needs: [apple-build]
+    needs: [macos-queue-watchdog]
     if: >-
       always() &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) &&
       (
         (github.event_name == 'workflow_dispatch' && inputs.runner == 'self-hosted') ||
-        (
-          needs.apple-build.result != 'success' &&
-          needs.apple-build.result != 'skipped' &&
-          needs.apple-build.outputs.code_failed != 'true'
-        )
+        needs.macos-queue-watchdog.outputs.fallback == 'true'
       )
     uses: ./.github/workflows/apple-build-run.yml
     with:
