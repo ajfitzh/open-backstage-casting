@@ -5,10 +5,8 @@ struct ProfileSheetView: View {
     @ObservedObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @AppStorage("staged.colorScheme") private var themePreferenceRaw = AppThemeMode.system.rawValue
-    #if DEBUG
     @State private var isSwitchingRole = false
     @State private var switchError: String?
-    #endif
 
     var body: some View {
         NavigationStack {
@@ -66,8 +64,7 @@ struct ProfileSheetView: View {
                         .foregroundStyle(Color.stagedSecondaryText)
                 }
 
-                #if DEBUG
-                if !UITestConfig.isActive, model.currentTenant.lowercased() == "qa", !model.isDemoServer {
+                if AppEnvironment.showsQATools, model.currentTenant.lowercased() == "qa", !model.isDemoServer {
                     Section {
                         if let switchError {
                             Text(switchError)
@@ -103,7 +100,7 @@ struct ProfileSheetView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
-                } else if !UITestConfig.isActive, model.isDemoServer, model.currentTenant.hasPrefix("scn-") {
+                } else if AppEnvironment.showsQATools, model.isDemoServer, model.currentTenant.hasPrefix("scn-") {
                     Section {
                         if let switchError {
                             Text(switchError)
@@ -135,7 +132,6 @@ struct ProfileSheetView: View {
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
-                #endif
 
                 Section {
                     NavigationLink {
@@ -218,7 +214,6 @@ struct ProfileSheetView: View {
         }
     }
 
-    #if DEBUG
     @MainActor
     private func switchToQA(_ email: String) async {
         isSwitchingRole = true
@@ -261,7 +256,6 @@ struct ProfileSheetView: View {
         DemoPersonaOption(key: "parent", label: "Parent / Family"),
         DemoPersonaOption(key: "customer", label: "Ticket Customer"),
     ]
-    #endif
 
     private var themePreferenceLabel: String {
         (AppThemeMode(rawValue: themePreferenceRaw) ?? .system).label

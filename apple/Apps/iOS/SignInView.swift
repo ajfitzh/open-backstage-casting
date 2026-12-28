@@ -209,8 +209,7 @@ struct SignInView: View {
             )
             guard accepted else { return }
             guard let credential = model.tokens.loadBiometricCredential() else {
-                #if DEBUG
-                if !UITestConfig.isActive {
+                if AppEnvironment.showsQATools {
                     workingLabel = "Signing into QA"
                     try await model.signInQATester(email: "director@qa.test")
                     if model.session == nil {
@@ -218,7 +217,6 @@ struct SignInView: View {
                     }
                     return
                 }
-                #endif
                 statusMessage = "No Face ID credential is saved on this device. Sign in with Apple."
                 return
             }
@@ -248,7 +246,6 @@ struct SignInView: View {
         }
     }
 
-    #if DEBUG
     private var qaAndDemoQuickLoginSection: some View {
         VStack(alignment: .leading, spacing: 16) {
             Divider()
@@ -636,7 +633,6 @@ struct SignInView: View {
         DemoPersonaOption(key: "parent", label: "Parent / Family"),
         DemoPersonaOption(key: "customer", label: "Ticket Customer"),
     ]
-    #endif
 }
 
 private struct AppleSignInOutcome: Sendable {

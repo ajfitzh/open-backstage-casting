@@ -137,6 +137,28 @@ struct OpenBackstageApp: App {
     }
 }
 
+enum AppEnvironment {
+    static var isTestFlightOrDebug: Bool {
+        #if DEBUG
+        return true
+        #else
+        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+        #endif
+    }
+
+    static var isRunningUITests: Bool {
+        #if DEBUG
+        return UITestConfig.isActive
+        #else
+        return false
+        #endif
+    }
+
+    static var showsQATools: Bool {
+        isTestFlightOrDebug && !isRunningUITests
+    }
+}
+
 final class AppModel: ObservableObject {
     static let defaultBaseURL = URL(string: "https://open-backstage.org") ?? URL(fileURLWithPath: "/")
     static let demoBaseURL = URL(string: "https://demo.open-backstage.org") ?? URL(fileURLWithPath: "/")
