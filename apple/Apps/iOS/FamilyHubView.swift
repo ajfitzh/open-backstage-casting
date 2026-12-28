@@ -14,11 +14,11 @@ struct FamilyHubView: View {
         Group {
             if let hub {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.stagedSecondaryText)
                                 .stagedCardStyle()
                         }
 
@@ -27,21 +27,27 @@ struct FamilyHubView: View {
 
                         sectionCard(title: hub.orgName) {
                             Text(hub.viewer.name)
+                                .font(.body)
+                                .foregroundStyle(.primary)
                             Text("\(hub.viewer.role) · \(hub.viewer.scope)")
-                                .foregroundStyle(.secondary)
+                                .font(.subheadline)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
 
                         sectionCard(title: "Household") {
                             if hub.members.isEmpty {
                                 Text("No household members yet.")
-                                    .foregroundStyle(.secondary)
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             } else {
                                 ForEach(hub.members, id: \.id) { member in
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(member.name)
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
                                         Text(member.roles.joined(separator: ", "))
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
+                                            .font(.subheadline.weight(.medium))
+                                            .foregroundStyle(Color.stagedSecondaryText)
                                     }
                                 }
                             }
@@ -50,7 +56,8 @@ struct FamilyHubView: View {
                         sectionCard(title: "Rehearsals") {
                             if hub.rehearsals.isEmpty {
                                 Text("No rehearsals yet.")
-                                    .foregroundStyle(.secondary)
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             } else {
                                 ForEach(hub.rehearsals, id: \.eventId) { rehearsal in
                                     RehearsalRow(rehearsal: rehearsal)
@@ -61,7 +68,8 @@ struct FamilyHubView: View {
                         sectionCard(title: "Conflicts") {
                             if hub.conflicts.isEmpty {
                                 Text("No conflicts yet.")
-                                    .foregroundStyle(.secondary)
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             } else {
                                 ForEach(hub.conflicts, id: \.id) { conflict in
                                     conflictRow(conflict)
@@ -69,20 +77,23 @@ struct FamilyHubView: View {
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                 }
             } else if isLoading {
                 ProgressView("Loading family hub")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
-                    .foregroundStyle(.red)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedLiveRed)
                     .multilineTextAlignment(.center)
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Text("No family hub items yet.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -98,7 +109,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func nextCallCard(_ hub: FamilyHub) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Next Call")
                     .font(.headline)
@@ -112,11 +123,14 @@ struct FamilyHubView: View {
                     .font(.subheadline)
                 Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                RehearsalRow(rehearsal: rehearsal)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                Text(calledSummary(rehearsal))
+                    .font(.caption)
+                    .foregroundStyle(Color.stagedSecondaryText)
             } else {
                 Text("No upcoming call on the board.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
             }
         }
         .overlay(alignment: .leading) {
@@ -124,8 +138,17 @@ struct FamilyHubView: View {
                 .fill(Color.stagedAmber)
                 .frame(width: 4)
                 .padding(.vertical, 12)
+                .accessibilityHidden(true)
         }
         .stagedCardStyle()
+    }
+
+    private func calledSummary(_ rehearsal: Rehearsal) -> String {
+        let names = rehearsal.calledStudents.map { student in
+            student.roleName.isEmpty ? student.studentName : "\(student.studentName) (\(student.roleName))"
+        }
+        if names.isEmpty { return "Called: no one" }
+        return "Called: \(names.joined(separator: ", "))"
     }
 
     @ViewBuilder
@@ -139,15 +162,16 @@ struct FamilyHubView: View {
             }
             Text("Scan a badge or open check-in for the next call.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.stagedSecondaryText)
             Button {
                 isShowingCheckIn = true
             } label: {
                 Label("QR Check-In", systemImage: "qrcode.viewfinder")
-                    .frame(maxWidth: .infinity)
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.stagedEmerald)
+            .tint(Color.stagedEmeraldFill)
         }
         .stagedCardStyle()
     }
@@ -164,21 +188,21 @@ struct FamilyHubView: View {
             HStack(spacing: 8) {
                 StatusPill(
                     text: conflictTypeLabel(conflict.conflictType),
-                    color: conflictTypeLabel(conflict.conflictType) == "Late Arrival" ? .stagedAmber : .secondary
+                    color: conflictTypeLabel(conflict.conflictType) == "Late Arrival" ? .stagedAmber : .stagedSecondaryText
                 )
                 Text(conflict.productionTitle)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
             }
             if !conflict.notes.isEmpty {
                 Text(conflict.notes)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
             }
             if let eventDate = conflict.eventDate, !eventDate.isEmpty {
                 Text(eventDate)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
             }
         }
     }
@@ -250,14 +274,16 @@ struct RehearsalRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rehearsal.productionTitle)
+                .font(.body)
+                .foregroundStyle(.primary)
             Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
                 .font(.subheadline)
             Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.stagedSecondaryText)
             Text(calledLine)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.stagedSecondaryText)
         }
     }
 

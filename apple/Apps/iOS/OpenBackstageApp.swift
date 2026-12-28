@@ -19,6 +19,12 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         // UIKit invokes this on the main thread. The notification center is main-actor isolated.
         MainActor.assumeIsolated {
             UNUserNotificationCenter.current().delegate = self
+            let tabBarAppearance = UITabBarAppearance()
+            tabBarAppearance.configureWithOpaqueBackground()
+            tabBarAppearance.backgroundColor = UIColor(Color.stagedCard)
+            UITabBar.appearance().standardAppearance = tabBarAppearance
+            UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
+            UITabBar.appearance().isTranslucent = false
         }
         return true
     }
@@ -87,6 +93,15 @@ struct OpenBackstageApp: App {
         AppThemeMode(rawValue: themePreferenceRaw) ?? .system
     }
 
+    private var effectiveColorScheme: ColorScheme? {
+        #if DEBUG
+        if let override = UITestConfig.current?.colorSchemeOverride {
+            return override
+        }
+        #endif
+        return themePreference.colorScheme
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -94,6 +109,8 @@ struct OpenBackstageApp: App {
                     ProgressView("Opening Staged")
                 } else if model.session == nil {
                     SignInView(model: model)
+                } else if model.isStationRevokedPreview {
+                    StationModeView(model: model, roomLabel: "Stage Door Check-In")
                 } else {
                     RootView(model: model)
                 }
@@ -106,7 +123,8 @@ struct OpenBackstageApp: App {
                     Task { await model.offlineMonitor.flushIfNeeded() }
                 }
             }
-            .preferredColorScheme(themePreference.colorScheme)
+            .preferredColorScheme(effectiveColorScheme)
+            .tint(Color.stagedAccent)
             .task {
                 #if canImport(UIKit) && canImport(UserNotifications)
                 OpenBackstageAppDelegate.appModel = model
@@ -124,8 +142,17 @@ final class AppModel: ObservableObject {
 
     let client: APIClient
     let tokens: KeychainTokenStore
+    private let sessionStore: any TokenStoring
     let offlineStore: OfflineStore
     let offlineMonitor: OfflineMonitor
+
+    var isStationRevokedPreview: Bool {
+        #if DEBUG
+        return UITestConfig.current?.mode == .stationRevoked
+        #else
+        return false
+        #endif
+    }
 
     var currentTenant: String {
         session?.tenant ?? "default"
@@ -135,26 +162,41 @@ final class AppModel: ObservableObject {
         let tokens = KeychainTokenStore()
         self.tokens = tokens
         let baseURL = URL(string: "https://open-backstage.org") ?? URL(fileURLWithPath: "/")
-        let client = APIClient(baseURL: baseURL, tokenStore: tokens)
-        self.client = client
+        #if DEBUG
+        if let testConfig = UITestConfig.current {
+            let memStore = MemoryTokenStore(session: testConfig.initialSession)
+            self.sessionStore = memStore
+            self.client = APIClient(
+                baseURL: baseURL,
+                tokenStore: memStore,
+                transport: testConfig.makeTransport()
+            )
+        } else {
+            self.sessionStore = tokens
+            self.client = APIClient(baseURL: baseURL, tokenStore: tokens)
+        }
+        #else
+        self.sessionStore = tokens
+        self.client = APIClient(baseURL: baseURL, tokenStore: tokens)
+        #endif
         let supportDir = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)
             .first ?? FileManager.default.temporaryDirectory
         let store = OfflineStore(directory: supportDir.appendingPathComponent("offline-store", isDirectory: true))
         self.offlineStore = store
-        self.offlineMonitor = OfflineMonitor(store: store, sender: client)
+        self.offlineMonitor = OfflineMonitor(store: store, sender: self.client)
     }
 
     @MainActor
     func restore() async {
         guard !didRestore else { return }
-        session = await tokens.load()
+        session = await sessionStore.load()
         didRestore = true
     }
 
     @MainActor
     func adoptStoredSession() async {
-        session = await tokens.load()
+        session = await sessionStore.load()
         didRestore = true
     }
 
@@ -162,7 +204,7 @@ final class AppModel: ObservableObject {
     /// gate the Crew tab before Family Hub returns.
     @MainActor
     func persistViewerRole(_ role: String?, scope: String?) async {
-        guard var stored = await tokens.load() else { return }
+        guard var stored = await sessionStore.load() else { return }
         let trimmedRole = role?.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedScope = scope?.trimmingCharacters(in: .whitespacesAndNewlines)
         var changed = false
@@ -175,14 +217,14 @@ final class AppModel: ObservableObject {
             changed = true
         }
         guard changed else { return }
-        await tokens.save(stored)
+        await sessionStore.save(stored)
         session = stored
     }
 
     @MainActor
     func signOut() async {
         await NotificationRouter.shared.unregisterCurrentDevice(client: client)
-        await tokens.clear()
+        await sessionStore.clear()
         session = nil
     }
 
@@ -194,7 +236,7 @@ final class AppModel: ObservableObject {
         } catch let error as APIError where error.statusCode == 401 {
             do {
                 _ = try await client.refresh()
-                session = await tokens.load()
+                session = await sessionStore.load()
             } catch {
                 await signOut()
                 throw error

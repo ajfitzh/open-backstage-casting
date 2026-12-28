@@ -28,20 +28,25 @@ struct ScriptViewerView: View {
                 if isOffline {
                     Section {
                         Text("Offline — showing cached data.")
-                            .foregroundStyle(.secondary)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                 }
 
-                Section("Production") {
+                Section {
                     if isLoadingSchedule && productions.isEmpty {
                         ProgressView("Loading productions")
                     } else if productions.isEmpty {
                         if let scheduleMessage, !scheduleMessage.isEmpty {
                             Text(scheduleMessage)
-                                .foregroundStyle(.red)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
                         } else {
                             Text("No productions are on the schedule yet.")
-                                .foregroundStyle(.secondary)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
                     } else {
                         Button {
@@ -50,77 +55,213 @@ struct ScriptViewerView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(selectedProductionTitle)
+                                        .font(.body)
                                     Text("Tap to switch productions")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.stagedSecondaryText)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.up.chevron.down")
                                     .foregroundStyle(Color.stagedAmber)
+                                    .accessibilityHidden(true)
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
                     }
+                } header: {
+                    Text("Production")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
+                .listRowBackground(Color.stagedCard)
+                .listRowSeparator(.hidden)
 
                 if isLoadingScript && document == nil {
                     Section {
                         ProgressView("Loading script")
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                 } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
                     Section {
                         Text(scriptMessage)
-                            .foregroundStyle(.red)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedLiveRed)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                 }
 
                 if let document {
-                    Section(document.showTitle) {
+                    Section {
                         Text("License: \(document.licenseStatus)")
+                            .font(.body)
                         Text("Production \(document.productionId)")
-                            .foregroundStyle(.secondary)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
                         if let scriptMessage, !scriptMessage.isEmpty {
                             Text(scriptMessage)
-                                .foregroundStyle(.red)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
                         }
+                    } header: {
+                        Text(document.showTitle)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
-                    Section("Practice") {
-                        Picker("Character", selection: $selectedCharacterId) {
-                            Text("None (show all)").tag("")
-                            ForEach(document.characters, id: \.id) { character in
-                                Text(character.scriptName).tag(character.id)
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
+                    Section {
+                        let characterLabel = document.characters
+                            .first(where: { $0.id == selectedCharacterId })?.scriptName ?? "None (show all)"
+                        NavigationLink {
+                            List {
+                                Button {
+                                    selectedCharacterId = ""
+                                } label: {
+                                    HStack {
+                                        Text("None (show all)")
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        if selectedCharacterId.isEmpty {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(Color.stagedAccent)
+                                                .accessibilityHidden(true)
+                                        }
+                                    }
+                                    .frame(minHeight: 44)
+                                }
+                                .accessibilityAddTraits(selectedCharacterId.isEmpty ? .isSelected : [])
+                                ForEach(document.characters, id: \.id) { character in
+                                    Button {
+                                        selectedCharacterId = character.id
+                                    } label: {
+                                        HStack {
+                                            Text(character.scriptName)
+                                                .font(.body)
+                                                .foregroundStyle(.primary)
+                                            Spacer()
+                                            if selectedCharacterId == character.id {
+                                                Image(systemName: "checkmark")
+                                                    .foregroundStyle(Color.stagedAccent)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .frame(minHeight: 44)
+                                    }
+                                    .accessibilityAddTraits(selectedCharacterId == character.id ? .isSelected : [])
+                                }
+                            }
+                            .navigationTitle("Character")
+                        } label: {
+                            HStack {
+                                Text("Character")
+                                    .font(.body)
+                                Spacer()
+                                Text(characterLabel)
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
                         }
-                        Picker("Hide Percent", selection: $hidePercent) {
-                            ForEach(hidePercents, id: \.self) { percent in
-                                Text("\(percent)%").tag(percent)
+                        NavigationLink {
+                            List {
+                                ForEach(hidePercents, id: \.self) { percent in
+                                    Button {
+                                        hidePercent = percent
+                                    } label: {
+                                        HStack {
+                                            Text("\(percent)%")
+                                                .font(.body)
+                                                .foregroundStyle(.primary)
+                                            Spacer()
+                                            if hidePercent == percent {
+                                                Image(systemName: "checkmark")
+                                                    .foregroundStyle(Color.stagedAccent)
+                                                    .accessibilityHidden(true)
+                                            }
+                                        }
+                                        .frame(minHeight: 44)
+                                    }
+                                    .accessibilityAddTraits(hidePercent == percent ? .isSelected : [])
+                                }
+                            }
+                            .navigationTitle("Hide Percent")
+                        } label: {
+                            HStack {
+                                Text("Hide Percent")
+                                    .font(.body)
+                                Spacer()
+                                Text("\(hidePercent)%")
+                                    .font(.body)
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
                         }
-                        .pickerStyle(.segmented)
-                        Button("Practice Companion") {
+                        Button {
                             isShowingPractice = true
+                        } label: {
+                            Text("Practice Companion")
+                                .font(.body)
                         }
-                        Button("Blocking") {
+                        Button {
                             isShowingBlocking = true
+                        } label: {
+                            Text("Blocking")
+                                .font(.body)
                         }
+                    } header: {
+                        Text("Practice")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
-                    Section("Characters") {
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
+                    Section {
                         if document.characters.isEmpty {
                             Text("No characters.")
+                                .font(.body)
+                                .foregroundStyle(.primary)
                         } else {
                             ForEach(document.characters, id: \.id) { character in
-                                Text(character.scriptName)
+                                HStack(spacing: 10) {
+                                    Image(systemName: "person.fill")
+                                        .foregroundStyle(Color.stagedAmber)
+                                        .accessibilityHidden(true)
+                                    Text(character.scriptName)
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.primary)
+                                }
                             }
                         }
+                    } header: {
+                        Text("Characters")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } footer: {
+                        Color.clear
+                            .frame(height: 56)
+                            .accessibilityHidden(true)
                     }
+                    .listRowBackground(Color.stagedCard)
+                    .listRowSeparator(.hidden)
                     if document.scenes.isEmpty {
-                        Section("Scenes") {
+                        Section {
                             Text("This script has no scenes.")
+                                .font(.body)
+                        } header: {
+                            Text("Scenes")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color.stagedSecondaryText)
                         }
+                        .listRowBackground(Color.stagedCard)
+                        .listRowSeparator(.hidden)
                     } else {
                         ForEach(document.scenes, id: \.id) { scene in
-                            Section(sceneHeader(scene)) {
+                            Section {
                                 if scene.elements.isEmpty {
                                     Text("This scene has no lines.")
+                                        .font(.body)
                                 } else {
                                     ForEach(scene.elements, id: \.id) { element in
                                         ScriptElementRow(
@@ -141,7 +282,13 @@ struct ScriptViewerView: View {
                                         .onAppear { scrollAnchor = element.id }
                                     }
                                 }
+                            } header: {
+                                Text(sceneHeader(scene))
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.stagedSecondaryText)
                             }
+                            .listRowBackground(Color.stagedCard)
+                            .listRowSeparator(.hidden)
                             .id(scene.id)
                         }
                     }
@@ -173,14 +320,16 @@ struct ScriptViewerView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(production.title)
+                                        .font(.body)
                                     Text("Production \(production.id)")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.stagedSecondaryText)
                                 }
                                 Spacer()
                                 if production.id == selectedProductionId {
                                     Image(systemName: "checkmark")
                                         .foregroundStyle(Color.stagedAmber)
+                                        .accessibilityHidden(true)
                                 }
                             }
                         }
@@ -335,18 +484,21 @@ private struct ScriptElementRow: View {
             percent: hidePercent,
             peekedElementIds: isPeeked ? [element.id] : []
         )
-        VStack(alignment: .leading, spacing: 4) {
-            Text("\(element.type): \(displayText)")
-            if !characterNames.isEmpty {
-                Text(characterNames)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        Button(action: onTapPeek) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(element.type): \(displayText)")
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                if !characterNames.isEmpty {
+                    Text(characterNames)
+                        .font(.caption)
+                        .foregroundStyle(Color.stagedSecondaryText)
+                }
             }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onTapPeek()
-        }
+        .buttonStyle(.plain)
     }
 
     private var characterNames: String {

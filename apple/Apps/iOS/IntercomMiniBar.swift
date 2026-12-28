@@ -14,15 +14,18 @@ struct IntercomMiniBar: View {
                 HStack(spacing: 8) {
                     Image(systemName: "dot.radiowaves.left.and.right")
                         .foregroundStyle(session.activeSpeakerLabel == nil ? Color.stagedAmber : Color.stagedEmerald)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(channelLabel)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(statusLine)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .overlay {
@@ -41,9 +44,11 @@ struct IntercomMiniBar: View {
                 Image(systemName: session.isMuted ? "mic.slash.fill" : "mic.fill")
                     .font(.body.weight(.semibold))
                     .foregroundStyle(session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald)
-                    .frame(width: 36, height: 36)
-                    .background((session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald).opacity(0.16))
+                    .frame(width: 40, height: 40)
+                    .background((session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald).opacity(0.12))
                     .clipShape(Circle())
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(session.isMuted ? "Unmute intercom" : "Mute intercom")
 
@@ -51,16 +56,22 @@ struct IntercomMiniBar: View {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.stagedAmber)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Open crew intercom")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .background(Color.stagedCard)
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.stagedSecondaryText.opacity(0.25), lineWidth: 1)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal, 12)
+        .padding(.top, 6)
         .padding(.bottom, 6)
-        .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
         .task(id: connectKey) {
             await connectIfNeeded()
         }
@@ -94,6 +105,9 @@ struct IntercomMiniBar: View {
 
     @MainActor
     private func connectIfNeeded() async {
+        #if DEBUG
+        if UITestConfig.isActive { return }
+        #endif
         guard let grant else {
             await session.disconnect()
             return

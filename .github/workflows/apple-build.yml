@@ -2,6 +2,7 @@ name: Apple
 
 "on":
   push:
+    branches: [main]
     paths:
       - "apple/**"
       - ".github/workflows/apple-build.yml"

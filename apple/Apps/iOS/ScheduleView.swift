@@ -21,7 +21,7 @@ struct ScheduleView: View {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.stagedSecondaryText)
                                 .stagedCardStyle()
                         }
 
@@ -40,13 +40,15 @@ struct ScheduleView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let errorMessage, !errorMessage.isEmpty {
                 Text(errorMessage)
+                    .font(.body)
                     .foregroundStyle(Color.stagedLiveRed)
                     .multilineTextAlignment(.center)
                     .padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Text("No calls on the board.")
-                    .foregroundStyle(.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedSecondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -70,7 +72,7 @@ struct ScheduleView: View {
             }
             Text("Production \(productionId)")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.stagedSecondaryText)
         }
         .stagedCardStyle()
     }
@@ -82,12 +84,13 @@ struct ScheduleView: View {
                     .font(.title3)
                     .foregroundStyle(Color.stagedAmber)
                     .frame(width: 28)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Apple Calendar")
                         .font(.headline)
                     Text("Subscribe to keep rehearsals and calls synced in Apple Calendar.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
                 Spacer(minLength: 0)
             }
@@ -95,10 +98,11 @@ struct ScheduleView: View {
                 shareCalendar(schedule)
             } label: {
                 Label("Subscribe", systemImage: "square.and.arrow.up")
-                    .frame(maxWidth: .infinity)
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color.stagedAmber)
+            .tint(Color.stagedAmberFill)
             .disabled(schedule.items.isEmpty)
         }
         .stagedCardStyle()
@@ -113,14 +117,14 @@ struct ScheduleView: View {
                 Spacer()
                 StatusPill(
                     text: schedule.items.isEmpty ? "Clear" : "\(schedule.items.count) calls",
-                    color: schedule.items.isEmpty ? .secondary : .stagedAmber
+                    color: schedule.items.isEmpty ? .stagedSecondaryText : .stagedAmber
                 )
             }
 
             if schedule.items.isEmpty {
                 Text("No calls on the board.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.stagedSecondaryText)
             } else {
                 ForEach(groupedCalls(schedule.items), id: \.date) { group in
                     VStack(alignment: .leading, spacing: 10) {
@@ -280,6 +284,7 @@ private struct CallBoardDateGroup {
 private struct CallBoardRow: View {
     let rehearsal: Rehearsal
     let isToday: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -289,7 +294,7 @@ private struct CallBoardRow: View {
                         .font(.headline)
                     Text(rehearsal.eventType)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
                 Spacer()
                 if isToday {
@@ -304,7 +309,7 @@ private struct CallBoardRow: View {
             }
             Text(calledLine)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.stagedSecondaryText)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -316,6 +321,7 @@ private struct CallBoardRow: View {
                     .fill(Color.stagedAmber)
                     .frame(width: 4)
                     .padding(.vertical, 10)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -336,9 +342,10 @@ private struct CallBoardRow: View {
         Label(text, systemImage: icon)
             .font(.caption.weight(.semibold))
             .foregroundStyle(Color.stagedAmber)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.stagedAmber.opacity(0.16))
+            .background(Color.stagedAmber.opacity(colorScheme == .dark ? 0.20 : 0.10))
             .clipShape(Capsule())
     }
 }

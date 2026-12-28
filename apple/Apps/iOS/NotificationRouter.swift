@@ -27,6 +27,9 @@ public final class NotificationRouter: ObservableObject {
     public init() {}
 
     public func requestAuthorizationAndRegister() async {
+        #if DEBUG
+        if UITestConfig.isActive { return }
+        #endif
         #if canImport(UserNotifications) && canImport(UIKit)
         do {
             let center = UNUserNotificationCenter.current()

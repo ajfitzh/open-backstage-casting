@@ -16,8 +16,10 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $router.selectedTab) {
-            NavigationStack {
-                FamilyHubView(model: model)
+            staffTabContainer {
+                NavigationStack {
+                    applyStaffIntercomBar(FamilyHubView(model: model))
+                }
             }
             .tabItem {
                 Label("Today", systemImage: "sun.max")
@@ -25,30 +27,40 @@ struct RootView: View {
             .tag(iOSAppTab.family)
 
             if isCrewOrStaff {
-                NavigationStack {
-                    ScriptViewerView(model: model)
+                staffTabContainer {
+                    NavigationStack {
+                        applyStaffIntercomBar(ScriptViewerView(model: model))
+                    }
                 }
                 .tabItem {
                     Label("Script", systemImage: "text.book.closed")
                 }
                 .tag(iOSAppTab.script)
 
-                MailboxView(
-                    model: model,
-                    targetThreadId: router.targetThreadId,
-                    onConsumedTargetThread: { router.targetThreadId = nil }
-                )
+                staffTabContainer {
+                    MailboxView(
+                        model: model,
+                        targetThreadId: router.targetThreadId,
+                        onConsumedTargetThread: { router.targetThreadId = nil },
+                        usesInlineTitle: true,
+                        topBar: { staffTopIntercomBar }
+                    )
+                }
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
                 }
                 .tag(iOSAppTab.mailbox)
 
-                NavigationStack {
-                    CrewDashboardView(
-                        model: model,
-                        intercom: intercom,
-                        intercomChannel: $intercomChannel
-                    )
+                staffTabContainer {
+                    NavigationStack {
+                        applyStaffIntercomBar(
+                            CrewDashboardView(
+                                model: model,
+                                intercom: intercom,
+                                intercomChannel: $intercomChannel
+                            )
+                        )
+                    }
                 }
                 .tabItem {
                     Label("Crew", systemImage: "person.3.sequence")
@@ -58,6 +70,9 @@ struct RootView: View {
                 NavigationStack {
                     ScheduleView(model: model)
                 }
+                .clipped()
+                .toolbarBackground(Color.stagedCard, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Schedule", systemImage: "calendar")
                 }
@@ -68,29 +83,28 @@ struct RootView: View {
                     targetThreadId: router.targetThreadId,
                     onConsumedTargetThread: { router.targetThreadId = nil }
                 )
+                .clipped()
+                .toolbarBackground(Color.stagedCard, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
                 }
                 .tag(iOSAppTab.mailbox)
 
-                NavigationStack {
-                    ScriptViewerView(model: model)
+                staffTabContainer {
+                    NavigationStack {
+                        ScriptViewerView(model: model)
+                            .safeAreaInset(edge: .top, spacing: 0) {
+                                Color.stagedSurface
+                                    .frame(height: 20)
+                                    .accessibilityHidden(true)
+                            }
+                    }
                 }
                 .tabItem {
                     Label("Script", systemImage: "text.book.closed")
                 }
                 .tag(iOSAppTab.script)
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if isCrewOrStaff {
-                IntercomMiniBar(
-                    model: model,
-                    session: intercom,
-                    grant: intercomGrant,
-                    channel: intercomChannel,
-                    onOpenIntercom: { isShowingIntercom = true }
-                )
             }
         }
         .sheet(isPresented: $isShowingIntercom) {
@@ -99,7 +113,7 @@ struct RootView: View {
                     IntercomPTTView(model: model, session: intercom, grant: grant, channel: intercomChannel)
                 } else {
                     Text("Accept a shift grant to use crew intercom.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.stagedSecondaryText)
                         .padding()
                         .navigationTitle("Crew Intercom")
                 }
@@ -127,6 +141,47 @@ struct RootView: View {
         .onDisappear {
             Task { await intercom.disconnect() }
         }
+    }
+
+    @ViewBuilder
+    private func staffTabContainer<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .toolbarBackground(Color.stagedCard, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+    }
+
+    @ViewBuilder
+    private func applyStaffIntercomBar<Content: View>(_ content: Content) -> some View {
+        if isCrewOrStaff {
+            content
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    staffTopIntercomBar
+                }
+        } else {
+            content
+        }
+    }
+
+    private var staffTopIntercomBar: some View {
+        VStack(spacing: 0) {
+            staffIntercomInset
+            Divider()
+        }
+        .background(Color.stagedSurface)
+    }
+
+    @ViewBuilder
+    private var staffIntercomInset: some View {
+        IntercomMiniBar(
+            model: model,
+            session: intercom,
+            grant: intercomGrant,
+            channel: intercomChannel,
+            onOpenIntercom: { isShowingIntercom = true }
+        )
     }
 
     private var isCrewOrStaff: Bool {

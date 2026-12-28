@@ -9,37 +9,115 @@ struct ProfileSheetView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Account") {
-                    LabeledContent("Name", value: displayName)
-                    LabeledContent("Email", value: displayEmail)
-                    LabeledContent("Role", value: displayRole)
-                    LabeledContent("Workspace", value: model.currentTenant)
+                Section {
+                    LabeledContent {
+                        Text(displayName)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Name")
+                            .font(.body)
+                    }
+                    LabeledContent {
+                        Text(displayEmail)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Email")
+                            .font(.body)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Account email address")
+                    .accessibilityValue(displayEmail)
+                    LabeledContent {
+                        Text(displayRole)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Role")
+                            .font(.body)
+                    }
+                    LabeledContent {
+                        Text(model.currentTenant)
+                            .font(.body)
+                            .foregroundStyle(Color.stagedSecondaryText)
+                    } label: {
+                        Text("Workspace")
+                            .font(.body)
+                    }
+                    .accessibilityIdentifier("profile.workspace")
+                } header: {
+                    Text("Account")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
-                Section("Workspace") {
-                    NavigationLink("Switch workspace") {
+                Section {
+                    NavigationLink {
                         WorkspaceSwitcherView(
                             workspaces: currentWorkspaces,
                             activeSlug: model.currentTenant
                         )
+                    } label: {
+                        Text("Switch workspace")
+                            .font(.body)
                     }
-                }
-
-                Section("Appearance") {
-                    Picker("Theme", selection: $themePreferenceRaw) {
-                        ForEach(AppThemeMode.allCases) { mode in
-                            Text(mode.label).tag(mode.rawValue)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Workspace")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
                 }
 
                 Section {
-                    Button("Sign Out", role: .destructive) {
+                    NavigationLink {
+                        List {
+                            ForEach(AppThemeMode.allCases) { mode in
+                                Button {
+                                    themePreferenceRaw = mode.rawValue
+                                } label: {
+                                    HStack {
+                                        Text(mode.label)
+                                            .font(.body)
+                                            .foregroundStyle(.primary)
+                                        Spacer()
+                                        if themePreferenceRaw == mode.rawValue {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(Color.stagedAccent)
+                                                .accessibilityHidden(true)
+                                        }
+                                    }
+                                    .frame(minHeight: 44)
+                                }
+                                .accessibilityAddTraits(themePreferenceRaw == mode.rawValue ? .isSelected : [])
+                            }
+                        }
+                        .navigationTitle("Theme")
+                    } label: {
+                        HStack {
+                            Text("Theme")
+                                .font(.body)
+                            Spacer()
+                            Text(themePreferenceLabel)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedSecondaryText)
+                        }
+                    }
+                } header: {
+                    Text("Appearance")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
+                }
+
+                Section {
+                    Button(role: .destructive) {
                         Task {
                             await model.signOut()
                             dismiss()
                         }
+                    } label: {
+                        Text("Sign Out")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.stagedLiveRed)
                     }
                 }
             }
@@ -53,6 +131,10 @@ struct ProfileSheetView: View {
                 }
             }
         }
+    }
+
+    private var themePreferenceLabel: String {
+        (AppThemeMode(rawValue: themePreferenceRaw) ?? .system).label
     }
 
     private var displayName: String {
@@ -74,7 +156,12 @@ struct ProfileSheetView: View {
     }
 
     private var currentWorkspaces: [AuthorizedWorkspaceDTO] {
-        [
+        #if DEBUG
+        if let testWorkspaces = UITestConfig.current?.authorizedWorkspaces {
+            return testWorkspaces
+        }
+        #endif
+        return [
             AuthorizedWorkspaceDTO(
                 slug: model.currentTenant,
                 name: model.currentTenant,

@@ -31,6 +31,9 @@ final class CrewIntercomSession: ObservableObject {
         grant: ShiftGrantDTO,
         channel: String
     ) async {
+        #if DEBUG
+        if UITestConfig.isActive { return }
+        #endif
         guard let eventId = grant.eventId else {
             errorMessage = "Shift grant has no event assigned."
             statusText = "Disconnected"
