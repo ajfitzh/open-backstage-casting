@@ -4,12 +4,12 @@ name: iOS TestFlight
   workflow_dispatch:
     inputs:
       runner:
-        description: "Runner target (GitHub hosted macos-15 or your self-hosted Mac ARM64)"
+        description: "Runner target (GitHub hosted macos-26 or your self-hosted Mac ARM64)"
         required: false
-        default: "macos-15"
+        default: "macos-26"
         type: choice
         options:
-          - macos-15
+          - macos-26
           - self-hosted
   push:
     branches: [main]
@@ -27,7 +27,7 @@ concurrency:
 jobs:
   deploy-testflight:
     name: Archive & Upload iOS to TestFlight
-    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner == 'macos-15') && fromJSON('["macos-15"]') || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.runner == 'macos-26') && fromJSON('["macos-26"]') || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     timeout-minutes: 45
     env:
       SCHEME: OpenBackstageiOS
