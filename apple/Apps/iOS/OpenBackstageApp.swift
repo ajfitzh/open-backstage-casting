@@ -24,15 +24,12 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         return true
     }
 
-    private static let liquidGlassCapsuleTag = 0x57A6ED01
-
     @MainActor
-    static func makeLiquidGlassTabBarAppearance() -> UITabBarAppearance {
+    private static func configureLiquidGlassTabBar() {
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(Color.stagedSurface)
-        appearance.shadowColor = .clear
-        appearance.selectionIndicatorImage = makeActiveTabPillImage()
+        appearance.backgroundColor = UIColor(Color.stagedCard)
+        appearance.shadowColor = UIColor(Color.stagedGlassStrokeTop)
 
         let selectedColor = UIColor(Color.stagedAccent)
         let normalColor = UIColor { traits in
@@ -52,86 +49,10 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
             itemAppearance.normal.titleTextAttributes = [.foregroundColor: normalColor]
         }
 
-        return appearance
-    }
-
-    @MainActor
-    private static func configureLiquidGlassTabBar() {
-        let appearance = makeLiquidGlassTabBarAppearance()
         let tabBar = UITabBar.appearance()
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance
         tabBar.isTranslucent = false
-    }
-
-    @MainActor
-    static func applyLiquidGlassChrome(to tabBar: UITabBar) {
-        let capsule: TabBarFloatingCapsuleView
-        if let existing = tabBar.viewWithTag(liquidGlassCapsuleTag) as? TabBarFloatingCapsuleView {
-            capsule = existing
-        } else {
-            let created = TabBarFloatingCapsuleView(frame: .zero)
-            created.tag = liquidGlassCapsuleTag
-            capsule = created
-        }
-
-        if capsule.superview == nil {
-            if let firstButton = tabBar.subviews.first(where: { $0 is UIControl }) {
-                tabBar.insertSubview(capsule, belowSubview: firstButton)
-            } else {
-                tabBar.insertSubview(capsule, at: min(1, tabBar.subviews.count))
-            }
-        }
-
-        if tabBar.bounds.width > 24 {
-            let safeBottom = tabBar.safeAreaInsets.bottom
-            let barContentHeight = max(49, tabBar.bounds.height - safeBottom)
-            let pillHeight = min(52, barContentHeight + 2)
-            let pillY = max(0, (barContentHeight - pillHeight) / 2)
-            let pillWidth = max(0, tabBar.bounds.width - 24)
-            let targetFrame = CGRect(x: 12, y: pillY, width: pillWidth, height: pillHeight)
-            if capsule.frame != targetFrame {
-                capsule.frame = targetFrame
-            }
-        }
-    }
-
-    @MainActor
-    private static func makeActiveTabPillImage() -> UIImage {
-        let size = CGSize(width: 76, height: 44)
-        let capInsets = UIEdgeInsets(top: 21, left: 22, bottom: 21, right: 22)
-
-        func render(isDark: Bool) -> UIImage {
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 3
-            format.opaque = false
-            let renderer = UIGraphicsImageRenderer(size: size, format: format)
-            let image = renderer.image { _ in
-                let rect = CGRect(x: 2, y: 2, width: 72, height: 40)
-                let path = UIBezierPath(roundedRect: rect, cornerRadius: 20)
-
-                let fillColor = isDark
-                    ? UIColor(red: 147 / 255, green: 197 / 255, blue: 253 / 255, alpha: 0.18)
-                    : UIColor(red: 29 / 255, green: 78 / 255, blue: 216 / 255, alpha: 0.11)
-                fillColor.setFill()
-                path.fill()
-
-                let strokeColor = isDark
-                    ? UIColor(red: 147 / 255, green: 197 / 255, blue: 253 / 255, alpha: 0.32)
-                    : UIColor(red: 29 / 255, green: 78 / 255, blue: 216 / 255, alpha: 0.22)
-                strokeColor.setStroke()
-                path.lineWidth = 1
-                path.stroke()
-            }
-            return image
-                .resizableImage(withCapInsets: capInsets, resizingMode: .stretch)
-                .withRenderingMode(.alwaysOriginal)
-        }
-
-        let asset = UIImageAsset()
-        asset.register(render(isDark: false), with: UITraitCollection(userInterfaceStyle: .light))
-        asset.register(render(isDark: true), with: UITraitCollection(userInterfaceStyle: .dark))
-        return asset.image(with: UITraitCollection(userInterfaceStyle: .light))
     }
 
     func application(
@@ -180,60 +101,6 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
             _ = NotificationRouter.shared.handleNotification(userInfo: userInfo)
         }
         completionHandler([.banner, .badge, .sound])
-    }
-}
-
-private final class TabBarFloatingCapsuleView: UIView {
-    private let fillView = UIView()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        isAccessibilityElement = false
-        accessibilityElementsHidden = true
-        backgroundColor = .clear
-
-        fillView.isUserInteractionEnabled = false
-        fillView.isAccessibilityElement = false
-        fillView.accessibilityElementsHidden = true
-        fillView.clipsToBounds = true
-        fillView.layer.cornerCurve = .continuous
-        fillView.layer.borderWidth = 1
-        fillView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        fillView.frame = bounds
-        addSubview(fillView)
-
-        layer.shadowOffset = CGSize(width: 0, height: 3)
-        layer.shadowRadius = 8
-
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TabBarFloatingCapsuleView, _) in
-            view.applyThemeColors()
-        }
-
-        applyThemeColors()
-    }
-
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        let radius = bounds.height / 2
-        fillView.frame = bounds
-        fillView.layer.cornerRadius = radius
-        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: radius).cgPath
-        applyThemeColors()
-    }
-
-    func applyThemeColors() {
-        let isDark = traitCollection.userInterfaceStyle == .dark
-        fillView.backgroundColor = UIColor(Color.stagedCard).resolvedColor(with: traitCollection)
-        fillView.layer.borderColor = (isDark
-            ? UIColor.white.withAlphaComponent(0.18)
-            : UIColor.black.withAlphaComponent(0.08)).cgColor
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = isDark ? 0.36 : 0.09
     }
 }
 #endif

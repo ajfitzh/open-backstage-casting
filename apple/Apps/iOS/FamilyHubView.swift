@@ -13,9 +13,8 @@ struct FamilyHubView: View {
     var body: some View {
         Group {
             if let hub {
-                VStack(spacing: 0) {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 10) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
@@ -81,11 +80,6 @@ struct FamilyHubView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 10)
                     .padding(.bottom, 22)
-                    }
-                    .clipped()
-                    Color.stagedSurface
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
                 }
             } else if isLoading {
                 ProgressView("Loading family hub")

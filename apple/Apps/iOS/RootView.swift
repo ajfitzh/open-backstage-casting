@@ -1,8 +1,5 @@
 import OpenBackstageCore
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
@@ -74,9 +71,8 @@ struct RootView: View {
                     ScheduleView(model: model)
                 }
                 .clipped()
-                .toolbarBackground(Color.stagedSurface, for: .tabBar)
+                .toolbarBackground(Color.stagedCard, for: .tabBar)
                 .toolbarBackground(.visible, for: .tabBar)
-                .liquidGlassTabBarChrome()
                 .tabItem {
                     Label("Schedule", systemImage: "calendar")
                 }
@@ -88,9 +84,8 @@ struct RootView: View {
                     onConsumedTargetThread: { router.targetThreadId = nil }
                 )
                 .clipped()
-                .toolbarBackground(Color.stagedSurface, for: .tabBar)
+                .toolbarBackground(Color.stagedCard, for: .tabBar)
                 .toolbarBackground(.visible, for: .tabBar)
-                .liquidGlassTabBarChrome()
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
                 }
@@ -153,9 +148,8 @@ struct RootView: View {
         content()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
-            .toolbarBackground(Color.stagedSurface, for: .tabBar)
+            .toolbarBackground(Color.stagedCard, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
-            .liquidGlassTabBarChrome()
     }
 
     @ViewBuilder
@@ -282,55 +276,3 @@ extension NotificationRouter {
         }
     }
 }
-
-private extension View {
-    @ViewBuilder
-    func liquidGlassTabBarChrome() -> some View {
-        #if canImport(UIKit) && canImport(UserNotifications)
-        background {
-            TabBarLiquidGlassBridge()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-        #else
-        self
-        #endif
-    }
-}
-
-#if canImport(UIKit) && canImport(UserNotifications)
-private struct TabBarLiquidGlassBridge: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> TabBarLiquidGlassController {
-        TabBarLiquidGlassController()
-    }
-
-    func updateUIViewController(_ uiViewController: TabBarLiquidGlassController, context: Context) {
-        uiViewController.applyIfReady()
-    }
-}
-
-private final class TabBarLiquidGlassController: UIViewController {
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .clear
-        view.isUserInteractionEnabled = false
-        view.isAccessibilityElement = false
-        view.accessibilityElementsHidden = true
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        applyIfReady()
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        applyIfReady()
-    }
-
-    func applyIfReady() {
-        guard let tabBar = tabBarController?.tabBar else { return }
-        OpenBackstageAppDelegate.applyLiquidGlassChrome(to: tabBar)
-    }
-}
-#endif

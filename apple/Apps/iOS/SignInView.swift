@@ -64,8 +64,11 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(StagedTintedPillButtonStyle(tone: .accent))
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(Color.stagedAccentFill)
                 .disabled(isWorking)
 
                 if isWorking {

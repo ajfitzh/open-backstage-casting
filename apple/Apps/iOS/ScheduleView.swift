@@ -16,32 +16,26 @@ struct ScheduleView: View {
     var body: some View {
         Group {
             if let schedule {
-                VStack(spacing: 0) {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            if isOffline {
-                                Text("Offline — showing cached data.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                                    .stagedCardStyle()
-                            }
-
-                            if let productionId = schedule.productionId {
-                                productionCard(productionId)
-                            }
-
-                            calendarSubscribeCard(schedule)
-
-                            callBoard(schedule)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if isOffline {
+                            Text("Offline — showing cached data.")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.stagedSecondaryText)
+                                .stagedCardStyle()
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 16)
-                        .padding(.bottom, 28)
+
+                        if let productionId = schedule.productionId {
+                            productionCard(productionId)
+                        }
+
+                        calendarSubscribeCard(schedule)
+
+                        callBoard(schedule)
                     }
-                    .clipped()
-                    Color.stagedSurface
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .padding(.bottom, 28)
                 }
             } else if isLoading {
                 ProgressView("Loading schedule")
