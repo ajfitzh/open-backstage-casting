@@ -1,5 +1,6 @@
 import OpenBackstageCore
 import SwiftUI
+import UIKit
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
@@ -491,6 +492,9 @@ private struct MailboxThreadScreen: View {
     @State private var isLoading = false
     @State private var replyText = ""
     @State private var isSending = false
+    @State private var reactionsByMessageId: [Int: [String]] = [:]
+
+    private let quickReactionEmojis = ["❤️", "👍", "👎", "😂", "‼️", "❓"]
 
     private var paperBackground: Color {
         colorScheme == .dark ? Color(stagedHex: "0B0B0D") : Color(stagedHex: "FAF9F6")
@@ -576,9 +580,13 @@ private struct MailboxThreadScreen: View {
         }
         .navigationTitle(detail?.thread.subject ?? "Thread")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .task { await reload() }
+        .task {
+            loadReactions()
+            await reload()
+        }
     }
 
     private func isOutgoing(_ message: MailboxMessage) -> Bool {
@@ -590,6 +598,7 @@ private struct MailboxThreadScreen: View {
 
     private func messageBubble(_ message: MailboxMessage) -> some View {
         let outgoing = isOutgoing(message)
+        let reactions = reactionsByMessageId[message.id] ?? []
         return VStack(alignment: outgoing ? .trailing : .leading, spacing: 4) {
             if !outgoing {
                 Text(message.senderName)
@@ -612,8 +621,52 @@ private struct MailboxThreadScreen: View {
                             : (colorScheme == .dark ? Color(stagedHex: "1C1C1E") : Color(stagedHex: "ECEBE6"))
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .contextMenu {
+                        Section("React") {
+                            ForEach(quickReactionEmojis, id: \.self) { emoji in
+                                let isActive = reactions.contains(emoji)
+                                Button {
+                                    toggleReaction(emoji, for: message.id)
+                                } label: {
+                                    Label(isActive ? "\(emoji) Remove" : emoji, systemImage: isActive ? "checkmark" : "face.smiling")
+                                }
+                            }
+                        }
+                        Divider()
+                        Button {
+                            UIPasteboard.general.string = message.body
+                        } label: {
+                            Label("Copy", systemImage: "doc.on.doc")
+                        }
+                    }
 
                 if !outgoing { Spacer(minLength: 48) }
+            }
+
+            if !reactions.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(reactions, id: \.self) { emoji in
+                        Button {
+                            toggleReaction(emoji, for: message.id)
+                        } label: {
+                            Text(emoji)
+                                .font(.caption)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    colorScheme == .dark ? Color(stagedHex: "2C2C2E") : Color.white,
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .stroke(Color.primary.opacity(0.1), lineWidth: 0.75)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove \(emoji) reaction")
+                    }
+                }
+                .padding(.horizontal, 4)
             }
 
             Text(MailboxTimestampFormatter.format(message.createdAt))
@@ -622,6 +675,47 @@ private struct MailboxThreadScreen: View {
                 .padding(.horizontal, 4)
         }
         .frame(maxWidth: .infinity, alignment: outgoing ? .trailing : .leading)
+    }
+
+    private var reactionsStorageKey: String {
+        "staged.mailboxReactions.\(threadId)"
+    }
+
+    private func loadReactions() {
+        guard let data = UserDefaults.standard.data(forKey: reactionsStorageKey),
+              let decoded = try? JSONDecoder().decode([String: [String]].self, from: data)
+        else { return }
+        var loaded: [Int: [String]] = [:]
+        for (key, value) in decoded {
+            if let id = Int(key), !value.isEmpty {
+                loaded[id] = value
+            }
+        }
+        reactionsByMessageId = loaded
+    }
+
+    private func saveReactions() {
+        let stringKeyed = Dictionary(uniqueKeysWithValues: reactionsByMessageId.map { (String($0.key), $0.value) })
+        if let data = try? JSONEncoder().encode(stringKeyed) {
+            UserDefaults.standard.set(data, forKey: reactionsStorageKey)
+        }
+    }
+
+    private func toggleReaction(_ emoji: String, for messageId: Int) {
+        var current = reactionsByMessageId[messageId] ?? []
+        if let index = current.firstIndex(of: emoji) {
+            current.remove(at: index)
+        } else {
+            current.append(emoji)
+        }
+        withAnimation(.easeInOut(duration: 0.16)) {
+            if current.isEmpty {
+                reactionsByMessageId.removeValue(forKey: messageId)
+            } else {
+                reactionsByMessageId[messageId] = current
+            }
+        }
+        saveReactions()
     }
 
     @ViewBuilder
