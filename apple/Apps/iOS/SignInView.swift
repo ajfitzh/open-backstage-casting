@@ -116,11 +116,9 @@ struct SignInView: View {
                     }
                 }
 
-                #if DEBUG
-                if !UITestConfig.isActive {
+                if AppEnvironment.showsQATools {
                     qaAndDemoQuickLoginSection
                 }
-                #endif
             }
             .padding()
         }
