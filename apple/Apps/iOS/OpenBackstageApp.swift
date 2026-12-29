@@ -160,7 +160,7 @@ enum AppEnvironment {
 }
 
 final class AppModel: ObservableObject {
-    static let defaultBaseURL = URL(string: "https://open-backstage.org") ?? URL(fileURLWithPath: "/")
+    static let defaultBaseURL = URL(string: "https://www.open-backstage.org") ?? URL(fileURLWithPath: "/")
     static let demoBaseURL = URL(string: "https://demo.open-backstage.org") ?? URL(fileURLWithPath: "/")
 
     @Published private(set) var session: StoredSession?
@@ -249,7 +249,11 @@ final class AppModel: ObservableObject {
            let url = URL(string: rawServer),
            url.scheme == "https" || url.scheme == "http"
         {
-            setBaseURL(url)
+            if url.host?.lowercased() == "open-backstage.org" {
+                setBaseURL(Self.defaultBaseURL)
+            } else {
+                setBaseURL(url)
+            }
         }
         session = loaded
         didRestore = true
