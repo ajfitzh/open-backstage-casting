@@ -22,6 +22,7 @@ struct ScriptViewerView: View {
     @State private var isShowingBlocking = false
     @State private var isShowingSceneJump = false
     @State private var isShowingOptions = false
+    @State private var isShowingProductionInfo = false
     @State private var scrollAnchor: String?
     @AppStorage("staged.scriptTextSizeStep") private var textSizeStep = 1
 
