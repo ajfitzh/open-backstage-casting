@@ -74,13 +74,13 @@ struct SignInView: View {
                     Task { await unlockWithFaceID() }
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.stagedAccent)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.stagedAccentFill)
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Color.stagedCard)
+                        .background(colorScheme == .dark ? Color(stagedHex: "1E293B") : Color.white)
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(Color.stagedAccent, lineWidth: 1.5)
+                                .stroke(colorScheme == .dark ? Color.stagedAccent : Color.stagedAccentFill, lineWidth: 1.5)
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .contentShape(Rectangle())
@@ -266,11 +266,11 @@ struct SignInView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.role)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(colorScheme == .dark ? Color(stagedHex: "E5E7EB") : Color(stagedHex: "1F2937"))
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()

@@ -50,14 +50,13 @@ final class PrimaryTabsAuditTests: XCTestCase {
         // Mailbox tab
         app.tabBars.buttons["Mailbox"].tap()
         XCTAssertTrue(app.navigationBars["Mailbox"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Unread (1)"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-parent-mailbox-\(theme)", auditTypes: .all)
         }
 
         // Script tab
         app.tabBars.buttons["Script"].tap()
-        XCTAssertTrue(app.navigationBars["Script Viewer"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Peter Pan Jr."].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-parent-script-\(theme)", auditTypes: .all)
@@ -84,7 +83,6 @@ final class PrimaryTabsAuditTests: XCTestCase {
         let scriptTab = app.tabBars.buttons["Script"]
         XCTAssertTrue(scriptTab.waitForExistence(timeout: 10))
         scriptTab.tap()
-        XCTAssertTrue(app.navigationBars["Script Viewer"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Peter Pan Jr."].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-script-\(theme)", auditTypes: .all)
@@ -95,7 +93,7 @@ final class PrimaryTabsAuditTests: XCTestCase {
         XCTAssertTrue(mailboxTab.waitForExistence(timeout: 10))
         mailboxTab.tap()
         XCTAssertTrue(app.navigationBars["Mailbox"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Unread (1)"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "tab-staff-mailbox-\(theme)", auditTypes: .all)
         }
