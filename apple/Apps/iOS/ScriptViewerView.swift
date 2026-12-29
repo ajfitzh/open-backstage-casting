@@ -24,6 +24,8 @@ struct ScriptViewerView: View {
     @State private var isShowingOptions = false
     @State private var isShowingProductionInfo = false
     @State private var scrollAnchor: String?
+    @State private var isChromeVisible = true
+    @State private var lastScrollOffsetY: CGFloat = 0
     @AppStorage("staged.scriptTextSizeStep") private var textSizeStep = 1
 
     private let hidePercents = [25, 50, 75, 100]
@@ -40,83 +42,92 @@ struct ScriptViewerView: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    // Subtle top scroll-edge offset so the first scene title never clips behind the nav bar
-                    Color.clear
-                        .frame(height: 12)
-                        .accessibilityHidden(true)
+            ZStack(alignment: .bottom) {
+                paperBackground
+                    .ignoresSafeArea()
 
-                    if isOffline {
-                        Text("Offline — showing cached script.")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(Color.stagedSecondaryText)
-                            .padding(.horizontal, 24)
-                            .padding(.bottom, 12)
-                    }
-
-                    if isLoadingScript && document == nil {
-                        VStack(spacing: 12) {
-                            ProgressView("Loading script")
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 48)
-                        .padding(.horizontal, 24)
-                    } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
-                        Text(scriptMessage)
-                            .font(.body)
-                            .foregroundStyle(Color.stagedLiveRed)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 24)
-                    } else if let document {
-                        if let scriptMessage, !scriptMessage.isEmpty {
-                            Text(scriptMessage)
-                                .font(.footnote)
-                                .foregroundStyle(Color.stagedLiveRed)
-                                .padding(.horizontal, 24)
-                                .padding(.bottom, 16)
-                        }
-
-                        if document.scenes.isEmpty {
-                            Text("This script has no scenes yet.")
-                                .font(.system(size: activeDialogueSize, design: .serif))
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if isOffline {
+                            Text("Offline — showing cached script.")
+                                .font(.footnote.weight(.medium))
                                 .foregroundStyle(Color.stagedSecondaryText)
                                 .padding(.horizontal, 24)
+                                .padding(.bottom, 12)
+                        }
+
+                        if isLoadingScript && document == nil {
+                            VStack(spacing: 12) {
+                                ProgressView("Loading script")
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 48)
+                            .padding(.horizontal, 24)
+                        } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
+                            Text(scriptMessage)
+                                .font(.body)
+                                .foregroundStyle(Color.stagedLiveRed)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 24)
+                        } else if let document {
+                            if let scriptMessage, !scriptMessage.isEmpty {
+                                Text(scriptMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.stagedLiveRed)
+                                    .padding(.horizontal, 24)
+                                    .padding(.bottom, 16)
+                            }
+
+                            if document.scenes.isEmpty {
+                                Text("This script has no scenes yet.")
+                                    .font(.system(size: activeDialogueSize, design: .serif))
+                                    .foregroundStyle(Color.stagedSecondaryText)
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 32)
+                            } else {
+                                ForEach(document.scenes, id: \.id) { scene in
+                                    sceneSection(scene: scene, document: document)
+                                        .id(scene.id)
+                                }
+                            }
+                        } else if !isLoadingSchedule && productions.isEmpty {
+                            Text(scheduleMessage ?? "No productions are on the schedule yet.")
+                                .font(.body)
+                                .foregroundStyle(
+                                    (scheduleMessage?.isEmpty == false)
+                                        ? Color.stagedLiveRed
+                                        : Color.stagedSecondaryText
+                                )
+                                .padding(.horizontal, 24)
                                 .padding(.vertical, 32)
-                        } else {
-                            ForEach(document.scenes, id: \.id) { scene in
-                                sceneSection(scene: scene, document: document)
-                                    .id(scene.id)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if !isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = true
                             }
                         }
-                    } else if !isLoadingSchedule && productions.isEmpty {
-                        Text(scheduleMessage ?? "No productions are on the schedule yet.")
-                            .font(.body)
-                            .foregroundStyle(
-                                (scheduleMessage?.isEmpty == false)
-                                    ? Color.stagedLiveRed
-                                    : Color.stagedSecondaryText
-                            )
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 32)
                     }
-
-                    // Breathing room so the final lines glide cleanly above the floating pill & tab bar
-                    Color.clear
-                        .frame(height: 112)
-                        .accessibilityHidden(true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(paperBackground.ignoresSafeArea())
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+                .contentMargins(.top, 12, for: .scrollContent)
+                .contentMargins(.bottom, 84, for: .scrollContent)
+                .modifier(ScriptScrollChromeTracker(isChromeVisible: $isChromeVisible, lastOffsetY: $lastScrollOffsetY))
+
                 if document != nil {
                     floatingQuickActionPill(proxy: proxy)
-                        .padding(.bottom, 10)
+                        .padding(.bottom, 8)
+                        .offset(y: isChromeVisible ? 0 : 72)
+                        .opacity(isChromeVisible ? 1 : 0)
+                        .allowsHitTesting(isChromeVisible)
+                        .animation(.easeInOut(duration: 0.22), value: isChromeVisible)
                 }
             }
             .navigationTitle(document?.showTitle ?? "Script Viewer")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(isChromeVisible ? .visible : .hidden, for: .navigationBar)
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarBackground(.ultraThinMaterial, for: .tabBar)
@@ -723,4 +734,46 @@ private struct ScriptLineRow: View {
 private struct ScriptProduction: Identifiable, Hashable {
     let id: Int
     let title: String
+}
+
+private struct ScriptScrollChromeTracker: ViewModifier {
+    @Binding var isChromeVisible: Bool
+    @Binding var lastOffsetY: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, newOffsetY in
+                if newOffsetY <= 12 {
+                    if !isChromeVisible {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            isChromeVisible = true
+                        }
+                    }
+                    lastOffsetY = max(0, newOffsetY)
+                    return
+                }
+
+                let delta = newOffsetY - lastOffsetY
+                if delta > 10 {
+                    if isChromeVisible {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            isChromeVisible = false
+                        }
+                    }
+                    lastOffsetY = newOffsetY
+                } else if delta < -10 {
+                    if !isChromeVisible {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            isChromeVisible = true
+                        }
+                    }
+                    lastOffsetY = newOffsetY
+                }
+            }
+        } else {
+            content
+        }
+    }
 }
