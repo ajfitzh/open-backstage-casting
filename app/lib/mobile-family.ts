@@ -221,18 +221,39 @@ async function loadProductionExternalIds(
   return Array.from(externalIds);
 }
 
+async function loadOrgProductionExternalIds(organizationId: number): Promise<number[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: schema.productions.id,
+      baserowId: schema.productions.baserowId,
+    })
+    .from(schema.productions)
+    .where(eq(schema.productions.organizationId, organizationId));
+
+  const externalIds = new Set<number>();
+  for (const row of rows) {
+    externalIds.add(row.baserowId ?? row.id);
+  }
+  return Array.from(externalIds);
+}
+
 export async function loadMobileFamilyHub(
   tenantSlug: string,
-  email: string
+  email: string,
+  options?: { includeAllOrgProductions?: boolean }
 ): Promise<MobileFamilyHub | null> {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
 
   const members = (await getFamilyMembersPg(tenantSlug, email)) ?? [];
-  const productionExternalIds = await loadProductionExternalIds(
+  let productionExternalIds = await loadProductionExternalIds(
     org.id,
     members.map((member) => member.id)
   );
+  if (productionExternalIds.length === 0 && options?.includeAllOrgProductions) {
+    productionExternalIds = await loadOrgProductionExternalIds(org.id);
+  }
 
   const [rehearsalRows, conflictRows] = await Promise.all([
     getFamilyHubRehearsalSchedulePg(tenantSlug, email, productionExternalIds),

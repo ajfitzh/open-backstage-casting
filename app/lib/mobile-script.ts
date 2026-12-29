@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
@@ -76,13 +76,31 @@ async function isCastForProduction(
   ]);
   if (!person || !production) return false;
 
+  const candidatePersonIds: number[] = [person.id];
+  if (person.familyId != null) {
+    const familyRows = await db
+      .select({ id: schema.people.id })
+      .from(schema.people)
+      .where(
+        and(
+          eq(schema.people.organizationId, organizationId),
+          eq(schema.people.familyId, person.familyId)
+        )
+      );
+    for (const row of familyRows) {
+      if (!candidatePersonIds.includes(row.id)) {
+        candidatePersonIds.push(row.id);
+      }
+    }
+  }
+
   const [assignment] = await db
     .select({ id: schema.assignments.id })
     .from(schema.assignments)
     .where(
       and(
         eq(schema.assignments.organizationId, organizationId),
-        eq(schema.assignments.personId, person.id),
+        inArray(schema.assignments.personId, candidatePersonIds),
         eq(schema.assignments.productionId, production.id)
       )
     )

@@ -57,7 +57,9 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const hub = await loadMobileFamilyHub(principal.tenant, principal.email);
+    const hub = await loadMobileFamilyHub(principal.tenant, principal.email, {
+      includeAllOrgProductions: principal.scope === "staff",
+    });
     if (!hub) {
       return NextResponse.json(
         { error: "Organization not found." },
