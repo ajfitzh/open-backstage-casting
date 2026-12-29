@@ -54,11 +54,6 @@ struct ScriptViewerView: View {
                             .padding(.bottom, 12)
                     }
 
-                    // Compact header row for switching production & practice controls
-                    topMetaBar
-                        .padding(.horizontal, 24)
-                        .padding(.bottom, 20)
-
                     if isLoadingScript && document == nil {
                         VStack(spacing: 12) {
                             ProgressView("Loading script")
@@ -200,59 +195,74 @@ struct ScriptViewerView: View {
         }
     }
 
-    // MARK: - Top Meta Bar
+    // MARK: - Navigation Title Menu & Production Info
 
-    private var topMetaBar: some View {
-        HStack(spacing: 12) {
-            if productions.isEmpty {
-                if isLoadingSchedule {
-                    ProgressView()
-                    Text("Loading productions…")
-                        .font(.footnote)
-                        .foregroundStyle(Color.stagedSecondaryText)
-                }
-            } else {
-                Button {
-                    isShowingProductionPicker = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(selectedProductionTitle)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color.stagedSecondaryText)
-                            .accessibilityHidden(true)
+    private var productionTitleMenu: some View {
+        Menu {
+            if !productions.isEmpty {
+                Section("Switch Production") {
+                    ForEach(productions) { production in
+                        Button {
+                            selectedProductionId = production.id
+                            Task { await openScript(productionId: production.id) }
+                        } label: {
+                            if production.id == selectedProductionId {
+                                Label(production.title, systemImage: "checkmark")
+                            } else {
+                                Text(production.title)
+                            }
+                        }
                     }
-                    .frame(minHeight: 36)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Production: \(selectedProductionTitle). Tap to switch.")
             }
-
-            Spacer()
-
             if document != nil {
+                Divider()
                 Button {
-                    isShowingOptions = true
+                    isShowingProductionInfo = true
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.subheadline)
-                        Text(activeCharacterShortLabel)
-                            .font(.footnote.weight(.medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(Color.stagedSecondaryText)
-                    .frame(minHeight: 36)
-                    .contentShape(Rectangle())
+                    Label("Production Info", systemImage: "info.circle")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Script and practice options")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(selectedProductionTitle)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .accessibilityHidden(true)
             }
         }
+        .accessibilityLabel("\(selectedProductionTitle). Switch production or view info.")
+        .accessibilityIdentifier("script.nav.productionMenu")
+    }
+
+    private var productionInfoSheet: some View {
+        NavigationStack {
+            List {
+                if let document {
+                    LabeledContent("Show", value: document.showTitle)
+                    LabeledContent(
+                        "License",
+                        value: document.licenseStatus.replacingOccurrences(of: "_", with: " ").capitalized
+                    )
+                    LabeledContent("Production ID", value: "\(document.productionId)")
+                } else {
+                    Text("No production loaded.")
+                        .foregroundStyle(Color.stagedSecondaryText)
+                }
+            }
+            .navigationTitle("Production Info")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { isShowingProductionInfo = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 
     // MARK: - Scene & Line Rendering
