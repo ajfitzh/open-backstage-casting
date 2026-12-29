@@ -1,5 +1,7 @@
+import AVFoundation
 import OpenBackstageCore
 import SwiftUI
+import UIKit
 
 struct ScriptViewerView: View {
     @ObservedObject var model: AppModel
@@ -26,6 +28,7 @@ struct ScriptViewerView: View {
     @State private var scrollAnchor: String?
     @State private var isChromeVisible = true
     @State private var lastScrollOffsetY: CGFloat = 0
+    @StateObject private var speaker = ScriptSpeechSpeaker()
     @AppStorage("staged.scriptTextSizeStep") private var textSizeStep = 1
 
     private let hidePercents = [25, 50, 75, 100]
@@ -135,6 +138,7 @@ struct ScriptViewerView: View {
             .stagedProfileToolbar(model: model)
             .refreshable { await loadProductions() }
             .task { await loadProductions() }
+            .onDisappear { speaker.stop() }
             .sheet(isPresented: $isShowingPractice) {
                 if let document {
                     PracticeCompanionView(
@@ -316,12 +320,23 @@ struct ScriptViewerView: View {
                         selectedCharacterId: selectedCharacterId,
                         hidePercent: hidePercent,
                         isPeeked: peekedIds.contains(element.id),
+                        isSpeaking: speaker.speakingElementId == element.id,
                         dialogueFontSize: activeDialogueSize,
                         onTapPeek: {
                             if peekedIds.contains(element.id) {
                                 peekedIds.remove(element.id)
                             } else {
                                 peekedIds.insert(element.id)
+                            }
+                        },
+                        onSpeakToggle: { spokenText in
+                            speaker.toggleSpeak(elementId: element.id, text: spokenText)
+                        },
+                        onToggleHighlightRole: { characterId in
+                            if selectedCharacterId == characterId {
+                                selectedCharacterId = ""
+                            } else {
+                                selectedCharacterId = characterId
                             }
                         }
                     )
@@ -636,8 +651,11 @@ private struct ScriptLineRow: View {
     let selectedCharacterId: String
     let hidePercent: Int
     let isPeeked: Bool
+    let isSpeaking: Bool
     let dialogueFontSize: CGFloat
     let onTapPeek: () -> Void
+    let onSpeakToggle: (String) -> Void
+    let onToggleHighlightRole: (String) -> Void
 
     private var isStageDirection: Bool {
         let normalized = element.type.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -672,6 +690,37 @@ private struct ScriptLineRow: View {
             }
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                onSpeakToggle(cleanText)
+            } label: {
+                Label(
+                    isSpeaking ? "Stop Speaking" : "Speak Line",
+                    systemImage: isSpeaking ? "stop.circle" : "speaker.wave.2"
+                )
+            }
+
+            Button {
+                let copyText = characterNames.isEmpty
+                    ? cleanText
+                    : "\(characterNames.uppercased()): \(cleanText)"
+                UIPasteboard.general.string = copyText
+            } label: {
+                Label("Copy Line", systemImage: "doc.on.doc")
+            }
+
+            if !isStageDirection, let primaryCharacterId = element.characterIds.first {
+                let isSelected = selectedCharacterId == primaryCharacterId
+                Button {
+                    onToggleHighlightRole(primaryCharacterId)
+                } label: {
+                    Label(
+                        isSelected ? "Clear Highlight" : "Highlight Role",
+                        systemImage: "highlighter"
+                    )
+                }
+            }
+        }
     }
 
     private func stageDirectionRow(_ text: String) -> some View {
@@ -777,3 +826,53 @@ private struct ScriptScrollChromeTracker: ViewModifier {
         }
     }
 }
+
+@MainActor
+private final class ScriptSpeechSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    @Published private(set) var speakingElementId: String?
+    private let synthesizer = AVSpeechSynthesizer()
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func toggleSpeak(elementId: String, text: String) {
+        if speakingElementId == elementId {
+            stop()
+            return
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        speakingElementId = elementId
+
+        let utterance = AVSpeechUtterance(string: trimmed)
+        utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        synthesizer.speak(utterance)
+    }
+
+    func stop() {
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        speakingElementId = nil
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.speakingElementId = nil
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.speakingElementId = nil
+        }
+    }
+}
+
