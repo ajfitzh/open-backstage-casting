@@ -792,33 +792,35 @@ private struct ScriptScrollChromeTracker: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content.onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
+                geometry.contentOffset.y
             } action: { _, newOffsetY in
-                if newOffsetY <= 12 {
-                    if !isChromeVisible {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            isChromeVisible = true
+                DispatchQueue.main.async {
+                    if newOffsetY <= 12 {
+                        if !isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = true
+                            }
                         }
+                        lastOffsetY = max(0, newOffsetY)
+                        return
                     }
-                    lastOffsetY = max(0, newOffsetY)
-                    return
-                }
 
-                let delta = newOffsetY - lastOffsetY
-                if delta > 10 {
-                    if isChromeVisible {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            isChromeVisible = false
+                    let delta = newOffsetY - lastOffsetY
+                    if delta > 20 {
+                        if isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = false
+                            }
                         }
-                    }
-                    lastOffsetY = newOffsetY
-                } else if delta < -10 {
-                    if !isChromeVisible {
-                        withAnimation(.easeInOut(duration: 0.22)) {
-                            isChromeVisible = true
+                        lastOffsetY = newOffsetY
+                    } else if delta < -20 {
+                        if !isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = true
+                            }
                         }
+                        lastOffsetY = newOffsetY
                     }
-                    lastOffsetY = newOffsetY
                 }
             }
         } else {
