@@ -1,8 +1,12 @@
+import AVFoundation
 import OpenBackstageCore
 import SwiftUI
+import UIKit
 
 struct ScriptViewerView: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .body) private var scaledDialogueSize: CGFloat = 18
 
     @State private var productions: [ScriptProduction] = []
     @State private var selectedProductionId: Int?
@@ -18,308 +22,123 @@ struct ScriptViewerView: View {
     @State private var isShowingPractice = false
     @State private var isShowingProductionPicker = false
     @State private var isShowingBlocking = false
+    @State private var isShowingSceneJump = false
+    @State private var isShowingOptions = false
+    @State private var isShowingProductionInfo = false
     @State private var scrollAnchor: String?
+    @State private var isChromeVisible = true
+    @State private var lastScrollOffsetY: CGFloat = 0
+    @StateObject private var speaker = ScriptSpeechSpeaker()
+    @AppStorage("staged.scriptTextSizeStep") private var textSizeStep = 1
 
     private let hidePercents = [25, 50, 75, 100]
+    private let textSizeMultipliers: [CGFloat] = [0.92, 1.0, 1.12, 1.24]
+
+    private var paperBackground: Color {
+        colorScheme == .dark ? Color(stagedHex: "0B0B0D") : Color(stagedHex: "FAF9F6")
+    }
+
+    private var activeDialogueSize: CGFloat {
+        let clamped = min(max(textSizeStep, 0), textSizeMultipliers.count - 1)
+        return scaledDialogueSize * textSizeMultipliers[clamped]
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
-            List {
-                if isOffline {
-                    Section {
-                        Text("Offline — showing cached data.")
-                            .font(.body)
-                            .foregroundStyle(Color.stagedSecondaryText)
-                    }
-                    .listRowBackground(Color.stagedCard)
-                    .listRowSeparator(.hidden)
-                }
+            ZStack(alignment: .bottom) {
+                paperBackground
+                    .ignoresSafeArea()
 
-                Section {
-                    if isLoadingSchedule && productions.isEmpty {
-                        ProgressView("Loading productions")
-                    } else if productions.isEmpty {
-                        if let scheduleMessage, !scheduleMessage.isEmpty {
-                            Text(scheduleMessage)
-                                .font(.body)
-                                .foregroundStyle(Color.stagedLiveRed)
-                        } else {
-                            Text("No productions are on the schedule yet.")
-                                .font(.body)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if isOffline {
+                            Text("Offline — showing cached script.")
+                                .font(.footnote.weight(.medium))
                                 .foregroundStyle(Color.stagedSecondaryText)
+                                .padding(.horizontal, 24)
+                                .padding(.bottom, 12)
                         }
-                    } else {
-                        Button {
-                            isShowingProductionPicker = true
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(selectedProductionTitle)
-                                        .font(.body)
-                                    Text("Tap to switch productions")
-                                        .font(.caption)
-                                        .foregroundStyle(Color.stagedSecondaryText)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .foregroundStyle(Color.stagedAmber)
-                                    .accessibilityHidden(true)
+
+                        if isLoadingScript && document == nil {
+                            VStack(spacing: 12) {
+                                ProgressView("Loading script")
                             }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                    }
-                } header: {
-                    Text("Production")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.stagedSecondaryText)
-                }
-                .listRowBackground(Color.stagedCard)
-                .listRowSeparator(.hidden)
-
-                if isLoadingScript && document == nil {
-                    Section {
-                        ProgressView("Loading script")
-                    }
-                    .listRowBackground(Color.stagedCard)
-                    .listRowSeparator(.hidden)
-                } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
-                    Section {
-                        Text(scriptMessage)
-                            .font(.body)
-                            .foregroundStyle(Color.stagedLiveRed)
-                    }
-                    .listRowBackground(Color.stagedCard)
-                    .listRowSeparator(.hidden)
-                }
-
-                if let document {
-                    Section {
-                        Text("License: \(document.licenseStatus)")
-                            .font(.body)
-                        Text("Production \(document.productionId)")
-                            .font(.body)
-                            .foregroundStyle(Color.stagedSecondaryText)
-                        if let scriptMessage, !scriptMessage.isEmpty {
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 48)
+                            .padding(.horizontal, 24)
+                        } else if let scriptMessage, !scriptMessage.isEmpty, document == nil {
                             Text(scriptMessage)
                                 .font(.body)
                                 .foregroundStyle(Color.stagedLiveRed)
-                        }
-                    } header: {
-                        Text(document.showTitle)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.stagedSecondaryText)
-                    }
-                    .listRowBackground(Color.stagedCard)
-                    .listRowSeparator(.hidden)
-                    Section {
-                        let characterLabel = document.characters
-                            .first(where: { $0.id == selectedCharacterId })?.scriptName ?? "None (show all)"
-                        NavigationLink {
-                            List {
-                                Button {
-                                    selectedCharacterId = ""
-                                } label: {
-                                    HStack {
-                                        Text("None (show all)")
-                                            .font(.body)
-                                            .foregroundStyle(.primary)
-                                        Spacer()
-                                        if selectedCharacterId.isEmpty {
-                                            Image(systemName: "checkmark")
-                                                .foregroundStyle(Color.stagedAccent)
-                                                .accessibilityHidden(true)
-                                        }
-                                    }
-                                    .frame(minHeight: 44)
-                                }
-                                .accessibilityAddTraits(selectedCharacterId.isEmpty ? .isSelected : [])
-                                ForEach(document.characters, id: \.id) { character in
-                                    Button {
-                                        selectedCharacterId = character.id
-                                    } label: {
-                                        HStack {
-                                            Text(character.scriptName)
-                                                .font(.body)
-                                                .foregroundStyle(.primary)
-                                            Spacer()
-                                            if selectedCharacterId == character.id {
-                                                Image(systemName: "checkmark")
-                                                    .foregroundStyle(Color.stagedAccent)
-                                                    .accessibilityHidden(true)
-                                            }
-                                        }
-                                        .frame(minHeight: 44)
-                                    }
-                                    .accessibilityAddTraits(selectedCharacterId == character.id ? .isSelected : [])
-                                }
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 24)
+                        } else if let document {
+                            if let scriptMessage, !scriptMessage.isEmpty {
+                                Text(scriptMessage)
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.stagedLiveRed)
+                                    .padding(.horizontal, 24)
+                                    .padding(.bottom, 16)
                             }
-                            .navigationTitle("Character")
-                            .toolbar(.hidden, for: .tabBar)
-                        } label: {
-                            HStack {
-                                Text("Character")
-                                    .font(.body)
-                                Spacer()
-                                Text(characterLabel)
-                                    .font(.body)
+
+                            if document.scenes.isEmpty {
+                                Text("This script has no scenes yet.")
+                                    .font(.system(size: activeDialogueSize, design: .serif))
                                     .foregroundStyle(Color.stagedSecondaryText)
-                            }
-                        }
-                        NavigationLink {
-                            List {
-                                ForEach(hidePercents, id: \.self) { percent in
-                                    Button {
-                                        hidePercent = percent
-                                    } label: {
-                                        HStack {
-                                            Text("\(percent)%")
-                                                .font(.body)
-                                                .foregroundStyle(.primary)
-                                            Spacer()
-                                            if hidePercent == percent {
-                                                Image(systemName: "checkmark")
-                                                    .foregroundStyle(Color.stagedAccent)
-                                                    .accessibilityHidden(true)
-                                            }
-                                        }
-                                        .frame(minHeight: 44)
-                                    }
-                                    .accessibilityAddTraits(hidePercent == percent ? .isSelected : [])
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 32)
+                            } else {
+                                ForEach(document.scenes, id: \.id) { scene in
+                                    sceneSection(scene: scene, document: document)
+                                        .id(scene.id)
                                 }
                             }
-                            .navigationTitle("Hide Percent")
-                            .toolbar(.hidden, for: .tabBar)
-                        } label: {
-                            HStack {
-                                Text("Hide Percent")
-                                    .font(.body)
-                                Spacer()
-                                Text("\(hidePercent)%")
-                                    .font(.body)
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                            }
-                        }
-                        Button {
-                            isShowingPractice = true
-                        } label: {
-                            Text("Practice Companion")
+                        } else if !isLoadingSchedule && productions.isEmpty {
+                            Text(scheduleMessage ?? "No productions are on the schedule yet.")
                                 .font(.body)
+                                .foregroundStyle(
+                                    (scheduleMessage?.isEmpty == false)
+                                        ? Color.stagedLiveRed
+                                        : Color.stagedSecondaryText
+                                )
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 32)
                         }
-                        Button {
-                            isShowingBlocking = true
-                        } label: {
-                            Text("Blocking")
-                                .font(.body)
-                        }
-                    } header: {
-                        Text("Practice")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.stagedSecondaryText)
                     }
-                    .listRowBackground(Color.stagedCard)
-                    .listRowSeparator(.hidden)
-                    Section {
-                        if document.characters.isEmpty {
-                            Text("No characters.")
-                                .font(.body)
-                                .foregroundStyle(.primary)
-                        } else {
-                            ForEach(document.characters, id: \.id) { character in
-                                HStack(spacing: 10) {
-                                    Image(systemName: "person.fill")
-                                        .foregroundStyle(Color.stagedAmber)
-                                        .accessibilityHidden(true)
-                                    Text(character.scriptName)
-                                        .font(.body.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if !isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = true
                             }
-                        }
-                    } header: {
-                        Text("Characters")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.stagedSecondaryText)
-                    } footer: {
-                        Color.clear
-                            .frame(height: 56)
-                            .accessibilityHidden(true)
-                    }
-                    .listRowBackground(Color.stagedCard)
-                    .listRowSeparator(.hidden)
-                    if document.scenes.isEmpty {
-                        Section {
-                            Text("This script has no scenes.")
-                                .font(.body)
-                        } header: {
-                            Text("Scenes")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Color.stagedSecondaryText)
-                        }
-                        .listRowBackground(Color.stagedCard)
-                        .listRowSeparator(.hidden)
-                    } else {
-                        ForEach(document.scenes, id: \.id) { scene in
-                            Section {
-                                if !scene.elements.isEmpty {
-                                    NavigationLink {
-                                        ScriptSceneReaderView(
-                                            scene: scene,
-                                            title: sceneHeader(scene),
-                                            document: document,
-                                            selectedCharacterId: selectedCharacterId,
-                                            hidePercent: hidePercent,
-                                            peekedIds: $peekedIds
-                                        )
-                                        .toolbar(.hidden, for: .tabBar)
-                                    } label: {
-                                        Label("Focus Reading Mode", systemImage: "book.pages")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(Color.stagedAccent)
-                                            .frame(minHeight: 44)
-                                    }
-                                }
-                                if scene.elements.isEmpty {
-                                    Text("This scene has no lines.")
-                                        .font(.body)
-                                } else {
-                                    ForEach(scene.elements, id: \.id) { element in
-                                        ScriptElementRow(
-                                            element: element,
-                                            document: document,
-                                            selectedCharacterId: selectedCharacterId,
-                                            hidePercent: hidePercent,
-                                            isPeeked: peekedIds.contains(element.id),
-                                            onTapPeek: {
-                                                if peekedIds.contains(element.id) {
-                                                    peekedIds.remove(element.id)
-                                                } else {
-                                                    peekedIds.insert(element.id)
-                                                }
-                                            }
-                                        )
-                                        .id(element.id)
-                                        .onAppear { scrollAnchor = element.id }
-                                    }
-                                }
-                            } header: {
-                                Text(sceneHeader(scene))
-                                    .font(.footnote.weight(.semibold))
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                            }
-                            .listRowBackground(Color.stagedCard)
-                            .listRowSeparator(.hidden)
-                            .id(scene.id)
                         }
                     }
                 }
+                .contentMargins(.top, 12, for: .scrollContent)
+                .contentMargins(.bottom, 84, for: .scrollContent)
+                .modifier(ScriptScrollChromeTracker(isChromeVisible: $isChromeVisible, lastOffsetY: $lastScrollOffsetY))
+
+                if document != nil {
+                    floatingQuickActionPill(proxy: proxy)
+                        .padding(.bottom, 8)
+                        .offset(y: isChromeVisible ? 0 : 72)
+                        .opacity(isChromeVisible ? 1 : 0)
+                        .allowsHitTesting(isChromeVisible)
+                        .animation(.easeInOut(duration: 0.22), value: isChromeVisible)
+                }
             }
-            .scrollContentBackground(.hidden)
-            .stagedScreenBackground()
-            .navigationTitle("Script Viewer")
+            .navigationTitle(document?.showTitle ?? "Script Viewer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(isChromeVisible ? .visible : .hidden, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
             .stagedProfileToolbar(model: model)
             .refreshable { await loadProductions() }
             .task { await loadProductions() }
+            .onDisappear { speaker.stop() }
             .sheet(isPresented: $isShowingPractice) {
                 if let document {
                     PracticeCompanionView(
@@ -327,6 +146,16 @@ struct ScriptViewerView: View {
                         selectedCharacterId: selectedCharacterId,
                         hidePercent: hidePercent
                     )
+                }
+            }
+            .sheet(isPresented: $isShowingSceneJump) {
+                if let document {
+                    sceneJumpSheet(document: document, proxy: proxy)
+                }
+            }
+            .sheet(isPresented: $isShowingOptions) {
+                if let document {
+                    scriptOptionsSheet(document: document)
                 }
             }
             .sheet(isPresented: $isShowingProductionPicker) {
@@ -341,6 +170,7 @@ struct ScriptViewerView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(production.title)
                                         .font(.body)
+                                        .foregroundStyle(.primary)
                                     Text("Production \(production.id)")
                                         .font(.caption)
                                         .foregroundStyle(Color.stagedSecondaryText)
@@ -348,10 +178,11 @@ struct ScriptViewerView: View {
                                 Spacer()
                                 if production.id == selectedProductionId {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Color.stagedAmber)
+                                        .foregroundStyle(Color.stagedAccent)
                                         .accessibilityHidden(true)
                                 }
                             }
+                            .frame(minHeight: 44)
                         }
                     }
                     .navigationTitle("Productions")
@@ -380,6 +211,270 @@ struct ScriptViewerView: View {
         }
     }
 
+    // MARK: - Navigation Title Menu & Production Info
+
+    private var productionTitleMenu: some View {
+        Menu {
+            if !productions.isEmpty {
+                Section("Switch Production") {
+                    ForEach(productions) { production in
+                        Button {
+                            selectedProductionId = production.id
+                            Task { await openScript(productionId: production.id) }
+                        } label: {
+                            if production.id == selectedProductionId {
+                                Label(production.title, systemImage: "checkmark")
+                            } else {
+                                Text(production.title)
+                            }
+                        }
+                    }
+                }
+            }
+            if document != nil {
+                Divider()
+                Button {
+                    isShowingProductionInfo = true
+                } label: {
+                    Label("Production Info", systemImage: "info.circle")
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(selectedProductionTitle)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityLabel("\(selectedProductionTitle). Switch production or view info.")
+        .accessibilityIdentifier("script.nav.productionMenu")
+    }
+
+    private var productionInfoSheet: some View {
+        NavigationStack {
+            List {
+                if let document {
+                    LabeledContent("Show", value: document.showTitle)
+                    LabeledContent(
+                        "License",
+                        value: document.licenseStatus.replacingOccurrences(of: "_", with: " ").capitalized
+                    )
+                    LabeledContent("Production ID", value: "\(document.productionId)")
+                } else {
+                    Text("No production loaded.")
+                        .foregroundStyle(Color.stagedSecondaryText)
+                }
+            }
+            .navigationTitle("Production Info")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { isShowingProductionInfo = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    // MARK: - Scene & Line Rendering
+
+    private func sceneSection(scene: ScriptScene, document: ScriptDocument) -> some View {
+        let header = ScriptTextFormatter.sceneEyebrowAndTitle(scene)
+        return VStack(alignment: .leading, spacing: 0) {
+            // Scene Header: Eyebrow + Title
+            VStack(alignment: .leading, spacing: 4) {
+                Text(header.eyebrow.uppercased())
+                    .font(.system(size: 12, weight: .semibold))
+                    .tracking(1.1)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                Text(header.title)
+                    .font(.system(.title2, design: .serif, weight: .bold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 18)
+
+            Divider()
+                .padding(.horizontal, 24)
+                .padding(.bottom, 22)
+
+            if scene.elements.isEmpty {
+                Text("This scene has no lines.")
+                    .font(.system(size: activeDialogueSize, design: .serif))
+                    .italic()
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
+            } else {
+                ForEach(scene.elements, id: \.id) { element in
+                    ScriptLineRow(
+                        element: element,
+                        document: document,
+                        selectedCharacterId: selectedCharacterId,
+                        hidePercent: hidePercent,
+                        isPeeked: peekedIds.contains(element.id),
+                        isSpeaking: speaker.speakingElementId == element.id,
+                        dialogueFontSize: activeDialogueSize,
+                        onTapPeek: {
+                            if peekedIds.contains(element.id) {
+                                peekedIds.remove(element.id)
+                            } else {
+                                peekedIds.insert(element.id)
+                            }
+                        },
+                        onSpeakToggle: { spokenText in
+                            speaker.toggleSpeak(elementId: element.id, text: spokenText)
+                        },
+                        onToggleHighlightRole: { characterId in
+                            if selectedCharacterId == characterId {
+                                selectedCharacterId = ""
+                            } else {
+                                selectedCharacterId = characterId
+                            }
+                        }
+                    )
+                    .id(element.id)
+                    .onAppear { scrollAnchor = element.id }
+                    .padding(.bottom, 22)
+                }
+            }
+        }
+    }
+
+    // MARK: - Floating Quick-Action Glass Pill
+
+    private func floatingQuickActionPill(proxy: ScrollViewProxy) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                isShowingSceneJump = true
+            } label: {
+                Label("Scene Jump", systemImage: "list.bullet")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 40)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("script.quickAction.sceneJump")
+
+            Divider()
+                .frame(height: 18)
+                .opacity(0.4)
+
+            Button {
+                textSizeStep = (textSizeStep + 1) % textSizeMultipliers.count
+            } label: {
+                Label("Text Size", systemImage: "textformat.size")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 40)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cycle text size")
+            .accessibilityValue("Size \(textSizeStep + 1) of \(textSizeMultipliers.count)")
+            .accessibilityIdentifier("script.quickAction.textSize")
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(
+            Capsule()
+                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, y: 4)
+    }
+
+    // MARK: - Sheets
+
+    private func sceneJumpSheet(document: ScriptDocument, proxy: ScrollViewProxy) -> some View {
+        NavigationStack {
+            List(document.scenes, id: \.id) { scene in
+                let header = ScriptTextFormatter.sceneEyebrowAndTitle(scene)
+                Button {
+                    isShowingSceneJump = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            proxy.scrollTo(scene.id, anchor: .top)
+                        }
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(header.eyebrow.uppercased())
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.stagedSecondaryText)
+                        Text(header.title)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+            }
+            .navigationTitle("Scene Jump")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { isShowingSceneJump = false }
+                }
+            }
+        }
+    }
+
+    private func scriptOptionsSheet(document: ScriptDocument) -> some View {
+        NavigationStack {
+            List {
+                Section("Highlight Role / Practice") {
+                    Picker("Character", selection: $selectedCharacterId) {
+                        Text("None (show all)").tag("")
+                        ForEach(document.characters, id: \.id) { character in
+                            Text(character.scriptName).tag(character.id)
+                        }
+                    }
+                    Picker("Hide Percent", selection: $hidePercent) {
+                        ForEach(hidePercents, id: \.self) { percent in
+                            Text("\(percent)%").tag(percent)
+                        }
+                    }
+                    Button("Practice Companion") {
+                        isShowingOptions = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            isShowingPractice = true
+                        }
+                    }
+                    Button("Blocking") {
+                        isShowingOptions = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            isShowingBlocking = true
+                        }
+                    }
+                }
+
+                Section("About") {
+                    LabeledContent("Show", value: document.showTitle)
+                    LabeledContent("License", value: document.licenseStatus.replacingOccurrences(of: "_", with: " ").capitalized)
+                }
+            }
+            .navigationTitle("Script Options")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { isShowingOptions = false }
+                }
+            }
+        }
+    }
+
+    // MARK: - Helpers & Loading
+
     private var selectedProductionTitle: String {
         if let selectedProductionId,
            let production = productions.first(where: { $0.id == selectedProductionId })
@@ -387,6 +482,15 @@ struct ScriptViewerView: View {
             return production.title
         }
         return document?.showTitle ?? "Choose a production"
+    }
+
+    private var activeCharacterShortLabel: String {
+        if let document,
+           let character = document.characters.first(where: { $0.id == selectedCharacterId })
+        {
+            return character.scriptName
+        }
+        return "Options"
     }
 
     @MainActor
@@ -483,48 +587,196 @@ struct ScriptViewerView: View {
             proxy.scrollTo(scrollAnchor, anchor: .center)
         }
     }
+}
 
-    private func sceneHeader(_ scene: ScriptScene) -> String {
-        "Act \(scene.act), Scene \(scene.sceneNumber): \(scene.title)"
+// MARK: - Formatting Helpers
+
+enum ScriptTextFormatter {
+    private static let rawPrefixPatterns = [
+        #"^\s*(?:stage_direction|stage direction|stage|dialogue|lyric|lyrics|cue|action)\s*:\s*"#,
+    ]
+
+    static func stripRawPrefixes(_ raw: String) -> String {
+        var result = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        for pattern in rawPrefixPatterns {
+            if let range = result.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
+                result.removeSubrange(range)
+                result = result.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return result
+    }
+
+    static func sceneEyebrowAndTitle(_ scene: ScriptScene) -> (eyebrow: String, title: String) {
+        let eyebrow = "Act \(romanNumeral(for: scene.act)), Scene \(scene.sceneNumber)"
+        var cleanTitle = scene.title.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Remove any duplicated "Act I, Scene 1:" / "Act 1, Scene 1:" prefix from scene.title
+        let duplicatePrefix = #"^\s*Act\s+[0-9IVXivx]+\s*[,:\-–]?\s*Scene\s+[0-9IVXivx]+\s*[:\-–]?\s*"#
+        if let range = cleanTitle.range(of: duplicatePrefix, options: [.regularExpression, .caseInsensitive]) {
+            let remainder = cleanTitle[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !remainder.isEmpty {
+                cleanTitle = remainder
+            }
+        }
+
+        if cleanTitle.isEmpty {
+            cleanTitle = "Scene \(scene.sceneNumber)"
+        }
+        return (eyebrow, cleanTitle)
+    }
+
+    private static func romanNumeral(for number: Int) -> String {
+        let map: [(Int, String)] = [
+            (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+        ]
+        guard number > 0 else { return "\(number)" }
+        var remaining = number
+        var output = ""
+        for (value, symbol) in map {
+            while remaining >= value {
+                output += symbol
+                remaining -= value
+            }
+        }
+        return output
     }
 }
 
-private struct ScriptElementRow: View {
+// MARK: - Script Line Row
+
+private struct ScriptLineRow: View {
     let element: ScriptElement
     let document: ScriptDocument
     let selectedCharacterId: String
     let hidePercent: Int
     let isPeeked: Bool
+    let isSpeaking: Bool
+    let dialogueFontSize: CGFloat
     let onTapPeek: () -> Void
+    let onSpeakToggle: (String) -> Void
+    let onToggleHighlightRole: (String) -> Void
 
-    var body: some View {
-        let displayText = PracticeCompanion.concealLine(
-            element,
-            selectedCharacterId: selectedCharacterId,
-            percent: hidePercent,
-            peekedElementIds: isPeeked ? [element.id] : []
-        )
-        Button(action: onTapPeek) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("\(element.type): \(displayText)")
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                if !characterNames.isEmpty {
-                    Text(characterNames)
-                        .font(.caption)
-                        .foregroundStyle(Color.stagedSecondaryText)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private var isStageDirection: Bool {
+        let normalized = element.type.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return normalized == "stage_direction" || normalized == "stage" || normalized == "direction" || normalized == "action"
+    }
+
+    private var isHighlightedRole: Bool {
+        guard !selectedCharacterId.isEmpty else { return false }
+        return element.characterIds.contains(selectedCharacterId)
     }
 
     private var characterNames: String {
         element.characterIds.compactMap { id in
             document.characters.first { $0.id == id }?.scriptName
         }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        let rawDisplay = PracticeCompanion.concealLine(
+            element,
+            selectedCharacterId: selectedCharacterId,
+            percent: hidePercent,
+            peekedElementIds: isPeeked ? [element.id] : []
+        )
+        let cleanText = ScriptTextFormatter.stripRawPrefixes(rawDisplay)
+
+        Button(action: onTapPeek) {
+            if isStageDirection {
+                stageDirectionRow(cleanText)
+            } else {
+                dialogueRow(cleanText)
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                onSpeakToggle(cleanText)
+            } label: {
+                Label(
+                    isSpeaking ? "Stop Speaking" : "Speak Line",
+                    systemImage: isSpeaking ? "stop.circle" : "speaker.wave.2"
+                )
+            }
+
+            Button {
+                let copyText = characterNames.isEmpty
+                    ? cleanText
+                    : "\(characterNames.uppercased()): \(cleanText)"
+                UIPasteboard.general.string = copyText
+            } label: {
+                Label("Copy Line", systemImage: "doc.on.doc")
+            }
+
+            if !isStageDirection, let primaryCharacterId = element.characterIds.first {
+                let isSelected = selectedCharacterId == primaryCharacterId
+                Button {
+                    onToggleHighlightRole(primaryCharacterId)
+                } label: {
+                    Label(
+                        isSelected ? "Clear Highlight" : "Highlight Role",
+                        systemImage: "highlighter"
+                    )
+                }
+            }
+        }
+    }
+
+    private func stageDirectionRow(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            RoundedRectangle(cornerRadius: 1)
+                .fill(Color.stagedAccent.opacity(0.32))
+                .frame(width: 2)
+                .accessibilityHidden(true)
+
+            Text(text)
+                .font(.system(size: max(15, dialogueFontSize - 2), design: .serif))
+                .italic()
+                .foregroundStyle(Color.stagedSecondaryText)
+                .lineSpacing(5)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 40) // 24pt base margin + 16pt stage-direction indent
+        .padding(.trailing, 24)
+        .contentShape(Rectangle())
+    }
+
+    private func dialogueRow(_ text: String) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            if isHighlightedRole {
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Color.stagedAccent)
+                    .frame(width: 3)
+                    .padding(.vertical, 2)
+                    .padding(.trailing, 11)
+                    .accessibilityHidden(true)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                if !characterNames.isEmpty {
+                    Text(characterNames.uppercased())
+                        .font(.system(size: 12, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(isHighlightedRole ? Color.stagedAccent : Color.stagedSecondaryText)
+                }
+
+                Text(text)
+                    .font(.system(size: dialogueFontSize, design: .serif))
+                    .foregroundStyle(.primary)
+                    .lineSpacing(6)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, isHighlightedRole ? 6 : 0)
+        .padding(.leading, isHighlightedRole ? 24 : 24)
+        .padding(.trailing, 24)
+        .background(isHighlightedRole ? Color.stagedAccent.opacity(0.07) : Color.clear)
+        .contentShape(Rectangle())
     }
 }
 
@@ -533,40 +785,96 @@ private struct ScriptProduction: Identifiable, Hashable {
     let title: String
 }
 
-private struct ScriptSceneReaderView: View {
-    let scene: ScriptScene
-    let title: String
-    let document: ScriptDocument
-    let selectedCharacterId: String
-    let hidePercent: Int
-    @Binding var peekedIds: Set<String>
+private struct ScriptScrollChromeTracker: ViewModifier {
+    @Binding var isChromeVisible: Bool
+    @Binding var lastOffsetY: CGFloat
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(scene.elements, id: \.id) { element in
-                    ScriptElementRow(
-                        element: element,
-                        document: document,
-                        selectedCharacterId: selectedCharacterId,
-                        hidePercent: hidePercent,
-                        isPeeked: peekedIds.contains(element.id),
-                        onTapPeek: {
-                            if peekedIds.contains(element.id) {
-                                peekedIds.remove(element.id)
-                            } else {
-                                peekedIds.insert(element.id)
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y
+            } action: { _, newOffsetY in
+                DispatchQueue.main.async {
+                    if newOffsetY <= 12 {
+                        if !isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = true
                             }
                         }
-                    )
-                    .stagedCardStyle()
+                        lastOffsetY = max(0, newOffsetY)
+                        return
+                    }
+
+                    let delta = newOffsetY - lastOffsetY
+                    if delta > 20 {
+                        if isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = false
+                            }
+                        }
+                        lastOffsetY = newOffsetY
+                    } else if delta < -20 {
+                        if !isChromeVisible {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                isChromeVisible = true
+                            }
+                        }
+                        lastOffsetY = newOffsetY
+                    }
                 }
             }
-            .padding(16)
+        } else {
+            content
         }
-        .stagedScreenBackground()
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
     }
 }
+
+@MainActor
+private final class ScriptSpeechSpeaker: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+    @Published private(set) var speakingElementId: String?
+    private let synthesizer = AVSpeechSynthesizer()
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func toggleSpeak(elementId: String, text: String) {
+        if speakingElementId == elementId {
+            stop()
+            return
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        speakingElementId = elementId
+
+        let utterance = AVSpeechUtterance(string: trimmed)
+        utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        synthesizer.speak(utterance)
+    }
+
+    func stop() {
+        if synthesizer.isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        speakingElementId = nil
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.speakingElementId = nil
+        }
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        Task { @MainActor in
+            self.speakingElementId = nil
+        }
+    }
+}
+

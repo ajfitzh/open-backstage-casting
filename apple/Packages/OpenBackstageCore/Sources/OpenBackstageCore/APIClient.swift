@@ -49,7 +49,7 @@ public final class APIClient: Sendable {
             body: AppleExchangeBody(identityToken: identityToken, fullName: fullName, tenant: tenant),
             authorize: false
         )
-        await tokenStore.save(StoredSession(auth: session))
+        await tokenStore.save(StoredSession(auth: session, serverURL: baseURL.absoluteString))
         return session
     }
 
@@ -60,12 +60,88 @@ public final class APIClient: Sendable {
             body: BiometricExchangeBody(biometricToken: biometricToken, tenant: tenant),
             authorize: false
         )
-        await tokenStore.save(StoredSession(auth: session))
+        await tokenStore.save(StoredSession(auth: session, serverURL: baseURL.absoluteString))
+        return session
+    }
+
+    public func qaAccounts() async throws -> QAAccountsResponse {
+        try await send(
+            path: "/api/v1/auth/qa-accounts",
+            method: "GET",
+            authorize: false
+        )
+    }
+
+    public func exchangeQATester(
+        email: String,
+        tenant: String = "qa"
+    ) async throws -> AuthSession {
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/exchange",
+            method: "POST",
+            body: QATesterExchangeBody(email: email, tenant: tenant),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session, serverURL: baseURL.absoluteString))
+        return session
+    }
+
+    public func demoScenarioCatalog() async throws -> DemoScenarioCatalogResponse {
+        try await send(
+            path: "/api/v1/auth/demo-scenario",
+            method: "GET",
+            authorize: false
+        )
+    }
+
+    public func enterDemoJourney(
+        journeyId: String,
+        passcode: String
+    ) async throws -> AuthSession {
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/demo-scenario",
+            method: "POST",
+            body: DemoJourneyBody(journey: journeyId, passcode: passcode),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session, serverURL: baseURL.absoluteString))
+        return session
+    }
+
+    public func enterDemoScenario(
+        scenario: String,
+        persona: String? = nil,
+        passcode: String
+    ) async throws -> AuthSession {
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/demo-scenario",
+            method: "POST",
+            body: DemoScenarioBody(scenario: scenario, persona: persona, passcode: passcode),
+            authorize: false
+        )
+        await tokenStore.save(StoredSession(auth: session, serverURL: baseURL.absoluteString))
+        return session
+    }
+
+    public func switchDemoPersona(
+        tenant: String,
+        persona: String,
+        passcode: String? = nil
+    ) async throws -> AuthSession {
+        let useBearer = (passcode?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/demo-scenario",
+            method: "POST",
+            body: DemoSwitchBody(tenant: tenant, persona: persona, passcode: passcode),
+            authorize: useBearer
+        )
+        await tokenStore.save(StoredSession(auth: session, serverURL: baseURL.absoluteString))
         return session
     }
 
     public func refresh() async throws -> AuthSession {
-        guard let refreshToken = await tokenStore.load()?.refreshToken, !refreshToken.isEmpty else {
+        let existing = await tokenStore.load()
+        guard let refreshToken = existing?.refreshToken, !refreshToken.isEmpty else {
             throw APIError(statusCode: 401, message: "Refresh token is missing.")
         }
         let session: AuthSession = try await send(
@@ -74,7 +150,14 @@ public final class APIClient: Sendable {
             body: RefreshBody(refreshToken: refreshToken),
             authorize: false
         )
-        await tokenStore.save(StoredSession(auth: session))
+        var stored = StoredSession(auth: session, serverURL: existing?.serverURL ?? baseURL.absoluteString)
+        if stored.scenarioName == nil {
+            stored.scenarioName = existing?.scenarioName
+        }
+        if stored.persona == nil {
+            stored.persona = existing?.persona
+        }
+        await tokenStore.save(stored)
         return session
     }
 
@@ -792,6 +875,32 @@ private struct BiometricExchangeBody: Encodable {
     var method = "biometric"
     var biometricToken: String
     var tenant: String
+}
+
+private struct QATesterExchangeBody: Encodable {
+    var method = "qa-tester"
+    var email: String
+    var tenant: String
+}
+
+private struct DemoJourneyBody: Encodable {
+    var intent = "journey"
+    var journey: String
+    var passcode: String
+}
+
+private struct DemoScenarioBody: Encodable {
+    var intent = "scenario"
+    var scenario: String
+    var persona: String?
+    var passcode: String
+}
+
+private struct DemoSwitchBody: Encodable {
+    var intent = "switch"
+    var tenant: String
+    var persona: String
+    var passcode: String?
 }
 
 private struct RefreshBody: Encodable {
