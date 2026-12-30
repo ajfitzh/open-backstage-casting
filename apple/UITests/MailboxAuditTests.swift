@@ -26,9 +26,10 @@ final class MailboxAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Mailbox"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.tabButton("Mailbox").waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Mailbox"].tap()
+        app.tapTab("Mailbox")
         let mailboxNav = app.navigationBars["Mailbox"]
         XCTAssertTrue(mailboxNav.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))

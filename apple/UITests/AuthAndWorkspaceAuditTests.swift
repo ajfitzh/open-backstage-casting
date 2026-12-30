@@ -53,7 +53,8 @@ final class AuthAndWorkspaceAuditTests: XCTestCase {
         }
 
         app.buttons["Riverbend Stage"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 5))
     }
 
     func testProfileWorkspaceSwitcherAndSignOutAudit() throws {
@@ -62,7 +63,8 @@ final class AuthAndWorkspaceAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 5))
 
         app.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))

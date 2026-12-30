@@ -1,0 +1,90 @@
+import XCTest
+
+/// Locates the signed-in tab shell on iOS 18 tab bars and iOS 26/27 Liquid Glass
+/// tab chrome, where tab items are not always descendants of `XCUIElementTypeTabBar`.
+extension XCUIApplication {
+    func tabButton(_ title: String) -> XCUIElement {
+        let identifier = Self.tabIdentifier(for: title)
+
+        let identified = buttons[identifier]
+        if identified.exists {
+            return identified.firstMatch
+        }
+
+        let tabBarButton = tabBars.buttons[title]
+        if tabBarButton.exists {
+            return tabBarButton.firstMatch
+        }
+
+        let labeled = buttons[title]
+        if labeled.exists {
+            return labeled.firstMatch
+        }
+
+        let predicate = NSPredicate(
+            format: "identifier == %@ OR label == %@ OR label BEGINSWITH %@",
+            identifier,
+            title,
+            "\(title),"
+        )
+        let anyMatch = descendants(matching: .any).matching(predicate).firstMatch
+        if anyMatch.exists {
+            return anyMatch
+        }
+
+        // Prefer the tab-bar query so a miss still reports against the classic hierarchy
+        // when that is what the OS exposes; otherwise fall back to the labeled button.
+        if tabBars.count > 0 {
+            return tabBarButton
+        }
+        return labeled.firstMatch
+    }
+
+    @discardableResult
+    func waitForTabbedShell(timeout: TimeInterval = 15) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if tabButton("Today").exists || tabButton("Schedule").exists || tabButton("Crew").exists {
+                return true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        dumpTabShellDiagnostics(reason: "tabbed shell not found")
+        return false
+    }
+
+    func tapTab(_ title: String, timeout: TimeInterval = 10) {
+        let button = tabButton(title)
+        if !button.waitForExistence(timeout: timeout) {
+            dumpTabShellDiagnostics(reason: "missing tab \(title)")
+        }
+        XCTAssertTrue(button.exists, "Expected tab '\(title)' in the signed-in shell")
+        button.tap()
+    }
+
+    func dumpTabShellDiagnostics(reason: String) {
+        let tabTitles = ["Today", "Schedule", "Mailbox", "Script", "Crew"]
+        var lines: [String] = [
+            "[IOS-UITEST-HIERARCHY] reason=\(reason)",
+            "tabBars=\(tabBars.count) buttons=\(buttons.count) navBars=\(navigationBars.count)",
+            "signIn=\(staticTexts["Staged"].exists) opening=\(staticTexts["Opening Staged"].exists) nextCall=\(staticTexts["Next Call"].exists) todayNav=\(navigationBars["Today"].exists)",
+        ]
+        for title in tabTitles {
+            lines.append(
+                "tab.\(title) tabBarButton=\(tabBars.buttons[title].exists) button=\(buttons[title].exists) id=\(buttons[Self.tabIdentifier(for: title)].exists)"
+            )
+        }
+        let snapshot = debugDescription
+        let clipped = snapshot.count > 12_000 ? String(snapshot.prefix(12_000)) + "\n…truncated…" : snapshot
+        lines.append(clipped)
+        for line in lines {
+            for chunk in line.split(separator: "\n", omittingEmptySubsequences: false) {
+                print("[IOS-UITEST-HIERARCHY] \(chunk)")
+            }
+        }
+    }
+
+    private static func tabIdentifier(for title: String) -> String {
+        "tab.\(title.lowercased())"
+    }
+}
