@@ -39,15 +39,18 @@ struct ProfileSheetView: View {
                         Text("Role")
                             .font(.body)
                     }
-                    LabeledContent {
+                    HStack {
+                        Text("Workspace")
+                            .font(.body)
+                        Spacer()
                         Text(model.currentTenant)
                             .font(.body)
                             .foregroundStyle(Color.stagedSecondaryText)
-                    } label: {
-                        Text("Workspace")
-                            .font(.body)
                     }
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("profile.workspace")
+                    .accessibilityLabel("Workspace")
+                    .accessibilityValue(model.currentTenant)
                     if model.isDemoServer {
                         LabeledContent {
                             Text(model.session?.scenarioName ?? "Practice Theater")
@@ -209,6 +212,8 @@ struct ProfileSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.stagedAccent)
                 }
             }
         }

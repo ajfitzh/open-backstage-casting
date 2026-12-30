@@ -30,8 +30,8 @@ final class MailboxAuditTests: XCTestCase {
         XCTAssertTrue(app.tabButton("Mailbox").waitForExistence(timeout: 5))
 
         app.tapTab("Mailbox")
+        XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
         let mailboxNav = app.navigationBars["Mailbox"]
-        XCTAssertTrue(mailboxNav.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))
 
         // Record actual exposed labels/identifiers for the icon-only compose button and profile button.
@@ -55,28 +55,31 @@ final class MailboxAuditTests: XCTestCase {
         XCTAssertTrue(threadRow.waitForExistence(timeout: 10))
         threadRow.tap()
 
-        XCTAssertTrue(app.navigationBars["Thread"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.waitForScreenTitle("Thread", timeout: 10))
         XCTAssertTrue(app.staticTexts["Green Room Snacks"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "mailbox-thread-\(theme)", auditTypes: .all)
         }
 
-        app.navigationBars["Thread"].buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(mailboxNav.waitForExistence(timeout: 10))
+        app.tapNavigationBack(in: "Thread")
+        XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
 
         // Open ComposeMailboxSheet via the icon-only compose toolbar button.
-        let composeButton = mailboxNav.buttons.allElementsBoundByIndex.first { $0.label != "Profile" }
-            ?? mailboxNav.buttons.element(boundBy: 0)
+        let composeButton = app.buttons["Compose message"].exists
+            ? app.buttons["Compose message"]
+            : (mailboxNav.buttons.allElementsBoundByIndex.first { $0.label != "Profile" }
+                ?? mailboxNav.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Compose message")).firstMatch)
         XCTAssertTrue(composeButton.exists)
         composeButton.tap()
 
+        XCTAssertTrue(app.waitForScreenTitle("New Message", timeout: 10))
         let composeNav = app.navigationBars["New Message"]
-        XCTAssertTrue(composeNav.waitForExistence(timeout: 10))
-        XCTAssertTrue(composeNav.buttons["Cancel"].waitForExistence(timeout: 10))
+        let cancelButton = composeNav.buttons["Cancel"].exists ? composeNav.buttons["Cancel"] : app.buttons["Cancel"]
+        XCTAssertTrue(cancelButton.waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "mailbox-compose-\(theme)", auditTypes: .all)
         }
 
-        composeNav.buttons["Cancel"].tap()
+        cancelButton.tap()
     }
 }

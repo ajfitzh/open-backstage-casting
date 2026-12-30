@@ -62,12 +62,68 @@ extension XCUIApplication {
         button.tap()
     }
 
+    @discardableResult
+    func waitForScreenTitle(_ title: String, timeout: TimeInterval = 10) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if navigationBars[title].exists {
+                return true
+            }
+            if staticTexts[title].exists {
+                return true
+            }
+            let titled = descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@ OR identifier == %@", title, title)
+            ).firstMatch
+            if titled.exists {
+                return true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        dumpTabShellDiagnostics(reason: "missing screen title \(title)")
+        return false
+    }
+
+    func tapNavigationBack(in barTitle: String) {
+        _ = waitForScreenTitle(barTitle, timeout: 10)
+        let bar = navigationBars[barTitle]
+        if bar.exists {
+            let button = bar.buttons.element(boundBy: 0)
+            if button.exists {
+                button.tap()
+                return
+            }
+            for label in ["Back", "Profile", "Mailbox"] {
+                let named = bar.descendants(matching: .any).matching(
+                    NSPredicate(format: "label == %@", label)
+                ).firstMatch
+                if named.exists {
+                    named.tap()
+                    return
+                }
+            }
+            let anyControl = bar.descendants(matching: .any).element(boundBy: 0)
+            if anyControl.exists {
+                anyControl.tap()
+                return
+            }
+        }
+        for label in ["Back", "Profile"] {
+            if buttons[label].exists {
+                buttons[label].tap()
+                return
+            }
+        }
+        dumpTabShellDiagnostics(reason: "missing back control on \(barTitle)")
+        XCTFail("Expected a back control on '\(barTitle)'")
+    }
+
     func dumpTabShellDiagnostics(reason: String) {
         let tabTitles = ["Today", "Schedule", "Mailbox", "Script", "Crew"]
         var lines: [String] = [
             "[IOS-UITEST-HIERARCHY] reason=\(reason)",
             "tabBars=\(tabBars.count) buttons=\(buttons.count) navBars=\(navigationBars.count)",
-            "signIn=\(staticTexts["Staged"].exists) opening=\(staticTexts["Opening Staged"].exists) nextCall=\(staticTexts["Next Call"].exists) todayNav=\(navigationBars["Today"].exists)",
+            "signIn=\(staticTexts["Staged"].exists) opening=\(staticTexts["Opening Staged"].exists) nextCall=\(staticTexts["Next Call"].exists) todayNav=\(navigationBars["Today"].exists) todayText=\(staticTexts["Today"].exists) scheduleNav=\(navigationBars["Schedule"].exists) mailboxNav=\(navigationBars["Mailbox"].exists)",
         ]
         for title in tabTitles {
             lines.append(

@@ -45,6 +45,7 @@ struct CrewDashboardView: View {
         }
         .stagedScreenBackground()
         .navigationTitle("Crew")
+        .navigationBarTitleDisplayMode(.inline)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }

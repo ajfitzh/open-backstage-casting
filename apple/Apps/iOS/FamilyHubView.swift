@@ -104,6 +104,7 @@ struct FamilyHubView: View {
         }
         .stagedScreenBackground()
         .navigationTitle("Today")
+        .navigationBarTitleDisplayMode(.inline)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }

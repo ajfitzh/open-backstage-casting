@@ -99,6 +99,7 @@ struct MailboxView<TopBar: View>: View {
         } else {
             mailboxList
                 .navigationTitle("Mailbox")
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 

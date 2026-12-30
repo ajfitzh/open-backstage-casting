@@ -75,24 +75,13 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(
-                            Color.adaptive(
-                                dark: Color(stagedHex: "BFDBFE"),
-                                light: Color.white
-                            )
-                        )
+                        .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(
-                            Color.adaptive(
-                                dark: Color(stagedHex: "152542"),
-                                light: Color.stagedAccentFill
-                            ),
-                            in: Capsule()
-                        )
+                        .background(Color.stagedAccentFill, in: Capsule())
                         .overlay {
                             Capsule()
                                 .strokeBorder(
@@ -291,7 +280,7 @@ struct SignInView: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(colorScheme == .dark ? Color(stagedHex: "E5E7EB") : Color(stagedHex: "1F2937"))
+                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
