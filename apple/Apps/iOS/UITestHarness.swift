@@ -474,6 +474,78 @@ private enum UITestFixtures {
             return (Data(json.utf8), 200)
         }
 
+        if path == "/api/v1/show-history" && method == "GET" {
+            let json = """
+            {
+              "tenant": "\(escapeJSON(defaultTenant))",
+              "orgName": "Harbor Playhouse",
+              "items": [
+                {
+                  "id": 41,
+                  "title": "Starlight Revue",
+                  "season": "2024-2025",
+                  "year": 2024,
+                  "session": "Fall 2024",
+                  "status": "Archived",
+                  "posterUrl": null,
+                  "photoCount": 2,
+                  "castCount": 4
+                },
+                {
+                  "id": 38,
+                  "title": "The Painted Door",
+                  "season": "2022-2023",
+                  "year": 2023,
+                  "session": "Spring 2023",
+                  "status": "Archived",
+                  "posterUrl": null,
+                  "photoCount": 2,
+                  "castCount": 4
+                }
+              ],
+              "nextCursor": null
+            }
+            """
+            return (Data(json.utf8), 200)
+        }
+
+        if path.hasPrefix("/api/v1/show-history/") && method == "GET" {
+            let json = """
+            {
+              "tenant": "\(escapeJSON(defaultTenant))",
+              "production": {
+                "id": 41,
+                "title": "Starlight Revue",
+                "season": "2024-2025",
+                "year": 2024,
+                "session": "Fall 2024",
+                "status": "Archived",
+                "posterUrl": null,
+                "photoCount": 2,
+                "castCount": 4,
+                "openingNight": "2024-11-08",
+                "closingNight": "2024-11-10",
+                "venue": "Harbor Mainstage",
+                "cast": [
+                  { "name": "Remy Adler", "role": "Host" },
+                  { "name": "Sawyer Boone", "role": "Comet" },
+                  { "name": "Tatum Ellis", "role": "Moon Singer" },
+                  { "name": "Val Hart", "role": "Chorus" }
+                ],
+                "media": [
+                  {
+                    "id": 9,
+                    "caption": "Show poster",
+                    "url": "/qa/show-history/starlight-revue.png",
+                    "type": "Playbill"
+                  }
+                ]
+              }
+            }
+            """
+            return (Data(json.utf8), 200)
+        }
+
         return (Data(#"{"ok":true}"#.utf8), 200)
     }
 
