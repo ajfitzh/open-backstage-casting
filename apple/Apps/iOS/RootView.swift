@@ -166,11 +166,9 @@ struct RootView: View {
     }
 
     private var staffTopIntercomBar: some View {
-        VStack(spacing: 0) {
-            staffIntercomInset
-            Divider()
-        }
-        .background(Color.stagedSurface)
+        staffIntercomInset
+            .background(Color.stagedSurface)
+            .clipped()
     }
 
     @ViewBuilder

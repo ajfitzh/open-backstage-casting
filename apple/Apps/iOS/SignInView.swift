@@ -75,15 +75,35 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.stagedAccentFill)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(colorScheme == .dark ? Color(stagedHex: "1E293B") : Color.white)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .stroke(colorScheme == .dark ? Color.stagedAccent : Color.stagedAccentFill, lineWidth: 1.5)
+                        .foregroundStyle(
+                            Color.adaptive(
+                                dark: Color(stagedHex: "BFDBFE"),
+                                light: Color.white
+                            )
                         )
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .contentShape(Rectangle())
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 50)
+                        .background(
+                            Color.adaptive(
+                                dark: Color(stagedHex: "152542"),
+                                light: Color.stagedAccentFill
+                            ),
+                            in: Capsule()
+                        )
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(
+                                    Color.adaptive(
+                                        dark: Color(stagedHex: "93C5FD").opacity(0.48),
+                                        light: Color.stagedAccentFill
+                                    ),
+                                    lineWidth: 1
+                                )
+                        }
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(isWorking)
@@ -122,6 +142,7 @@ struct SignInView: View {
             }
             .padding()
         }
+        .stagedScreenBackground()
         .onAppear {
             #if DEBUG
             if UITestConfig.current?.mode == .signInWorkspaces, workspaces.isEmpty {

@@ -19,14 +19,40 @@ final class OpenBackstageAppDelegate: NSObject, UIApplicationDelegate, UNUserNot
         // UIKit invokes this on the main thread. The notification center is main-actor isolated.
         MainActor.assumeIsolated {
             UNUserNotificationCenter.current().delegate = self
-            let tabBarAppearance = UITabBarAppearance()
-            tabBarAppearance.configureWithOpaqueBackground()
-            tabBarAppearance.backgroundColor = UIColor(Color.stagedCard)
-            UITabBar.appearance().standardAppearance = tabBarAppearance
-            UITabBar.appearance().scrollEdgeAppearance = tabBarAppearance
-            UITabBar.appearance().isTranslucent = false
+            Self.configureLiquidGlassTabBar()
         }
         return true
+    }
+
+    @MainActor
+    private static func configureLiquidGlassTabBar() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(Color.stagedCard)
+        appearance.shadowColor = UIColor(Color.stagedGlassStrokeTop)
+
+        let selectedColor = UIColor(Color.stagedAccent)
+        let normalColor = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(Color(stagedHex: "CBD5E1"))
+                : UIColor(Color(stagedHex: "4B5563"))
+        }
+
+        for itemAppearance in [
+            appearance.stackedLayoutAppearance,
+            appearance.inlineLayoutAppearance,
+            appearance.compactInlineLayoutAppearance,
+        ] {
+            itemAppearance.selected.iconColor = selectedColor
+            itemAppearance.selected.titleTextAttributes = [.foregroundColor: selectedColor]
+            itemAppearance.normal.iconColor = normalColor
+            itemAppearance.normal.titleTextAttributes = [.foregroundColor: normalColor]
+        }
+
+        let tabBar = UITabBar.appearance()
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+        tabBar.isTranslucent = false
     }
 
     func application(

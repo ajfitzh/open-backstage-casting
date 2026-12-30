@@ -100,6 +100,7 @@ struct IntercomPTTView: View {
             }
         }
         .navigationTitle("Crew Intercom")
+        .toolbar(.hidden, for: .tabBar)
         .task {
             channel = CrewIntercomSession.normalizedChannel(channel)
             await connect()

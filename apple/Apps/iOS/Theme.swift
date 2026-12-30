@@ -66,6 +66,24 @@ extension Color {
     static let stagedEmeraldFill = Color(stagedHex: "065F46")
     static let stagedAccentFill = Color(stagedHex: "1D4ED8")
 
+    // Liquid Glass surface tokens
+    static let stagedGlassStrokeTop = Color.adaptive(
+        dark: Color.white.opacity(0.18),
+        light: Color.black.opacity(0.08)
+    )
+    static let stagedGlassStrokeBottom = Color.adaptive(
+        dark: Color.white.opacity(0.05),
+        light: Color.black.opacity(0.04)
+    )
+    static let stagedGlassSheen = Color.adaptive(
+        dark: Color.white.opacity(0.05),
+        light: Color.white.opacity(0.65)
+    )
+    static let stagedGlassShadow = Color.adaptive(
+        dark: Color.black.opacity(0.32),
+        light: Color.black.opacity(0.07)
+    )
+
     init(stagedHex: String) {
         let hex = stagedHex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var value: UInt64 = 0
@@ -91,17 +109,133 @@ extension Color {
 
 struct StagedCardStyle: ViewModifier {
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.stagedCard)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [Color.stagedGlassStrokeTop, Color.stagedGlassStrokeBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+            }
+            .shadow(color: Color.stagedGlassShadow, radius: 6, x: 0, y: 2)
+    }
+}
+
+struct StagedHeroCardStyle: ViewModifier {
+    let accent: Color
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.stagedCard)
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            accent.opacity(colorScheme == .dark ? 0.55 : 0.35),
+                            Color.stagedGlassStrokeTop,
+                            Color.stagedGlassStrokeBottom,
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1.25
+                )
+            }
+            .shadow(color: accent.opacity(colorScheme == .dark ? 0.16 : 0.08), radius: 10, x: 0, y: 4)
+    }
+}
+
+enum StagedPillTone {
+    case amber
+    case emerald
+    case accent
+
+    var background: Color {
+        switch self {
+        case .amber:
+            return Color.adaptive(dark: Color(stagedHex: "2E220D"), light: Color(stagedHex: "FEF3C7"))
+        case .emerald:
+            return Color.adaptive(dark: Color(stagedHex: "0D2B24"), light: Color(stagedHex: "DCFCE7"))
+        case .accent:
+            return Color.adaptive(dark: Color(stagedHex: "152542"), light: Color(stagedHex: "DBEAFE"))
+        }
+    }
+
+    var foreground: Color {
+        switch self {
+        case .amber:
+            return Color.adaptive(dark: Color(stagedHex: "FDE68A"), light: Color(stagedHex: "78350F"))
+        case .emerald:
+            return Color.adaptive(dark: Color(stagedHex: "6EE7B7"), light: Color(stagedHex: "065F46"))
+        case .accent:
+            return Color.adaptive(dark: Color(stagedHex: "BFDBFE"), light: Color(stagedHex: "1E3A8A"))
+        }
+    }
+
+    var border: Color {
+        switch self {
+        case .amber:
+            return Color.adaptive(
+                dark: Color(stagedHex: "FBBF24").opacity(0.45),
+                light: Color(stagedHex: "92400E").opacity(0.28)
+            )
+        case .emerald:
+            return Color.adaptive(
+                dark: Color(stagedHex: "34D399").opacity(0.45),
+                light: Color(stagedHex: "065F46").opacity(0.28)
+            )
+        case .accent:
+            return Color.adaptive(
+                dark: Color(stagedHex: "93C5FD").opacity(0.48),
+                light: Color(stagedHex: "1D4ED8").opacity(0.28)
+            )
+        }
+    }
+}
+
+struct StagedTintedPillButtonStyle: ButtonStyle {
+    let tone: StagedPillTone
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(tone.foreground)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(tone.background, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(tone.border, lineWidth: 1)
+            }
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.80 : (isEnabled ? 1.0 : 0.5))
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 extension View {
     func stagedCardStyle() -> some View {
         modifier(StagedCardStyle())
+    }
+
+    func stagedHeroCardStyle(accent: Color) -> some View {
+        modifier(StagedHeroCardStyle(accent: accent))
     }
 
     func stagedScreenBackground() -> some View {
@@ -123,6 +257,10 @@ struct StatusPill: View {
             .padding(.vertical, 5)
             .background(color.opacity(colorScheme == .dark ? 0.20 : 0.10))
             .clipShape(Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(color.opacity(colorScheme == .dark ? 0.34 : 0.22), lineWidth: 0.75)
+            }
     }
 }
 

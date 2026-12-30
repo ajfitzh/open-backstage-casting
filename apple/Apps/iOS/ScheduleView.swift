@@ -33,7 +33,9 @@ struct ScheduleView: View {
 
                         callBoard(schedule)
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .padding(.bottom, 28)
                 }
             } else if isLoading {
                 ProgressView("Loading schedule")
@@ -99,10 +101,8 @@ struct ScheduleView: View {
             } label: {
                 Label("Subscribe", systemImage: "square.and.arrow.up")
                     .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.stagedAmberFill)
+            .buttonStyle(StagedTintedPillButtonStyle(tone: .amber))
             .disabled(schedule.items.isEmpty)
         }
         .stagedCardStyle()
@@ -314,7 +314,11 @@ private struct CallBoardRow: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.stagedSurface)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.stagedGlassStrokeTop, lineWidth: 1)
+        }
         .overlay(alignment: .leading) {
             if isToday {
                 RoundedRectangle(cornerRadius: 2)
@@ -341,12 +345,15 @@ private struct CallBoardRow: View {
     private func badge(_ text: String, icon: String) -> some View {
         Label(text, systemImage: icon)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(Color.stagedAmber)
+            .foregroundStyle(StagedPillTone.amber.foreground)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Color.stagedAmber.opacity(colorScheme == .dark ? 0.20 : 0.10))
-            .clipShape(Capsule())
+            .background(StagedPillTone.amber.background, in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(StagedPillTone.amber.border, lineWidth: 0.75)
+            }
     }
 }
 

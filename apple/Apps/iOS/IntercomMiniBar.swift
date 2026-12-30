@@ -7,20 +7,38 @@ struct IntercomMiniBar: View {
     var grant: ShiftGrantDTO?
     var channel: String
     var onOpenIntercom: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var statusColor: Color {
+        session.activeSpeakerLabel == nil ? Color.stagedAmber : Color.stagedEmerald
+    }
+
+    private var muteColor: Color {
+        session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald
+    }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button(action: onOpenIntercom) {
                 HStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(statusColor.opacity(colorScheme == .dark ? 0.28 : 0.20))
+                            .frame(width: 14, height: 14)
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 7, height: 7)
+                    }
+                    .accessibilityHidden(true)
                     Image(systemName: "dot.radiowaves.left.and.right")
-                        .foregroundStyle(session.activeSpeakerLabel == nil ? Color.stagedAmber : Color.stagedEmerald)
+                        .foregroundStyle(statusColor)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(channelLabel)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         Text(statusLine)
-                            .font(.caption)
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
@@ -30,7 +48,7 @@ struct IntercomMiniBar: View {
             .buttonStyle(.plain)
             .overlay {
                 if session.activeSpeakerLabel != nil {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    Capsule()
                         .stroke(Color.stagedEmerald, lineWidth: 2)
                         .padding(-4)
                 }
@@ -43,9 +61,13 @@ struct IntercomMiniBar: View {
             } label: {
                 Image(systemName: session.isMuted ? "mic.slash.fill" : "mic.fill")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald)
-                    .frame(width: 40, height: 40)
-                    .background((session.isMuted ? Color.stagedLiveRed : Color.stagedEmerald).opacity(0.12))
+                    .foregroundStyle(muteColor)
+                    .frame(width: 38, height: 38)
+                    .background(muteColor.opacity(colorScheme == .dark ? 0.18 : 0.12))
+                    .overlay {
+                        Circle()
+                            .strokeBorder(muteColor.opacity(0.38), lineWidth: 1)
+                    }
                     .clipShape(Circle())
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
@@ -56,6 +78,13 @@ struct IntercomMiniBar: View {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.stagedAmber)
+                    .frame(width: 36, height: 36)
+                    .background(Color.stagedAmber.opacity(colorScheme == .dark ? 0.14 : 0.10))
+                    .overlay {
+                        Circle()
+                            .strokeBorder(Color.stagedAmber.opacity(0.32), lineWidth: 1)
+                    }
+                    .clipShape(Circle())
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -64,14 +93,21 @@ struct IntercomMiniBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(Color.stagedCard)
+        .clipShape(Capsule())
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(Color.stagedSecondaryText.opacity(0.25), lineWidth: 1)
+            Capsule()
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.stagedGlassStrokeTop, Color.stagedGlassStrokeBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: Color.stagedGlassShadow, radius: 4, x: 0, y: 2)
         .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
+        .padding(.vertical, 6)
         .task(id: connectKey) {
             await connectIfNeeded()
         }
