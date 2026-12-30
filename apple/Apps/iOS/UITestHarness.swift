@@ -7,6 +7,7 @@ enum UITestMode: String, Sendable {
     case signIn = "signin"
     case signInWorkspaces = "signin-workspaces"
     case parent = "parent"
+    case actor = "actor"
     case staff = "staff"
     case stationRevoked = "station-revoked"
 }
@@ -58,6 +59,8 @@ struct UITestConfig: Sendable {
             return "Stage Manager"
         case .stationRevoked:
             return "Station"
+        case .actor:
+            return "Student"
         case .signIn, .signInWorkspaces, .parent:
             return "Parent"
         }
@@ -84,7 +87,19 @@ struct UITestConfig: Sendable {
                 email: "parent@qa.test",
                 name: "Jordan Rivera",
                 role: "Parent",
-                scope: "family"
+                scope: "parent"
+            )
+        case .actor:
+            return StoredSession(
+                accessToken: "uitest-actor-token",
+                refreshToken: "uitest-actor-refresh",
+                expiresIn: 3600,
+                tokenType: "Bearer",
+                tenant: tenant,
+                email: "avery@qa.test",
+                name: "Avery Rivera",
+                role: "Student",
+                scope: "actor"
             )
         case .staff:
             return StoredSession(
@@ -157,7 +172,7 @@ private enum UITestFixtures {
               "email": "parent@qa.test",
               "name": "Jordan Rivera",
               "role": "Parent",
-              "scope": "family"
+              "scope": "parent"
             }
             """
             return (Data(json.utf8), 200)
@@ -174,7 +189,7 @@ private enum UITestFixtures {
               "email": "parent@qa.test",
               "name": "Jordan Rivera",
               "role": "Parent",
-              "scope": "family"
+              "scope": "parent"
             }
             """
             return (Data(json.utf8), 200)
@@ -203,10 +218,16 @@ private enum UITestFixtures {
 
         if path == "/api/v1/family/hub" && method == "GET" {
             let isStaff = (mode == .staff)
-            let viewerEmail = isStaff ? "stage@qa.test" : "parent@qa.test"
-            let viewerName = isStaff ? "Morgan Ellis" : "Jordan Rivera"
-            let viewerRole = isStaff ? "Stage Manager" : "Parent"
-            let viewerScope = isStaff ? "staff" : "family"
+            let isActor = (mode == .actor)
+            let viewerEmail = isStaff ? "stage@qa.test" : (isActor ? "avery@qa.test" : "parent@qa.test")
+            let viewerName = isStaff ? "Morgan Ellis" : (isActor ? "Avery Rivera" : "Jordan Rivera")
+            let viewerRole = isStaff ? "Stage Manager" : (isActor ? "Student" : "Parent")
+            let viewerScope = isStaff ? "staff" : (isActor ? "actor" : "parent")
+            let countsJSON = isStaff ? """
+            ,
+              "checkedInCount": 14,
+              "totalCastCount": 18
+            """ : ""
             let json = """
             {
               "tenant": "\(escapeJSON(defaultTenant))",
@@ -236,9 +257,7 @@ private enum UITestFixtures {
                   "submittedVia": "mobile",
                   "createdAtIso": "2026-10-10T15:00:00Z"
                 }
-              ],
-              "checkedInCount": 14,
-              "totalCastCount": 18
+              ]\(countsJSON)
             }
             """
             return (Data(json.utf8), 200)

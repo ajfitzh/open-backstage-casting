@@ -13,6 +13,7 @@ struct FamilyHubView: View {
     var body: some View {
         Group {
             if let hub {
+                let rehearsals = visibleRehearsals(hub)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if isOffline {
@@ -23,10 +24,12 @@ struct FamilyHubView: View {
                                 .padding(.horizontal, 16)
                         }
 
-                        upcomingCallsCarousel(hub)
+                        upcomingCallsCarousel(hub, rehearsals: rehearsals)
 
                         VStack(alignment: .leading, spacing: 10) {
-                            checkInCard(hub)
+                            if showsStaffCheckIn(hub) {
+                                checkInCard(hub, rehearsals: rehearsals)
+                            }
 
                             sectionCard(title: hub.orgName) {
                                 Text(hub.viewer.name)
@@ -57,12 +60,12 @@ struct FamilyHubView: View {
                             }
 
                             sectionCard(title: "Rehearsals") {
-                                if hub.rehearsals.isEmpty {
+                                if rehearsals.isEmpty {
                                     Text("No rehearsals yet.")
                                         .font(.body)
                                         .foregroundStyle(Color.stagedSecondaryText)
                                 } else {
-                                    ForEach(hub.rehearsals, id: \.eventId) { rehearsal in
+                                    ForEach(rehearsals, id: \.eventId) { rehearsal in
                                         RehearsalRow(rehearsal: rehearsal)
                                     }
                                 }
@@ -114,8 +117,8 @@ struct FamilyHubView: View {
     }
 
     @ViewBuilder
-    private func upcomingCallsCarousel(_ hub: FamilyHub) -> some View {
-        if hub.rehearsals.isEmpty {
+    private func upcomingCallsCarousel(_ hub: FamilyHub, rehearsals: [Rehearsal]) -> some View {
+        if rehearsals.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Next Call")
@@ -127,22 +130,16 @@ struct FamilyHubView: View {
                     .font(.body)
                     .foregroundStyle(Color.stagedSecondaryText)
             }
-            .overlay(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.stagedAmber)
-                    .frame(width: 4)
-                    .padding(.vertical, 12)
-                    .accessibilityHidden(true)
-            }
+            .stagedHeroAccentBar()
             .stagedHeroCardStyle(accent: .stagedAmber)
             .padding(.horizontal, 16)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
-                    ForEach(Array(hub.rehearsals.enumerated()), id: \.element.eventId) { index, rehearsal in
+                    ForEach(Array(rehearsals.enumerated()), id: \.element.eventId) { index, rehearsal in
                         callCarouselCard(rehearsal, isPrimary: index == 0)
                             .containerRelativeFrame(.horizontal) { width, _ in
-                                let factor: CGFloat = hub.rehearsals.count > 1 ? 0.88 : 1.0
+                                let factor: CGFloat = rehearsals.count > 1 ? 0.88 : 1.0
                                 return max(240, width * factor)
                             }
                     }
@@ -187,13 +184,7 @@ struct FamilyHubView: View {
 
         if isPrimary {
             baseCard
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color.stagedAmber)
-                        .frame(width: 4)
-                        .padding(.vertical, 12)
-                        .accessibilityHidden(true)
-                }
+                .stagedHeroAccentBar()
                 .stagedHeroCardStyle(accent: .stagedAmber)
         } else {
             baseCard
@@ -210,13 +201,13 @@ struct FamilyHubView: View {
     }
 
     @ViewBuilder
-    private func checkInCard(_ hub: FamilyHub) -> some View {
+    private func checkInCard(_ hub: FamilyHub, rehearsals: [Rehearsal]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Check-In")
                     .font(.headline)
                 Spacer()
-                StatusPill(text: checkInPillText(hub), color: .stagedEmerald)
+                StatusPill(text: checkInPillText(hub, rehearsals: rehearsals), color: .stagedEmerald)
             }
             Text("Scan a badge or open check-in for the next call.")
                 .font(.subheadline)
@@ -228,8 +219,10 @@ struct FamilyHubView: View {
                     .font(.body.weight(.semibold))
             }
             .buttonStyle(StagedTintedPillButtonStyle(tone: .emerald))
+            .accessibilityIdentifier("today-qr-check-in")
         }
         .stagedCardStyle()
+        .accessibilityIdentifier("today-check-in")
     }
 
     @ViewBuilder
@@ -271,14 +264,28 @@ struct FamilyHubView: View {
         return trimmed.isEmpty ? "Conflict" : trimmed
     }
 
-    private func checkInPillText(_ hub: FamilyHub) -> String {
-        if hub.rehearsals.isEmpty {
+    private func checkInPillText(_ hub: FamilyHub, rehearsals: [Rehearsal]) -> String {
+        if rehearsals.isEmpty {
             return "No call"
         }
         if let checked = hub.nextCallCheckedInCount, let total = hub.nextCallTotalCastCount {
             return "\(checked)/\(total) Checked In"
         }
         return "Check-in"
+    }
+
+    private func showsStaffCheckIn(_ hub: FamilyHub) -> Bool {
+        ViewerAccess.showsStaffCheckIn(role: hub.viewer.role, scope: hub.viewer.scope)
+    }
+
+    private func visibleRehearsals(_ hub: FamilyHub) -> [Rehearsal] {
+        ViewerAccess.visibleRehearsals(
+            hub.rehearsals,
+            members: hub.members,
+            viewerName: hub.viewer.name,
+            role: hub.viewer.role,
+            scope: hub.viewer.scope
+        )
     }
 
     @ViewBuilder

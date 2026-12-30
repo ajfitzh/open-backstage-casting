@@ -192,7 +192,7 @@ Request `{ "refreshToken": "string" }`. Response is the same object as exchange,
 
 Scopes: `parent`, `actor`, `staff`.
 
-`app/lib/mobile-family.ts` loads the household with `getFamilyMembersPg` (`app/lib/db/casting-repo.ts`), resolves production external ids from `schema.assignments` for those people (`baserowId` when set, otherwise `id`), then calls `getFamilyHubRehearsalSchedulePg` and `getFamilyConflictsPg`.
+`app/lib/mobile-family.ts` loads the household with `getFamilyMembersPg` (`app/lib/db/casting-repo.ts`), resolves production external ids from `schema.assignments` for those people (`baserowId` when set, otherwise `id`), then calls `getFamilyHubRehearsalSchedulePg` and `getFamilyConflictsPg`. Rehearsals stay household-scoped: `calledStudents` only includes people returned for that viewer. Optional `checkedInCount` / `totalCastCount` are staff-only cast-wide attendance tallies and are omitted for `parent` and `actor`.
 
 Response `200`:
 

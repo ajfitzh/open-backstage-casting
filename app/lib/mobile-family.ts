@@ -241,7 +241,7 @@ async function loadOrgProductionExternalIds(organizationId: number): Promise<num
 export async function loadMobileFamilyHub(
   tenantSlug: string,
   email: string,
-  options?: { includeAllOrgProductions?: boolean }
+  options?: { includeAllOrgProductions?: boolean; includeCheckInCounts?: boolean }
 ): Promise<MobileFamilyHub | null> {
   const org = await getOrganizationBySlugPg(tenantSlug);
   if (!org) return null;
@@ -260,8 +260,12 @@ export async function loadMobileFamilyHub(
     getFamilyConflictsPg(tenantSlug, email, productionExternalIds),
   ]);
 
-  const rehearsals = await attachCheckInCounts(org.id, rehearsalRows.map(projectRehearsal));
-  const nextCounts = rehearsals[0]
+  const projected = rehearsalRows.map(projectRehearsal);
+  const includeCheckInCounts = options?.includeCheckInCounts === true;
+  const rehearsals = includeCheckInCounts
+    ? await attachCheckInCounts(org.id, projected)
+    : projected;
+  const nextCounts = includeCheckInCounts && rehearsals[0]
     ? {
         checkedInCount: rehearsals[0].checkedInCount ?? 0,
         totalCastCount: rehearsals[0].totalCastCount ?? 0,
