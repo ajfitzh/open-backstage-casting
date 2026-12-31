@@ -89,11 +89,14 @@ describe("IOS-13 family hub check-in counts", () => {
 
   it("exposes checkedInCount and totalCastCount on the family hub route and contract", () => {
     const route = readFileSync("app/api/v1/family/hub/route.ts", "utf8");
+    const loader = readFileSync("app/lib/mobile-family.ts", "utf8");
     const contract = JSON.parse(readFileSync("docs/api-contracts/v1-family-hub.json", "utf8")) as {
       response: { checkedInCount: number; totalCastCount: number; rehearsals: Array<{ checkedInCount: number; totalCastCount: number }> };
     };
+    assert.match(route, /includeCheckInCounts = principal\.scope === "staff"/);
     assert.match(route, /checkedInCount: hub\.checkedInCount/);
     assert.match(route, /totalCastCount: hub\.totalCastCount/);
+    assert.match(loader, /includeCheckInCounts/);
     assert.equal(contract.response.checkedInCount, 1);
     assert.equal(contract.response.totalCastCount, 12);
     assert.equal(contract.response.rehearsals[0]?.checkedInCount, 1);
