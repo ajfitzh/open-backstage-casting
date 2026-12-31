@@ -259,6 +259,8 @@ struct ShowHistoryDetailView: View {
     @State private var detail: ShowHistoryDetailDTO?
     @State private var errorMessage: String?
     @State private var isLoading = false
+    @State private var isCastExpanded = false
+    private let castPreviewCount = 4
 
     var body: some View {
         ScrollView {
@@ -284,34 +286,6 @@ struct ShowHistoryDetailView: View {
                     if let venue = detail?.venue, !venue.isEmpty {
                         Text(venue)
                             .font(.subheadline)
-                            .foregroundStyle(Color.stagedSecondaryText)
-                    }
-                }
-                .stagedCardStyle()
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Cast")
-                        .font(.headline)
-                    if let cast = detail?.cast, !cast.isEmpty {
-                        ForEach(cast) { member in
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(member.name)
-                                    .font(.body)
-                                    .foregroundStyle(.primary)
-                                Spacer()
-                                Text(member.role)
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                                    .multilineTextAlignment(.trailing)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("\(member.name) as \(member.role)")
-                        }
-                    } else if isLoading {
-                        ProgressView("Loading cast")
-                    } else {
-                        Text("No cast list is stored for this show.")
-                            .font(.body)
                             .foregroundStyle(Color.stagedSecondaryText)
                     }
                 }
@@ -355,6 +329,9 @@ struct ShowHistoryDetailView: View {
                 }
                 .stagedCardStyle()
 
+                castSection
+                    .stagedCardStyle()
+
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.body)
@@ -367,6 +344,88 @@ struct ShowHistoryDetailView: View {
         .navigationTitle(preview.title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
+    }
+
+    private var castMembers: [ShowHistoryCastMemberDTO] {
+        detail?.cast ?? []
+    }
+
+    private var castCount: Int {
+        if !castMembers.isEmpty { return castMembers.count }
+        return detail?.castCount ?? preview.castCount
+    }
+
+    @ViewBuilder
+    private var castSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    isCastExpanded.toggle()
+                }
+            } label: {
+                HStack(alignment: .center, spacing: 8) {
+                    Text("Cast (\(castCount))")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
+                        .rotationEffect(.degrees(isCastExpanded ? 90 : 0))
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("show-history-cast-toggle")
+            .accessibilityLabel("Cast, \(castCount) people, \(isCastExpanded ? "expanded" : "collapsed")")
+            .accessibilityValue(isCastExpanded ? "Expanded" : "Collapsed")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(isCastExpanded ? "Collapses the cast list" : "Expands the full cast list")
+
+            if castMembers.isEmpty {
+                if isLoading {
+                    ProgressView("Loading cast")
+                } else {
+                    Text("No cast list is stored for this show.")
+                        .font(.body)
+                        .foregroundStyle(Color.stagedSecondaryText)
+                }
+            } else if isCastExpanded {
+                ForEach(castMembers) { member in
+                    castRow(member)
+                }
+            } else {
+                ForEach(Array(castMembers.prefix(castPreviewCount))) { member in
+                    castRow(member)
+                }
+                if castMembers.count > castPreviewCount {
+                    Text("\(castMembers.count - castPreviewCount) more cast members")
+                        .font(.subheadline)
+                        .foregroundStyle(Color.stagedSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func castRow(_ member: ShowHistoryCastMemberDTO) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(member.name)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Text(member.role)
+                .font(.subheadline)
+                .foregroundStyle(Color.stagedSecondaryText)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(member.name) as \(member.role)")
     }
 
     private var seasonLine: String {

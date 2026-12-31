@@ -21,6 +21,7 @@ import {
 import {
   QA_SHOW_HISTORY_PRODUCTIONS,
   qaShowHistoryPosterUrl,
+  starlightRevueCast,
 } from "../../app/lib/qa-show-history.ts";
 
 const NOW = new Date("2026-12-30T12:00:00Z");
@@ -165,6 +166,9 @@ describe("show history pagination and media URLs", () => {
 describe("QA show history stand-in catalog", () => {
   it("uses fictional titles, fake cast names, and local placeholder posters", () => {
     assert.ok(QA_SHOW_HISTORY_PRODUCTIONS.length >= 6);
+    assert.equal(starlightRevueCast().length, 40);
+    const starlight = QA_SHOW_HISTORY_PRODUCTIONS.find((show) => show.title === "Starlight Revue");
+    assert.equal(starlight?.cast.length, 40);
     for (const show of QA_SHOW_HISTORY_PRODUCTIONS) {
       assert.match(qaShowHistoryPosterUrl(show.posterFile), /^\/qa\/show-history\/.+\.png$/);
       assert.ok(show.cast.length >= 3);

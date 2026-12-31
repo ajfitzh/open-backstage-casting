@@ -131,13 +131,8 @@ export const QA_SHOW_HISTORY_PRODUCTIONS: readonly QaShowHistoryProductionSpec[]
     openingNight: "2024-11-08",
     closingNight: "2024-11-10",
     posterFile: "starlight-revue.png",
-    historicalCastSize: 4,
-    cast: [
-      { firstName: "Remy", lastName: "Adler", roleName: "Host" },
-      { firstName: "Sawyer", lastName: "Boone", roleName: "Comet" },
-      { firstName: "Tatum", lastName: "Ellis", roleName: "Moon Singer" },
-      { firstName: "Val", lastName: "Hart", roleName: "Chorus" },
-    ],
+    historicalCastSize: 40,
+    cast: starlightRevueCast(),
     media: [
       { fileName: "starlight-revue.png", caption: "Show poster", type: "Playbill" },
       { fileName: "starlight-revue-stage.png", caption: "Star drop, empty stage", type: "Photo" },
@@ -147,4 +142,23 @@ export const QA_SHOW_HISTORY_PRODUCTIONS: readonly QaShowHistoryProductionSpec[]
 
 export function qaShowHistoryPosterUrl(fileName: string): string {
   return `${QA_SHOW_HISTORY_POSTER_DIR}/${fileName}`;
+}
+
+/** Forty fictional names so the collapsed cast preview can be exercised. */
+export function starlightRevueCast(): QaShowHistoryCastSpec[] {
+  const leads: QaShowHistoryCastSpec[] = [
+    { firstName: "Remy", lastName: "Adler", roleName: "Host" },
+    { firstName: "Sawyer", lastName: "Boone", roleName: "Comet" },
+    { firstName: "Tatum", lastName: "Ellis", roleName: "Moon Singer" },
+    { firstName: "Val", lastName: "Hart", roleName: "Chorus" },
+  ];
+  const extras: QaShowHistoryCastSpec[] = [];
+  for (let index = 5; index <= 40; index += 1) {
+    extras.push({
+      firstName: "Ensemble",
+      lastName: String(index).padStart(2, "0"),
+      roleName: "Chorus",
+    });
+  }
+  return [...leads, ...extras];
 }

@@ -489,7 +489,7 @@ private enum UITestFixtures {
                   "status": "Archived",
                   "posterUrl": "/qa/show-history/starlight-revue.png",
                   "photoCount": 2,
-                  "castCount": 4
+                  "castCount": 40
                 },
                 {
                   "id": 38,
@@ -522,15 +522,12 @@ private enum UITestFixtures {
                 "status": "Archived",
                 "posterUrl": "/qa/show-history/starlight-revue.png",
                 "photoCount": 2,
-                "castCount": 4,
+                "castCount": 40,
                 "openingNight": "2024-11-08",
                 "closingNight": "2024-11-10",
                 "venue": "Harbor Mainstage",
                 "cast": [
-                  { "name": "Remy Adler", "role": "Host" },
-                  { "name": "Sawyer Boone", "role": "Comet" },
-                  { "name": "Tatum Ellis", "role": "Moon Singer" },
-                  { "name": "Val Hart", "role": "Chorus" }
+                  \(largeShowHistoryCastJSON)
                 ],
                 "media": [
                   {
@@ -563,6 +560,20 @@ private enum UITestFixtures {
         }
 
         return (Data(#"{"ok":true}"#.utf8), 200)
+    }
+
+    private static var largeShowHistoryCastJSON: String {
+        var rows = [
+            #"{ "name": "Remy Adler", "role": "Host" }"#,
+            #"{ "name": "Sawyer Boone", "role": "Comet" }"#,
+            #"{ "name": "Tatum Ellis", "role": "Moon Singer" }"#,
+            #"{ "name": "Val Hart", "role": "Chorus" }"#,
+        ]
+        for index in 5...40 {
+            let padded = String(format: "%02d", index)
+            rows.append(#"{ "name": "Ensemble \#(padded)", "role": "Chorus" }"#)
+        }
+        return rows.joined(separator: ",\n                  ")
     }
 
     private static let rehearsalsJSON = """
