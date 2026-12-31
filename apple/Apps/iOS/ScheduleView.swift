@@ -34,7 +34,7 @@ struct ScheduleView: View {
                         callBoard(schedule)
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 16)
+                    .padding(.top, 8)
                     .padding(.bottom, 24)
                 }
                 .stagedTabBarClearance()
@@ -349,15 +349,16 @@ private struct CallBoardRow: View {
             Image(systemName: icon)
                 .accessibilityHidden(true)
             Text(text)
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
-                .padding(.horizontal, 2)
-                .background(colorScheme == .dark ? Color(stagedHex: "3F2E0A") : Color(stagedHex: "FEF3C7"))
+                .foregroundStyle(Color.stagedPrimaryText)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(Color.adaptive(dark: Color(stagedHex: "3F2E0A"), light: Color(stagedHex: "FEF3C7")))
         }
             .font(.caption.weight(.semibold))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(colorScheme == .dark ? Color(stagedHex: "3F2E0A") : Color(stagedHex: "FEF3C7"))
+            .background(Color.adaptive(dark: Color(stagedHex: "3F2E0A"), light: Color(stagedHex: "FEF3C7")))
             .clipShape(Capsule())
             .overlay {
                 Capsule()

@@ -113,6 +113,8 @@ struct FamilyHubView: View {
         .background((colorScheme == .dark ? Color.black : Color.white).ignoresSafeArea())
         .navigationTitle("Today")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(colorScheme == .dark ? Color.black : Color.white, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }

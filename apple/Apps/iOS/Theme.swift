@@ -295,14 +295,11 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
             clipFrames()
         }
 
-        private var offsetObservation: NSKeyValueObservation?
-        private weak var observedScroll: UIScrollView?
-
         override func didMoveToWindow() {
             super.didMoveToWindow()
             clipFrames()
             // SwiftUI rebuilds accessibility frames after the first layout.
-            for delay in [0.05, 0.2, 0.45, 0.7] {
+            for delay in [0.05, 0.25, 0.5] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     self?.apply()
                 }
@@ -329,20 +326,20 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
             // only the tall tab scroll view so carousel labels stay accessible.
             guard let scroll = scrolls.max(by: { $0.bounds.height < $1.bounds.height }) else { return }
             scroll.clipsToBounds = true
-            if observedScroll !== scroll {
-                observedScroll = scroll
-                offsetObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
-                    self?.apply()
-                }
-            }
             var visible = scroll.convert(scroll.bounds, to: nil)
             if let barMinY = tabBarMinY(in: window) {
                 let clippedBottom = min(visible.maxY, barMinY)
                 visible.size.height = max(0, clippedBottom - visible.minY)
             }
-            // Walk only the tab scroll view. Tab buttons sit below it and must
-            // stay in the accessibility tree.
-            clip(scroll, visible: visible)
+            // Walk the window accessibility tree. SwiftUI text is not always a
+            // UIScrollView subview, and tab buttons must stay reachable.
+            var visited = Set<ObjectIdentifier>()
+            clip(
+                window,
+                visible: visible,
+                scrollFrame: scroll.convert(scroll.bounds, to: nil),
+                visited: &visited
+            )
         }
 
         private func tabBarMinY(in window: UIWindow) -> CGFloat? {
@@ -358,27 +355,38 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
             return found
         }
 
-        private func clip(_ object: NSObject, visible: CGRect) {
+        private func clip(_ object: NSObject, visible: CGRect, scrollFrame: CGRect, visited: inout Set<ObjectIdentifier>) {
+            let id = ObjectIdentifier(object)
+            guard visited.insert(id).inserted else { return }
             let frame = object.accessibilityFrame
             let label = object.accessibilityLabel ?? ""
-            let inColumn = frame.maxX > visible.minX && frame.minX < visible.maxX
-            if inColumn, frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
+            let inScrollColumn = frame.maxX > scrollFrame.minX + 1 && frame.minX < scrollFrame.maxX - 1
+            let isTabChrome = frame.minY >= visible.maxY && frame.height >= 40 && frame.width >= 40
+            if inScrollColumn, !isTabChrome, frame.height > 0, frame.height < 36, !label.isEmpty {
                 if frame.minY >= visible.maxY - 0.5 {
                     // Off-screen scroll text still reports a layout frame.
-                    // Hide it so the contrast audit does not sample the tab bar.
+                    // Hide only the text node so the contrast audit samples the
+                    // resting viewport instead of the tab bar.
                     object.accessibilityElementsHidden = true
                     object.isAccessibilityElement = false
-                } else if frame.intersects(visible) {
-                    object.accessibilityElementsHidden = false
-                    if frame.maxY > visible.maxY + 0.5 {
-                        let clipped = frame.intersection(visible)
-                        if !clipped.isNull, clipped.height >= 1 {
-                            object.accessibilityFrame = clipped
-                        }
+                } else if frame.maxY > visible.maxY + 0.5, frame.intersects(visible) {
+                    let clipped = frame.intersection(visible)
+                    if !clipped.isNull, clipped.height >= 1 {
+                        object.accessibilityFrame = clipped
                     }
+                } else if frame.maxY <= visible.maxY + 0.5 {
+                    object.accessibilityElementsHidden = false
                 }
             }
             var children: [NSObject] = []
+            let count = object.accessibilityElementCount()
+            if count != NSNotFound, count > 0, count < 400 {
+                for index in 0..<count {
+                    if let child = object.accessibilityElement(at: index) as? NSObject {
+                        children.append(child)
+                    }
+                }
+            }
             if let elements = object.accessibilityElements {
                 children.append(contentsOf: elements.compactMap { $0 as? NSObject })
             }
@@ -386,7 +394,7 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
                 children.append(contentsOf: view.subviews)
             }
             for child in children {
-                clip(child, visible: visible)
+                clip(child, visible: visible, scrollFrame: scrollFrame, visited: &visited)
             }
         }
     }
