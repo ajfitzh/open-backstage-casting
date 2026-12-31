@@ -88,11 +88,8 @@ struct FamilyHubView: View {
                     .padding(.top, 10)
                     .padding(.bottom, 24)
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    (colorScheme == .dark ? Color(stagedHex: "0E0F12") : Color(stagedHex: "F2F2F7"))
-                        .frame(height: 100)
-                        .accessibilityHidden(true)
-                }
+                .padding(.bottom, 110)
+                .background(colorScheme == .dark ? Color.black : Color.white)
             } else if isLoading {
                 ProgressView("Loading family hub")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -110,7 +107,7 @@ struct FamilyHubView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .stagedScreenBackground()
+        .background((colorScheme == .dark ? Color.black : Color.white).ignoresSafeArea())
         .navigationTitle("Today")
         .navigationBarTitleDisplayMode(.inline)
         .stagedProfileToolbar(model: model)

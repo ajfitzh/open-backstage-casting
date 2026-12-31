@@ -413,7 +413,7 @@ struct ShowHistoryDetailView: View {
 
     private func castRow(_ member: ShowHistoryCastMemberDTO) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let personId = member.personId {
+            if let personId = member.personId, member.roleHistoryAvailable {
                 NavigationLink {
                     ActorHistoryView(model: model, personId: personId, actorName: member.name)
                 } label: {
@@ -428,7 +428,7 @@ struct ShowHistoryDetailView: View {
             } else {
                 Text(member.name)
                     .font(.body)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.stagedPrimaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)

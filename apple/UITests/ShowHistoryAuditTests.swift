@@ -46,7 +46,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         }
         XCTAssertTrue(castToggle.waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["Remy Adler, view role history"].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.staticTexts["Ensemble 12"].exists)
+        XCTAssertFalse(ensembleCastMember(in: app).exists)
 
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "show-history-detail-\(mode)-\(theme)", auditTypes: .all)
@@ -80,15 +80,15 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(castToggle.waitForExistence(timeout: 8))
         XCTAssertEqual(castToggle.label, "Cast, 40 people, collapsed")
         XCTAssertTrue(app.buttons["Remy Adler, view role history"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Ensemble 12"].exists)
+        XCTAssertFalse(ensembleCastMember(in: app).exists)
 
         castToggle.tap()
         var expandSwipes = 0
-        while !app.staticTexts["Ensemble 12"].exists && expandSwipes < 8 {
+        while !ensembleCastMember(in: app).exists && expandSwipes < 8 {
             app.swipeUp()
             expandSwipes += 1
         }
-        XCTAssertTrue(app.staticTexts["Ensemble 12"].waitForExistence(timeout: 5))
+        XCTAssertTrue(ensembleCastMember(in: app).waitForExistence(timeout: 5))
         XCTAssertEqual(castToggle.label, "Cast, 40 people, expanded")
     }
 
@@ -124,5 +124,11 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Host"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["Eden Walsh"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["Chorus, see everyone who played this role"].exists)
+    }
+
+    private func ensembleCastMember(in app: XCUIApplication) -> XCUIElement {
+        let text = app.staticTexts["Ensemble 12"]
+        if text.exists { return text }
+        return app.buttons["Ensemble 12, view role history"]
     }
 }

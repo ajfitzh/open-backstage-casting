@@ -163,6 +163,9 @@ struct MailboxView<TopBar: View>: View {
                                     mailboxRow(thread)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(mailboxRowAccessibilityLabel(thread))
+                                .accessibilityAddTraits(.isButton)
 
                                 Divider()
                                     .padding(.leading, 68)
@@ -299,6 +302,13 @@ struct MailboxView<TopBar: View>: View {
         mailbox.threads.first { thread in
             thread.kind.contains("announcement") || thread.kind == "signup_sheet"
         }
+    }
+
+    private func mailboxRowAccessibilityLabel(_ thread: MailboxThread) -> String {
+        let sender = thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName
+        let unread = thread.isUnread ? "Unread, " : ""
+        let kindLabel = thread.kind == "direct" ? "" : "\(broadcastLabel(thread.kind)), "
+        return "\(unread)\(sender), \(kindLabel)\(thread.subject), \(thread.lastMessagePreview), \(MailboxTimestampFormatter.format(thread.lastMessageAt))"
     }
 
     private func broadcastLabel(_ kind: String) -> String {
