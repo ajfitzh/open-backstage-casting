@@ -10,6 +10,7 @@ import {
   createStaffPositionSchema,
   dropOrSwapCastMemberSchema,
   saveClassAttendanceSchema,
+  setLinkedAppleEmailSchema,
   setSeasonSlotAssignmentSchema,
   tenantIdSchema,
   tenantIdsSchema,
@@ -53,6 +54,11 @@ import {
   updateScenePg,
   updateShowTeamMemberPg,
 } from "@/app/lib/db/admin-crud-repo";
+import { recordAuditLogPg } from "@/app/lib/db/phase4-repo";
+import {
+  getAppleIdentityForPerson,
+  setLinkedAppleEmailPg,
+} from "@/app/lib/db/user-identities-repo";
 
 const ALLOWED_ROLE_SET = new Set([
   ...ASSIGNABLE_GLOBAL_ROLES,
@@ -130,6 +136,49 @@ export async function updatePersonAdmin(
     revalidatePath(`/${tenant}/settings`);
   }
   return res;
+}
+
+export async function setLinkedAppleEmail(
+  tenant: string,
+  personId: number,
+  linkedEmail: string | null
+) {
+  const parsed = setLinkedAppleEmailSchema.safeParse({ tenant, personId, linkedEmail });
+  if (!parsed.success) return { success: false, error: formatZodError(parsed.error) };
+
+  const guard = await requireStaffAccess(tenant);
+  if (!guard.ok) return { success: false, error: guard.error };
+
+  const previous = await getAppleIdentityForPerson(tenant, personId);
+  const nextEmail =
+    typeof linkedEmail === "string" && linkedEmail.trim() ? linkedEmail.trim() : null;
+  const res = await setLinkedAppleEmailPg(tenant, personId, nextEmail);
+  if (res.success) {
+    await recordAuditLogPg(tenant, {
+      actorEmail: guard.user.email,
+      actorName: guard.user.name,
+      action: nextEmail ? "apple_identity_linked" : "apple_identity_cleared",
+      entityType: "person",
+      entityId: res.personId,
+      details: {
+        previousLinkedEmail: previous?.linkedEmail || null,
+        linkedEmail: nextEmail,
+        subjectCaptured: Boolean(res.identity?.providerSubject),
+      },
+    });
+    invalidatePeopleCache(tenant);
+    revalidatePath(`/${tenant}/settings`);
+  }
+  return res.success
+    ? {
+        success: true as const,
+        linkedAppleEmail: res.identity?.linkedEmail || "",
+        appleSubjectCaptured: Boolean(res.identity?.providerSubject),
+        appleLastUsedAt: res.identity?.lastUsedAt
+          ? res.identity.lastUsedAt.toISOString()
+          : null,
+      }
+    : res;
 }
 
 export async function deletePersonAdmin(tenant: string, personId: number) {

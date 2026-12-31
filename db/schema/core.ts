@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   serial,
@@ -8,6 +9,7 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -217,6 +219,39 @@ export const organizationOnboardingRequests = pgTable(
   (table) => [
     index("org_onboarding_slug_idx").on(table.requestedSlug),
     index("org_onboarding_email_idx").on(table.contactEmail),
+  ]
+);
+
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    providerSubject: text("provider_subject"),
+    linkedEmail: text("linked_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("user_identities_org_person_provider_uidx").on(
+      table.organizationId,
+      table.personId,
+      table.provider
+    ),
+    uniqueIndex("user_identities_org_provider_subject_uidx")
+      .on(table.organizationId, table.provider, table.providerSubject)
+      .where(sql`${table.providerSubject} is not null`),
+    uniqueIndex("user_identities_org_provider_linked_email_uidx")
+      .on(table.organizationId, table.provider, sql`lower(${table.linkedEmail})`)
+      .where(sql`${table.linkedEmail} is not null`),
+    index("user_identities_org_person_idx").on(table.organizationId, table.personId),
+    check("user_identities_provider_valid", sql`${table.provider} in ('apple', 'google')`),
   ]
 );
 

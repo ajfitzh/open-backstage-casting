@@ -1,7 +1,7 @@
 // app/lib/db/core-repo.ts
 // Phase 1 PostgreSQL repository: Organizations, People, Auth, and Workspace Discovery.
 
-import { and, asc, eq, gt, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { toMediaUrl } from "@/app/lib/spaces-media";
 import { formatTenantDisplayName } from "@/app/lib/tenant-utils";
@@ -42,38 +42,76 @@ export async function listOrganizationsPg() {
   }));
 }
 
-export async function findWorkspacesForEmailPg(email: string) {
-  const cleanEmail = (email || "").trim().toLowerCase();
-  const allOrgs = await listOrganizationsPg();
+const workspacePersonColumns = {
+  slug: schema.organizations.slug,
+  orgName: schema.organizations.name,
+  isHidden: schema.organizations.isHidden,
+  organizationId: schema.people.organizationId,
+  personId: schema.people.id,
+  email: schema.people.email,
+  secondaryEmail: schema.people.secondaryEmail,
+  fullName: schema.people.fullName,
+  firstName: schema.people.firstName,
+  lastName: schema.people.lastName,
+  roles: schema.people.roles,
+};
 
-  if (!cleanEmail) {
-    return { matched: [], otherTenants: allOrgs };
+type WorkspacePersonRow = {
+  slug: string;
+  orgName: string;
+  isHidden: boolean;
+  organizationId: number;
+  personId: number;
+  email: string | null;
+  secondaryEmail: string | null;
+  fullName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  roles: string[] | null;
+};
+
+async function expandWorkspaceRowsWithSharedEmails(
+  rows: WorkspacePersonRow[]
+): Promise<WorkspacePersonRow[]> {
+  if (rows.length === 0) return rows;
+  const db = getDb();
+  const expanded = [...rows];
+  const seen = new Set(rows.map((row) => `${row.organizationId}:${row.personId}`));
+
+  for (const row of rows) {
+    const emails = [row.email, row.secondaryEmail]
+      .map((value) => (value || "").trim().toLowerCase())
+      .filter(Boolean);
+    for (const email of emails) {
+      const siblings = await db
+        .select(workspacePersonColumns)
+        .from(schema.people)
+        .innerJoin(
+          schema.organizations,
+          eq(schema.people.organizationId, schema.organizations.id)
+        )
+        .where(
+          and(
+            eq(schema.people.organizationId, row.organizationId),
+            or(eq(schema.people.email, email), eq(schema.people.secondaryEmail, email))
+          )
+        );
+      for (const sibling of siblings) {
+        const key = `${sibling.organizationId}:${sibling.personId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        expanded.push(sibling);
+      }
+    }
   }
 
-  const db = getDb();
-  const rows = await db
-    .select({
-      slug: schema.organizations.slug,
-      orgName: schema.organizations.name,
-      isHidden: schema.organizations.isHidden,
-      fullName: schema.people.fullName,
-      firstName: schema.people.firstName,
-      lastName: schema.people.lastName,
-      roles: schema.people.roles,
-    })
-    .from(schema.people)
-    .innerJoin(
-      schema.organizations,
-      eq(schema.people.organizationId, schema.organizations.id)
-    )
-    .where(
-      or(
-        eq(schema.people.email, cleanEmail),
-        eq(schema.people.secondaryEmail, cleanEmail)
-      )
-    );
+  return expanded;
+}
 
-  // Deduplicate by org slug in case a family has multiple rows with the same email
+function collectWorkspaceMatches(
+  rows: WorkspacePersonRow[],
+  fallbackName: string
+) {
   const bySlug = new Map<
     string,
     { slug: string; name: string; role: string; userName: string }
@@ -86,7 +124,7 @@ export async function findWorkspacesForEmailPg(email: string) {
     const userName =
       row.fullName?.trim() ||
       `${row.firstName || ""} ${row.lastName || ""}`.trim() ||
-      cleanEmail;
+      fallbackName;
 
     if (!existing || role === "Admin") {
       bySlug.set(row.slug, {
@@ -98,12 +136,103 @@ export async function findWorkspacesForEmailPg(email: string) {
     }
   }
 
+  return bySlug;
+}
+
+export async function findWorkspacesForEmailPg(email: string) {
+  const rawLookup = (email || "").trim();
+  const cleanEmail = rawLookup.toLowerCase();
+  const allOrgs = await listOrganizationsPg();
+
+  if (!cleanEmail) {
+    return { matched: [], otherTenants: allOrgs };
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select(workspacePersonColumns)
+    .from(schema.people)
+    .innerJoin(
+      schema.organizations,
+      eq(schema.people.organizationId, schema.organizations.id)
+    )
+    .where(
+      or(
+        eq(schema.people.email, cleanEmail),
+        eq(schema.people.secondaryEmail, cleanEmail)
+      )
+    );
+
+  const linkedRows = await db
+    .select(workspacePersonColumns)
+    .from(schema.userIdentities)
+    .innerJoin(schema.people, eq(schema.userIdentities.personId, schema.people.id))
+    .innerJoin(
+      schema.organizations,
+      eq(schema.userIdentities.organizationId, schema.organizations.id)
+    )
+    .where(
+      or(
+        sql`lower(${schema.userIdentities.linkedEmail}) = ${cleanEmail}`,
+        eq(schema.userIdentities.providerSubject, rawLookup)
+      )
+    );
+
+  const expandedLinkedRows = await expandWorkspaceRowsWithSharedEmails(linkedRows);
+  const bySlug = collectWorkspaceMatches(
+    [...rows, ...expandedLinkedRows],
+    cleanEmail
+  );
+
   const matched = Array.from(bySlug.values()).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
   const otherTenants = allOrgs.filter((org) => !bySlug.has(org.slug));
 
   return { matched, otherTenants };
+}
+
+export async function findWorkspacesForAppleSignInPg(input: {
+  sub?: string | null;
+  email?: string | null;
+}) {
+  const sub = (input.sub || "").trim();
+  const email = (input.email || "").trim().toLowerCase();
+  const emailResult = await findWorkspacesForEmailPg(email);
+  if (!sub) return emailResult;
+
+  const db = getDb();
+  const subRows = await db
+    .select(workspacePersonColumns)
+    .from(schema.userIdentities)
+    .innerJoin(schema.people, eq(schema.userIdentities.personId, schema.people.id))
+    .innerJoin(
+      schema.organizations,
+      eq(schema.userIdentities.organizationId, schema.organizations.id)
+    )
+    .where(
+      and(
+        eq(schema.userIdentities.provider, "apple"),
+        eq(schema.userIdentities.providerSubject, sub)
+      )
+    );
+
+  const expandedSubRows = await expandWorkspaceRowsWithSharedEmails(subRows);
+  const bySlug = new Map(emailResult.matched.map((workspace) => [workspace.slug, workspace]));
+  const subMatches = collectWorkspaceMatches(expandedSubRows, email || sub);
+  for (const [slug, workspace] of subMatches) {
+    const existing = bySlug.get(slug);
+    if (!existing || workspace.role === "Admin") {
+      bySlug.set(slug, workspace);
+    }
+  }
+
+  const matched = Array.from(bySlug.values()).sort((a, b) => a.name.localeCompare(b.name));
+  const allOrgs = await listOrganizationsPg();
+  return {
+    matched,
+    otherTenants: allOrgs.filter((org) => !bySlug.has(org.slug)),
+  };
 }
 
 function scoreEmailAccountCandidate(person: typeof schema.people.$inferSelect): number {
@@ -118,9 +247,10 @@ function scoreEmailAccountCandidate(person: typeof schema.people.$inferSelect): 
   return score;
 }
 
-export async function findBestPersonByEmail(orgId: number, cleanEmail: string) {
+async function loadPeopleMatchingEmail(orgId: number, cleanEmail: string) {
+  if (!cleanEmail) return [];
   const db = getDb();
-  const candidates = await db
+  return db
     .select()
     .from(schema.people)
     .where(
@@ -133,13 +263,105 @@ export async function findBestPersonByEmail(orgId: number, cleanEmail: string) {
       )
     )
     .limit(25);
+}
 
+async function loadPersonById(orgId: number, personId: number) {
+  const db = getDb();
+  const [person] = await db
+    .select()
+    .from(schema.people)
+    .where(and(eq(schema.people.organizationId, orgId), eq(schema.people.id, personId)))
+    .limit(1);
+  return person ?? null;
+}
+
+function pickBestPersonCandidate(
+  candidates: Array<typeof schema.people.$inferSelect>
+) {
   if (candidates.length === 0) return null;
-  candidates.sort((a, b) => {
+  const ranked = [...candidates].sort((a, b) => {
     const diff = scoreEmailAccountCandidate(b) - scoreEmailAccountCandidate(a);
     return diff !== 0 ? diff : a.id - b.id;
   });
-  return candidates[0];
+  return ranked[0];
+}
+
+async function addIdentityLinkedCandidates(
+  orgId: number,
+  identities: Array<{ personId: number; linkedEmail: string | null }>,
+  candidates: Array<typeof schema.people.$inferSelect>,
+  seen: Set<number>
+) {
+  for (const identity of identities) {
+    const linkedPerson = seen.has(identity.personId)
+      ? candidates.find((person) => person.id === identity.personId) ??
+        (await loadPersonById(orgId, identity.personId))
+      : await loadPersonById(orgId, identity.personId);
+    if (!linkedPerson) continue;
+    if (!seen.has(linkedPerson.id)) {
+      candidates.push(linkedPerson);
+      seen.add(linkedPerson.id);
+    }
+
+    const relatedEmails = [
+      identity.linkedEmail,
+      linkedPerson.email,
+      linkedPerson.secondaryEmail,
+    ]
+      .map((value) => (value || "").trim().toLowerCase())
+      .filter(Boolean);
+
+    for (const relatedEmail of relatedEmails) {
+      const siblings = await loadPeopleMatchingEmail(orgId, relatedEmail);
+      for (const sibling of siblings) {
+        if (seen.has(sibling.id)) continue;
+        candidates.push(sibling);
+        seen.add(sibling.id);
+      }
+    }
+  }
+}
+
+export async function findBestPersonByEmail(orgId: number, cleanEmail: string) {
+  return findBestPersonForLogin(orgId, cleanEmail);
+}
+
+export async function findBestPersonForLogin(
+  orgId: number,
+  lookup: string,
+  appleSub?: string | null
+) {
+  const rawLookup = (lookup || "").trim();
+  const cleanEmail = rawLookup.toLowerCase();
+  const sub = (appleSub || "").trim();
+  if (!cleanEmail && !sub) return null;
+
+  const candidates = cleanEmail ? await loadPeopleMatchingEmail(orgId, cleanEmail) : [];
+  const seen = new Set(candidates.map((person) => person.id));
+  const db = getDb();
+
+  const identityFilters: SQL[] = [];
+  if (cleanEmail) {
+    identityFilters.push(sql`lower(${schema.userIdentities.linkedEmail}) = ${cleanEmail}`);
+    identityFilters.push(eq(schema.userIdentities.providerSubject, rawLookup));
+  }
+  if (sub) {
+    identityFilters.push(eq(schema.userIdentities.providerSubject, sub));
+  }
+
+  if (identityFilters.length > 0) {
+    const linkedIdentities = await db
+      .select({
+        personId: schema.userIdentities.personId,
+        linkedEmail: schema.userIdentities.linkedEmail,
+      })
+      .from(schema.userIdentities)
+      .where(and(eq(schema.userIdentities.organizationId, orgId), or(...identityFilters)))
+      .limit(25);
+    await addIdentityLinkedCandidates(orgId, linkedIdentities, candidates, seen);
+  }
+
+  return pickBestPersonCandidate(candidates);
 }
 
 export async function findUserByEmailPg(tenantSlug: string, email: string) {
@@ -149,7 +371,7 @@ export async function findUserByEmailPg(tenantSlug: string, email: string) {
   const cleanEmail = (email || "").trim().toLowerCase();
   if (!cleanEmail) return null;
 
-  const person = await findBestPersonByEmail(org.id, cleanEmail);
+  const person = await findBestPersonForLogin(org.id, (email || "").trim());
   if (!person) return null;
 
   return {
@@ -266,14 +488,33 @@ export async function getPeoplePg(tenantSlug: string) {
     .where(eq(schema.people.organizationId, org.id))
     .orderBy(asc(schema.people.lastName), asc(schema.people.firstName));
 
-  return rows.map((row) => ({
-    id: row.baserowId ?? row.id,
-    name: row.fullName || `${row.firstName} ${row.lastName}`.trim() || "Unnamed",
-    headshot: toMediaUrl(row.headshotUrl) || null,
-    email: row.email || row.secondaryEmail || "",
-    phone: row.phone || "",
-    roles: row.roles || [],
-  }));
+  const identities = await db
+    .select()
+    .from(schema.userIdentities)
+    .where(
+      and(
+        eq(schema.userIdentities.organizationId, org.id),
+        eq(schema.userIdentities.provider, "apple")
+      )
+    );
+  const appleByPersonId = new Map(
+    identities.map((identity) => [identity.personId, identity])
+  );
+
+  return rows.map((row) => {
+    const apple = appleByPersonId.get(row.id);
+    return {
+      id: row.baserowId ?? row.id,
+      name: row.fullName || `${row.firstName} ${row.lastName}`.trim() || "Unnamed",
+      headshot: toMediaUrl(row.headshotUrl) || null,
+      email: row.email || row.secondaryEmail || "",
+      phone: row.phone || "",
+      roles: row.roles || [],
+      linkedAppleEmail: apple?.linkedEmail || "",
+      appleSubjectCaptured: Boolean(apple?.providerSubject),
+      appleLastUsedAt: apple?.lastUsedAt ? apple.lastUsedAt.toISOString() : null,
+    };
+  });
 }
 
 export async function recordOnboardingRequestPg(input: {
