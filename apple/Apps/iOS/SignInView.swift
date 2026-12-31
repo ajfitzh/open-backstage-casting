@@ -75,13 +75,16 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(colorScheme == .dark ? Color(stagedHex: "BFDBFE") : Color.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color(stagedHex: "1D4ED8"), in: Capsule())
+                        .background(
+                            colorScheme == .dark ? Color(stagedHex: "152542") : Color(stagedHex: "1D4ED8"),
+                            in: Capsule()
+                        )
                         .overlay {
                             Capsule()
                                 .strokeBorder(
@@ -276,11 +279,11 @@ struct SignInView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.role)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(Color.stagedPrimaryText)
+                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(Color.stagedPrimaryText)
+                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
@@ -292,7 +295,7 @@ struct SignInView: View {
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(Color.stagedCard)
+                        .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .stroke(Color.stagedSecondaryText.opacity(0.35), lineWidth: 1)

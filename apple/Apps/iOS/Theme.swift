@@ -288,22 +288,18 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
     private let tabBarHeight: CGFloat = 83
 
     func body(content: Content) -> some View {
-        GeometryReader { geo in
-            // iOS 27's floating tab bar can overlay the scroll view even when a
-            // safe-area value is reported. Always keep the resting viewport
-            // above that 83pt band.
-            let viewportHeight = max(0, geo.size.height - tabBarHeight)
-
-            content
-                .contentMargins(.bottom, 16, for: .scrollContent)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    (colorScheme == .dark ? Color.black : Color.white)
-                        .frame(height: tabBarHeight)
-                        .accessibilityHidden(true)
-                }
-                .modifier(StagedHardBottomScrollEdgeModifier())
-                .frame(width: geo.size.width, height: viewportHeight, alignment: .top)
-        }
+        // Padding shrinks the scroll view itself. A safe-area inset alone left
+        // resting text frames inside the tab-bar band on iOS 27.
+        content
+            .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                (colorScheme == .dark ? Color.black : Color.white)
+                    .frame(height: tabBarHeight)
+                    .accessibilityHidden(true)
+            }
+            .modifier(StagedHardBottomScrollEdgeModifier())
+            .padding(.bottom, tabBarHeight)
+            .clipped()
     }
 }
 

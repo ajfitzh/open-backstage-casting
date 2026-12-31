@@ -109,7 +109,7 @@ struct MailboxView<TopBar: View>: View {
             if let mailbox {
                 let threads = filteredThreads(in: mailbox)
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
                         // Subtle workspace eyebrow + compact segmented filter
                         VStack(alignment: .leading, spacing: 10) {
                             if !mailbox.orgName.isEmpty {
@@ -157,13 +157,17 @@ struct MailboxView<TopBar: View>: View {
                                 .padding(.horizontal, 24)
                         } else {
                             ForEach(threads, id: \.id) { thread in
-                                Button {
-                                    navigationPath.append(thread.id)
-                                } label: {
-                                    mailboxRow(thread)
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(mailboxRowAccessibilityLabel(thread))
+                                mailboxRow(thread)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        navigationPath.append(thread.id)
+                                    }
+                                    .accessibilityElement(children: .contain)
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityLabel(mailboxRowAccessibilityLabel(thread))
+                                    .accessibilityAction {
+                                        navigationPath.append(thread.id)
+                                    }
 
                                 Divider()
                                     .padding(.leading, 68)
@@ -283,13 +287,14 @@ struct MailboxView<TopBar: View>: View {
                 }
                 Text(thread.lastMessagePreview)
                     .font(.body)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                     .multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .background(paperBackground)
         .contentShape(Rectangle())
     }
 

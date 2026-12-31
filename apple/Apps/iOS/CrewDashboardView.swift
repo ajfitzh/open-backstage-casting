@@ -207,30 +207,29 @@ struct CrewDashboardView: View {
                 HStack(spacing: 8) {
                     ForEach(cameras) { camera in
                         let isSelected = selectedFeedKey == camera.key
-                        Button {
-                            selectedFeedKey = camera.key
-                        } label: {
-                            Text(camera.label)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? Color.white : (colorScheme == .dark ? Color.white : Color.black))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .background(
-                                    isSelected
-                                        ? Color.stagedAccentFill
-                                        : (colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
-                                )
-                                .overlay {
-                                    Capsule()
-                                        .strokeBorder(
-                                            isSelected ? StagedPillTone.accent.border : Color.stagedGlassStrokeTop,
-                                            lineWidth: 1
-                                        )
-                                }
-                                .clipShape(Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        Text(camera.label)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isSelected ? Color.white : (colorScheme == .dark ? Color.white : Color.black))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(
+                                isSelected
+                                    ? Color(stagedHex: "1D4ED8")
+                                    : (colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+                            )
+                            .overlay {
+                                Capsule()
+                                    .strokeBorder(
+                                        isSelected ? Color(stagedHex: "1D4ED8") : Color.stagedGlassStrokeTop,
+                                        lineWidth: 1
+                                    )
+                            }
+                            .clipShape(Capsule())
+                            .contentShape(Capsule())
+                            .onTapGesture {
+                                selectedFeedKey = camera.key
+                            }
+                            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+                            .accessibilityLabel(camera.label)
                     }
                 }
             }

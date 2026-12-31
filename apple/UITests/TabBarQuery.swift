@@ -140,9 +140,12 @@ extension XCUIApplication {
             return
         }
 
-        for label in ["Next Call", "Household", "Rehearsals", "Sam Rivera", "Lost Boy"] {
-            let text = staticTexts[label]
-            guard text.exists, text.isHittable else { continue }
+        let scroll = scrollViews.firstMatch
+        if scroll.exists {
+            print("[IOS-UITEST-CLEARANCE] scroll=\(scroll.frame) barMinY=\(barMinY)")
+        }
+        for text in staticTexts.allElementsBoundByIndex where text.exists && text.isHittable {
+            let label = text.label
             print("[IOS-UITEST-CLEARANCE] label=\(label) frame=\(text.frame) barMinY=\(barMinY)")
             XCTAssertLessThanOrEqual(
                 text.frame.maxY,
