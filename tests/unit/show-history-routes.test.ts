@@ -9,6 +9,11 @@ import { GET as getHistoryAsset } from "../../app/api/v1/show-history/asset/rout
 import { GET as getActorHistory } from "../../app/api/v1/show-history/actors/[personId]/route.ts";
 import { GET as getRoleHistory } from "../../app/api/v1/show-history/roles/route.ts";
 import {
+  handleActorHistory,
+  handleRoleHistory,
+  handleShowHistoryAsset,
+} from "../../app/lib/show-history-handlers.ts";
+import {
   getMemberActorHistoryPg,
   getMemberRoleHistoryPg,
   getMemberShowHistoryDetailPg,
@@ -61,7 +66,7 @@ describe("show history routes require a member bearer token", () => {
     const authed = (url: string) =>
       new NextRequest(url, { headers: { authorization: `Bearer ${token}` } });
 
-    const denied = await getActorHistory(
+    const denied = await handleActorHistory(
       authed("https://qa.open-backstage.org/api/v1/show-history/actors/501"),
       { params: Promise.resolve({ personId: "501" }) },
       {
@@ -75,7 +80,7 @@ describe("show history routes require a member bearer token", () => {
     );
     assert.equal(denied.status, 403);
 
-    const actor = await getActorHistory(
+    const actor = await handleActorHistory(
       authed("https://qa.open-backstage.org/api/v1/show-history/actors/501"),
       { params: Promise.resolve({ personId: "501" }) },
       {
@@ -116,7 +121,7 @@ describe("show history routes require a member bearer token", () => {
     assert.equal(actorBody.tenant, "qa");
     assert.equal(actorBody.items[0].role, "Host");
 
-    const missing = await getActorHistory(
+    const missing = await handleActorHistory(
       authed("https://qa.open-backstage.org/api/v1/show-history/actors/999"),
       { params: Promise.resolve({ personId: "999" }) },
       {
@@ -140,7 +145,7 @@ describe("show history routes require a member bearer token", () => {
     );
     assert.equal(missing.status, 404);
 
-    const role = await getRoleHistory(
+    const role = await handleRoleHistory(
       authed(
         "https://qa.open-backstage.org/api/v1/show-history/roles?title=The%20Paper%20Lantern&role=Narrator"
       ),
@@ -198,13 +203,13 @@ describe("show history routes require a member bearer token", () => {
       orgName: "QA",
     });
 
-    const missingKey = await getHistoryAsset(
+    const missingKey = await handleShowHistoryAsset(
       authed("https://qa.open-backstage.org/api/v1/show-history/asset"),
       { requireMember: member }
     );
     assert.equal(missingKey.status, 400);
 
-    const crossTenant = await getHistoryAsset(
+    const crossTenant = await handleShowHistoryAsset(
       authed(
         "https://qa.open-backstage.org/api/v1/show-history/asset?key=tenants/cytfred/gallery/poster.png"
       ),
@@ -214,7 +219,7 @@ describe("show history routes require a member bearer token", () => {
 
     const previousBucket = process.env.DO_SPACES_BUCKET;
     delete process.env.DO_SPACES_BUCKET;
-    const unconfigured = await getHistoryAsset(
+    const unconfigured = await handleShowHistoryAsset(
       authed(
         "https://qa.open-backstage.org/api/v1/show-history/asset?key=tenants/qa/gallery/poster.png"
       ),
