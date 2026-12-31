@@ -271,6 +271,107 @@ extension View {
     }
 }
 
+/// iOS 27 reports accessibility frames for scroll text that is clipped below
+/// the visible scroll area. Those frames can land on the floating tab bar, and
+/// the contrast audit samples the glass instead of the card. Only while a tab
+/// bar is on screen, keep reported frames inside the visible scroll area.
+struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
+    func makeUIView(context: Context) -> ClipView { ClipView() }
+
+    func updateUIView(_ uiView: ClipView, context: Context) {
+        uiView.clipFrames()
+    }
+
+    final class ClipView: UIView {
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            backgroundColor = .clear
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            clipFrames()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            clipFrames()
+        }
+
+        func clipFrames() {
+            apply()
+            for delay in [0.05, 0.25, 0.55] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    self?.apply()
+                }
+            }
+        }
+
+        private func apply() {
+            guard let window, tabBarMinY(in: window) != nil else { return }
+            var scrolls: [UIScrollView] = []
+            func walk(_ view: UIView) {
+                if let scroll = view as? UIScrollView, scroll.bounds.height > 160, scroll.bounds.width > 200 {
+                    scrolls.append(scroll)
+                }
+                view.subviews.forEach(walk)
+            }
+            walk(window)
+            for scroll in scrolls {
+                scroll.clipsToBounds = true
+                let visible = scroll.convert(scroll.bounds, to: nil)
+                clip(scroll, visible: visible)
+            }
+        }
+
+        private func tabBarMinY(in window: UIWindow) -> CGFloat? {
+            var found: CGFloat?
+            func walk(_ view: UIView) {
+                if view is UITabBar, !view.isHidden, view.alpha > 0.01 {
+                    let minY = view.convert(view.bounds, to: nil).minY
+                    found = min(found ?? minY, minY)
+                }
+                view.subviews.forEach(walk)
+            }
+            walk(window)
+            return found
+        }
+
+        private func clip(_ object: NSObject, visible: CGRect) {
+            let frame = object.accessibilityFrame
+            let label = object.accessibilityLabel ?? ""
+            let inColumn = frame.maxX > visible.minX && frame.minX < visible.maxX
+            if inColumn, frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
+                if frame.minY >= visible.maxY - 0.5 {
+                    object.isAccessibilityElement = false
+                } else if frame.intersects(visible) {
+                    object.isAccessibilityElement = true
+                    if frame.maxY > visible.maxY + 0.5 {
+                        let clipped = frame.intersection(visible)
+                        if !clipped.isNull, clipped.height >= 1 {
+                            object.accessibilityFrame = clipped
+                        }
+                    }
+                }
+            }
+            var children: [NSObject] = []
+            if let elements = object.accessibilityElements {
+                children.append(contentsOf: elements.compactMap { $0 as? NSObject })
+            }
+            if let view = object as? UIView {
+                children.append(contentsOf: view.subviews)
+            }
+            for child in children {
+                clip(child, visible: visible)
+            }
+        }
+    }
+}
+
 private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {

@@ -289,8 +289,9 @@ struct MailboxView<TopBar: View>: View {
                     .font(.body)
                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                     .multilineTextAlignment(.leading)
-                    .padding(.vertical, 1)
-                    .background(paperBackground)
+                    .padding(.horizontal, 2)
+                    .padding(.vertical, 2)
+                    .background(colorScheme == .dark ? Color(stagedHex: "0B0B0D") : Color(stagedHex: "FAF9F6"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(paperBackground)

@@ -49,13 +49,13 @@ struct FamilyHubView: View {
                                 } else {
                                     ForEach(hub.members, id: \.id) { member in
                                             VStack(alignment: .leading, spacing: 2) {
-                                            Text(member.name)
-                                                .font(.body)
-                                                .stagedCardForeground()
-                                            Text(member.roles.joined(separator: ", "))
-                                                .font(.subheadline)
-                                                .stagedCardForeground()
-                                        }
+                                                Text(member.name)
+                                                    .font(.body)
+                                                    .stagedCardForeground()
+                                                Text(member.roles.joined(separator: ", "))
+                                                    .font(.subheadline)
+                                                    .stagedCardForeground()
+                                            }
                                     }
                                 }
                             }

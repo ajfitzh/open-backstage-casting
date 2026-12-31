@@ -75,16 +75,13 @@ struct SignInView: View {
                 } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(colorScheme == .dark ? Color(stagedHex: "BFDBFE") : Color.white)
+                        .foregroundStyle(Color.white)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(
-                            colorScheme == .dark ? Color(stagedHex: "152542") : Color(stagedHex: "1D4ED8"),
-                            in: Capsule()
-                        )
+                        .background(Color(stagedHex: "1E3A8A"), in: Capsule())
                         .overlay {
                             Capsule()
                                 .strokeBorder(
@@ -285,6 +282,8 @@ struct SignInView: View {
                                     .font(.footnote)
                                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.vertical, 1)
+                                    .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
