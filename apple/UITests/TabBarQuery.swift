@@ -123,6 +123,18 @@ extension XCUIApplication {
         XCTFail("Expected a back control on '\(barTitle)'")
     }
 
+    /// Nudges Today so a visible Pending label sits fully below the navigation bar.
+    func revealPendingConflictBelowNavigationBar() {
+        let pending = staticTexts["Pending"].firstMatch
+        let nav = navigationBars["Today"]
+        guard pending.exists, nav.exists else { return }
+        print("[IOS-UITEST-CLEARANCE] pending=\(pending.frame) nav=\(nav.frame)")
+        guard pending.frame.minY < nav.frame.maxY + 12 else { return }
+        let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+        let end = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.58))
+        start.press(forDuration: 0.05, thenDragTo: end)
+    }
+
     /// Scrolls until `element` is on screen and above the floating tab bar.
     func scrollUntilAboveTabBar(_ element: XCUIElement, maxSwipes: Int = 8) {
         for _ in 0..<maxSwipes {

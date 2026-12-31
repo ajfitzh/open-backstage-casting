@@ -29,12 +29,13 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["The Painted Door"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 2))
+        app.revealPendingConflictBelowNavigationBar()
 
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "show-history-\(mode)-\(theme)", auditTypes: .all)
         }
 
-        app.staticTexts["Starlight Revue"].tap()
+        app.staticTexts["Starlight Revue"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Pictures"].waitForExistence(timeout: 8))
         let castToggle = app.buttons["show-history-cast-toggle"]
         var detailSwipes = 0
@@ -62,7 +63,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         let historyHeader = app.staticTexts["Show History"]
         app.scrollUntilAboveTabBar(historyHeader)
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
-        app.staticTexts["Starlight Revue"].tap()
+        app.staticTexts["Starlight Revue"].firstMatch.tap()
 
         XCTAssertTrue(app.staticTexts["Pictures"].waitForExistence(timeout: 8))
         let castToggle = app.buttons["show-history-cast-toggle"]
@@ -97,7 +98,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         let historyHeader = app.staticTexts["Show History"]
         app.scrollUntilAboveTabBar(historyHeader)
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
-        app.staticTexts["Starlight Revue"].tap()
+        app.staticTexts["Starlight Revue"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Pictures"].waitForExistence(timeout: 8))
 
         let actorButton = app.buttons["Remy Adler, view role history"]

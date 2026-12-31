@@ -217,6 +217,7 @@ struct ShowHistoryPosterView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 10)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
             }
         }
     }

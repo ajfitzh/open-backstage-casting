@@ -239,7 +239,18 @@ struct FamilyHubView: View {
                     .font(.subheadline.weight(.semibold))
                     .stagedCardForeground()
                 Spacer()
-                StatusPill(text: "Pending", color: .stagedAmber)
+                Text("Pending")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(Color.stagedAmber.opacity(0.55), lineWidth: 0.75)
+                    }
+                    .clipShape(Capsule())
+                    .accessibilityLabel("Pending")
             }
             Text("\(conflictTypeLabel(conflict.conflictType)) · \(conflict.productionTitle)")
                 .font(.caption)
