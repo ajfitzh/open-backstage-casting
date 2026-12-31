@@ -5,6 +5,7 @@ struct CrewDashboardView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var intercom: CrewIntercomSession
     @Binding var intercomChannel: String
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var grants: [ShiftGrantDTO] = []
     @State private var dailyEvents: [DailyCallEventDTO] = []
@@ -43,8 +44,12 @@ struct CrewDashboardView: View {
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
+        .stagedTabBarClearance()
         .stagedScreenBackground()
         .navigationTitle("Crew")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color.stagedCard, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }
@@ -135,57 +140,55 @@ struct CrewDashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Channels")
                 .font(.headline)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(channelTiles, id: \.id) { tile in
-                        let isActiveSpeaker = intercom.isActiveSpeaker(tile.id)
-                        let isCurrentChannel = CrewIntercomSession.normalizedChannel(intercomChannel) == CrewIntercomSession.normalizedChannel(tile.id)
-                        Button {
-                            intercomChannel = tile.id == "lighting" || tile.id == "sound" || tile.id == "house"
-                                ? "booth"
-                                : tile.id
-                            isShowingIntercom = true
-                        } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: tile.icon)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(channelTiles, id: \.id) { tile in
+                    let isActiveSpeaker = intercom.isActiveSpeaker(tile.id)
+                    let isCurrentChannel = CrewIntercomSession.normalizedChannel(intercomChannel) == CrewIntercomSession.normalizedChannel(tile.id)
+                    Button {
+                        intercomChannel = tile.id == "lighting" || tile.id == "sound" || tile.id == "house"
+                            ? "booth"
+                            : tile.id
+                        isShowingIntercom = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: tile.icon)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(isActiveSpeaker ? Color.stagedEmerald : Color.stagedAmber)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tile.title)
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(isActiveSpeaker ? Color.stagedEmerald : Color.stagedAmber)
-                                    .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(tile.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                        .fixedSize(horizontal: true, vertical: true)
-                                    if isActiveSpeaker {
-                                        Text(intercom.activeSpeakerLabel ?? "Speaking")
-                                            .font(.caption)
-                                            .foregroundStyle(Color.stagedEmerald)
-                                            .fixedSize(horizontal: true, vertical: true)
-                                    } else if isCurrentChannel, intercom.isConnected {
-                                        Text(intercom.isMuted ? "Muted" : "Live")
-                                            .font(.caption)
-                                            .foregroundStyle(Color.stagedSecondaryText)
-                                            .fixedSize(horizontal: true, vertical: true)
-                                    }
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if isActiveSpeaker {
+                                    Text(intercom.activeSpeakerLabel ?? "Speaking")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.stagedEmerald)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                } else if isCurrentChannel, intercom.isConnected {
+                                    Text(intercom.isMuted ? "Muted" : "Live")
+                                        .font(.caption)
+                                        .foregroundStyle(Color.stagedSecondaryText)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .background(Color.stagedSurface, in: Capsule())
-                            .overlay {
-                                Capsule()
-                                    .strokeBorder(
-                                        isActiveSpeaker ? Color.stagedEmerald : Color.stagedGlassStrokeTop,
-                                        lineWidth: isActiveSpeaker ? 2 : 1
-                                    )
-                            }
-                            .contentShape(Capsule())
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .background(Color.stagedCard, in: Capsule())
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(
+                                    isActiveSpeaker ? Color.stagedEmerald : Color.stagedGlassStrokeTop,
+                                    lineWidth: isActiveSpeaker ? 2 : 1
+                                )
+                        }
+                        .contentShape(Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
-                .padding(.vertical, 2)
             }
         }
         .stagedCardStyle()
@@ -212,23 +215,18 @@ struct CrewDashboardView: View {
                         } label: {
                             Text(camera.label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? StagedPillTone.accent.foreground : Color.primary)
+                                .foregroundStyle(isSelected ? Color.white : (colorScheme == .dark ? Color.white : Color.black))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
-                                    isSelected ? StagedPillTone.accent.background : Color.stagedSurface
+                                    isSelected
+                                        ? Color(stagedHex: "1E3A8A")
+                                        : (colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
                                 )
-                                .overlay {
-                                    Capsule()
-                                        .strokeBorder(
-                                            isSelected ? StagedPillTone.accent.border : Color.stagedGlassStrokeTop,
-                                            lineWidth: 1
-                                        )
-                                }
                                 .clipShape(Capsule())
-                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityLabel(camera.label)
+                        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                     }
                 }
             }

@@ -28,25 +28,29 @@ final class DynamicTypeAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 5))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-default-today", auditTypes: dynamicTypeAuditTypes)
         }
 
-        app.tabBars.buttons["Schedule"].tap()
-        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 10))
+        app.tapTab("Schedule")
+        XCTAssertTrue(app.waitForScreenTitle("Schedule", timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-default-schedule", auditTypes: dynamicTypeAuditTypes)
         }
 
-        app.tabBars.buttons["Mailbox"].tap()
-        XCTAssertTrue(app.navigationBars["Mailbox"].waitForExistence(timeout: 10))
+        app.tapTab("Mailbox")
+        XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-default-mailbox", auditTypes: dynamicTypeAuditTypes)
         }
 
-        app.tabBars.buttons["Script"].tap()
-        XCTAssertTrue(app.navigationBars["Script Viewer"].waitForExistence(timeout: 10))
+        app.tapTab("Script")
+        XCTAssertTrue(
+            app.waitForScreenTitle("Script Viewer", timeout: 10) ||
+                app.staticTexts["Peter Pan Jr."].waitForExistence(timeout: 10)
+        )
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-default-script", auditTypes: dynamicTypeAuditTypes)
         }
@@ -70,25 +74,29 @@ final class DynamicTypeAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.tabButton("Today").waitForExistence(timeout: 5))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-axl-today", auditTypes: dynamicTypeAuditTypes)
         }
 
-        app.tabBars.buttons["Schedule"].tap()
-        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 10))
+        app.tapTab("Schedule")
+        XCTAssertTrue(app.waitForScreenTitle("Schedule", timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-axl-schedule", auditTypes: dynamicTypeAuditTypes)
         }
 
-        app.tabBars.buttons["Mailbox"].tap()
-        XCTAssertTrue(app.navigationBars["Mailbox"].waitForExistence(timeout: 10))
+        app.tapTab("Mailbox")
+        XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-axl-mailbox", auditTypes: dynamicTypeAuditTypes)
         }
 
-        app.tabBars.buttons["Script"].tap()
-        XCTAssertTrue(app.navigationBars["Script Viewer"].waitForExistence(timeout: 10))
+        app.tapTab("Script")
+        XCTAssertTrue(
+            app.waitForScreenTitle("Script Viewer", timeout: 10) ||
+                app.staticTexts["Peter Pan Jr."].waitForExistence(timeout: 10)
+        )
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-axl-script", auditTypes: dynamicTypeAuditTypes)
         }
@@ -98,10 +106,9 @@ final class DynamicTypeAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        let crewTab = app.tabBars.buttons["Crew"]
-        XCTAssertTrue(crewTab.waitForExistence(timeout: 15))
-        crewTab.tap()
-        XCTAssertTrue(app.navigationBars["Crew"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        app.tapTab("Crew")
+        XCTAssertTrue(app.waitForScreenTitle("Crew", timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "dt-axl-crew", auditTypes: dynamicTypeAuditTypes)
         }

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FamilyHubView: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var hub: FamilyHub?
     @State private var errorMessage: String?
@@ -15,7 +16,7 @@ struct FamilyHubView: View {
             if let hub {
                 let rehearsals = visibleRehearsals(hub)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
@@ -26,7 +27,7 @@ struct FamilyHubView: View {
 
                         upcomingCallsCarousel(hub, rehearsals: rehearsals)
 
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
                             if showsStaffCheckIn(hub) {
                                 checkInCard(hub, rehearsals: rehearsals)
                             }
@@ -34,7 +35,7 @@ struct FamilyHubView: View {
                             sectionCard(title: hub.orgName) {
                                 Text(hub.viewer.name)
                                     .font(.body)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.stagedPrimaryText)
                                 Text("\(hub.viewer.role) · \(hub.viewer.scope)")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.stagedSecondaryText)
@@ -47,13 +48,13 @@ struct FamilyHubView: View {
                                         .foregroundStyle(Color.stagedSecondaryText)
                                 } else {
                                     ForEach(hub.members, id: \.id) { member in
-                                        VStack(alignment: .leading, spacing: 4) {
+                                        VStack(alignment: .leading, spacing: 2) {
                                             Text(member.name)
                                                 .font(.body)
-                                                .foregroundStyle(.primary)
+                                                .stagedCardForeground()
                                             Text(member.roles.joined(separator: ", "))
-                                                .font(.subheadline.weight(.medium))
-                                                .foregroundStyle(Color.stagedSecondaryText)
+                                                .font(.subheadline)
+                                                .stagedCardForeground()
                                         }
                                     }
                                 }
@@ -87,9 +88,12 @@ struct FamilyHubView: View {
 
                         ShowHistoryCarouselView(model: model)
                     }
-                    .padding(.top, 10)
-                    .padding(.bottom, 22)
+                    .padding(.top, 6)
+                    .padding(.bottom, 16)
                 }
+                .modifier(StagedHardTopScrollEdgeModifier())
+                .stagedTabBarClearance()
+                .background(colorScheme == .dark ? Color.black : Color.white)
             } else if isLoading {
                 ProgressView("Loading family hub")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -107,8 +111,11 @@ struct FamilyHubView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .stagedScreenBackground()
+        .background((colorScheme == .dark ? Color.black : Color.white).ignoresSafeArea())
         .navigationTitle("Today")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(colorScheme == .dark ? Color.black : Color.white, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }
@@ -156,7 +163,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func callCarouselCard(_ rehearsal: Rehearsal, isPrimary: Bool) -> some View {
-        let baseCard = VStack(alignment: .leading, spacing: 8) {
+        let baseCard = VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(isPrimary ? "Next Call" : "Upcoming")
                     .font(.headline)
@@ -204,16 +211,13 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func checkInCard(_ hub: FamilyHub, rehearsals: [Rehearsal]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Check-In")
                     .font(.headline)
                 Spacer()
                 StatusPill(text: checkInPillText(hub, rehearsals: rehearsals), color: .stagedEmerald)
             }
-            Text("Scan a badge or open check-in for the next call.")
-                .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
             Button {
                 isShowingCheckIn = true
             } label: {
@@ -229,31 +233,38 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func conflictRow(_ conflict: FamilyConflict) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top) {
                 Text(conflict.studentName)
                     .font(.subheadline.weight(.semibold))
+                    .stagedCardForeground()
                 Spacer()
-                StatusPill(text: "Pending", color: .stagedAmber)
+                Text("Pending")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(Color.stagedAmber.opacity(0.55), lineWidth: 0.75)
+                    }
+                    .clipShape(Capsule())
+                    .accessibilityLabel("Pending")
             }
-            HStack(spacing: 8) {
-                StatusPill(
-                    text: conflictTypeLabel(conflict.conflictType),
-                    color: conflictTypeLabel(conflict.conflictType) == "Late Arrival" ? .stagedAmber : .stagedSecondaryText
-                )
-                Text(conflict.productionTitle)
-                    .font(.caption)
-                    .foregroundStyle(Color.stagedSecondaryText)
-            }
+            Text("\(conflictTypeLabel(conflict.conflictType)) · \(conflict.productionTitle)")
+                .font(.caption)
+                .stagedCardForeground()
             if !conflict.notes.isEmpty {
                 Text(conflict.notes)
                     .font(.subheadline)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .stagedCardForeground()
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let eventDate = conflict.eventDate, !eventDate.isEmpty {
                 Text(eventDate)
                     .font(.caption)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .stagedCardForeground()
             }
         }
     }
@@ -292,9 +303,10 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.headline)
+                .stagedCardForeground()
             content()
         }
         .stagedCardStyle()
@@ -337,18 +349,18 @@ struct RehearsalRow: View {
     let rehearsal: Rehearsal
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(rehearsal.productionTitle)
                 .font(.body)
-                .foregroundStyle(.primary)
-            Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
+                .stagedCardForeground()
+            Text("\(rehearsal.eventType) · \(rehearsal.eventDate) · \(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
-            Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
-                .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .stagedCardForeground()
+                .fixedSize(horizontal: false, vertical: true)
+                .background(Color.stagedCard)
             Text(calledLine)
                 .font(.caption)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .stagedCardForeground()
         }
     }
 

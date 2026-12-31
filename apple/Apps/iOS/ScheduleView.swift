@@ -34,9 +34,10 @@ struct ScheduleView: View {
                         callBoard(schedule)
                     }
                     .padding(.horizontal, 16)
-                    .padding(.top, 16)
-                    .padding(.bottom, 28)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
                 }
+                .stagedTabBarClearance()
             } else if isLoading {
                 ProgressView("Loading schedule")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,6 +57,9 @@ struct ScheduleView: View {
         }
         .stagedScreenBackground()
         .navigationTitle("Schedule")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color.stagedCard, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }
@@ -313,7 +317,7 @@ private struct CallBoardRow: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.stagedSurface)
+        .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -345,15 +349,18 @@ private struct CallBoardRow: View {
     private func badge(_ text: String, icon: String) -> some View {
         Label(text, systemImage: icon)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(StagedPillTone.amber.foreground)
+            .foregroundStyle(Color.stagedPrimaryText)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(StagedPillTone.amber.background, in: Capsule())
+            .background(Color.adaptive(dark: Color(stagedHex: "3F2E0A"), light: Color(stagedHex: "FEF3C7")))
+            .clipShape(Capsule())
             .overlay {
                 Capsule()
                     .strokeBorder(StagedPillTone.amber.border, lineWidth: 0.75)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(text)
     }
 }
 

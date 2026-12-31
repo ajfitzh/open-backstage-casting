@@ -15,7 +15,7 @@ struct RootView: View {
     @State private var isShowingIntercom = false
 
     var body: some View {
-        TabView(selection: $router.selectedTab) {
+        TabView(selection: tabSelection) {
             staffTabContainer {
                 NavigationStack {
                     applyStaffIntercomBar(FamilyHubView(model: model))
@@ -23,6 +23,7 @@ struct RootView: View {
             }
             .tabItem {
                 Label("Today", systemImage: "sun.max")
+                    .accessibilityIdentifier("tab.today")
             }
             .tag(iOSAppTab.family)
 
@@ -34,6 +35,7 @@ struct RootView: View {
                 }
                 .tabItem {
                     Label("Script", systemImage: "text.book.closed")
+                        .accessibilityIdentifier("tab.script")
                 }
                 .tag(iOSAppTab.script)
 
@@ -48,6 +50,7 @@ struct RootView: View {
                 }
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
+                        .accessibilityIdentifier("tab.mailbox")
                 }
                 .tag(iOSAppTab.mailbox)
 
@@ -64,6 +67,7 @@ struct RootView: View {
                 }
                 .tabItem {
                     Label("Crew", systemImage: "person.3.sequence")
+                        .accessibilityIdentifier("tab.crew")
                 }
                 .tag(iOSAppTab.crew)
             } else {
@@ -75,6 +79,7 @@ struct RootView: View {
                 .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Schedule", systemImage: "calendar")
+                        .accessibilityIdentifier("tab.schedule")
                 }
                 .tag(iOSAppTab.schedule)
 
@@ -88,6 +93,7 @@ struct RootView: View {
                 .toolbarBackground(.visible, for: .tabBar)
                 .tabItem {
                     Label("Mailbox", systemImage: "tray")
+                        .accessibilityIdentifier("tab.mailbox")
                 }
                 .tag(iOSAppTab.mailbox)
 
@@ -103,10 +109,14 @@ struct RootView: View {
                 }
                 .tabItem {
                     Label("Script", systemImage: "text.book.closed")
+                        .accessibilityIdentifier("tab.script")
                 }
                 .tag(iOSAppTab.script)
             }
         }
+        .toolbarBackground(Color.stagedCard, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .id(isCrewOrStaff)
         .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
                 if let grant = intercomGrant {
@@ -129,6 +139,9 @@ struct RootView: View {
             coerceTab(tab)
         }
         .onChange(of: isCrewOrStaff) { _, _ in
+            coerceTab(router.selectedTab)
+        }
+        .onAppear {
             coerceTab(router.selectedTab)
         }
         .task {
@@ -168,7 +181,7 @@ struct RootView: View {
 
     private var staffTopIntercomBar: some View {
         staffIntercomInset
-            .background(Color.stagedSurface)
+            .background(Color.stagedCard)
             .clipped()
     }
 
@@ -190,11 +203,28 @@ struct RootView: View {
         )
     }
 
-    private func coerceTab(_ tab: iOSAppTab) {
+    /// iOS 27 TabView requires the selection to name a visible tab.
+    private var tabSelection: Binding<iOSAppTab> {
+        Binding(
+            get: { visibleTab(router.selectedTab) },
+            set: { router.selectedTab = visibleTab($0) }
+        )
+    }
+
+    private func visibleTab(_ tab: iOSAppTab) -> iOSAppTab {
         if isCrewOrStaff, tab == .schedule {
-            router.selectedTab = .family
-        } else if !isCrewOrStaff, tab == .crew {
-            router.selectedTab = .family
+            return .family
+        }
+        if !isCrewOrStaff, tab == .crew {
+            return .family
+        }
+        return tab
+    }
+
+    private func coerceTab(_ tab: iOSAppTab) {
+        let visible = visibleTab(tab)
+        if router.selectedTab != visible {
+            router.selectedTab = visible
         }
     }
 

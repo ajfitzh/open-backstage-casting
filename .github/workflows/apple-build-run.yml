@@ -134,14 +134,23 @@ jobs:
           SIM_ID="$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           data = json.load(sys.stdin)
-          preferred = ["iPhone 16 Pro", "iPhone 16", "iPhone 15 Pro", "iPhone 15"]
+          preferred = [
+              "iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro", "iPhone 16",
+              "iPhone 15 Pro", "iPhone 15",
+          ]
+          skip = ("Duo", "Fold")
           candidates = []
           for runtime, devices in data.get("devices", {}).items():
               if "iOS" not in runtime:
                   continue
               for d in devices:
-                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
-                      candidates.append((runtime, d["name"], d["udid"]))
+                  name = d.get("name", "")
+                  if not d.get("isAvailable") or "iPhone" not in name:
+                      continue
+                  print("available %s %s %s" % (runtime, name, d.get("udid")), file=sys.stderr)
+                  if any(token in name for token in skip):
+                      continue
+                  candidates.append((runtime, name, d["udid"]))
           candidates.sort(reverse=True)
           for pref in preferred:
               for _, name, udid in candidates:
@@ -154,6 +163,20 @@ jobs:
           sys.exit(1)
           ')"
           echo "Selected iPhone Simulator UDID: ${SIM_ID}"
+          xcrun simctl list devices available | python3 -c '
+          import sys
+          udid = sys.argv[1]
+          runtime = ""
+          for line in sys.stdin:
+              stripped = line.strip()
+              if stripped.startswith("-- ") and stripped.endswith(" --"):
+                  runtime = stripped.strip("- ").strip()
+              elif udid in line:
+                  print(f"Selected simulator: {stripped} runtime={runtime}")
+                  break
+          ' "${SIM_ID}"
+          echo "Xcode: $(xcodebuild -version | tr '\n' ' ')"
+          echo "iOS SDK: $(xcrun --sdk iphonesimulator --show-sdk-version)"
           extra_flags=()
           if [[ "${{ inputs.is_self_hosted }}" == "true" && "$(uname -m)" == "x86_64" ]]; then
             extra_flags+=("EXCLUDED_ARCHS=")
@@ -173,10 +196,10 @@ jobs:
             echo "## iOS Accessibility Audit Report"
             echo
             echo '```text'
-            grep -E '\[IOS-A11Y-(ISSUE|SUMMARY)\]' "${UITEST_LOG}" || echo "No [IOS-A11Y-*] lines recorded."
+            grep -E '\[IOS-(A11Y-(ISSUE|SUMMARY)|UITEST-HIERARCHY)\]' "${UITEST_LOG}" || echo "No [IOS-A11Y-*] lines recorded."
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          grep -E '\[IOS-A11Y-(ISSUE|SUMMARY)\]' "${UITEST_LOG}" || true
+          grep -E '\[IOS-(A11Y-(ISSUE|SUMMARY)|UITEST-HIERARCHY)\]' "${UITEST_LOG}" || true
           exit "${TEST_EXIT}"
 
       - name: Classify build outcome

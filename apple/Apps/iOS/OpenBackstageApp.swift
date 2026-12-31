@@ -151,6 +151,7 @@ struct OpenBackstageApp: App {
                 }
             }
             .preferredColorScheme(effectiveColorScheme)
+            .background(InterfaceStyleSync(scheme: effectiveColorScheme))
             .tint(Color.stagedAccent)
             .task {
                 #if canImport(UIKit) && canImport(UserNotifications)
@@ -428,5 +429,37 @@ final class AppModel: ObservableObject {
         }
         let text = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? "The request failed." : text
+    }
+}
+
+/// Keeps UIKit trait-based `Color.adaptive` tokens aligned with SwiftUI's
+/// `preferredColorScheme`. iOS 27 accessibility contrast audits sample the
+/// resolved UIColor, which can otherwise stay on the simulator appearance.
+private struct InterfaceStyleSync: UIViewRepresentable {
+    let scheme: ColorScheme?
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        let style: UIUserInterfaceStyle
+        switch scheme {
+        case .dark:
+            style = .dark
+        case .light:
+            style = .light
+        default:
+            style = .unspecified
+        }
+        DispatchQueue.main.async {
+            uiView.window?.overrideUserInterfaceStyle = style
+            uiView.window?.windowScene?.windows.forEach { window in
+                window.overrideUserInterfaceStyle = style
+            }
+        }
     }
 }

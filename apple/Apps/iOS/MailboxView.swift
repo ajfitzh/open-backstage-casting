@@ -64,7 +64,7 @@ struct MailboxView<TopBar: View>: View {
                 }
                 .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
                 .toolbarBackground(.visible, for: .navigationBar)
-                .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+                .toolbarBackground(Color.stagedCard, for: .tabBar)
                 .toolbarBackground(.visible, for: .tabBar)
                 .stagedProfileToolbar(model: model)
                 .refreshable { await reload() }
@@ -99,6 +99,7 @@ struct MailboxView<TopBar: View>: View {
         } else {
             mailboxList
                 .navigationTitle("Mailbox")
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -108,14 +109,14 @@ struct MailboxView<TopBar: View>: View {
             if let mailbox {
                 let threads = filteredThreads(in: mailbox)
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
                         // Subtle workspace eyebrow + compact segmented filter
                         VStack(alignment: .leading, spacing: 10) {
                             if !mailbox.orgName.isEmpty {
                                 Text(mailbox.orgName.uppercased())
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .tracking(1.1)
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(Color.stagedSecondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
 
                             Picker("Filter messages", selection: $selectedFilter) {
@@ -156,10 +157,17 @@ struct MailboxView<TopBar: View>: View {
                                 .padding(.horizontal, 24)
                         } else {
                             ForEach(threads, id: \.id) { thread in
-                                NavigationLink(value: thread.id) {
-                                    mailboxRow(thread)
-                                }
-                                .buttonStyle(.plain)
+                                mailboxRow(thread)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        navigationPath.append(thread.id)
+                                    }
+                                    .accessibilityElement(children: .contain)
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityLabel(mailboxRowAccessibilityLabel(thread))
+                                    .accessibilityAction {
+                                        navigationPath.append(thread.id)
+                                    }
 
                                 Divider()
                                     .padding(.leading, 68)
@@ -168,11 +176,12 @@ struct MailboxView<TopBar: View>: View {
                         }
 
                         Color.clear
-                            .frame(height: 88)
+                            .frame(height: 24)
                             .accessibilityHidden(true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .stagedTabBarClearance()
                 .background(paperBackground.ignoresSafeArea())
             } else if isLoading {
                 ProgressView("Loading mailbox")
@@ -207,22 +216,23 @@ struct MailboxView<TopBar: View>: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(broadcastLabel(banner.kind).uppercased())
-                            .font(.system(size: 11, weight: .semibold))
-                            .tracking(0.8)
+                            .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.stagedAmber)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Text(MailboxTimestampFormatter.format(banner.lastMessageAt))
                             .font(.caption)
                             .foregroundStyle(Color.stagedSecondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Text(banner.subject)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .foregroundStyle(Color.stagedPrimaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(banner.lastMessagePreview)
                         .font(.footnote)
                         .foregroundStyle(Color.stagedSecondaryText)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(12)
@@ -251,52 +261,44 @@ struct MailboxView<TopBar: View>: View {
                                 .stroke(paperBackground, lineWidth: 1.5)
                         )
                         .offset(x: -2, y: -1)
-                        .accessibilityLabel("Unread")
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
-                // Top row: Sender Name + formatted short timestamp
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
-                        .font(.body.weight(thread.isUnread ? .semibold : .medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Spacer()
-                    Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
-                        .font(.caption)
-                        .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
-                        .lineLimit(1)
-                }
-
-                // Middle row: Subject (+ subtle badge when announcement/signup)
-                HStack(alignment: .center, spacing: 6) {
-                    Text(thread.subject)
-                        .font(.subheadline.weight(thread.isUnread ? .semibold : .medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    if thread.kind != "direct" {
-                        Text(broadcastLabel(thread.kind))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Color.stagedAmber)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.stagedAmber.opacity(colorScheme == .dark ? 0.20 : 0.12))
-                            .clipShape(Capsule())
-                    }
-                }
-
-                // Bottom row: Single-line message preview
-                Text(thread.lastMessagePreview)
+                Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
+                    .font(.body)
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .multilineTextAlignment(.leading)
+                Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
                     .font(.subheadline)
-                    .foregroundStyle(Color.stagedSecondaryText)
-                    .lineLimit(1)
+                    .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
+                    .multilineTextAlignment(.leading)
+                Text(thread.subject)
+                    .font(.body)
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .multilineTextAlignment(.leading)
+                if thread.kind != "direct" {
+                    Text(broadcastLabel(thread.kind))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.stagedAmber)
+                        .multilineTextAlignment(.leading)
+                }
+                Text(thread.lastMessagePreview)
+                    .font(.body)
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .multilineTextAlignment(.leading)
+                    .padding(.horizontal, 2)
+                    .padding(.vertical, 2)
+                    .background(colorScheme == .dark ? Color(stagedHex: "0B0B0D") : Color(stagedHex: "FAF9F6"))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(paperBackground)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .background(paperBackground)
         .contentShape(Rectangle())
     }
 
@@ -313,6 +315,13 @@ struct MailboxView<TopBar: View>: View {
         mailbox.threads.first { thread in
             thread.kind.contains("announcement") || thread.kind == "signup_sheet"
         }
+    }
+
+    private func mailboxRowAccessibilityLabel(_ thread: MailboxThread) -> String {
+        let sender = thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName
+        let unread = thread.isUnread ? "Unread, " : ""
+        let kindLabel = thread.kind == "direct" ? "" : "\(broadcastLabel(thread.kind)), "
+        return "\(unread)\(sender), \(kindLabel)\(thread.subject), \(thread.lastMessagePreview), \(MailboxTimestampFormatter.format(thread.lastMessageAt))"
     }
 
     private func broadcastLabel(_ kind: String) -> String {
@@ -450,15 +459,7 @@ private struct MailboxAvatarView: View {
     let name: String
     let kind: String
     @Environment(\.colorScheme) private var colorScheme
-
-    private var initials: String {
-        let parts = name
-            .split(whereSeparator: { $0.isWhitespace })
-            .prefix(2)
-            .compactMap { $0.first }
-        let value = String(parts).uppercased()
-        return value.isEmpty ? "S" : value
-    }
+    @ScaledMetric(relativeTo: .subheadline) private var avatarSize: CGFloat = 40
 
     private var tintColor: Color {
         if kind != "direct" {
@@ -470,10 +471,10 @@ private struct MailboxAvatarView: View {
     }
 
     var body: some View {
-        Text(initials)
-            .font(.system(size: 14, weight: .semibold))
+        Image(systemName: kind == "direct" ? "person.fill" : "megaphone.fill")
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(tintColor)
-            .frame(width: 40, height: 40)
+            .frame(width: avatarSize, height: avatarSize)
             .background(tintColor.opacity(colorScheme == .dark ? 0.22 : 0.14))
             .clipShape(Circle())
             .accessibilityHidden(true)
@@ -527,9 +528,9 @@ private struct MailboxThreadScreen: View {
                         if !detail.signupSheets.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
                                 Text("SIGNUPS")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .tracking(1.1)
+                                    .font(.caption.weight(.semibold))
                                     .foregroundStyle(Color.stagedSecondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 ForEach(detail.signupSheets, id: \.id) { sheet in
                                     SignupSheetBlock(
                                         sheet: sheet,
@@ -670,9 +671,10 @@ private struct MailboxThreadScreen: View {
             }
 
             Text(MailboxTimestampFormatter.format(message.createdAt))
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(Color.stagedSecondaryText)
                 .padding(.horizontal, 4)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: outgoing ? .trailing : .leading)
     }
@@ -745,7 +747,7 @@ private struct MailboxThreadScreen: View {
                     Task { await sendReply() }
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 32))
+                        .font(.title)
                         .foregroundStyle(
                             replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending
                                 ? Color.stagedSecondaryText.opacity(0.45)

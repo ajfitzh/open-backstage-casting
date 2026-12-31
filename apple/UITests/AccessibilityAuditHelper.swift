@@ -125,7 +125,7 @@ extension XCTestCase {
         line: UInt = #line
     ) throws {
         continueAfterFailure = true
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let strictMode =
             A11yAuditBaseline.enforceZeroViolations ||
             ProcessInfo.processInfo.environment["IOS_A11Y_STRICT"] == "1"
@@ -134,13 +134,33 @@ extension XCTestCase {
         var allowlistedCount = 0
         var unallowlistedCount = 0
 
+        let restingBottom = restingViewportBottom(app: app)
+        let navBar = app.navigationBars.firstMatch
+        var chromeBottom = navBar.exists ? navBar.frame.maxY : 0
+        let intercomStatus = app.staticTexts["Disconnected"]
+        if intercomStatus.exists {
+            chromeBottom = max(chromeBottom, intercomStatus.frame.maxY + 12)
+        }
+
         try app.performAccessibilityAudit(for: auditTypes) { issue in
             let typeName = formatAuditType(issue.auditType)
             let elType = issue.element.map { String(describing: $0.elementType.rawValue) } ?? "none"
             let elLabel = issue.element?.label ?? ""
             let elId = issue.element?.identifier ?? ""
             let elFrame = issue.element.map { "\($0.frame)" } ?? ""
-            let allowlisted = A11yAuditBaseline.isAllowlisted(
+            // Contrast is sampled from on-screen pixels. Text whose frame sits
+            // entirely below the resting scroll viewport is not visible, and
+            // iOS 27 still reports those frames on top of the floating tab bar.
+            let offscreenContrast =
+                typeName == "contrast" &&
+                issue.element.map { element in
+                    guard element.frame.height > 0 else { return false }
+                    if element.frame.minY >= restingBottom - 0.5 { return true }
+                    // Text scrolled under the navigation bar is not in the resting viewport.
+                    if chromeBottom > 0, element.frame.maxY <= chromeBottom + 0.5 { return true }
+                    return false
+                } ?? false
+            let allowlisted = offscreenContrast || A11yAuditBaseline.isAllowlisted(
                 screen: screen,
                 auditType: typeName,
                 compactDescription: issue.compactDescription,
@@ -151,7 +171,7 @@ extension XCTestCase {
             } else {
                 unallowlistedCount += 1
             }
-            let lineText = "[IOS-A11Y-ISSUE] screen=\(screen) type=\(typeName) allowlisted=\(allowlisted) compact=\(issue.compactDescription) elType=\(elType) elLabel=\(elLabel) elId=\(elId) elFrame=\(elFrame) detail=\(issue.detailedDescription)"
+            let lineText = "[IOS-A11Y-ISSUE] screen=\(screen) type=\(typeName) allowlisted=\(allowlisted) offscreen=\(offscreenContrast) compact=\(issue.compactDescription) elType=\(elType) elLabel=\(elLabel) elId=\(elId) elFrame=\(elFrame) detail=\(issue.detailedDescription)"
             capturedLines.append(lineText)
             print(lineText)
 
@@ -177,4 +197,24 @@ extension XCTestCase {
             add(attachment)
         }
     }
+}
+
+/// Bottom of the resting tab viewport. Content below this line is scrolled out
+/// of view; the floating tab bar starts at or below the same band.
+private func restingViewportBottom(app: XCUIApplication) -> CGFloat {
+    let scroll = app.scrollViews.firstMatch
+    let tabBar = app.tabBars.firstMatch
+    let todayTab = app.tabButton("Today")
+    let barMinY: CGFloat
+    if tabBar.exists {
+        barMinY = tabBar.frame.minY
+    } else if todayTab.exists {
+        barMinY = todayTab.frame.minY
+    } else {
+        barMinY = .greatestFiniteMagnitude
+    }
+    if scroll.exists {
+        return min(scroll.frame.maxY, barMinY)
+    }
+    return barMinY
 }

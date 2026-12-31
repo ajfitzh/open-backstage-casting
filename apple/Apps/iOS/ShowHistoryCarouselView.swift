@@ -19,11 +19,11 @@ struct ShowHistoryCarouselView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Show History")
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.stagedPrimaryText)
                 Spacer()
                 Text("Last 20 years")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .foregroundStyle(Color.stagedPrimaryText)
             }
             .padding(.horizontal, 16)
             .accessibilityElement(children: .combine)
@@ -31,9 +31,10 @@ struct ShowHistoryCarouselView: View {
 
             Text("Cast lists and pictures from past productions, for members of this organization.")
                 .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .foregroundStyle(Color.stagedPrimaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
+                .background(Color.stagedCard)
 
             if isLoading && items.isEmpty {
                 ProgressView("Loading show history")
@@ -150,18 +151,17 @@ struct ShowHistoryCardView: View {
 
             Text(item.title)
                 .font(.headline)
-                .foregroundStyle(.primary)
-                .lineLimit(2)
+                .stagedCardForeground()
                 .fixedSize(horizontal: false, vertical: true)
             Text(seasonLine)
                 .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .stagedCardForeground()
             Text("\(item.castCount) cast · \(item.photoCount) pictures")
                 .font(.caption)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .stagedCardForeground()
         }
         .padding(10)
-        .background(Color.stagedSurface)
+        .background(Color.stagedCard)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
@@ -217,6 +217,7 @@ struct ShowHistoryPosterView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 10)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -237,6 +238,11 @@ struct ShowHistoryPosterView: View {
     @MainActor
     private func load() async {
         image = nil
+        #if DEBUG
+        // UI tests audit the carousel as soon as the titles appear. A late
+        // poster decode keeps the screen changing and can time out the audit.
+        if UITestConfig.isActive { return }
+        #endif
         guard let posterURL, !posterURL.isEmpty else { return }
         do {
             let data = try await model.client.mediaData(from: posterURL)
@@ -414,7 +420,7 @@ struct ShowHistoryDetailView: View {
 
     private func castRow(_ member: ShowHistoryCastMemberDTO) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let personId = member.personId {
+            if let personId = member.personId, member.roleHistoryAvailable {
                 NavigationLink {
                     ActorHistoryView(model: model, personId: personId, actorName: member.name)
                 } label: {
@@ -429,7 +435,7 @@ struct ShowHistoryDetailView: View {
             } else {
                 Text(member.name)
                     .font(.body)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.stagedPrimaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)

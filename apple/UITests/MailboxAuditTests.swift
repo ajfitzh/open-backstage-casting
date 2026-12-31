@@ -26,12 +26,13 @@ final class MailboxAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Mailbox"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.tabButton("Mailbox").waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Mailbox"].tap()
+        app.tapTab("Mailbox")
+        XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
         let mailboxNav = app.navigationBars["Mailbox"]
-        XCTAssertTrue(mailboxNav.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Unread (1)"].waitForExistence(timeout: 10))
 
         // Record actual exposed labels/identifiers for the icon-only compose button and profile button.
         let navButtons = mailboxNav.buttons.allElementsBoundByIndex
@@ -47,35 +48,37 @@ final class MailboxAuditTests: XCTestCase {
         // row rather than the non-interactive pinned broadcast card at the top of the list.
         let firstThreadPredicate = NSPredicate(format: "label CONTAINS %@", "Tech Week Call Times & Snacks")
         let fallbackThreadPredicate = NSPredicate(format: "label CONTAINS %@", "Costume Fitting Reminder")
-        var threadRow = app.buttons.matching(firstThreadPredicate).firstMatch
+        var threadRow = app.descendants(matching: .any).matching(firstThreadPredicate).firstMatch
         if !threadRow.waitForExistence(timeout: 5) {
-            threadRow = app.buttons.matching(fallbackThreadPredicate).firstMatch
+            threadRow = app.descendants(matching: .any).matching(fallbackThreadPredicate).firstMatch
         }
         XCTAssertTrue(threadRow.waitForExistence(timeout: 10))
         threadRow.tap()
 
-        XCTAssertTrue(app.navigationBars["Thread"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Green Room Snacks"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "mailbox-thread-\(theme)", auditTypes: .all)
         }
 
-        app.navigationBars["Thread"].buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(mailboxNav.waitForExistence(timeout: 10))
+        app.tapNavigationBack(in: "Tech Week Call Times & Snacks")
+        XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
 
         // Open ComposeMailboxSheet via the icon-only compose toolbar button.
-        let composeButton = mailboxNav.buttons.allElementsBoundByIndex.first { $0.label != "Profile" }
-            ?? mailboxNav.buttons.element(boundBy: 0)
+        let composeButton = app.buttons["Compose message"].exists
+            ? app.buttons["Compose message"]
+            : (mailboxNav.buttons.allElementsBoundByIndex.first { $0.label != "Profile" }
+                ?? mailboxNav.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Compose message")).firstMatch)
         XCTAssertTrue(composeButton.exists)
         composeButton.tap()
 
+        XCTAssertTrue(app.waitForScreenTitle("New Message", timeout: 10))
         let composeNav = app.navigationBars["New Message"]
-        XCTAssertTrue(composeNav.waitForExistence(timeout: 10))
-        XCTAssertTrue(composeNav.buttons["Cancel"].waitForExistence(timeout: 10))
+        let cancelButton = composeNav.buttons["Cancel"].exists ? composeNav.buttons["Cancel"] : app.buttons["Cancel"]
+        XCTAssertTrue(cancelButton.waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "mailbox-compose-\(theme)", auditTypes: .all)
         }
 
-        composeNav.buttons["Cancel"].tap()
+        cancelButton.tap()
     }
 }
