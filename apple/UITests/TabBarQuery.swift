@@ -123,6 +123,37 @@ extension XCUIApplication {
         XCTFail("Expected a back control on '\(barTitle)'")
     }
 
+    /// Fails when a hittable Today label is drawn under the floating tab bar at rest.
+    func assertVisibleTodayContentClearsTabBar(
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let tabBar = tabBars.firstMatch
+        let todayTab = tabButton("Today")
+        let barMinY: CGFloat
+        if tabBar.exists {
+            barMinY = tabBar.frame.minY
+        } else if todayTab.exists {
+            barMinY = todayTab.frame.minY
+        } else {
+            XCTFail("Expected the tab bar before checking Today clearance", file: file, line: line)
+            return
+        }
+
+        for label in ["Next Call", "Household", "Rehearsals", "Sam Rivera", "Lost Boy"] {
+            let text = staticTexts[label]
+            guard text.exists, text.isHittable else { continue }
+            print("[IOS-UITEST-CLEARANCE] label=\(label) frame=\(text.frame) barMinY=\(barMinY)")
+            XCTAssertLessThanOrEqual(
+                text.frame.maxY,
+                barMinY + 1,
+                "\(label) sits under the tab bar at rest (maxY \(text.frame.maxY), bar minY \(barMinY))",
+                file: file,
+                line: line
+            )
+        }
+    }
+
     func dumpTabShellDiagnostics(reason: String) {
         let tabTitles = ["Today", "Schedule", "Mailbox", "Script", "Crew"]
         var lines: [String] = [

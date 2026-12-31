@@ -112,6 +112,16 @@ extension Color {
     }
 }
 
+private struct StagedCardForegroundModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+            .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+    }
+}
+
 struct StagedCardStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -247,17 +257,53 @@ extension View {
         background(Color.stagedSurface.ignoresSafeArea())
     }
 
+    /// Opaque card ink so contrast sampling is not taken against glass or the tab bar.
+    func stagedCardForeground() -> some View {
+        modifier(StagedCardForegroundModifier())
+    }
+
     /// Keeps tab-root content above the iOS 27 floating tab bar at rest.
-    /// iPhone 17 reports the tab bar at y=791 with height 83, and the scroll
-    /// view otherwise draws through that band.
+    /// iPhone 17 reports the tab bar at y=791 with height 83. The scroll view
+    /// otherwise lays resting text through that band, and the contrast audit
+    /// samples those glyphs against the glass bar.
     func stagedTabBarClearance() -> some View {
-        contentMargins(.bottom, 16, for: .scrollContent)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.stagedSurface
-                    .frame(height: 90)
-                    .accessibilityHidden(true)
-            }
-            .clipped()
+        modifier(StagedTabBarClearanceModifier())
+    }
+}
+
+private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            content
+        }
+    }
+}
+
+private struct StagedTabBarClearanceModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Floating tab bar height on the iPhone 17 simulator used by CI.
+    private let tabBarHeight: CGFloat = 83
+
+    func body(content: Content) -> some View {
+        GeometryReader { geo in
+            // iOS 27's floating tab bar can overlay the scroll view even when a
+            // safe-area value is reported. Always keep the resting viewport
+            // above that 83pt band.
+            let viewportHeight = max(0, geo.size.height - tabBarHeight)
+
+            content
+                .contentMargins(.bottom, 16, for: .scrollContent)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    (colorScheme == .dark ? Color.black : Color.white)
+                        .frame(height: tabBarHeight)
+                        .accessibilityHidden(true)
+                }
+                .modifier(StagedHardBottomScrollEdgeModifier())
+                .frame(width: geo.size.width, height: viewportHeight, alignment: .top)
+        }
     }
 }
 

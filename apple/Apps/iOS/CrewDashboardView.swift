@@ -5,6 +5,7 @@ struct CrewDashboardView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var intercom: CrewIntercomSession
     @Binding var intercomChannel: String
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var grants: [ShiftGrantDTO] = []
     @State private var dailyEvents: [DailyCallEventDTO] = []
@@ -211,10 +212,12 @@ struct CrewDashboardView: View {
                         } label: {
                             Text(camera.label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? Color.white : Color.stagedPrimaryText)
+                                .foregroundStyle(isSelected ? Color.white : (colorScheme == .dark ? Color.white : Color.black))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
-                                    isSelected ? Color.stagedAccentFill : Color.stagedCard
+                                    isSelected
+                                        ? Color.stagedAccentFill
+                                        : (colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
                                 )
                                 .overlay {
                                     Capsule()

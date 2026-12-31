@@ -51,10 +51,10 @@ struct FamilyHubView: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(member.name)
                                                 .font(.body)
-                                                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                                .stagedCardForeground()
                                             Text(member.roles.joined(separator: ", "))
                                                 .font(.subheadline)
-                                                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                                .stagedCardForeground()
                                         }
                                     }
                                 }
@@ -299,7 +299,7 @@ struct FamilyHubView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.headline)
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                .stagedCardForeground()
             content()
         }
         .stagedCardStyle()
@@ -340,22 +340,21 @@ struct FamilyHubView: View {
 
 struct RehearsalRow: View {
     let rehearsal: Rehearsal
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rehearsal.productionTitle)
                 .font(.body)
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                .stagedCardForeground()
             Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
                 .font(.subheadline)
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                .stagedCardForeground()
             Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                .stagedCardForeground()
             Text(calledLine)
                 .font(.caption)
-                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                .stagedCardForeground()
         }
     }
 

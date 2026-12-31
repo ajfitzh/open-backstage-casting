@@ -157,17 +157,13 @@ struct MailboxView<TopBar: View>: View {
                                 .padding(.horizontal, 24)
                         } else {
                             ForEach(threads, id: \.id) { thread in
-                                mailboxRow(thread)
-                                    .contentShape(Rectangle())
-                                    .onTapGesture {
-                                        navigationPath.append(thread.id)
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityAddTraits(.isButton)
-                                    .accessibilityLabel(mailboxRowAccessibilityLabel(thread))
-                                    .accessibilityAction {
-                                        navigationPath.append(thread.id)
-                                    }
+                                Button {
+                                    navigationPath.append(thread.id)
+                                } label: {
+                                    mailboxRow(thread)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(mailboxRowAccessibilityLabel(thread))
 
                                 Divider()
                                     .padding(.leading, 68)
@@ -269,26 +265,26 @@ struct MailboxView<TopBar: View>: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
                     .font(.body)
-                    .foregroundStyle(Color.stagedPrimaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .multilineTextAlignment(.leading)
                 Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
-                    .font(.body)
+                    .font(.subheadline)
                     .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
                 Text(thread.subject)
                     .font(.body)
-                    .foregroundStyle(Color.stagedPrimaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .multilineTextAlignment(.leading)
                 if thread.kind != "direct" {
                     Text(broadcastLabel(thread.kind))
-                        .font(.body)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.stagedAmber)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
                 }
                 Text(thread.lastMessagePreview)
                     .font(.body)
                     .foregroundStyle(Color.stagedSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
