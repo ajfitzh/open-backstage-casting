@@ -320,10 +320,18 @@ private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
         }
 
         func clipFrames() {
+            attach()
             guard let scroll = enclosingScrollView() else { return }
             scroll.clipsToBounds = true
             let visible = scroll.convert(scroll.bounds, to: nil)
             clip(scroll, visible: visible)
+            // SwiftUI rebuilds accessibility nodes after layout. Reapply once
+            // those nodes exist so clipped frames stay inside the scroll view.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let scroll = self.enclosingScrollView() else { return }
+                let visible = scroll.convert(scroll.bounds, to: nil)
+                self.clip(scroll, visible: visible)
+            }
         }
 
         private func attach() {
@@ -334,38 +342,61 @@ private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
         }
 
         private func enclosingScrollView() -> UIScrollView? {
-            var view: UIView? = superview
+            var view: UIView? = self
             while let current = view {
                 if let scroll = current as? UIScrollView {
                     return scroll
                 }
                 view = current.superview
             }
-            return nil
+            guard let root = window else { return nil }
+            return Self.scrollView(containing: self, in: root)
+        }
+
+        private static func scrollView(containing needle: UIView, in root: UIView) -> UIScrollView? {
+            var best: UIScrollView?
+            func walk(_ view: UIView) {
+                if let scroll = view as? UIScrollView {
+                    let frame = needle.convert(needle.bounds, to: scroll)
+                    if scroll.bounds.insetBy(dx: -1, dy: -1).intersects(frame) {
+                        if best == nil || scroll.bounds.height > best!.bounds.height {
+                            best = scroll
+                        }
+                    }
+                }
+                view.subviews.forEach(walk)
+            }
+            walk(root)
+            return best
         }
 
         private func clip(_ object: NSObject, visible: CGRect) {
-            if object.isAccessibilityElement {
-                let frame = object.accessibilityFrame
-                if frame.height > 0, frame.minY >= visible.maxY - 0.5 {
-                    // Fully below the visible scroll area. Hide it until the
-                    // user scrolls it into view so the audit does not sample
-                    // an unclipped frame against the tab bar.
-                    object.isAccessibilityElement = false
-                } else if frame.height > 0, frame.maxY > visible.maxY {
-                    let clipped = frame.intersection(visible)
-                    if clipped.isNull || clipped.height < 1 {
-                        object.isAccessibilityElement = false
-                    } else {
-                        object.accessibilityFrame = clipped
+            let frame = object.accessibilityFrame
+            let label = object.accessibilityLabel ?? ""
+            if frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
+                if frame.intersects(visible) {
+                    object.isAccessibilityElement = true
+                    if frame.maxY > visible.maxY + 0.5 {
+                        let clipped = frame.intersection(visible)
+                        if !clipped.isNull, clipped.height >= 1 {
+                            object.accessibilityFrame = clipped
+                        }
                     }
+                } else {
+                    // Clipped-out scroll content is restored when scrolling
+                    // brings its frame back into the visible area.
+                    object.isAccessibilityElement = false
                 }
             }
-            let children: [Any] = object.accessibilityElements ?? (object as? UIView)?.subviews ?? []
+            var children: [NSObject] = []
+            if let elements = object.accessibilityElements {
+                children.append(contentsOf: elements.compactMap { $0 as? NSObject })
+            }
+            if let view = object as? UIView {
+                children.append(contentsOf: view.subviews)
+            }
             for child in children {
-                if let childObject = child as? NSObject {
-                    clip(childObject, visible: visible)
-                }
+                clip(child, visible: visible)
             }
         }
     }
