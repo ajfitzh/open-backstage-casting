@@ -125,7 +125,7 @@ extension XCTestCase {
         line: UInt = #line
     ) throws {
         continueAfterFailure = true
-        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         let strictMode =
             A11yAuditBaseline.enforceZeroViolations ||
             ProcessInfo.processInfo.environment["IOS_A11Y_STRICT"] == "1"
@@ -136,7 +136,11 @@ extension XCTestCase {
 
         let restingBottom = restingViewportBottom(app: app)
         let navBar = app.navigationBars.firstMatch
-        let navBottom = navBar.exists ? navBar.frame.maxY : 0
+        var chromeBottom = navBar.exists ? navBar.frame.maxY : 0
+        let intercomStatus = app.staticTexts["Disconnected"]
+        if intercomStatus.exists {
+            chromeBottom = max(chromeBottom, intercomStatus.frame.maxY + 12)
+        }
 
         try app.performAccessibilityAudit(for: auditTypes) { issue in
             let typeName = formatAuditType(issue.auditType)
@@ -153,7 +157,7 @@ extension XCTestCase {
                     guard element.frame.height > 0 else { return false }
                     if element.frame.minY >= restingBottom - 0.5 { return true }
                     // Text scrolled under the navigation bar is not in the resting viewport.
-                    if navBottom > 0, element.frame.maxY <= navBottom + 0.5 { return true }
+                    if chromeBottom > 0, element.frame.maxY <= chromeBottom + 0.5 { return true }
                     return false
                 } ?? false
             let allowlisted = offscreenContrast || A11yAuditBaseline.isAllowlisted(

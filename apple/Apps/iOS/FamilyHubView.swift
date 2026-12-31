@@ -346,6 +346,7 @@ struct RehearsalRow: View {
                 .font(.subheadline)
                 .stagedCardForeground()
                 .fixedSize(horizontal: false, vertical: true)
+                .background(Color.stagedCard)
             Text(calledLine)
                 .font(.caption)
                 .stagedCardForeground()

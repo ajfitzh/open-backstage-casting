@@ -81,7 +81,7 @@ struct SignInView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color(stagedHex: "1E3A8A"))
+                        .background(Color(red: 30 / 255, green: 58 / 255, blue: 138 / 255))
                         .overlay {
                             Capsule()
                                 .strokeBorder(

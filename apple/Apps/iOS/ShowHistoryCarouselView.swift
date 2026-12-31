@@ -31,9 +31,10 @@ struct ShowHistoryCarouselView: View {
 
             Text("Cast lists and pictures from past productions, for members of this organization.")
                 .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .foregroundStyle(Color.stagedPrimaryText)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
+                .background(Color.stagedCard)
 
             if isLoading && items.isEmpty {
                 ProgressView("Loading show history")
@@ -150,17 +151,17 @@ struct ShowHistoryCardView: View {
 
             Text(item.title)
                 .font(.headline)
-                .foregroundStyle(Color.stagedPrimaryText)
+                .stagedCardForeground()
                 .fixedSize(horizontal: false, vertical: true)
             Text(seasonLine)
                 .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .stagedCardForeground()
             Text("\(item.castCount) cast · \(item.photoCount) pictures")
                 .font(.caption)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .stagedCardForeground()
         }
         .padding(10)
-        .background(Color.stagedSurface)
+        .background(Color.stagedCard)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
