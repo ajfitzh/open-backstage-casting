@@ -181,13 +181,17 @@ struct ShowHistoryPosterView: View {
     @State private var image: Image?
 
     var body: some View {
-        ZStack {
-            Color.stagedSurface
-            fallbackPoster
-            if let image {
-                image
-                    .resizable()
-                    .scaledToFit()
+        GeometryReader { geo in
+            ZStack {
+                Color.stagedSurface
+                if let image {
+                    image
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                } else {
+                    fallbackPoster
+                }
             }
         }
         .clipped()
@@ -331,10 +335,11 @@ struct ShowHistoryDetailView: View {
                                         Text(item.caption ?? item.type)
                                             .font(.caption)
                                             .foregroundStyle(Color.stagedSecondaryText)
-                                            .lineLimit(2)
+                                            .lineLimit(3)
+                                            .multilineTextAlignment(.leading)
                                             .fixedSize(horizontal: false, vertical: true)
-                                            .frame(width: 220, alignment: .leading)
                                     }
+                                    .frame(width: 220, alignment: .leading)
                                     .accessibilityElement(children: .combine)
                                     .accessibilityLabel(item.caption ?? "Show picture")
                                 }
