@@ -141,16 +141,23 @@ extension XCUIApplication {
         }
 
         let scroll = scrollViews.firstMatch
+        let visibleBottom = scroll.exists ? min(scroll.frame.maxY, barMinY) : barMinY
         if scroll.exists {
             print("[IOS-UITEST-CLEARANCE] scroll=\(scroll.frame) barMinY=\(barMinY)")
         }
-        for text in staticTexts.allElementsBoundByIndex where text.exists && text.isHittable {
+        for text in staticTexts.allElementsBoundByIndex {
+            guard text.exists else { continue }
+            let frame = text.frame
+            // Off-screen scroll content can report a frame with no hit point.
+            // Only resting text that is actually inside the visible scroll area
+            // has to clear the tab bar.
+            guard frame.height > 0, frame.minY < visibleBottom, frame.maxY > 0 else { continue }
             let label = text.label
-            print("[IOS-UITEST-CLEARANCE] label=\(label) frame=\(text.frame) barMinY=\(barMinY)")
+            print("[IOS-UITEST-CLEARANCE] label=\(label) frame=\(frame) barMinY=\(barMinY)")
             XCTAssertLessThanOrEqual(
-                text.frame.maxY,
+                frame.maxY,
                 barMinY + 1,
-                "\(label) sits under the tab bar at rest (maxY \(text.frame.maxY), bar minY \(barMinY))",
+                "\(label) sits under the tab bar at rest (maxY \(frame.maxY), bar minY \(barMinY))",
                 file: file,
                 line: line
             )

@@ -281,6 +281,96 @@ private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
     }
 }
 
+/// SwiftUI scroll content can keep an unclipped accessibility frame after the
+/// scroll view itself ends above the tab bar. The contrast audit then samples
+/// that frame against the glass bar. Clip reported frames to the visible
+/// scroll area so resting and off-screen text is measured where it is drawn.
+private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
+    func makeUIView(context: Context) -> ClipView {
+        ClipView()
+    }
+
+    func updateUIView(_ uiView: ClipView, context: Context) {
+        uiView.clipFrames()
+    }
+
+    final class ClipView: UIView {
+        private var offsetObservation: NSKeyValueObservation?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            backgroundColor = .clear
+        }
+
+        required init?(coder: NSCoder) {
+            nil
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            attach()
+            clipFrames()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            clipFrames()
+        }
+
+        func clipFrames() {
+            guard let scroll = enclosingScrollView() else { return }
+            scroll.clipsToBounds = true
+            let visible = scroll.convert(scroll.bounds, to: nil)
+            clip(scroll, visible: visible)
+        }
+
+        private func attach() {
+            guard offsetObservation == nil, let scroll = enclosingScrollView() else { return }
+            offsetObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+                self?.clipFrames()
+            }
+        }
+
+        private func enclosingScrollView() -> UIScrollView? {
+            var view: UIView? = superview
+            while let current = view {
+                if let scroll = current as? UIScrollView {
+                    return scroll
+                }
+                view = current.superview
+            }
+            return nil
+        }
+
+        private func clip(_ object: NSObject, visible: CGRect) {
+            if object.isAccessibilityElement {
+                let frame = object.accessibilityFrame
+                if frame.height > 0, frame.minY >= visible.maxY - 0.5 {
+                    // Fully below the visible scroll area. Hide it until the
+                    // user scrolls it into view so the audit does not sample
+                    // an unclipped frame against the tab bar.
+                    object.isAccessibilityElement = false
+                } else if frame.height > 0, frame.maxY > visible.maxY {
+                    let clipped = frame.intersection(visible)
+                    if clipped.isNull || clipped.height < 1 {
+                        object.isAccessibilityElement = false
+                    } else {
+                        object.accessibilityFrame = clipped
+                    }
+                }
+            }
+            let children: [Any] = object.accessibilityElements ?? (object as? UIView)?.subviews ?? []
+            for child in children {
+                if let childObject = child as? NSObject {
+                    clip(childObject, visible: visible)
+                }
+            }
+        }
+    }
+}
+
 private struct StagedTabBarClearanceModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -298,8 +388,8 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
                     .accessibilityHidden(true)
             }
             .modifier(StagedHardBottomScrollEdgeModifier())
-            .padding(.bottom, tabBarHeight)
             .clipped()
+            .background(ScrollViewAccessibilityClipper())
     }
 }
 

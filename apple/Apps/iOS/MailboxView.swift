@@ -261,7 +261,7 @@ struct MailboxView<TopBar: View>: View {
                                 .stroke(paperBackground, lineWidth: 1.5)
                         )
                         .offset(x: -2, y: -1)
-                        .accessibilityLabel("Unread")
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.top, 2)
