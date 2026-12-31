@@ -38,9 +38,13 @@ struct ScriptViewerView: View {
         colorScheme == .dark ? Color(stagedHex: "0B0B0D") : Color(stagedHex: "FAF9F6")
     }
 
-    private var activeDialogueSize: CGFloat {
-        let clamped = min(max(textSizeStep, 0), textSizeMultipliers.count - 1)
-        return scaledDialogueSize * textSizeMultipliers[clamped]
+    private var scriptDynamicTypeSize: DynamicTypeSize {
+        switch min(max(textSizeStep, 0), textSizeMultipliers.count - 1) {
+        case 0: return .medium
+        case 1: return .large
+        case 2: return .xLarge
+        default: return .xxLarge
+        }
     }
 
     var body: some View {
@@ -83,7 +87,7 @@ struct ScriptViewerView: View {
 
                             if document.scenes.isEmpty {
                                 Text("This script has no scenes yet.")
-                                    .font(.system(size: activeDialogueSize, design: .serif))
+                                    .font(.system(.body, design: .serif))
                                     .foregroundStyle(Color.stagedSecondaryText)
                                     .padding(.horizontal, 24)
                                     .padding(.vertical, 32)
@@ -106,6 +110,7 @@ struct ScriptViewerView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .dynamicTypeSize(scriptDynamicTypeSize)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         if !isChromeVisible {
@@ -116,7 +121,7 @@ struct ScriptViewerView: View {
                     }
                 }
                 .contentMargins(.top, 12, for: .scrollContent)
-                .contentMargins(.bottom, 84, for: .scrollContent)
+                .contentMargins(.bottom, 120, for: .scrollContent)
                 .modifier(ScriptScrollChromeTracker(isChromeVisible: $isChromeVisible, lastOffsetY: $lastScrollOffsetY))
 
                 if document != nil {
@@ -170,7 +175,7 @@ struct ScriptViewerView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(production.title)
                                         .font(.body)
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(Color.primary)
                                     Text("Production \(production.id)")
                                         .font(.caption)
                                         .foregroundStyle(Color.stagedSecondaryText)
@@ -243,8 +248,8 @@ struct ScriptViewerView: View {
             HStack(spacing: 4) {
                 Text(selectedProductionTitle)
                     .font(.headline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.stagedSecondaryText)
@@ -289,12 +294,12 @@ struct ScriptViewerView: View {
             // Scene Header: Eyebrow + Title
             VStack(alignment: .leading, spacing: 4) {
                 Text(header.eyebrow.uppercased())
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.caption.weight(.semibold))
                     .tracking(1.1)
                     .foregroundStyle(Color.stagedSecondaryText)
                 Text(header.title)
                     .font(.system(.title2, design: .serif, weight: .bold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 24)
@@ -307,7 +312,7 @@ struct ScriptViewerView: View {
 
             if scene.elements.isEmpty {
                 Text("This scene has no lines.")
-                    .font(.system(size: activeDialogueSize, design: .serif))
+                    .font(.system(.body, design: .serif))
                     .italic()
                     .foregroundStyle(Color.stagedSecondaryText)
                     .padding(.horizontal, 24)
@@ -321,7 +326,7 @@ struct ScriptViewerView: View {
                         hidePercent: hidePercent,
                         isPeeked: peekedIds.contains(element.id),
                         isSpeaking: speaker.speakingElementId == element.id,
-                        dialogueFontSize: activeDialogueSize,
+                        dialogueFontSize: scaledDialogueSize,
                         onTapPeek: {
                             if peekedIds.contains(element.id) {
                                 peekedIds.remove(element.id)
@@ -357,7 +362,7 @@ struct ScriptViewerView: View {
             } label: {
                 Label("Scene Jump", systemImage: "list.bullet")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
                     .contentShape(Capsule())
@@ -374,7 +379,7 @@ struct ScriptViewerView: View {
             } label: {
                 Label("Text Size", systemImage: "textformat.size")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
                     .contentShape(Capsule())
@@ -386,7 +391,7 @@ struct ScriptViewerView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(.ultraThinMaterial, in: Capsule())
+        .background(Color.stagedCard, in: Capsule())
         .overlay(
             Capsule()
                 .stroke(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), lineWidth: 1)
@@ -414,7 +419,7 @@ struct ScriptViewerView: View {
                             .foregroundStyle(Color.stagedSecondaryText)
                         Text(header.title)
                             .font(.body.weight(.medium))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.primary)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
@@ -731,7 +736,7 @@ private struct ScriptLineRow: View {
                 .accessibilityHidden(true)
 
             Text(text)
-                .font(.system(size: max(15, dialogueFontSize - 2), design: .serif))
+                .font(.system(.callout, design: .serif))
                 .italic()
                 .foregroundStyle(Color.stagedSecondaryText)
                 .lineSpacing(5)
@@ -758,14 +763,14 @@ private struct ScriptLineRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 if !characterNames.isEmpty {
                     Text(characterNames.uppercased())
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.caption.weight(.semibold))
                         .tracking(1.2)
                         .foregroundStyle(isHighlightedRole ? Color.stagedAccent : Color.stagedSecondaryText)
                 }
 
                 Text(text)
-                    .font(.system(size: dialogueFontSize, design: .serif))
-                    .foregroundStyle(.primary)
+                    .font(.system(.body, design: .serif))
+                    .foregroundStyle(Color.primary)
                     .lineSpacing(6)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

@@ -213,7 +213,7 @@ struct ProfileSheetView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.stagedAccent)
+                        .foregroundStyle(Color.stagedAccentFill)
                 }
             }
         }

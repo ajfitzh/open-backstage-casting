@@ -76,6 +76,7 @@ struct SignInView: View {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color.white)
+                        .background(Color.stagedAccentFill)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
@@ -276,11 +277,11 @@ struct SignInView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.role)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                    .foregroundStyle(Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                    .foregroundStyle(Color.primary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()

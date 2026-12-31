@@ -41,7 +41,7 @@ struct CrewDashboardView: View {
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
-            .padding(.bottom, 24)
+            .padding(.bottom, 108)
         }
         .stagedScreenBackground()
         .navigationTitle("Crew")

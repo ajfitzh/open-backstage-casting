@@ -35,7 +35,7 @@ struct ScheduleView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 108)
                 }
             } else if isLoading {
                 ProgressView("Loading schedule")

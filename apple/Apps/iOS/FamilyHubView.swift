@@ -83,7 +83,7 @@ struct FamilyHubView: View {
                         .padding(.horizontal, 16)
                     }
                     .padding(.top, 10)
-                    .padding(.bottom, 22)
+                    .padding(.bottom, 108)
                 }
             } else if isLoading {
                 ProgressView("Loading family hub")
