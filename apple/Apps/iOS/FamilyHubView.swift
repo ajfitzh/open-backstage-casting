@@ -14,7 +14,6 @@ struct FamilyHubView: View {
     var body: some View {
         Group {
             if let hub {
-                VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if isOffline {
@@ -57,12 +56,7 @@ struct FamilyHubView: View {
                                     }
                                 }
                             }
-                        }
-                        .padding(.horizontal, 16)
 
-                        ShowHistoryCarouselView(model: model)
-
-                        VStack(alignment: .leading, spacing: 10) {
                             sectionCard(title: "Rehearsals") {
                                 if hub.rehearsals.isEmpty {
                                     Text("No rehearsals yet.")
@@ -88,14 +82,13 @@ struct FamilyHubView: View {
                             }
                         }
                         .padding(.horizontal, 16)
+
+                        ShowHistoryCarouselView(model: model)
                     }
                     .padding(.top, 10)
                     .padding(.bottom, 24)
                 }
-                (colorScheme == .dark ? Color.black : Color.white)
-                    .frame(height: 110)
-                    .accessibilityHidden(true)
-                }
+                .stagedTabBarClearance()
                 .background(colorScheme == .dark ? Color.black : Color.white)
             } else if isLoading {
                 ProgressView("Loading family hub")

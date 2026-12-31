@@ -234,15 +234,17 @@ extension View {
         background(Color.stagedSurface.ignoresSafeArea())
     }
 
-    /// Keeps tab-root content above the iOS 27 floating tab bar so contrast
-    /// audits do not sample text drawn through Liquid Glass chrome.
+    /// Keeps tab-root content above the iOS 27 floating tab bar at rest.
+    /// iPhone 17 reports the tab bar at y=791 with height 83, and the scroll
+    /// view otherwise draws through that band.
     func stagedTabBarClearance() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.stagedSurface
-                .frame(height: 96)
-                .accessibilityHidden(true)
-        }
-        .clipped()
+        contentMargins(.bottom, 16, for: .scrollContent)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.stagedSurface
+                    .frame(height: 90)
+                    .accessibilityHidden(true)
+            }
+            .clipped()
     }
 }
 
