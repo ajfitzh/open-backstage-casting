@@ -16,7 +16,7 @@ struct FamilyHubView: View {
             if let hub {
                 let rehearsals = visibleRehearsals(hub)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
                         if isOffline {
                             Text("Offline — showing cached data.")
                                 .font(.subheadline)
@@ -27,7 +27,7 @@ struct FamilyHubView: View {
 
                         upcomingCallsCarousel(hub, rehearsals: rehearsals)
 
-                        VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
                             if showsStaffCheckIn(hub) {
                                 checkInCard(hub, rehearsals: rehearsals)
                             }
@@ -48,7 +48,7 @@ struct FamilyHubView: View {
                                         .foregroundStyle(Color.stagedSecondaryText)
                                 } else {
                                     ForEach(hub.members, id: \.id) { member in
-                                        VStack(alignment: .leading, spacing: 4) {
+                                            VStack(alignment: .leading, spacing: 2) {
                                             Text(member.name)
                                                 .font(.body)
                                                 .stagedCardForeground()
@@ -88,8 +88,8 @@ struct FamilyHubView: View {
 
                         ShowHistoryCarouselView(model: model)
                     }
-                    .padding(.top, 10)
-                    .padding(.bottom, 24)
+                    .padding(.top, 6)
+                    .padding(.bottom, 16)
                 }
                 .stagedTabBarClearance()
                 .background(colorScheme == .dark ? Color.black : Color.white)
@@ -160,7 +160,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func callCarouselCard(_ rehearsal: Rehearsal, isPrimary: Bool) -> some View {
-        let baseCard = VStack(alignment: .leading, spacing: 8) {
+        let baseCard = VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(isPrimary ? "Next Call" : "Upcoming")
                     .font(.headline)
@@ -208,7 +208,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func checkInCard(_ hub: FamilyHub, rehearsals: [Rehearsal]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Check-In")
                     .font(.headline)
@@ -296,7 +296,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.headline)
                 .stagedCardForeground()
@@ -342,7 +342,7 @@ struct RehearsalRow: View {
     let rehearsal: Rehearsal
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(rehearsal.productionTitle)
                 .font(.body)
                 .stagedCardForeground()

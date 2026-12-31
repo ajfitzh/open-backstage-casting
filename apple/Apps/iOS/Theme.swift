@@ -128,7 +128,7 @@ struct StagedCardStyle: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content
-            .padding(16)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
             .clipShape(shape)
@@ -148,7 +148,7 @@ struct StagedHeroCardStyle: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content
-            .padding(16)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
             .clipShape(shape)
@@ -281,171 +281,6 @@ private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
     }
 }
 
-/// Window-level pass so clipping still runs if a scroll-view background has
-/// not been attached to the window yet.
-struct WindowScrollAccessibilityClipper: UIViewRepresentable {
-    func makeUIView(context: Context) -> ScrollViewAccessibilityClipper.ClipView {
-        ScrollViewAccessibilityClipper.ClipView()
-    }
-
-    func updateUIView(_ uiView: ScrollViewAccessibilityClipper.ClipView, context: Context) {
-        uiView.clipAllScrollViews()
-    }
-}
-
-/// SwiftUI scroll content can keep an unclipped accessibility frame after the
-/// scroll view itself ends above the tab bar. The contrast audit then samples
-/// that frame against the glass bar. Clip reported frames to the visible
-/// scroll area so resting and off-screen text is measured where it is drawn.
-struct ScrollViewAccessibilityClipper: UIViewRepresentable {
-    func makeUIView(context: Context) -> ClipView {
-        ClipView()
-    }
-
-    func updateUIView(_ uiView: ClipView, context: Context) {
-        uiView.clipFrames()
-    }
-
-    final class ClipView: UIView {
-        private var offsetObservation: NSKeyValueObservation?
-
-        override init(frame: CGRect) {
-            super.init(frame: frame)
-            isUserInteractionEnabled = false
-            isAccessibilityElement = false
-            backgroundColor = .clear
-        }
-
-        required init?(coder: NSCoder) {
-            nil
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            attach()
-            clipFrames()
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            clipFrames()
-        }
-
-        func clipAllScrollViews() {
-            guard let root = window else { return }
-            var scrolls: [UIScrollView] = []
-            func walk(_ view: UIView) {
-                if let scroll = view as? UIScrollView, scroll.bounds.height > 120 {
-                    scrolls.append(scroll)
-                }
-                view.subviews.forEach(walk)
-            }
-            walk(root)
-            for scroll in scrolls {
-                scroll.clipsToBounds = true
-                clip(scroll, visible: visibleRect(for: scroll))
-            }
-        }
-
-        func clipFrames() {
-            attach()
-            clipAllScrollViews()
-            guard let scroll = enclosingScrollView() else { return }
-            scroll.clipsToBounds = true
-            clip(scroll, visible: visibleRect(for: scroll))
-            // SwiftUI rebuilds accessibility nodes after layout. Reapply once
-            // those nodes exist so clipped frames stay inside the scroll view.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let scroll = self.enclosingScrollView() else { return }
-                self.clip(scroll, visible: self.visibleRect(for: scroll))
-            }
-            for delay in [0.15, 0.4, 0.7] {
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                    guard let self, let scroll = self.enclosingScrollView() else { return }
-                    self.clip(scroll, visible: self.visibleRect(for: scroll))
-                }
-            }
-        }
-
-        private func visibleRect(for scroll: UIScrollView) -> CGRect {
-            var visible = scroll.convert(scroll.bounds, to: nil)
-            let windowHeight = window?.bounds.height ?? visible.maxY
-            let tabBarTop = windowHeight - 83
-            if visible.maxY > tabBarTop {
-                visible.size.height = max(0, tabBarTop - visible.minY)
-            }
-            return visible
-        }
-
-        private func attach() {
-            guard offsetObservation == nil, let scroll = enclosingScrollView() else { return }
-            offsetObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
-                self?.clipFrames()
-            }
-        }
-
-        private func enclosingScrollView() -> UIScrollView? {
-            var view: UIView? = self
-            while let current = view {
-                if let scroll = current as? UIScrollView {
-                    return scroll
-                }
-                view = current.superview
-            }
-            guard let root = window else { return nil }
-            return Self.scrollView(containing: self, in: root)
-        }
-
-        private static func scrollView(containing needle: UIView, in root: UIView) -> UIScrollView? {
-            var best: UIScrollView?
-            func walk(_ view: UIView) {
-                if let scroll = view as? UIScrollView {
-                    let frame = needle.convert(needle.bounds, to: scroll)
-                    if scroll.bounds.insetBy(dx: -1, dy: -1).intersects(frame) {
-                        if best == nil || scroll.bounds.height > best!.bounds.height {
-                            best = scroll
-                        }
-                    }
-                }
-                view.subviews.forEach(walk)
-            }
-            walk(root)
-            return best
-        }
-
-        private func clip(_ object: NSObject, visible: CGRect) {
-            let frame = object.accessibilityFrame
-            let label = object.accessibilityLabel ?? ""
-            let inScrollColumn = frame.maxX > visible.minX && frame.minX < visible.maxX
-            if inScrollColumn, frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
-                if frame.minY >= visible.maxY - 0.5 {
-                    // Fully below the visible scroll area. Restore it when
-                    // scrolling brings the frame back on screen.
-                    object.isAccessibilityElement = false
-                } else if frame.intersects(visible) {
-                    object.isAccessibilityElement = true
-                    if frame.maxY > visible.maxY + 0.5 {
-                        let clipped = frame.intersection(visible)
-                        if !clipped.isNull, clipped.height >= 1 {
-                            object.accessibilityFrame = clipped
-                        }
-                    }
-                }
-            }
-            var children: [NSObject] = []
-            if let elements = object.accessibilityElements {
-                children.append(contentsOf: elements.compactMap { $0 as? NSObject })
-            }
-            if let view = object as? UIView {
-                children.append(contentsOf: view.subviews)
-            }
-            for child in children {
-                clip(child, visible: visible)
-            }
-        }
-    }
-}
-
 private struct StagedTabBarClearanceModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -453,10 +288,8 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
     private let tabBarHeight: CGFloat = 83
 
     func body(content: Content) -> some View {
-        // Padding shrinks the scroll view itself. A safe-area inset alone left
-        // resting text frames inside the tab-bar band on iOS 27.
         content
-            .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+            .contentMargins(.bottom, 16, for: .scrollContent)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 (colorScheme == .dark ? Color.black : Color.white)
                     .frame(height: tabBarHeight)
@@ -464,7 +297,6 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
             }
             .modifier(StagedHardBottomScrollEdgeModifier())
             .clipped()
-            .background(ScrollViewAccessibilityClipper())
     }
 }
 

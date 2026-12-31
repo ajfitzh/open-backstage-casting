@@ -116,7 +116,6 @@ struct RootView: View {
         }
         .toolbarBackground(Color.stagedCard, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
-        .background(WindowScrollAccessibilityClipper())
         .id(isCrewOrStaff)
         .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
