@@ -1,6 +1,7 @@
 // app/lib/tenant-directory.ts
 import { isPostgresEnabled } from '@/db';
 import {
+  findWorkspacesForAppleSignInPg,
   findWorkspacesForEmailPg,
   listOrganizationsPg,
 } from '@/app/lib/db/core-repo';
@@ -39,6 +40,24 @@ export async function findWorkspacesForEmail(email: string): Promise<{
     return await findWorkspacesForEmailPg(email);
   } catch (error) {
     console.error('[tenant-directory] Failed to look up workspaces:', error);
+    return { matched: [], otherTenants: [] };
+  }
+}
+
+export async function findWorkspacesForAppleSignIn(input: {
+  sub?: string | null;
+  email?: string | null;
+}): Promise<{
+  matched: WorkspaceMatch[];
+  otherTenants: RegisteredTenant[];
+}> {
+  if (!isPostgresEnabled()) {
+    return { matched: [], otherTenants: [] };
+  }
+  try {
+    return await findWorkspacesForAppleSignInPg(input);
+  } catch (error) {
+    console.error('[tenant-directory] Failed to look up Apple workspaces:', error);
     return { matched: [], otherTenants: [] };
   }
 }

@@ -194,6 +194,63 @@ describe("mobile workspace list and switch", () => {
     );
   });
 
+  it("lets a session signed in with a linked Apple email switch workspaces", async () => {
+    const appleEmail = "pat.apple@icloud.com";
+    const linkedDirectory = directoryFor([
+      {
+        slug: "cytfred",
+        name: "CYT Fredericksburg",
+        members: {
+          [appleEmail]: {
+            email: appleEmail,
+            name: "Pat Admin",
+            role: "Admin",
+            appPassword: "cytfred-apple-hash",
+          },
+        },
+      },
+      {
+        slug: "qa",
+        name: "QA & Demo Theater",
+        members: {
+          [appleEmail]: {
+            email: appleEmail,
+            name: "Pat Parent",
+            role: "Parent/Guardian",
+            appPassword: "qa-apple-hash",
+          },
+        },
+      },
+    ]);
+
+    const listed = await listAuthorizedWorkspaces(appleEmail, linkedDirectory);
+    assert.deepEqual(
+      listed.map((item) => item.slug).sort(),
+      ["cytfred", "qa"]
+    );
+
+    const access = createMobileAccessToken({
+      email: appleEmail,
+      name: "Pat Admin",
+      tenant: "cytfred",
+      role: "Admin",
+      scope: "staff",
+      pwdFingerprint: computeCredentialFingerprint("cytfred-apple-hash"),
+    });
+    const session = await switchMobileWorkspace(
+      { token: access, tenant: "qa" },
+      linkedDirectory
+    );
+    assert.equal(session.tenant, "qa");
+    assert.equal(session.email, appleEmail);
+    assert.equal(session.role, "Parent/Guardian");
+    assert.equal(session.scope, "parent");
+    const payload = verifyBearerToken(session.accessToken);
+    assert.equal(payload?.email, appleEmail);
+    assert.equal(payload?.role, "Parent/Guardian");
+    assert.notEqual(payload?.role, "Admin");
+  });
+
   it("switches with a refresh token and restores the original tenant role", async () => {
     const qaRefresh = createMobileRefreshToken({
       email: ownerEmail,
@@ -975,5 +1032,106 @@ describe("mobile workspace routes against a mocked directory", () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it("lists workspaces when the bearer email is a linked Apple ID email", async () => {
+    restoreCache = installDbCache({
+      organizations: [
+        { id: 1, slug: "cytfred", name: "CYT Fredericksburg", isHidden: false },
+        { id: 2, slug: "qa", name: "QA & Demo Theater", isHidden: false },
+      ],
+      people: [
+        {
+          id: 10,
+          baserowId: 100,
+          organizationId: 1,
+          firstName: "Pat",
+          lastName: "Admin",
+          fullName: "Pat Admin",
+          email: "pat.google@example.com",
+          secondaryEmail: "database@example.org",
+          roles: ["Admin"],
+          passwordHash: "cytfred-apple-hash",
+          slug: "cytfred",
+          orgName: "CYT Fredericksburg",
+          isHidden: false,
+        },
+        {
+          id: 20,
+          baserowId: 200,
+          organizationId: 2,
+          firstName: "Pat",
+          lastName: "Parent",
+          fullName: "Pat Parent",
+          email: "pat.google@example.com",
+          secondaryEmail: "database@example.org",
+          roles: ["Parent/Guardian"],
+          passwordHash: "qa-apple-hash",
+          slug: "qa",
+          orgName: "QA & Demo Theater",
+          isHidden: false,
+        },
+      ],
+      user_identities: [
+        {
+          id: 7,
+          organizationId: 1,
+          personId: 10,
+          provider: "apple",
+          providerSubject: "apple-sub-linked",
+          linkedEmail: "pat.apple@icloud.com",
+          slug: "cytfred",
+          orgName: "CYT Fredericksburg",
+          isHidden: false,
+          email: "pat.google@example.com",
+          secondaryEmail: "database@example.org",
+          fullName: "Pat Admin",
+          firstName: "Pat",
+          lastName: "Admin",
+          roles: ["Admin"],
+        },
+        {
+          id: 8,
+          organizationId: 2,
+          personId: 20,
+          provider: "apple",
+          providerSubject: "apple-sub-linked",
+          linkedEmail: "pat.apple@icloud.com",
+          slug: "qa",
+          orgName: "QA & Demo Theater",
+          isHidden: false,
+          email: "pat.google@example.com",
+          secondaryEmail: "database@example.org",
+          fullName: "Pat Parent",
+          firstName: "Pat",
+          lastName: "Parent",
+          roles: ["Parent/Guardian"],
+        },
+      ],
+    });
+
+    const listed = await listAuthorizedWorkspaces("pat.apple@icloud.com");
+    assert.ok(listed.some((item) => item.slug === "cytfred"));
+    assert.ok(listed.some((item) => item.slug === "qa"));
+
+    const access = createMobileAccessToken({
+      email: "pat.apple@icloud.com",
+      name: "Pat Admin",
+      tenant: "cytfred",
+      role: "Admin",
+      scope: "staff",
+      pwdFingerprint: computeCredentialFingerprint("cytfred-apple-hash"),
+    });
+    const listResponse = await listWorkspacesRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/workspaces", {
+        headers: { authorization: `Bearer ${access}` },
+      })
+    );
+    assert.equal(listResponse.status, 200);
+
+    const listBody = (await listResponse.json()) as {
+      workspaces: Array<{ slug: string }>;
+    };
+    assert.ok(listBody.workspaces.some((item) => item.slug === "qa"));
   });
 });

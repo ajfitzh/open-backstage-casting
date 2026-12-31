@@ -31,7 +31,10 @@ function mobileErrorResponse(error: unknown, fallback: string) {
 export async function GET(req: NextRequest) {
   try {
     const principal = await requireMobileBearer(req, FAMILY_SCOPES);
-    const hub = await loadMobileFamilyHub(principal.tenant, principal.email);
+    const includeCheckInCounts = principal.scope === "staff";
+    const hub = await loadMobileFamilyHub(principal.tenant, principal.email, {
+      includeCheckInCounts,
+    });
     if (!hub) {
       return NextResponse.json(
         { error: "Organization not found." },
@@ -52,8 +55,12 @@ export async function GET(req: NextRequest) {
         members: hub.members,
         rehearsals: hub.rehearsals,
         conflicts: hub.conflicts,
-        checkedInCount: hub.checkedInCount,
-        totalCastCount: hub.totalCastCount,
+        ...(includeCheckInCounts
+          ? {
+              checkedInCount: hub.checkedInCount,
+              totalCastCount: hub.totalCastCount,
+            }
+          : {}),
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );

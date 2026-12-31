@@ -86,6 +86,18 @@ export const updatePersonAdminSchema = z.object({
   }),
 });
 
+export const setLinkedAppleEmailSchema = z.object({
+  tenant: tenantSlugSchema,
+  personId: positiveIntIdSchema,
+  linkedEmail: z
+    .union([
+      z.literal(""),
+      z.null(),
+      z.string().trim().email("A valid Apple ID email is required.").max(254),
+    ])
+    .optional(),
+});
+
 export const createStaffPositionSchema = z.object({
   tenant: tenantSlugSchema,
   roleName: requiredText(120, "Role name is required."),

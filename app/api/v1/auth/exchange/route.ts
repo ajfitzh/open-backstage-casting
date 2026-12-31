@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAppleIdentityToken, getAllowedAppleAudiences } from "@/app/lib/apple-auth";
-import { createGoogleUser, findUserByEmail } from "@/app/lib/baserow";
-import { findWorkspacesForEmail } from "@/app/lib/tenant-directory";
+import { findUserByEmail } from "@/app/lib/baserow";
+import { resolveAppleUserForTenant } from "@/app/lib/apple-identity";
+import { findWorkspacesForAppleSignIn } from "@/app/lib/tenant-directory";
 import {
   verifyBiometricToken,
   computeCredentialFingerprint,
@@ -181,23 +182,25 @@ export async function POST(req: NextRequest) {
       const explicitTenant = sanitizeTenant(body.tenant);
       const displayName =
         (typeof body.fullName === "string" ? body.fullName.trim() : "") ||
-        verified.email.split("@")[0] ||
+        (verified.email ? verified.email.split("@")[0] : "") ||
         "Member";
 
       let resolvedTenant = explicitTenant;
       let memberName = displayName;
       let memberRole = "Parent";
+      let memberEmail = verified.email;
       let appPasswordHash: string | null | undefined;
 
       if (resolvedTenant) {
-        let existingUser = await findUserByEmail(resolvedTenant, verified.email);
-        if (!existingUser) {
-          await createGoogleUser(resolvedTenant, {
+        const existingUser = await resolveAppleUserForTenant(
+          resolvedTenant,
+          {
+            sub: verified.sub,
             email: verified.email,
             name: displayName,
-          });
-          existingUser = await findUserByEmail(resolvedTenant, verified.email);
-        }
+          },
+          { autoCreate: true }
+        );
         if (!existingUser) {
           return NextResponse.json(
             { error: "Account is not active in this workspace." },
@@ -206,9 +209,13 @@ export async function POST(req: NextRequest) {
         }
         memberName = existingUser.name || displayName;
         memberRole = existingUser.role || "Parent";
+        memberEmail = existingUser.email || verified.email;
         appPasswordHash = existingUser.appPassword;
       } else {
-        const { matched } = await findWorkspacesForEmail(verified.email);
+        const { matched } = await findWorkspacesForAppleSignIn({
+          sub: verified.sub,
+          email: verified.email,
+        });
         if (matched.length === 0) {
           return NextResponse.json(
             { error: "No workspace found for this account." },
@@ -233,7 +240,11 @@ export async function POST(req: NextRequest) {
             { status: 404, headers: NO_STORE_HEADERS }
           );
         }
-        const existingUser = await findUserByEmail(resolvedTenant, verified.email);
+        const existingUser = await resolveAppleUserForTenant(resolvedTenant, {
+          sub: verified.sub,
+          email: verified.email,
+          name: displayName,
+        });
         if (!existingUser) {
           return NextResponse.json(
             { error: "Account is not active in this workspace." },
@@ -242,6 +253,7 @@ export async function POST(req: NextRequest) {
         }
         memberName = existingUser.name || singleWorkspace.userName || displayName;
         memberRole = existingUser.role || singleWorkspace.role || "Parent";
+        memberEmail = existingUser.email || verified.email;
         appPasswordHash = existingUser.appPassword;
       }
 
@@ -249,7 +261,7 @@ export async function POST(req: NextRequest) {
       const pwdFingerprint = computeCredentialFingerprint(appPasswordHash);
 
       const accessToken = createMobileAccessToken({
-        email: verified.email,
+        email: memberEmail,
         name: memberName,
         tenant: resolvedTenant,
         role: memberRole,
@@ -259,7 +271,7 @@ export async function POST(req: NextRequest) {
       });
 
       const refreshToken = createMobileRefreshToken({
-        email: verified.email,
+        email: memberEmail,
         name: memberName,
         tenant: resolvedTenant,
         role: memberRole,
@@ -270,7 +282,7 @@ export async function POST(req: NextRequest) {
 
       const biometricToken = createBiometricToken(
         {
-          email: verified.email,
+          email: memberEmail,
           name: memberName,
           tenant: resolvedTenant,
         },
@@ -285,7 +297,7 @@ export async function POST(req: NextRequest) {
           expiresIn: 900,
           tokenType: "Bearer",
           tenant: resolvedTenant,
-          email: verified.email,
+          email: memberEmail,
           name: memberName,
           role: memberRole,
           scope,

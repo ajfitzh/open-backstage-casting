@@ -34,6 +34,9 @@ export interface DirectoryPerson {
   phone: string;
   headshot: string | null;
   roles: string[];
+  linkedAppleEmail?: string;
+  appleSubjectCaptured?: boolean;
+  appleLastUsedAt?: string | null;
 }
 
 export interface SettingsShow {

@@ -6,6 +6,7 @@ import { updateUserRoles } from '@/app/actions/admin';
 import {
   createPersonAdmin,
   deletePersonAdmin,
+  setLinkedAppleEmail,
   updatePersonAdmin,
 } from '@/app/actions/admin-crud';
 import { sendAdminInviteAction } from '@/app/actions/password-reset';
@@ -16,12 +17,14 @@ interface TeamRolesSectionProps {
   tenant: string;
   peopleList: DirectoryPerson[];
   onPeopleListChange: React.Dispatch<React.SetStateAction<DirectoryPerson[]>>;
+  canManagePeople?: boolean;
 }
 
 export function TeamRolesSection({
   tenant,
   peopleList,
   onPeopleListChange,
+  canManagePeople = true,
 }: TeamRolesSectionProps) {
   const [peopleSearch, setPeopleSearch] = useState('');
   const [editingPersonId, setEditingPersonId] = useState<number | null>(null);
@@ -29,6 +32,7 @@ export function TeamRolesSection({
   const [draftPersonName, setDraftPersonName] = useState('');
   const [draftPersonEmail, setDraftPersonEmail] = useState('');
   const [draftPersonPhone, setDraftPersonPhone] = useState('');
+  const [draftLinkedAppleEmail, setDraftLinkedAppleEmail] = useState('');
   const [savingRolesId, setSavingRolesId] = useState<number | null>(null);
   const [deletingPersonId, setDeletingPersonId] = useState<number | null>(null);
   const [showAddPerson, setShowAddPerson] = useState(false);
@@ -63,6 +67,7 @@ export function TeamRolesSection({
     setDraftPersonName(person.name || '');
     setDraftPersonEmail(person.email || '');
     setDraftPersonPhone(person.phone || '');
+    setDraftLinkedAppleEmail(person.linkedAppleEmail || '');
     setAdminNotice(null);
   };
 
@@ -75,6 +80,39 @@ export function TeamRolesSection({
   const handleSaveRoles = async (personId: number) => {
     setSavingRolesId(personId);
     setAdminNotice(null);
+
+    const appleRes = await setLinkedAppleEmail(
+      tenant,
+      personId,
+      draftLinkedAppleEmail.trim() || null
+    );
+    if (!appleRes.success) {
+      setSavingRolesId(null);
+      setAdminNotice({
+        type: 'error',
+        text: appleRes.error || 'Failed to update linked Apple ID email.',
+      });
+      return;
+    }
+
+    if (!canManagePeople) {
+      setSavingRolesId(null);
+      onPeopleListChange((prev) =>
+        prev.map((p) =>
+          p.id === personId
+            ? {
+                ...p,
+                linkedAppleEmail: appleRes.linkedAppleEmail || '',
+                appleSubjectCaptured: Boolean(appleRes.appleSubjectCaptured),
+                appleLastUsedAt: appleRes.appleLastUsedAt ?? null,
+              }
+            : p
+        )
+      );
+      setEditingPersonId(null);
+      setAdminNotice({ type: 'success', text: 'Linked Apple ID email saved.' });
+      return;
+    }
 
     const [detailsRes, rolesRes] = await Promise.all([
       updatePersonAdmin(tenant, personId, {
@@ -99,6 +137,9 @@ export function TeamRolesSection({
                 email: draftPersonEmail.trim(),
                 phone: draftPersonPhone.trim(),
                 roles: updatedRoles,
+                linkedAppleEmail: appleRes.linkedAppleEmail || '',
+                appleSubjectCaptured: Boolean(appleRes.appleSubjectCaptured),
+                appleLastUsedAt: appleRes.appleLastUsedAt ?? null,
               }
             : p
         )
@@ -168,6 +209,7 @@ export function TeamRolesSection({
           <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest">
             {peopleList.length} People
           </span>
+          {canManagePeople && (
           <button
             type="button"
             onClick={() => setShowAddPerson((v) => !v)}
@@ -175,10 +217,11 @@ export function TeamRolesSection({
           >
             <Plus size={14} /> Add Person
           </button>
+          )}
         </div>
       </div>
 
-      {showAddPerson && (
+      {canManagePeople && showAddPerson && (
         <form
           onSubmit={handleCreatePerson}
           className="p-5 rounded-2xl bg-black/30 border border-blue-500/30 space-y-4"
@@ -307,6 +350,12 @@ export function TeamRolesSection({
                       {person.name || 'Unnamed Person'}
                     </p>
                     <p className="text-xs text-zinc-500">{person.email || 'No email on file'}</p>
+                    {person.linkedAppleEmail ? (
+                      <p className="text-[11px] text-zinc-400">
+                        Linked Apple ID: {person.linkedAppleEmail}
+                        {person.appleSubjectCaptured ? ' · signed in' : ' · not used yet'}
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center flex-wrap gap-2">
@@ -360,13 +409,14 @@ export function TeamRolesSection({
                       }
                       className="px-3 py-1 rounded-lg text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 transition-colors"
                     >
-                      {isEditing ? 'Cancel' : 'Edit Roles'}
+                      {isEditing ? 'Cancel' : canManagePeople ? 'Edit Roles' : 'Link Apple ID'}
                     </button>
                   </div>
                 </div>
 
                 {isEditing && (
                   <div className="pt-3 border-t border-white/5 space-y-3">
+                    {canManagePeople && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
@@ -400,6 +450,31 @@ export function TeamRolesSection({
                         />
                       </div>
                     </div>
+                    )}
+                    <div>
+                      <label
+                        htmlFor={`linked-apple-email-${person.id}`}
+                        className="block text-[10px] font-bold uppercase text-zinc-500 mb-1"
+                      >
+                        Linked Apple ID email
+                      </label>
+                      <input
+                        id={`linked-apple-email-${person.id}`}
+                        type="email"
+                        value={draftLinkedAppleEmail}
+                        onChange={(e) => setDraftLinkedAppleEmail(e.target.value)}
+                        placeholder="name@icloud.com"
+                        className="w-full px-3 py-1.5 rounded-lg bg-zinc-950 border border-white/10 text-xs text-white"
+                      />
+                      <p className="mt-1 text-[11px] text-zinc-500">
+                        {person.appleSubjectCaptured
+                          ? `Apple ID linked${person.appleLastUsedAt ? ` · last used ${new Date(person.appleLastUsedAt).toLocaleString()}` : ''}.`
+                          : person.linkedAppleEmail
+                            ? 'Saved. Apple ID has not signed in yet.'
+                            : 'Leave blank to keep this person on their primary email and Google login.'}
+                      </p>
+                    </div>
+                    {canManagePeople && (
                     <div className="flex flex-wrap gap-2">
                       {ASSIGNABLE_GLOBAL_ROLES.map((roleName) => {
                         const selected = draftRoles.includes(roleName);
@@ -419,7 +494,9 @@ export function TeamRolesSection({
                         );
                       })}
                     </div>
+                    )}
                     <div className="flex items-center justify-between pt-1">
+                      {canManagePeople ? (
                       <button
                         type="button"
                         disabled={deletingPersonId === person.id}
@@ -433,6 +510,9 @@ export function TeamRolesSection({
                         )}
                         Delete Person
                       </button>
+                      ) : (
+                        <span />
+                      )}
                       <button
                         type="button"
                         disabled={savingRolesId === person.id}

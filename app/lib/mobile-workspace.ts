@@ -75,8 +75,10 @@ export function isReservedWorkspaceTenant(raw: unknown): boolean {
 }
 
 /**
- * Workspaces the signed-in email belongs to, using the same directory as the
- * web picker and iOS sign-in. Hidden orgs appear only when the email is a member.
+ * Workspaces the signed-in email belongs to, using the same identity-aware
+ * directory as the web picker and iOS sign-in. Matches people.email,
+ * people.secondary_email, and a linked Apple ID email or subject. Hidden orgs
+ * appear only when the signed-in identity is a member.
  */
 export async function listAuthorizedWorkspaces(
   email: string,
@@ -129,8 +131,9 @@ async function assertCurrentSessionStillValid(
 }
 
 /**
- * Issue tokens for another workspace the same email belongs to.
- * Role, scope, and password fingerprint come only from the target tenant.
+ * Issue tokens for another workspace the same signed-in identity belongs to.
+ * Membership uses the identity-aware email lookup, including a linked Apple ID
+ * email. Role, scope, and password fingerprint come only from the target tenant.
  */
 export async function switchMobileWorkspace(
   input: { token: string; tenant: unknown },

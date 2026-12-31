@@ -7,6 +7,7 @@ enum UITestMode: String, Sendable {
     case signIn = "signin"
     case signInWorkspaces = "signin-workspaces"
     case parent = "parent"
+    case actor = "actor"
     case staff = "staff"
     case stationRevoked = "station-revoked"
 }
@@ -58,6 +59,8 @@ struct UITestConfig: Sendable {
             return "Stage Manager"
         case .stationRevoked:
             return "Station"
+        case .actor:
+            return "Student"
         case .signIn, .signInWorkspaces, .parent:
             return "Parent"
         }
@@ -88,7 +91,19 @@ struct UITestConfig: Sendable {
                 email: "parent@qa.test",
                 name: "Jordan Rivera",
                 role: "Parent",
-                scope: "family"
+                scope: "parent"
+            )
+        case .actor:
+            return StoredSession(
+                accessToken: "uitest-actor-token",
+                refreshToken: "uitest-actor-refresh",
+                expiresIn: 3600,
+                tokenType: "Bearer",
+                tenant: tenant,
+                email: "avery@qa.test",
+                name: "Avery Rivera",
+                role: "Student",
+                scope: "actor"
             )
         case .staff:
             return StoredSession(
@@ -157,7 +172,7 @@ private enum UITestFixtures {
         defaultTenant: String
     ) -> (Data, Int) {
         if path == "/api/v1/auth/workspaces" && method == "GET" {
-            let harborRole = mode == .staff ? "Stage Manager" : "Parent"
+            let harborRole = mode == .staff ? "Stage Manager" : (mode == .actor ? "Student" : "Parent")
             let riverbendRole = mode == .parent ? "Admin" : harborRole
             let json = """
             {
@@ -239,6 +254,11 @@ private enum UITestFixtures {
             let viewerRole = identity.role
             let viewerScope = identity.scope
             let orgName = activeTenant == "riverbend-stage" ? "Riverbend Stage" : "Harbor Playhouse"
+            let countsJSON = viewerScope == "staff" ? """
+            ,
+              "checkedInCount": 14,
+              "totalCastCount": 18
+            """ : ""
             let json = """
             {
               "tenant": "\(escapeJSON(activeTenant))",
@@ -268,9 +288,7 @@ private enum UITestFixtures {
                   "submittedVia": "mobile",
                   "createdAtIso": "2026-10-10T15:00:00Z"
                 }
-              ],
-              "checkedInCount": 14,
-              "totalCastCount": 18
+              ]\(countsJSON)
             }
             """
             return (Data(json.utf8), 200)
@@ -757,10 +775,13 @@ private enum UITestFixtures {
         if mode == .staff {
             return ("stage@qa.test", "Morgan Ellis", "Stage Manager", "staff")
         }
+        if mode == .actor {
+            return ("avery@qa.test", "Avery Rivera", "Student", "actor")
+        }
         if mode == .parent && tenant == "riverbend-stage" {
             return ("parent@qa.test", "Jordan Rivera", "Admin", "staff")
         }
-        return ("parent@qa.test", "Jordan Rivera", "Parent", "family")
+        return ("parent@qa.test", "Jordan Rivera", "Parent", "parent")
     }
 
     private static func extractMethod(from body: Data?) -> String? {
