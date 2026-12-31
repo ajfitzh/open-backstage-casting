@@ -645,6 +645,80 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func showHistory(limit: Int = 8, cursor: Int? = nil) async throws -> ShowHistoryListResponse {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: String(cursor)))
+        }
+        return try await send(
+            path: "/api/v1/show-history",
+            method: "GET",
+            query: query,
+            authorize: true
+        )
+    }
+
+    public func showHistoryDetail(productionId: Int) async throws -> ShowHistoryDetailResponse {
+        try await send(
+            path: "/api/v1/show-history/\(productionId)",
+            method: "GET",
+            authorize: true
+        )
+    }
+
+    public func actorHistory(personId: Int, limit: Int = 20, cursor: Int? = nil) async throws -> ActorHistoryResponse {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: String(cursor)))
+        }
+        return try await send(
+            path: "/api/v1/show-history/actors/\(personId)",
+            method: "GET",
+            query: query,
+            authorize: true
+        )
+    }
+
+    public func roleHistory(
+        title: String,
+        role: String,
+        limit: Int = 20,
+        cursor: Int? = nil
+    ) async throws -> RoleHistoryResponse {
+        var query = [
+            URLQueryItem(name: "title", value: title),
+            URLQueryItem(name: "role", value: role),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ]
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: String(cursor)))
+        }
+        return try await send(
+            path: "/api/v1/show-history/roles",
+            method: "GET",
+            query: query,
+            authorize: true
+        )
+    }
+
+    /// Loads a relative API or site path, sending the bearer token for `/api/` routes.
+    public func mediaData(from rawURL: String) async throws -> Data {
+        let resolved = try resolveMediaURL(rawURL)
+        let needsAuth = resolved.path.hasPrefix("/api/")
+        return try await loadAbsolute(url: resolved, authorize: needsAuth)
+    }
+
+    public func resolveMediaURL(_ rawURL: String) throws -> URL {
+        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let absolute = URL(string: trimmed), absolute.scheme != nil {
+            return absolute
+        }
+        guard let resolved = URL(string: trimmed, relativeTo: baseURL)?.absoluteURL else {
+            throw APIError(statusCode: -1, message: "The media URL is invalid.")
+        }
+        return resolved
+    }
+
     // MARK: - Batch 6: Notification Preferences & Mailbox Attachments
 
     public func notificationPreferences() async throws -> NotificationPreferencesResponse {
@@ -840,6 +914,31 @@ public final class APIClient: Sendable {
             throw APIError(statusCode: -1, message: "Invalid URL.")
         }
         return url
+    }
+
+    private func loadAbsolute(url: URL, authorize: Bool) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        if authorize {
+            guard let session = await tokenStore.load() else {
+                throw APIError(statusCode: 401, message: "Sign in required.")
+            }
+            request.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, status) = try await transport(request)
+        guard (200..<300).contains(status) else {
+            if let envelope = try? JSONDecoder().decode(ErrorEnvelope.self, from: data) {
+                throw APIError(
+                    statusCode: status,
+                    message: envelope.error,
+                    workspaces: envelope.workspaces ?? []
+                )
+            }
+            throw APIError(statusCode: status, message: "The server returned status \(status).")
+        }
+        return data
     }
 }
 

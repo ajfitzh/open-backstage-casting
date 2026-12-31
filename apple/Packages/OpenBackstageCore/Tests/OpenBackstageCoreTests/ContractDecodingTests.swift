@@ -118,6 +118,23 @@ final class ContractDecodingTests: XCTestCase {
             XCTAssertNil(disabledFeed.liveKit)
         case "v1-devices-apns.json":
             _ = try decoder.decode(OkResult.self, from: data)
+        case "v1-show-history.json":
+            let history = try decoder.decode(ShowHistoryListResponse.self, from: data)
+            XCTAssertEqual(history.items.first?.title, "Starlight Revue")
+            XCTAssertEqual(history.items.first?.year, 2024)
+        case "v1-show-history-detail.json":
+            let detail = try decoder.decode(ShowHistoryDetailResponse.self, from: data)
+            XCTAssertEqual(detail.production.cast.first?.role, "Host")
+            XCTAssertEqual(detail.production.cast.first?.personId, 501)
+            XCTAssertEqual(detail.production.media.first?.caption, "Show poster")
+        case "v1-show-history-actor.json":
+            let actor = try decoder.decode(ActorHistoryResponse.self, from: data)
+            XCTAssertEqual(actor.name, "Remy Adler")
+            XCTAssertEqual(actor.items.first?.role, "Host")
+        case "v1-show-history-role.json":
+            let role = try decoder.decode(RoleHistoryResponse.self, from: data)
+            XCTAssertEqual(role.role, "Narrator")
+            XCTAssertEqual(role.items.first?.actorName, "Riley Chen")
         case "v1-shifts.json":
             let list = try decoder.decode(ShiftsListResponse.self, from: data)
             XCTAssertFalse(list.items.isEmpty)
@@ -199,6 +216,8 @@ final class APIClientAuthorizationTests: XCTestCase {
         _ = try? await client.unclaimSlot(slotId: 9)
         _ = try? await client.script(productionId: 1)
         _ = try? await client.greenRoom(productionId: 1)
+        _ = try? await client.showHistory()
+        _ = try? await client.showHistoryDetail(productionId: 41)
 
         let calls = await log.calls
         assertCall(calls, method: "POST", path: "/api/v1/auth/exchange", authorization: nil)
@@ -217,6 +236,8 @@ final class APIClientAuthorizationTests: XCTestCase {
         assertCall(calls, method: "POST", path: "/api/v1/mailbox/slots/9/unclaim", authorization: "Bearer access-token")
         assertCall(calls, method: "GET", path: "/api/v1/scripts/1", authorization: "Bearer access-token")
         assertCall(calls, method: "GET", path: "/api/v1/tv/green-room", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/show-history", authorization: "Bearer access-token")
+        assertCall(calls, method: "GET", path: "/api/v1/show-history/41", authorization: "Bearer access-token")
 
         let poll = try XCTUnwrap(calls.first { $0.path == "/api/v1/tv/pair/poll" })
         XCTAssertTrue(poll.query.contains("code=123456"))
