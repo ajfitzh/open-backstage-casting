@@ -81,6 +81,8 @@ struct FamilyHubView: View {
                             }
                         }
                         .padding(.horizontal, 16)
+
+                        ShowHistoryCarouselView(model: model)
                     }
                     .padding(.top, 10)
                     .padding(.bottom, 24)
