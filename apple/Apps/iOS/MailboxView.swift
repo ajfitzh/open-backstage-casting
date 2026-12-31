@@ -113,10 +113,12 @@ struct MailboxView<TopBar: View>: View {
                         // Subtle workspace eyebrow + compact segmented filter
                         VStack(alignment: .leading, spacing: 10) {
                             if !mailbox.orgName.isEmpty {
-                                Text(mailbox.orgName.uppercased())
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Color.stagedSecondaryText)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                DynamicTypeLabel(
+                                    text: mailbox.orgName.uppercased(),
+                                    style: .caption1,
+                                    color: UIColor(Color.stagedSecondaryText),
+                                    weight: .semibold
+                                )
                             }
 
                             Picker("Filter messages", selection: $selectedFilter) {
@@ -213,23 +215,30 @@ struct MailboxView<TopBar: View>: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(broadcastLabel(banner.kind).uppercased())
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.stagedAmber)
-                            .fixedSize(horizontal: false, vertical: true)
+                        DynamicTypeLabel(
+                            text: broadcastLabel(banner.kind).uppercased(),
+                            style: .caption1,
+                            color: UIColor(Color.stagedAmber),
+                            weight: .semibold
+                        )
                         Spacer()
-                        Text(MailboxTimestampFormatter.format(banner.lastMessageAt))
-                            .font(.caption)
-                            .foregroundStyle(Color.stagedSecondaryText)
+                        DynamicTypeLabel(
+                            text: MailboxTimestampFormatter.format(banner.lastMessageAt),
+                            style: .caption1,
+                            color: UIColor(Color.stagedSecondaryText)
+                        )
                     }
-                    Text(banner.subject)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(banner.lastMessagePreview)
-                        .font(.footnote)
-                        .foregroundStyle(Color.stagedSecondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                    DynamicTypeLabel(
+                        text: banner.subject,
+                        style: .subheadline,
+                        color: UIColor(Color.stagedPrimaryText),
+                        weight: .semibold
+                    )
+                    DynamicTypeLabel(
+                        text: banner.lastMessagePreview,
+                        style: .footnote,
+                        color: UIColor(Color.stagedSecondaryText)
+                    )
                 }
             }
             .padding(12)
@@ -264,23 +273,28 @@ struct MailboxView<TopBar: View>: View {
             .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
-                    .font(.body)
-                    .foregroundStyle(Color.stagedPrimaryText)
-                Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
-                    .font(.body)
-                    .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
-                Text(thread.subject)
-                    .font(.body)
-                    .foregroundStyle(Color.stagedPrimaryText)
+                DynamicTypeLabel(
+                    text: thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName,
+                    color: UIColor(Color.stagedPrimaryText)
+                )
+                DynamicTypeLabel(
+                    text: MailboxTimestampFormatter.format(thread.lastMessageAt),
+                    color: UIColor(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
+                )
+                DynamicTypeLabel(
+                    text: thread.subject,
+                    color: UIColor(Color.stagedPrimaryText)
+                )
                 if thread.kind != "direct" {
-                    Text(broadcastLabel(thread.kind))
-                        .font(.body)
-                        .foregroundStyle(Color.stagedAmber)
+                    DynamicTypeLabel(
+                        text: broadcastLabel(thread.kind),
+                        color: UIColor(Color.stagedAmber)
+                    )
                 }
-                Text(thread.lastMessagePreview)
-                    .font(.body)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                DynamicTypeLabel(
+                    text: thread.lastMessagePreview,
+                    color: UIColor(Color.stagedSecondaryText)
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

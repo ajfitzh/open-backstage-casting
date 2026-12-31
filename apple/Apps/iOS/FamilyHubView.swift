@@ -14,6 +14,7 @@ struct FamilyHubView: View {
     var body: some View {
         Group {
             if let hub {
+                VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if isOffline {
@@ -88,7 +89,10 @@ struct FamilyHubView: View {
                     .padding(.top, 10)
                     .padding(.bottom, 24)
                 }
-                .padding(.bottom, 110)
+                (colorScheme == .dark ? Color.black : Color.white)
+                    .frame(height: 110)
+                    .accessibilityHidden(true)
+                }
                 .background(colorScheme == .dark ? Color.black : Color.white)
             } else if isLoading {
                 ProgressView("Loading family hub")
