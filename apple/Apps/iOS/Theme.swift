@@ -450,8 +450,11 @@ struct StatusPill: View {
             .font(.caption.weight(.semibold))
             .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
             .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
             .clipShape(Capsule())
             .overlay {

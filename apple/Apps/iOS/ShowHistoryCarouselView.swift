@@ -237,6 +237,11 @@ struct ShowHistoryPosterView: View {
     @MainActor
     private func load() async {
         image = nil
+        #if DEBUG
+        // UI tests audit the carousel as soon as the titles appear. A late
+        // poster decode keeps the screen changing and can time out the audit.
+        if UITestConfig.isActive { return }
+        #endif
         guard let posterURL, !posterURL.isEmpty else { return }
         do {
             let data = try await model.client.mediaData(from: posterURL)

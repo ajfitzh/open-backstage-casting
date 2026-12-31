@@ -27,6 +27,8 @@ final class ShowHistoryAuditTests: XCTestCase {
         app.scrollUntilAboveTabBar(historyHeader)
         XCTAssertTrue(historyHeader.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["The Painted Door"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 2))
 
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "show-history-\(mode)-\(theme)", auditTypes: .all)
