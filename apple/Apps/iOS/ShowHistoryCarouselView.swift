@@ -144,7 +144,8 @@ struct ShowHistoryCardView: View {
                 posterURL: item.posterUrl,
                 model: model
             )
-            .frame(height: 168)
+            .aspectRatio(2 / 3, contentMode: .fit)
+            .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
 
             Text(item.title)
@@ -181,11 +182,12 @@ struct ShowHistoryPosterView: View {
 
     var body: some View {
         ZStack {
+            Color.stagedSurface
             fallbackPoster
             if let image {
                 image
                     .resizable()
-                    .scaledToFill()
+                    .scaledToFit()
             }
         }
         .clipped()
@@ -262,8 +264,9 @@ struct ShowHistoryDetailView: View {
                     posterURL: detail?.posterUrl ?? preview.posterUrl,
                     model: model
                 )
+                .aspectRatio(2 / 3, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .frame(height: 240)
+                .frame(maxHeight: 360)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .accessibilityLabel("Poster for \(detail?.title ?? preview.title)")
 
@@ -323,12 +326,14 @@ struct ShowHistoryDetailView: View {
                                             posterURL: item.url,
                                             model: model
                                         )
-                                        .frame(width: 220, height: 148)
+                                        .frame(width: 220, height: 168)
                                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                         Text(item.caption ?? item.type)
                                             .font(.caption)
                                             .foregroundStyle(Color.stagedSecondaryText)
                                             .lineLimit(2)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(width: 220, alignment: .leading)
                                     }
                                     .accessibilityElement(children: .combine)
                                     .accessibilityLabel(item.caption ?? "Show picture")
