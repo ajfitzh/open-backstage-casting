@@ -14,6 +14,7 @@ import {
   mapRoleToScope,
 } from "@/app/lib/mobile-bearer";
 import { resolveMobileQaTesterRequest } from "@/app/lib/mobile-quick-auth";
+import { handleSwitchWorkspaceExchange } from "@/app/lib/mobile-workspace";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,8 @@ export async function POST(req: NextRequest) {
       tenant?: string;
       biometricToken?: string;
       email?: string;
+      refreshToken?: string;
+      accessToken?: string;
     };
     let body: ExchangeBody | null = null;
 
@@ -59,9 +62,17 @@ export async function POST(req: NextRequest) {
     }
 
     const method = body.method;
-    if (method !== "apple" && method !== "biometric" && method !== "qa-tester") {
+    if (
+      method !== "apple" &&
+      method !== "biometric" &&
+      method !== "qa-tester" &&
+      method !== "switch-workspace"
+    ) {
       return NextResponse.json(
-        { error: "Invalid exchange method. Must be 'apple', 'biometric', or 'qa-tester'." },
+        {
+          error:
+            "Invalid exchange method. Must be 'apple', 'biometric', 'qa-tester', or 'switch-workspace'.",
+        },
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
@@ -71,6 +82,10 @@ export async function POST(req: NextRequest) {
         { error: "Invalid workspace selection." },
         { status: 400, headers: NO_STORE_HEADERS }
       );
+    }
+
+    if (method === "switch-workspace") {
+      return handleSwitchWorkspaceExchange(req, body);
     }
 
     if (method === "qa-tester") {

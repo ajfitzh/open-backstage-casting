@@ -87,6 +87,10 @@ final class ContractDecodingTests: XCTestCase {
         case "v1-auth.json":
             let auth = try decoder.decode(AuthSession.self, from: data)
             XCTAssertEqual(auth.expiresIn, 900)
+        case "v1-auth-workspaces.json":
+            let listed = try decoder.decode(AuthorizedWorkspacesResponse.self, from: data)
+            XCTAssertEqual(listed.workspaces.count, 2)
+            XCTAssertEqual(listed.workspaces.last?.name, "QA & Demo Theater")
         case "v1-family-hub.json":
             let hub = try decoder.decode(FamilyHub.self, from: data)
             XCTAssertEqual(hub.checkedInCount, 1)
@@ -197,6 +201,8 @@ final class APIClientAuthorizationTests: XCTestCase {
         _ = try? await client.refresh()
         _ = try? await client.startPairing()
         _ = try? await client.pollPairing(code: "123456", pollToken: "tok")
+        _ = try? await client.listWorkspaces()
+        _ = try? await client.switchWorkspace(tenant: "qa")
         _ = try? await client.familyHub()
         _ = try? await client.schedule(productionId: 1)
         _ = try? await client.schedule()
@@ -220,10 +226,18 @@ final class APIClientAuthorizationTests: XCTestCase {
         _ = try? await client.showHistoryDetail(productionId: 41)
 
         let calls = await log.calls
-        assertCall(calls, method: "POST", path: "/api/v1/auth/exchange", authorization: nil)
+        let unauthenticatedExchange = calls.filter {
+            $0.method == "POST" && $0.path == "/api/v1/auth/exchange" && $0.authorization == nil
+        }
+        XCTAssertFalse(unauthenticatedExchange.isEmpty)
         assertCall(calls, method: "POST", path: "/api/v1/auth/refresh", authorization: nil)
         assertCall(calls, method: "POST", path: "/api/v1/tv/pair/start", authorization: nil)
         assertCall(calls, method: "GET", path: "/api/v1/tv/pair/poll", authorization: nil)
+        assertCall(calls, method: "GET", path: "/api/v1/auth/workspaces", authorization: "Bearer access-token")
+        let switchExchange = calls.first {
+            $0.method == "POST" && $0.path == "/api/v1/auth/exchange" && $0.authorization == "Bearer access-token"
+        }
+        XCTAssertNotNil(switchExchange)
         assertCall(calls, method: "GET", path: "/api/v1/family/hub", authorization: "Bearer access-token")
         assertCall(calls, method: "GET", path: "/api/v1/schedule", authorization: "Bearer access-token")
         assertCall(calls, method: "POST", path: "/api/v1/family/conflicts", authorization: "Bearer access-token")

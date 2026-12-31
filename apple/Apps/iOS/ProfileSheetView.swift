@@ -135,14 +135,12 @@ struct ProfileSheetView: View {
 
                 Section {
                     NavigationLink {
-                        WorkspaceSwitcherView(
-                            workspaces: currentWorkspaces,
-                            activeSlug: model.currentTenant
-                        )
+                        WorkspaceSwitcherScreen(model: model)
                     } label: {
                         Text("Switch workspace")
                             .font(.body)
                     }
+                    .accessibilityIdentifier("profile.switchWorkspace")
                 } header: {
                     Text("Workspace")
                         .font(.footnote.weight(.semibold))
@@ -279,19 +277,71 @@ struct ProfileSheetView: View {
         return scope.isEmpty ? "—" : scope.capitalized
     }
 
-    private var currentWorkspaces: [AuthorizedWorkspaceDTO] {
-        #if DEBUG
-        if let testWorkspaces = UITestConfig.current?.authorizedWorkspaces {
-            return testWorkspaces
+}
+
+private struct WorkspaceSwitcherScreen: View {
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var workspaces: [AuthorizedWorkspaceDTO] = []
+    @State private var isLoading = true
+    @State private var isSwitching = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Group {
+            if isLoading && workspaces.isEmpty {
+                ProgressView("Loading workspaces")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .stagedScreenBackground()
+            } else {
+                WorkspaceSwitcherView(
+                    workspaces: workspaces,
+                    activeSlug: model.currentTenant,
+                    isSwitching: isSwitching,
+                    errorMessage: errorMessage,
+                    onSelect: { workspace in
+                        Task { await switchTo(workspace) }
+                    }
+                )
+            }
         }
-        #endif
-        return [
-            AuthorizedWorkspaceDTO(
-                slug: model.currentTenant,
-                name: model.currentTenant,
-                role: displayRole
-            ),
-        ]
+        .task {
+            await loadWorkspaces()
+        }
+    }
+
+    @MainActor
+    private func loadWorkspaces() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            workspaces = try await model.listAuthorizedWorkspaces()
+            errorMessage = nil
+        } catch {
+            errorMessage = model.message(for: error)
+            if workspaces.isEmpty {
+                workspaces = [
+                    AuthorizedWorkspaceDTO(
+                        slug: model.currentTenant,
+                        name: model.currentTenant,
+                        role: model.session?.role ?? "Member"
+                    ),
+                ]
+            }
+        }
+    }
+
+    @MainActor
+    private func switchTo(_ workspace: AuthorizedWorkspaceDTO) async {
+        isSwitching = true
+        defer { isSwitching = false }
+        errorMessage = nil
+        do {
+            try await model.switchWorkspace(to: workspace.slug)
+            dismiss()
+        } catch {
+            errorMessage = model.message(for: error)
+        }
     }
 }
 

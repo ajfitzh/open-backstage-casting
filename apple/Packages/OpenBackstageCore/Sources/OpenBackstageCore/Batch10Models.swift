@@ -13,6 +13,15 @@ public struct AuthorizedWorkspaceDTO: Codable, Sendable, Equatable, Identifiable
         self.name = name
         self.role = role
     }
+
+    public func accessibilityLabel(selected: Bool) -> String {
+        let selection = selected ? "selected" : "not selected"
+        return "\(name), \(role), \(selection)"
+    }
+}
+
+public struct AuthorizedWorkspacesResponse: Codable, Sendable, Equatable {
+    public var workspaces: [AuthorizedWorkspaceDTO]
 }
 
 public struct ActiveSessionDTO: Codable, Sendable, Equatable, Identifiable {
