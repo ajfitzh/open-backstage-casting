@@ -57,7 +57,12 @@ struct FamilyHubView: View {
                                     }
                                 }
                             }
+                        }
+                        .padding(.horizontal, 16)
 
+                        ShowHistoryCarouselView(model: model)
+
+                        VStack(alignment: .leading, spacing: 10) {
                             sectionCard(title: "Rehearsals") {
                                 if hub.rehearsals.isEmpty {
                                     Text("No rehearsals yet.")
@@ -83,8 +88,6 @@ struct FamilyHubView: View {
                             }
                         }
                         .padding(.horizontal, 16)
-
-                        ShowHistoryCarouselView(model: model)
                     }
                     .padding(.top, 10)
                     .padding(.bottom, 24)

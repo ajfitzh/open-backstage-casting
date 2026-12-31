@@ -221,42 +221,6 @@ struct StagedTintedPillButtonStyle: ButtonStyle {
     }
 }
 
-#if canImport(UIKit)
-/// UIKit label that participates fully in Dynamic Type for accessibility audits.
-struct DynamicTypeLabel: UIViewRepresentable {
-    let text: String
-    var style: UIFont.TextStyle = .body
-    var color: UIColor = .label
-    var weight: UIFont.Weight = .regular
-
-    func makeUIView(context: Context) -> UILabel {
-        let label = UILabel()
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        label.isAccessibilityElement = false
-        return label
-    }
-
-    func updateUIView(_ label: UILabel, context: Context) {
-        label.text = text
-        label.textColor = color
-        label.adjustsFontForContentSizeCategory = true
-        if weight == .regular {
-            label.font = UIFont.preferredFont(forTextStyle: style)
-        } else {
-            let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
-            label.font = UIFont(
-                descriptor: descriptor.addingAttributes([
-                    .traits: [UIFontDescriptor.TraitKey.weight: weight],
-                ]),
-                size: 0
-            )
-        }
-    }
-}
-#endif
-
 extension View {
     func stagedCardStyle() -> some View {
         modifier(StagedCardStyle())

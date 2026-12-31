@@ -48,9 +48,9 @@ final class MailboxAuditTests: XCTestCase {
         // row rather than the non-interactive pinned broadcast card at the top of the list.
         let firstThreadPredicate = NSPredicate(format: "label CONTAINS %@", "Tech Week Call Times & Snacks")
         let fallbackThreadPredicate = NSPredicate(format: "label CONTAINS %@", "Costume Fitting Reminder")
-        var threadRow = app.buttons.matching(firstThreadPredicate).firstMatch
+        var threadRow = app.descendants(matching: .any).matching(firstThreadPredicate).firstMatch
         if !threadRow.waitForExistence(timeout: 5) {
-            threadRow = app.buttons.matching(fallbackThreadPredicate).firstMatch
+            threadRow = app.descendants(matching: .any).matching(fallbackThreadPredicate).firstMatch
         }
         XCTAssertTrue(threadRow.waitForExistence(timeout: 10))
         threadRow.tap()
