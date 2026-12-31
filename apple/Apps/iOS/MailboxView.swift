@@ -293,6 +293,7 @@ struct MailboxView<TopBar: View>: View {
                     .background(paperBackground)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background(paperBackground)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

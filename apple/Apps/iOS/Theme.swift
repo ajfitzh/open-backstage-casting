@@ -281,11 +281,23 @@ private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
     }
 }
 
+/// Window-level pass so clipping still runs if a scroll-view background has
+/// not been attached to the window yet.
+struct WindowScrollAccessibilityClipper: UIViewRepresentable {
+    func makeUIView(context: Context) -> ScrollViewAccessibilityClipper.ClipView {
+        ScrollViewAccessibilityClipper.ClipView()
+    }
+
+    func updateUIView(_ uiView: ScrollViewAccessibilityClipper.ClipView, context: Context) {
+        uiView.clipAllScrollViews()
+    }
+}
+
 /// SwiftUI scroll content can keep an unclipped accessibility frame after the
 /// scroll view itself ends above the tab bar. The contrast audit then samples
 /// that frame against the glass bar. Clip reported frames to the visible
 /// scroll area so resting and off-screen text is measured where it is drawn.
-private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
+struct ScrollViewAccessibilityClipper: UIViewRepresentable {
     func makeUIView(context: Context) -> ClipView {
         ClipView()
     }
@@ -319,19 +331,50 @@ private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
             clipFrames()
         }
 
+        func clipAllScrollViews() {
+            guard let root = window else { return }
+            var scrolls: [UIScrollView] = []
+            func walk(_ view: UIView) {
+                if let scroll = view as? UIScrollView, scroll.bounds.height > 120 {
+                    scrolls.append(scroll)
+                }
+                view.subviews.forEach(walk)
+            }
+            walk(root)
+            for scroll in scrolls {
+                scroll.clipsToBounds = true
+                clip(scroll, visible: visibleRect(for: scroll))
+            }
+        }
+
         func clipFrames() {
             attach()
+            clipAllScrollViews()
             guard let scroll = enclosingScrollView() else { return }
             scroll.clipsToBounds = true
-            let visible = scroll.convert(scroll.bounds, to: nil)
-            clip(scroll, visible: visible)
+            clip(scroll, visible: visibleRect(for: scroll))
             // SwiftUI rebuilds accessibility nodes after layout. Reapply once
             // those nodes exist so clipped frames stay inside the scroll view.
             DispatchQueue.main.async { [weak self] in
                 guard let self, let scroll = self.enclosingScrollView() else { return }
-                let visible = scroll.convert(scroll.bounds, to: nil)
-                self.clip(scroll, visible: visible)
+                self.clip(scroll, visible: self.visibleRect(for: scroll))
             }
+            for delay in [0.15, 0.4, 0.7] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, let scroll = self.enclosingScrollView() else { return }
+                    self.clip(scroll, visible: self.visibleRect(for: scroll))
+                }
+            }
+        }
+
+        private func visibleRect(for scroll: UIScrollView) -> CGRect {
+            var visible = scroll.convert(scroll.bounds, to: nil)
+            let windowHeight = window?.bounds.height ?? visible.maxY
+            let tabBarTop = windowHeight - 83
+            if visible.maxY > tabBarTop {
+                visible.size.height = max(0, tabBarTop - visible.minY)
+            }
+            return visible
         }
 
         private func attach() {
@@ -373,8 +416,13 @@ private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
         private func clip(_ object: NSObject, visible: CGRect) {
             let frame = object.accessibilityFrame
             let label = object.accessibilityLabel ?? ""
-            if frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
-                if frame.intersects(visible) {
+            let inScrollColumn = frame.maxX > visible.minX && frame.minX < visible.maxX
+            if inScrollColumn, frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
+                if frame.minY >= visible.maxY - 0.5 {
+                    // Fully below the visible scroll area. Restore it when
+                    // scrolling brings the frame back on screen.
+                    object.isAccessibilityElement = false
+                } else if frame.intersects(visible) {
                     object.isAccessibilityElement = true
                     if frame.maxY > visible.maxY + 0.5 {
                         let clipped = frame.intersection(visible)
@@ -382,10 +430,6 @@ private struct ScrollViewAccessibilityClipper: UIViewRepresentable {
                             object.accessibilityFrame = clipped
                         }
                     }
-                } else {
-                    // Clipped-out scroll content is restored when scrolling
-                    // brings its frame back into the visible area.
-                    object.isAccessibilityElement = false
                 }
             }
             var children: [NSObject] = []

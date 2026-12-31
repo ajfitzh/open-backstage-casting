@@ -216,7 +216,7 @@ struct CrewDashboardView: View {
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
                                     isSelected
-                                        ? Color(stagedHex: "1D4ED8")
+                                        ? Color(stagedHex: "1E3A8A")
                                         : (colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
                                 )
                                 .clipShape(Capsule())
