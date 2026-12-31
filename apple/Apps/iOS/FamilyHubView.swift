@@ -25,6 +25,7 @@ struct FamilyHubView: View {
                         }
 
                         upcomingCallsCarousel(hub, rehearsals: rehearsals)
+                            .accessibilityIdentifier("today-next-call")
 
                         VStack(alignment: .leading, spacing: 10) {
                             if showsStaffCheckIn(hub) {
@@ -296,6 +297,7 @@ struct FamilyHubView: View {
             content()
         }
         .stagedCardStyle()
+        .accessibilityIdentifier(title == "Household" ? "today-household" : "today-section-\(title)")
     }
 
     @MainActor

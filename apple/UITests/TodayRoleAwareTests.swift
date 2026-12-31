@@ -9,8 +9,8 @@ final class TodayRoleAwareTests: XCTestCase {
 
     func testParentTodayHidesStaffCheckIn() throws {
         let app = launch(mode: "parent")
-        XCTAssertTrue(elementExists(app, label: "Household"), missingTodayMessage(app))
-        XCTAssertFalse(elementExists(app, label: "Check-In"))
+        XCTAssertTrue(app.descendants(matching: .any)["today-household"].waitForExistence(timeout: 10), missingTodayMessage(app))
+        XCTAssertFalse(app.descendants(matching: .any)["today-check-in"].exists)
         XCTAssertFalse(app.buttons["QR Check-In"].exists)
         XCTAssertFalse(elementExists(app, label: "14/18 Checked In"))
         XCTAssertTrue(
@@ -21,6 +21,7 @@ final class TodayRoleAwareTests: XCTestCase {
 
     func testActorTodayHidesStaffCheckInAndShowsOwnCall() throws {
         let app = launch(mode: "actor")
+        XCTAssertFalse(app.descendants(matching: .any)["today-check-in"].exists)
         XCTAssertFalse(app.buttons["QR Check-In"].exists)
         XCTAssertFalse(elementExists(app, label: "14/18 Checked In"))
         XCTAssertTrue(
@@ -32,7 +33,7 @@ final class TodayRoleAwareTests: XCTestCase {
 
     func testStaffTodayKeepsCheckInAndAttendanceCounts() throws {
         let app = launch(mode: "staff")
-        XCTAssertTrue(elementExists(app, label: "Check-In"), missingTodayMessage(app))
+        XCTAssertTrue(app.descendants(matching: .any)["today-check-in"].waitForExistence(timeout: 10), missingTodayMessage(app))
         XCTAssertTrue(app.buttons["QR Check-In"].waitForExistence(timeout: 10), missingTodayMessage(app))
         XCTAssertTrue(elementExists(app, label: "14/18 Checked In"), missingTodayMessage(app))
     }
@@ -42,22 +43,12 @@ final class TodayRoleAwareTests: XCTestCase {
         app.launchArguments = ["--uitest-mode=\(mode)", "--uitest-theme=light"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(waitForToday(app), missingTodayMessage(app))
+        XCTAssertTrue(
+            app.descendants(matching: .any)["today-next-call"].waitForExistence(timeout: 15)
+                || app.descendants(matching: .any)["today-household"].waitForExistence(timeout: 2),
+            missingTodayMessage(app)
+        )
         return app
-    }
-
-    private func waitForToday(_ app: XCUIApplication) -> Bool {
-        let deadline = Date().addingTimeInterval(15)
-        while Date() < deadline {
-            if elementExists(app, label: "Next Call")
-                || elementExists(app, label: "Next call: Peter Pan Jr.")
-                || elementExists(app, label: "Household")
-            {
-                return true
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-        }
-        return false
     }
 
     private func elementExists(_ app: XCUIApplication, label: String) -> Bool {
@@ -67,10 +58,12 @@ final class TodayRoleAwareTests: XCTestCase {
     private func missingTodayMessage(_ app: XCUIApplication) -> String {
         let labels = app.descendants(matching: .any)
             .allElementsBoundByIndex
-            .prefix(40)
             .map { element in
                 let label = element.label.trimmingCharacters(in: .whitespacesAndNewlines)
-                return label.isEmpty ? element.identifier : label
+                let identifier = element.identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !identifier.isEmpty && !label.isEmpty { return "\(identifier)=\(label)" }
+                if !identifier.isEmpty { return identifier }
+                return label
             }
             .filter { !$0.isEmpty }
         return "Today content missing. Visible labels: \(labels.joined(separator: " | "))"
