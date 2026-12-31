@@ -35,8 +35,9 @@ struct ScheduleView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 16)
-                    .padding(.bottom, 108)
+                    .padding(.bottom, 24)
                 }
+                .stagedTabBarClearance()
             } else if isLoading {
                 ProgressView("Loading schedule")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

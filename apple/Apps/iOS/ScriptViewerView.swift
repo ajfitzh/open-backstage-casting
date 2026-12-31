@@ -6,7 +6,6 @@ import UIKit
 struct ScriptViewerView: View {
     @ObservedObject var model: AppModel
     @Environment(\.colorScheme) private var colorScheme
-    @ScaledMetric(relativeTo: .body) private var scaledDialogueSize: CGFloat = 18
 
     @State private var productions: [ScriptProduction] = []
     @State private var selectedProductionId: Int?
@@ -32,18 +31,18 @@ struct ScriptViewerView: View {
     @AppStorage("staged.scriptTextSizeStep") private var textSizeStep = 1
 
     private let hidePercents = [25, 50, 75, 100]
-    private let textSizeMultipliers: [CGFloat] = [0.92, 1.0, 1.12, 1.24]
+    private let textSizeStepCount = 4
 
     private var paperBackground: Color {
         colorScheme == .dark ? Color(stagedHex: "0B0B0D") : Color(stagedHex: "FAF9F6")
     }
 
-    private var scriptDynamicTypeSize: DynamicTypeSize {
-        switch min(max(textSizeStep, 0), textSizeMultipliers.count - 1) {
-        case 0: return .medium
-        case 1: return .large
-        case 2: return .xLarge
-        default: return .xxLarge
+    private var dialogueTextStyle: Font.TextStyle {
+        switch min(max(textSizeStep, 0), textSizeStepCount - 1) {
+        case 0: return .callout
+        case 1: return .body
+        case 2: return .title3
+        default: return .title2
         }
     }
 
@@ -110,7 +109,6 @@ struct ScriptViewerView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .dynamicTypeSize(scriptDynamicTypeSize)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         if !isChromeVisible {
@@ -122,11 +120,12 @@ struct ScriptViewerView: View {
                 }
                 .contentMargins(.top, 12, for: .scrollContent)
                 .contentMargins(.bottom, 120, for: .scrollContent)
+                .stagedTabBarClearance()
                 .modifier(ScriptScrollChromeTracker(isChromeVisible: $isChromeVisible, lastOffsetY: $lastScrollOffsetY))
 
                 if document != nil {
                     floatingQuickActionPill(proxy: proxy)
-                        .padding(.bottom, 8)
+                        .padding(.bottom, 96)
                         .offset(y: isChromeVisible ? 0 : 72)
                         .opacity(isChromeVisible ? 1 : 0)
                         .allowsHitTesting(isChromeVisible)
@@ -138,7 +137,7 @@ struct ScriptViewerView: View {
             .toolbar(isChromeVisible ? .visible : .hidden, for: .navigationBar)
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+            .toolbarBackground(Color.stagedCard, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
             .stagedProfileToolbar(model: model)
             .refreshable { await loadProductions() }
@@ -295,8 +294,8 @@ struct ScriptViewerView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(header.eyebrow.uppercased())
                     .font(.caption.weight(.semibold))
-                    .tracking(1.1)
                     .foregroundStyle(Color.stagedSecondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(header.title)
                     .font(.system(.title2, design: .serif, weight: .bold))
                     .foregroundStyle(Color.primary)
@@ -326,7 +325,7 @@ struct ScriptViewerView: View {
                         hidePercent: hidePercent,
                         isPeeked: peekedIds.contains(element.id),
                         isSpeaking: speaker.speakingElementId == element.id,
-                        dialogueFontSize: scaledDialogueSize,
+                        dialogueTextStyle: dialogueTextStyle,
                         onTapPeek: {
                             if peekedIds.contains(element.id) {
                                 peekedIds.remove(element.id)
@@ -361,10 +360,10 @@ struct ScriptViewerView: View {
                 isShowingSceneJump = true
             } label: {
                 Label("Scene Jump", systemImage: "list.bullet")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 40)
+                    .frame(minHeight: 44)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -375,26 +374,26 @@ struct ScriptViewerView: View {
                 .opacity(0.4)
 
             Button {
-                textSizeStep = (textSizeStep + 1) % textSizeMultipliers.count
+                textSizeStep = (textSizeStep + 1) % textSizeStepCount
             } label: {
                 Label("Text Size", systemImage: "textformat.size")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 40)
+                    .frame(minHeight: 44)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Cycle text size")
-            .accessibilityValue("Size \(textSizeStep + 1) of \(textSizeMultipliers.count)")
+            .accessibilityValue("Size \(textSizeStep + 1) of \(textSizeStepCount)")
             .accessibilityIdentifier("script.quickAction.textSize")
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(Color.stagedCard, in: Capsule())
+        .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white, in: Capsule())
         .overlay(
             Capsule()
-                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), lineWidth: 1)
+                .stroke(colorScheme == .dark ? Color.white.opacity(0.28) : Color.black.opacity(0.18), lineWidth: 1)
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, y: 4)
     }
@@ -657,7 +656,7 @@ private struct ScriptLineRow: View {
     let hidePercent: Int
     let isPeeked: Bool
     let isSpeaking: Bool
-    let dialogueFontSize: CGFloat
+    let dialogueTextStyle: Font.TextStyle
     let onTapPeek: () -> Void
     let onSpeakToggle: (String) -> Void
     let onToggleHighlightRole: (String) -> Void
@@ -764,12 +763,12 @@ private struct ScriptLineRow: View {
                 if !characterNames.isEmpty {
                     Text(characterNames.uppercased())
                         .font(.caption.weight(.semibold))
-                        .tracking(1.2)
                         .foregroundStyle(isHighlightedRole ? Color.stagedAccent : Color.stagedSecondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Text(text)
-                    .font(.system(.body, design: .serif))
+                    .font(.system(dialogueTextStyle, design: .serif))
                     .foregroundStyle(Color.primary)
                     .lineSpacing(6)
                     .multilineTextAlignment(.leading)

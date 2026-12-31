@@ -47,7 +47,7 @@ struct FamilyHubView: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(member.name)
                                                 .font(.body)
-                                                .foregroundStyle(.primary)
+                                                .foregroundStyle(Color.primary)
                                             Text(member.roles.joined(separator: ", "))
                                                 .font(.subheadline.weight(.medium))
                                                 .foregroundStyle(Color.stagedSecondaryText)
@@ -83,8 +83,9 @@ struct FamilyHubView: View {
                         .padding(.horizontal, 16)
                     }
                     .padding(.top, 10)
-                    .padding(.bottom, 108)
+                    .padding(.bottom, 24)
                 }
+                .stagedTabBarClearance()
             } else if isLoading {
                 ProgressView("Loading family hub")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -287,6 +288,7 @@ struct FamilyHubView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.headline)
+                .foregroundStyle(Color.primary)
             content()
         }
         .stagedCardStyle()
@@ -332,9 +334,10 @@ struct RehearsalRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rehearsal.productionTitle)
                 .font(.body)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
             Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
                 .font(.subheadline)
+                .foregroundStyle(Color.primary)
             Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
                 .foregroundStyle(Color.stagedSecondaryText)

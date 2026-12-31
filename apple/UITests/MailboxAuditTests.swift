@@ -32,7 +32,7 @@ final class MailboxAuditTests: XCTestCase {
         app.tapTab("Mailbox")
         XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
         let mailboxNav = app.navigationBars["Mailbox"]
-        XCTAssertTrue(app.staticTexts["1 unread"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Unread (1)"].waitForExistence(timeout: 10))
 
         // Record actual exposed labels/identifiers for the icon-only compose button and profile button.
         let navButtons = mailboxNav.buttons.allElementsBoundByIndex
