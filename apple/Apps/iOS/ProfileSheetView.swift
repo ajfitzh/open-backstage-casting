@@ -215,7 +215,8 @@ struct ProfileSheetView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.stagedPrimaryText)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color(stagedHex: "1D4ED8"))
                 }
             }
         }

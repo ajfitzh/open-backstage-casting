@@ -249,8 +249,12 @@ extension View {
     /// Keeps tab-root content above the iOS 27 floating tab bar so contrast
     /// audits do not sample text drawn through Liquid Glass chrome.
     func stagedTabBarClearance() -> some View {
-        padding(.bottom, 96)
-            .clipped()
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.stagedSurface
+                .frame(height: 96)
+                .accessibilityHidden(true)
+        }
+        .clipped()
     }
 }
 

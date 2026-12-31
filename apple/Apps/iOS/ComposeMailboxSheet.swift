@@ -125,24 +125,26 @@ struct ComposeMailboxSheet: View {
             }
             .navigationTitle("New Message")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.stagedCard, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button {
+                    Button("Cancel") {
                         dismiss()
-                    } label: {
-                        Text("Cancel")
-                            .font(.body)
                     }
+                    .font(.body.weight(.semibold))
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(stagedHex: "1D4ED8"))
                     .disabled(isSending)
                 }
                 if canCompose && didLoadRecipients {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button {
+                        Button("Send") {
                             Task { await send() }
-                        } label: {
-                            Text("Send")
-                                .font(.body.weight(.semibold))
                         }
+                        .font(.body.weight(.semibold))
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color(stagedHex: "1D4ED8"))
                         .disabled(!canCompose || isSending || isLoading)
                     }
                 }

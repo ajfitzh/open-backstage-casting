@@ -157,11 +157,12 @@ struct MailboxView<TopBar: View>: View {
                                 .padding(.horizontal, 24)
                         } else {
                             ForEach(threads, id: \.id) { thread in
-                                NavigationLink(value: thread.id) {
+                                Button {
+                                    navigationPath.append(thread.id)
+                                } label: {
                                     mailboxRow(thread)
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityElement(children: .combine)
 
                                 Divider()
                                     .padding(.leading, 68)
@@ -176,7 +177,6 @@ struct MailboxView<TopBar: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .stagedTabBarClearance()
-                .dynamicTypeSize(.xSmall ... .accessibility5)
                 .background(paperBackground.ignoresSafeArea())
             } else if isLoading {
                 ProgressView("Loading mailbox")
@@ -564,7 +564,6 @@ private struct MailboxThreadScreen: View {
                     .padding(.top, 12)
                 }
                 .background(paperBackground.ignoresSafeArea())
-                .dynamicTypeSize(.xSmall ... .accessibility5)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     composerBar(detail: detail)
                 }

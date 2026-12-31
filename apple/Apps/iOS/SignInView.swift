@@ -76,13 +76,12 @@ struct SignInView: View {
                     Label("Unlock with Face ID", systemImage: "faceid")
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Color.white)
-                        .background(Color.stagedAccentFill)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color.stagedAccentFill, in: Capsule())
+                        .background(Color(stagedHex: "1D4ED8"), in: Capsule())
                         .overlay {
                             Capsule()
                                 .strokeBorder(
@@ -277,11 +276,11 @@ struct SignInView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.role)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(Color.primary)
+                                    .foregroundStyle(Color.stagedPrimaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(Color.primary)
+                                    .foregroundStyle(Color.stagedPrimaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
