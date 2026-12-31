@@ -230,7 +230,7 @@ struct FamilyHubView: View {
 
     @ViewBuilder
     private func conflictRow(_ conflict: FamilyConflict) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top) {
                 Text(conflict.studentName)
                     .font(.subheadline.weight(.semibold))
@@ -238,24 +238,19 @@ struct FamilyHubView: View {
                 Spacer()
                 StatusPill(text: "Pending", color: .stagedAmber)
             }
-            HStack(spacing: 8) {
-                StatusPill(
-                    text: conflictTypeLabel(conflict.conflictType),
-                    color: conflictTypeLabel(conflict.conflictType) == "Late Arrival" ? .stagedAmber : .stagedSecondaryText
-                )
-                Text(conflict.productionTitle)
-                    .font(.caption)
-                    .stagedCardForeground()
-            }
+            Text("\(conflictTypeLabel(conflict.conflictType)) · \(conflict.productionTitle)")
+                .font(.caption)
+                .stagedCardForeground()
             if !conflict.notes.isEmpty {
                 Text(conflict.notes)
                     .font(.subheadline)
                     .stagedCardForeground()
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let eventDate = conflict.eventDate, !eventDate.isEmpty {
                 Text(eventDate)
                     .font(.caption)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .stagedCardForeground()
             }
         }
     }

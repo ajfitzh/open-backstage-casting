@@ -393,15 +393,17 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
     private let tabBarHeight: CGFloat = 83
 
     func body(content: Content) -> some View {
-        content
-            .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                (colorScheme == .dark ? Color.black : Color.white)
-                    .frame(height: 8)
-                    .accessibilityHidden(true)
-            }
-            .modifier(StagedHardBottomScrollEdgeModifier())
-            .clipped()
+        GeometryReader { geo in
+            // The tab scroll view currently ends a full tab-bar height above
+            // the bar. Grow it into that gap, stopping 8pt above the bar, so
+            // resting text can sit on its card instead of under the glass.
+            let grownHeight = geo.size.height + geo.safeAreaInsets.bottom - 8
+            content
+                .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+                .modifier(StagedHardBottomScrollEdgeModifier())
+                .frame(width: geo.size.width, height: max(geo.size.height, grownHeight), alignment: .top)
+                .clipped()
+        }
     }
 }
 
