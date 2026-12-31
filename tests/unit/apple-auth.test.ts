@@ -108,6 +108,40 @@ describe("Apple Auth Helpers", () => {
     assert.equal(verified.aud, "org.openbackstage.app");
   });
 
+  it("accepts a later Apple identityToken that omits email but still includes sub", async () => {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+    });
+    const jwk = publicKey.export({ format: "jwk" }) as unknown as AppleJwk;
+    jwk.kid = "test-apple-key-sub-only";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+
+    const nowMs = 1_700_000_000_000;
+    const nowSec = Math.floor(nowMs / 1000);
+    const token = signTestRs256Jwt(
+      { alg: "RS256", kid: "test-apple-key-sub-only", typ: "JWT" },
+      {
+        iss: "https://appleid.apple.com",
+        aud: "org.openbackstage.app",
+        sub: "001234.abcdef123456.7890",
+        iat: nowSec - 10,
+        exp: nowSec + 600,
+      },
+      privateKey
+    );
+
+    const verified = await verifyAppleIdentityToken(token, {
+      allowedAudiences: ["org.openbackstage.app"],
+      jwks: [jwk],
+      nowMs,
+    });
+
+    assert.ok(verified);
+    assert.equal(verified.sub, "001234.abcdef123456.7890");
+    assert.equal(verified.email, "");
+  });
+
   it("rejects Apple identityToken with wrong audience, expired timestamp, or tampered signature", async () => {
     const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
       modulusLength: 2048,

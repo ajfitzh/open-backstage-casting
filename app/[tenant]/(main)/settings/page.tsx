@@ -14,7 +14,7 @@ import {
   getAuditionSlots,
   getCreativeTeam
 } from "@/app/lib/baserow";
-import { isAdminRole } from "@/app/lib/permissions";
+import { isAdminRole, isStaffRole } from "@/app/lib/permissions";
 import { isPostgresEnabled } from "@/db";
 import { getOrganizationBillingPg, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import { normalizeOrgModules } from "@/app/lib/org-modules";
@@ -54,6 +54,7 @@ export default async function SettingsPage(
   const effectiveActiveId = activeId || defaultShow?.id || 0;
 
   const isAdmin = Boolean(userProfile && isAdminRole(userProfile.role));
+  const isStaff = Boolean(userProfile && isStaffRole(userProfile.role));
 
   const [
     productionRole,
@@ -70,7 +71,7 @@ export default async function SettingsPage(
     userProfile && effectiveActiveId
       ? getUserProductionRole(tenant, Number(userProfile.id), effectiveActiveId)
       : Promise.resolve(null),
-    isAdmin ? getPeople(tenant) : Promise.resolve([]),
+    isAdmin || isStaff ? getPeople(tenant) : Promise.resolve([]),
     isAdmin ? getSeasons(tenant) : Promise.resolve([]),
     isAdmin ? getMasterShows(tenant) : Promise.resolve([]),
     isAdmin ? getStaffPositions(tenant) : Promise.resolve([]),

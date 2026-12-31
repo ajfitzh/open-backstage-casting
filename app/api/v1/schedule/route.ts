@@ -59,6 +59,7 @@ export async function GET(req: NextRequest) {
 
     const hub = await loadMobileFamilyHub(principal.tenant, principal.email, {
       includeAllOrgProductions: principal.scope === "staff",
+      includeCheckInCounts: principal.scope === "staff",
     });
     if (!hub) {
       return NextResponse.json(

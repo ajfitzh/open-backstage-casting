@@ -1,3 +1,4 @@
+import OpenBackstageCore
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -230,6 +231,18 @@ extension View {
         modifier(StagedHeroCardStyle(accent: accent))
     }
 
+    /// Places a leading accent bar beside card content so it never covers the text.
+    func stagedHeroAccentBar(_ accent: Color = .stagedAmber) -> some View {
+        padding(.leading, 12)
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(accent)
+                    .frame(width: 4)
+                    .padding(.vertical, 2)
+                    .accessibilityHidden(true)
+            }
+    }
+
     func stagedScreenBackground() -> some View {
         background(Color.stagedSurface.ignoresSafeArea())
     }
@@ -271,26 +284,6 @@ struct StatusPill: View {
 
 enum RoleGate {
     static func isCrewOrStaff(role: String?, scope: String?) -> Bool {
-        if scope?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "staff" {
-            return true
-        }
-        let normalized = (role ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !normalized.isEmpty else { return false }
-        let staffKeywords = [
-            "admin",
-            "executive director",
-            "production coordinator",
-            "education coordinator",
-            "finance manager",
-            "staff",
-            "teacher",
-            "director",
-            "stage manager",
-            "producer",
-            "superadmin",
-            "contractor",
-            "crew",
-        ]
-        return staffKeywords.contains { normalized.contains($0) }
+        ViewerAccess.isStaff(role: role, scope: scope)
     }
 }
