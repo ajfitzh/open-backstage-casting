@@ -487,7 +487,7 @@ private enum UITestFixtures {
                   "year": 2024,
                   "session": "Fall 2024",
                   "status": "Archived",
-                  "posterUrl": null,
+                  "posterUrl": "/qa/show-history/starlight-revue.png",
                   "photoCount": 2,
                   "castCount": 4
                 },
@@ -498,7 +498,7 @@ private enum UITestFixtures {
                   "year": 2023,
                   "session": "Spring 2023",
                   "status": "Archived",
-                  "posterUrl": null,
+                  "posterUrl": "/qa/show-history/painted-door.png",
                   "photoCount": 2,
                   "castCount": 4
                 }
@@ -520,7 +520,7 @@ private enum UITestFixtures {
                 "year": 2024,
                 "session": "Fall 2024",
                 "status": "Archived",
-                "posterUrl": null,
+                "posterUrl": "/qa/show-history/starlight-revue.png",
                 "photoCount": 2,
                 "castCount": 4,
                 "openingNight": "2024-11-08",
@@ -538,12 +538,28 @@ private enum UITestFixtures {
                     "caption": "Show poster",
                     "url": "/qa/show-history/starlight-revue.png",
                     "type": "Playbill"
+                  },
+                  {
+                    "id": 10,
+                    "caption": "Star drop, empty stage",
+                    "url": "/qa/show-history/starlight-revue-stage.png",
+                    "type": "Photo"
                   }
                 ]
               }
             }
             """
             return (Data(json.utf8), 200)
+        }
+
+        if path.hasPrefix("/qa/show-history/") && method == "GET" {
+            let fileName = (path as NSString).lastPathComponent
+            let resource = (fileName as NSString).deletingPathExtension
+            if let url = Bundle.main.url(forResource: resource, withExtension: "png", subdirectory: "ShowHistoryPosters")
+                ?? Bundle.main.url(forResource: resource, withExtension: "png"),
+               let data = try? Data(contentsOf: url) {
+                return (data, 200)
+            }
         }
 
         return (Data(#"{"ok":true}"#.utf8), 200)

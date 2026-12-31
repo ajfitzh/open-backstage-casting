@@ -222,8 +222,10 @@ struct ShowHistoryPosterView: View {
             [Color(stagedHex: "065F46"), Color(stagedHex: "0E0F12")],
             [Color(stagedHex: "1E3A8A"), Color(stagedHex: "312E81")],
         ]
-        let index = abs(title.hashValue) % palette.count
-        return palette[index]
+        let index = title.utf8.reduce(0) { partial, byte in
+            (partial &* 31) &+ Int(byte)
+        }
+        return palette[abs(index) % palette.count]
     }
 
     @MainActor
