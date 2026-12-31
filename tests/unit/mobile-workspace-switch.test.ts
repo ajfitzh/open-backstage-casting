@@ -1,6 +1,9 @@
-import { describe, it, before } from "node:test";
+import { describe, it, before, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { NextRequest } from "next/server";
+import { installDbCache } from "./helpers/db-cache-mock.ts";
+import type { AppleJwk } from "../../app/lib/apple-auth.ts";
 import {
   createDisplayToken,
   createMobileAccessToken,
@@ -11,16 +14,35 @@ import {
   handleSwitchWorkspaceExchange,
   isReservedWorkspaceTenant,
   listAuthorizedWorkspaces,
+  MobileWorkspaceError,
+  readSwitchWorkspaceToken,
   sanitizeWorkspaceTenant,
   switchMobileWorkspace,
   type MobileWorkspaceDirectory,
   type MobileWorkspaceMember,
 } from "../../app/lib/mobile-workspace.ts";
-import { computeCredentialFingerprint } from "../../app/lib/workspace-handoff.ts";
+import {
+  computeCredentialFingerprint,
+  createBiometricToken,
+} from "../../app/lib/workspace-handoff.ts";
 import { GET as listWorkspacesRoute } from "../../app/api/v1/auth/workspaces/route.ts";
 import { POST as exchangeRoute } from "../../app/api/v1/auth/exchange/route.ts";
 
 const TEST_SECRET = "test-secret-key-at-least-32-chars-long!!";
+
+function signTestRs256Jwt(
+  header: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  privateKey: crypto.KeyObject
+): string {
+  const h = Buffer.from(JSON.stringify(header), "utf8").toString("base64url");
+  const p = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const signingInput = `${h}.${p}`;
+  const sig = crypto
+    .sign("RSA-SHA256", Buffer.from(signingInput, "utf8"), privateKey)
+    .toString("base64url");
+  return `${signingInput}.${sig}`;
+}
 
 type DirectoryOrg = {
   slug: string;
@@ -648,5 +670,310 @@ describe("mobile workspace routes", () => {
     };
     const listed = await listAuthorizedWorkspaces(ownerEmail, emptySlugDirectory);
     assert.deepEqual(listed.map((item) => item.slug), ["qa"]);
+
+    assert.equal(new MobileWorkspaceError("nope").status, 400);
+    const headerOnly = readSwitchWorkspaceToken(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        headers: { Authorization: "Bearer header-token" },
+      }),
+      {}
+    );
+    assert.equal(headerOnly, "header-token");
+    assert.equal(
+      readSwitchWorkspaceToken(
+        new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+          headers: { authorization: "Basic nope" },
+        }),
+        { accessToken: 12 }
+      ),
+      ""
+    );
+  });
+});
+
+describe("mobile workspace routes against a mocked directory", () => {
+  const originalDatabaseUrl = process.env.DATABASE_URL;
+  const originalDataBackend = process.env.DATA_BACKEND;
+  let restoreCache: (() => void) | null = null;
+
+  before(() => {
+    process.env.NEXTAUTH_SECRET = TEST_SECRET;
+    process.env.AUTH_SECRET = TEST_SECRET;
+  });
+
+  afterEach(() => {
+    if (restoreCache) {
+      restoreCache();
+      restoreCache = null;
+    }
+    if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = originalDatabaseUrl;
+    if (originalDataBackend === undefined) delete process.env.DATA_BACKEND;
+    else process.env.DATA_BACKEND = originalDataBackend;
+  });
+
+  it("lists, switches, and exchanges against mocked QA membership without production data", async () => {
+    restoreCache = installDbCache({
+      organizations: [
+        {
+          id: 1,
+          slug: "qa",
+          name: "QA & Demo Theater",
+          isHidden: false,
+        },
+      ],
+      people: [
+        {
+          id: 10,
+          baserowId: 100,
+          organizationId: 1,
+          firstName: "Pat",
+          lastName: "Parent",
+          fullName: "Pat Parent",
+          email: "parent@qa.test",
+          roles: ["Parent/Guardian"],
+          passwordHash: "qa-parent-hash",
+          slug: "qa",
+          orgName: "QA & Demo Theater",
+          isHidden: false,
+        },
+      ],
+    });
+
+    const listed = await listAuthorizedWorkspaces("parent@qa.test");
+    assert.equal(listed.length, 1);
+    assert.equal(listed[0]?.slug, "qa");
+
+    const access = createMobileAccessToken({
+      email: "parent@qa.test",
+      name: "Pat Parent",
+      tenant: "qa",
+      role: "Parent/Guardian",
+      scope: "parent",
+      pwdFingerprint: computeCredentialFingerprint("qa-parent-hash"),
+    });
+    const listResponse = await listWorkspacesRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/workspaces", {
+        headers: { authorization: `Bearer ${access}` },
+      })
+    );
+    assert.equal(listResponse.status, 200);
+    const listBody = (await listResponse.json()) as {
+      workspaces: Array<{ slug: string; role: string }>;
+    };
+    assert.equal(listBody.workspaces[0]?.slug, "qa");
+
+    const switched = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${access}`,
+        },
+        body: JSON.stringify({ method: "switch-workspace", tenant: "qa" }),
+      })
+    );
+    assert.equal(switched.status, 200);
+    const switchedBody = (await switched.json()) as { tenant: string; role: string };
+    assert.equal(switchedBody.tenant, "qa");
+    assert.equal(switchedBody.role, "Parent/Guardian");
+
+    const qaLogin = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          method: "qa-tester",
+          email: "parent@qa.test",
+          tenant: "qa",
+        }),
+      })
+    );
+    assert.equal(qaLogin.status, 200);
+
+    const unknownQa = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          method: "qa-tester",
+          email: "nobody@qa.test",
+          tenant: "qa",
+        }),
+      })
+    );
+    assert.equal(unknownQa.status, 400);
+
+    const biometric = createBiometricToken(
+      { email: "parent@qa.test", name: "Pat Parent", tenant: "qa" },
+      { passwordHash: "qa-parent-hash" }
+    );
+    const bioLogin = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          method: "biometric",
+          biometricToken: biometric,
+          tenant: "qa",
+        }),
+      })
+    );
+    assert.equal(bioLogin.status, 200);
+
+    const staleBiometric = createBiometricToken(
+      { email: "parent@qa.test", name: "Pat Parent", tenant: "qa" },
+      { passwordHash: "old-hash" }
+    );
+    const revokedBio = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          method: "biometric",
+          biometricToken: staleBiometric,
+          tenant: "qa",
+        }),
+      })
+    );
+    assert.equal(revokedBio.status, 401);
+  });
+
+  it("returns 404 or 403 when the mocked QA member row is missing", async () => {
+    restoreCache = installDbCache({
+      organizations: [
+        {
+          id: 1,
+          slug: "qa",
+          name: "QA & Demo Theater",
+          isHidden: false,
+        },
+      ],
+      people: [],
+    });
+
+    const missingQa = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          method: "qa-tester",
+          email: "parent@qa.test",
+          tenant: "qa",
+        }),
+      })
+    );
+    assert.equal(missingQa.status, 404);
+
+    const biometric = createBiometricToken(
+      { email: "parent@qa.test", name: "Pat Parent", tenant: "qa" },
+      { passwordHash: "qa-parent-hash" }
+    );
+    const missingBio = await exchangeRoute(
+      new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          method: "biometric",
+          biometricToken: biometric,
+          tenant: "qa",
+        }),
+      })
+    );
+    assert.equal(missingBio.status, 403);
+  });
+
+  it("exchanges a verified Apple identity token for the mocked QA membership", async () => {
+    restoreCache = installDbCache({
+      organizations: [
+        {
+          id: 1,
+          slug: "qa",
+          name: "QA & Demo Theater",
+          isHidden: false,
+        },
+      ],
+      people: [
+        {
+          id: 10,
+          baserowId: 100,
+          organizationId: 1,
+          firstName: "Pat",
+          lastName: "Parent",
+          fullName: "Pat Parent",
+          email: "parent@qa.test",
+          roles: ["Parent/Guardian"],
+          passwordHash: "qa-parent-hash",
+          slug: "qa",
+          orgName: "QA & Demo Theater",
+          isHidden: false,
+        },
+      ],
+    });
+
+    const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", {
+      modulusLength: 2048,
+    });
+    const jwk = publicKey.export({ format: "jwk" }) as unknown as AppleJwk;
+    jwk.kid = "workspace-switch-apple-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ keys: [jwk] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as typeof fetch;
+
+    try {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const identityToken = signTestRs256Jwt(
+        { alg: "RS256", kid: "workspace-switch-apple-key", typ: "JWT" },
+        {
+          iss: "https://appleid.apple.com",
+          aud: "org.openbackstage.ios",
+          sub: "001234.workspace.7890",
+          email: "parent@qa.test",
+          email_verified: true,
+          iat: nowSec - 10,
+          exp: nowSec + 600,
+        },
+        privateKey
+      );
+
+      const explicit = await exchangeRoute(
+        new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            method: "apple",
+            identityToken,
+            fullName: "Pat Parent",
+            tenant: "qa",
+          }),
+        })
+      );
+      assert.equal(explicit.status, 200);
+      const explicitBody = (await explicit.json()) as { tenant: string; role: string };
+      assert.equal(explicitBody.tenant, "qa");
+      assert.equal(explicitBody.role, "Parent/Guardian");
+
+      const discovered = await exchangeRoute(
+        new NextRequest("https://www.open-backstage.org/api/v1/auth/exchange", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            method: "apple",
+            identityToken,
+          }),
+        })
+      );
+      assert.equal(discovered.status, 200);
+      const discoveredBody = (await discovered.json()) as { tenant: string };
+      assert.equal(discoveredBody.tenant, "qa");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
