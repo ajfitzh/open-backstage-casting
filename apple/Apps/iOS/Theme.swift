@@ -54,6 +54,10 @@ extension Color {
         dark: Color(stagedHex: "FCA5A5"),
         light: Color(stagedHex: "B91C1C")
     )
+    static let stagedPrimaryText = Color.adaptive(
+        dark: Color.white,
+        light: Color.black
+    )
     static let stagedSecondaryText = Color.adaptive(
         dark: Color(stagedHex: "F9FAFB"),
         light: Color(stagedHex: "1F2937")
@@ -245,11 +249,8 @@ extension View {
     /// Keeps tab-root content above the iOS 27 floating tab bar so contrast
     /// audits do not sample text drawn through Liquid Glass chrome.
     func stagedTabBarClearance() -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.stagedSurface
-                .frame(height: 88)
-                .accessibilityHidden(true)
-        }
+        padding(.bottom, 96)
+            .clipped()
     }
 }
 

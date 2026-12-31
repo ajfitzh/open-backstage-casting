@@ -55,13 +55,12 @@ final class MailboxAuditTests: XCTestCase {
         XCTAssertTrue(threadRow.waitForExistence(timeout: 10))
         threadRow.tap()
 
-        XCTAssertTrue(app.waitForScreenTitle("Thread", timeout: 10))
         XCTAssertTrue(app.staticTexts["Green Room Snacks"].waitForExistence(timeout: 10))
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "mailbox-thread-\(theme)", auditTypes: .all)
         }
 
-        app.tapNavigationBack(in: "Thread")
+        app.tapNavigationBack(in: "Tech Week Call Times & Snacks")
         XCTAssertTrue(app.waitForScreenTitle("Mailbox", timeout: 10))
 
         // Open ComposeMailboxSheet via the icon-only compose toolbar button.

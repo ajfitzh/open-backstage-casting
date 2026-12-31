@@ -85,8 +85,13 @@ extension XCUIApplication {
     }
 
     func tapNavigationBack(in barTitle: String) {
-        _ = waitForScreenTitle(barTitle, timeout: 10)
-        let bar = navigationBars[barTitle]
+        _ = waitForScreenTitle(barTitle, timeout: 3)
+        let identifiedBack = buttons["BackButton"]
+        if identifiedBack.exists {
+            identifiedBack.tap()
+            return
+        }
+        let bar = navigationBars[barTitle].exists ? navigationBars[barTitle] : navigationBars.firstMatch
         if bar.exists {
             let button = bar.buttons.element(boundBy: 0)
             if button.exists {

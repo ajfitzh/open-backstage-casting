@@ -359,9 +359,9 @@ struct ScriptViewerView: View {
             Button {
                 isShowingSceneJump = true
             } label: {
-                Label("Scene Jump", systemImage: "list.bullet")
+                Text("Scene Jump")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .contentShape(Capsule())
@@ -371,14 +371,14 @@ struct ScriptViewerView: View {
 
             Divider()
                 .frame(height: 18)
-                .opacity(0.4)
+                .overlay(colorScheme == .dark ? Color.black.opacity(0.35) : Color.white.opacity(0.45))
 
             Button {
                 textSizeStep = (textSizeStep + 1) % textSizeStepCount
             } label: {
-                Label("Text Size", systemImage: "textformat.size")
+                Text("Text Size")
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                    .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .contentShape(Capsule())
@@ -390,10 +390,10 @@ struct ScriptViewerView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
-        .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white, in: Capsule())
+        .background(colorScheme == .dark ? Color.white : Color.black, in: Capsule())
         .overlay(
             Capsule()
-                .stroke(colorScheme == .dark ? Color.white.opacity(0.28) : Color.black.opacity(0.18), lineWidth: 1)
+                .stroke(colorScheme == .dark ? Color.black.opacity(0.2) : Color.white.opacity(0.2), lineWidth: 1)
         )
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.08), radius: 10, y: 4)
     }
@@ -769,7 +769,7 @@ private struct ScriptLineRow: View {
 
                 Text(text)
                     .font(.system(dialogueTextStyle, design: .serif))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.stagedPrimaryText)
                     .lineSpacing(6)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)

@@ -209,14 +209,13 @@ struct ProfileSheetView: View {
             .stagedScreenBackground()
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.stagedCard, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Color.stagedAccentFill, in: Capsule())
+                        .foregroundStyle(Color.stagedPrimaryText)
                 }
             }
         }

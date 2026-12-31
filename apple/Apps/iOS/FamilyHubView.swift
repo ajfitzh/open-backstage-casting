@@ -31,7 +31,7 @@ struct FamilyHubView: View {
                             sectionCard(title: hub.orgName) {
                                 Text(hub.viewer.name)
                                     .font(.body)
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.stagedPrimaryText)
                                 Text("\(hub.viewer.role) · \(hub.viewer.scope)")
                                     .font(.subheadline)
                                     .foregroundStyle(Color.stagedSecondaryText)
@@ -47,9 +47,9 @@ struct FamilyHubView: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(member.name)
                                                 .font(.body)
-                                                .foregroundStyle(Color.primary)
+                                                .foregroundStyle(Color.stagedPrimaryText)
                                             Text(member.roles.joined(separator: ", "))
-                                                .font(.subheadline.weight(.medium))
+                                                .font(.subheadline)
                                                 .foregroundStyle(Color.stagedSecondaryText)
                                         }
                                     }
@@ -288,7 +288,7 @@ struct FamilyHubView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.headline)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.stagedPrimaryText)
             content()
         }
         .stagedCardStyle()
@@ -334,10 +334,10 @@ struct RehearsalRow: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rehearsal.productionTitle)
                 .font(.body)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.stagedPrimaryText)
             Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
                 .font(.subheadline)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.stagedPrimaryText)
             Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
                 .foregroundStyle(Color.stagedSecondaryText)

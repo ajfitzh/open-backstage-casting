@@ -211,10 +211,10 @@ struct CrewDashboardView: View {
                         } label: {
                             Text(camera.label)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(isSelected ? StagedPillTone.accent.foreground : Color.primary)
+                                .foregroundStyle(isSelected ? Color.white : Color.stagedPrimaryText)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .background(
-                                    isSelected ? StagedPillTone.accent.background : Color.stagedSurface
+                                    isSelected ? Color.stagedAccentFill : Color.stagedCard
                                 )
                                 .overlay {
                                     Capsule()
