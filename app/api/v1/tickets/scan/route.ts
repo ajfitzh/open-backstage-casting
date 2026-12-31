@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { findBestPersonByEmail, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { resolveActiveShiftGrants } from "@/app/lib/db/shifts-repo";
+import { resolveDutyAccess } from "@/app/lib/duty-access";
 import {
   classifyTicketScan,
   parseTicketScanPayload,
@@ -34,14 +34,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Person record not found for caller" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
-    const activeGrants = await resolveActiveShiftGrants(org.id, actor.id, {
+    const access = await resolveDutyAccess({
+      orgId: org.id,
+      person: actor,
       eventId,
-      requireAccepted: true,
+      feature: "scan",
     });
-    if (activeGrants.length === 0) {
+    if (!access.ok) {
       return NextResponse.json(
-        { error: "No active accepted shift grant for this event." },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: access.error },
+        { status: access.status, headers: NO_STORE_HEADERS }
       );
     }
 

@@ -9,6 +9,7 @@ import {
   Monitor,
   Rocket,
   Shield,
+  Ticket,
   User,
   UserCog,
   Users,
@@ -16,7 +17,7 @@ import {
 import { signOut } from 'next-auth/react';
 import { getSemanticButtonClass } from '@/app/lib/parent-theme';
 import { clearNativeBiometricSession } from '@/app/lib/capacitor-native';
-import { hasPermission, isAdminRole, isStaffRole, type Permission } from '@/app/lib/permissions';
+import { canManageShiftGrants, hasPermission, isAdminRole, isStaffRole, type Permission } from '@/app/lib/permissions';
 import { DEFAULT_ORG_MODULES } from '@/app/lib/org-modules';
 import { useSimulation } from '@/app/context/SimulationContext';
 import ShowLaunchPanel from './ShowLaunchPanel';
@@ -134,6 +135,14 @@ export default function SettingsClient({
             )}
             {(canManageTeam || canLinkAppleIdentities) && (
               <TabButton id="team" label="Team & Roles" icon={<UserCog size={18} />} active={safeTab} onClick={setActiveTab} />
+            )}
+            {(canManageShiftGrants(initialUser.role) || isAdminRole(initialUser.role)) && (
+              <a
+                href={`/${tenant}/settings/shift-grants`}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all w-full text-left text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/5"
+              >
+                <Ticket size={18} /> Shift Grants
+              </a>
             )}
           </div>
         )}

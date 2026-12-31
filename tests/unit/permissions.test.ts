@@ -12,6 +12,9 @@ import {
   canPublishLiveFeed,
   getAllowedWatchFeeds,
   canWatchLiveFeed,
+  canScanTickets,
+  canCheckInPeople,
+  canManageShiftGrants,
   ASSIGNABLE_GLOBAL_ROLES,
   type Permission,
 } from '../../app/lib/permissions.ts';
@@ -212,6 +215,44 @@ describe('Live Video Feed RBAC (Stage, Lobby, Exterior)', () => {
 
     assert.deepEqual(getAllowedWatchFeeds('', { allowParentStageFeed: true }), []);
     assert.deepEqual(getAllowedWatchFeeds(null, { allowParentStageFeed: true }), []);
+  });
+});
+
+describe('Ticket scan, check-in, and shift-grant management', () => {
+  it('lets box-office roles, directors, production staff, and show team scan and check people in', () => {
+    for (const role of [
+      'Admin',
+      'Executive Director',
+      'Staff',
+      'Production Coordinator',
+      'Check In Team',
+      'Director',
+    ]) {
+      assert.equal(canScanTickets(role), true, `${role} should scan tickets`);
+      assert.equal(canCheckInPeople(role), true, `${role} should check people in`);
+    }
+
+    assert.equal(canScanTickets('Parent/Guardian', 'Stage Manager'), true);
+    assert.equal(canCheckInPeople('Parent/Guardian', 'Producer'), true);
+    assert.equal(canScanTickets('Parent/Guardian', null, true), true);
+    assert.equal(canCheckInPeople('Parent/Guardian', null, true), true);
+  });
+
+  it('keeps parents, students, and unrelated staff off the door without a grant', () => {
+    for (const role of ['Parent/Guardian', 'Student', 'Guest', 'Finance Manager', 'Education Coordinator', '']) {
+      assert.equal(canScanTickets(role), false, `${role} should not scan tickets`);
+      assert.equal(canCheckInPeople(role), false, `${role} should not check people in`);
+    }
+  });
+
+  it('lets admins and directors manage shift grants', () => {
+    assert.equal(canManageShiftGrants('Admin'), true);
+    assert.equal(canManageShiftGrants('Executive Director'), true);
+    assert.equal(canManageShiftGrants('SuperAdmin'), true);
+    assert.equal(canManageShiftGrants('Director'), true);
+    assert.equal(canManageShiftGrants('Staff'), false);
+    assert.equal(canManageShiftGrants('Check In Team'), false);
+    assert.equal(canManageShiftGrants('Parent/Guardian'), false);
   });
 });
 

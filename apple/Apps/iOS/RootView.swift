@@ -116,6 +116,7 @@ struct RootView: View {
                         .foregroundStyle(Color.stagedSecondaryText)
                         .padding()
                         .navigationTitle("Crew Intercom")
+                        .accessibilityHint("Shown when this account has neither a staff duty role nor an accepted shift grant.")
                 }
             }
         }
@@ -224,9 +225,8 @@ struct RootView: View {
             let shifts = try await model.authorized {
                 try await client.shifts()
             }
-            intercomGrant = shifts.items.first { grant in
-                grant.droppedAt == nil && (grant.status.lowercased() == "accepted" || grant.acceptedAt != nil)
-            } ?? shifts.items.first
+            intercomGrant = shifts.items.first(where: \.isDutyReady)
+                ?? shifts.items.first { $0.droppedAt == nil }
         } catch {
             intercomGrant = nil
         }

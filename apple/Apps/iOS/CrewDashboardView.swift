@@ -61,6 +61,7 @@ struct CrewDashboardView: View {
                     .stagedScreenBackground()
                     .navigationTitle("Crew Intercom")
                     .toolbar(.hidden, for: .tabBar)
+                    .accessibilityHint("Shown when this account has neither a staff duty role nor an accepted shift grant.")
             }
         }
         .sheet(isPresented: $isShowingDailyCall) {
@@ -122,7 +123,7 @@ struct CrewDashboardView: View {
 
     private var holdToTalkDetail: String {
         if activeGrant == nil {
-            return "No active shift grant. Intercom stays in standby until a grant is assigned."
+            return "No duty access yet. Staff roles can use today's events; volunteers need an accepted shift grant."
         }
         if let speaker = intercom.activeSpeakerLabel {
             return "\(speaker) is speaking on \(channelTitle(intercomChannel))."
@@ -321,9 +322,7 @@ struct CrewDashboardView: View {
     }
 
     private var activeGrant: ShiftGrantDTO? {
-        grants.first { grant in
-            grant.droppedAt == nil && (grant.status.lowercased() == "accepted" || grant.acceptedAt != nil)
-        } ?? grants.first
+        grants.first(where: \.isDutyReady) ?? grants.first { $0.droppedAt == nil }
     }
 
     private var scannerEventId: Int? {

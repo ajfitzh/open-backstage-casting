@@ -21,6 +21,13 @@ public struct ShiftGrantDTO: Codable, Sendable, Equatable, Identifiable {
     public var status: String
     public var createdAt: String
     public var updatedAt: String
+
+    /// True when this grant or role-derived duty entry can unlock intercom, scanning, and check-in.
+    public var isDutyReady: Bool {
+        guard droppedAt == nil, eventId != nil else { return false }
+        let normalized = status.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return acceptedAt != nil || normalized == "accepted" || normalized == "active"
+    }
 }
 
 public struct ShiftsListResponse: Codable, Sendable, Equatable {
