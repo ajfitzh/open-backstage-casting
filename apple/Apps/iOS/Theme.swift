@@ -312,7 +312,9 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
         }
 
         private func apply() {
-            guard let window, tabBarMinY(in: window) != nil else { return }
+            // RootView is the tab shell. Do not require a UITabBar: iOS 27
+            // Liquid Glass chrome is not always exposed as UITabBar.
+            guard let window else { return }
             var scrolls: [UIScrollView] = []
             func walk(_ view: UIView) {
                 if let scroll = view as? UIScrollView, scroll.bounds.height > 160, scroll.bounds.width > 200 {
@@ -321,11 +323,13 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
                 view.subviews.forEach(walk)
             }
             walk(window)
-            for scroll in scrolls {
-                scroll.clipsToBounds = true
-                let visible = scroll.convert(scroll.bounds, to: nil)
-                clip(scroll, visible: visible)
-            }
+            // The horizontal Next Call carousel is also a scroll view. Clip
+            // only the tall tab scroll view so carousel labels stay accessible.
+            guard let scroll = scrolls.max(by: { $0.bounds.height < $1.bounds.height }) else { return }
+            scroll.clipsToBounds = true
+            let visible = scroll.convert(scroll.bounds, to: nil)
+            clip(scroll, visible: visible)
+            clip(window, visible: visible)
         }
 
         private func tabBarMinY(in window: UIWindow) -> CGFloat? {
@@ -390,10 +394,10 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentMargins(.bottom, 16, for: .scrollContent)
+            .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 (colorScheme == .dark ? Color.black : Color.white)
-                    .frame(height: tabBarHeight)
+                    .frame(height: 8)
                     .accessibilityHidden(true)
             }
             .modifier(StagedHardBottomScrollEdgeModifier())

@@ -215,9 +215,6 @@ struct FamilyHubView: View {
                 Spacer()
                 StatusPill(text: checkInPillText(hub, rehearsals: rehearsals), color: .stagedEmerald)
             }
-            Text("Scan a badge or open check-in for the next call.")
-                .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
             Button {
                 isShowingCheckIn = true
             } label: {
@@ -237,6 +234,7 @@ struct FamilyHubView: View {
             HStack(alignment: .top) {
                 Text(conflict.studentName)
                     .font(.subheadline.weight(.semibold))
+                    .stagedCardForeground()
                 Spacer()
                 StatusPill(text: "Pending", color: .stagedAmber)
             }
@@ -247,12 +245,12 @@ struct FamilyHubView: View {
                 )
                 Text(conflict.productionTitle)
                     .font(.caption)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .stagedCardForeground()
             }
             if !conflict.notes.isEmpty {
                 Text(conflict.notes)
                     .font(.subheadline)
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .stagedCardForeground()
             }
             if let eventDate = conflict.eventDate, !eventDate.isEmpty {
                 Text(eventDate)
@@ -346,12 +344,10 @@ struct RehearsalRow: View {
             Text(rehearsal.productionTitle)
                 .font(.body)
                 .stagedCardForeground()
-            Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
+            Text("\(rehearsal.eventType) · \(rehearsal.eventDate) · \(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
                 .stagedCardForeground()
-            Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
-                .font(.subheadline)
-                .stagedCardForeground()
+                .fixedSize(horizontal: false, vertical: true)
             Text(calledLine)
                 .font(.caption)
                 .stagedCardForeground()
