@@ -239,9 +239,7 @@ struct AttendanceSheetView: View {
         let shifts = try await model.authorized {
             try await client.shifts()
         }
-        let accepted = shifts.items.filter { grant in
-            grant.droppedAt == nil && (grant.status.lowercased() == "accepted" || grant.acceptedAt != nil)
-        }
+        let accepted = shifts.items.filter(\.isDutyReady)
         if let hubEventId = hub?.rehearsals.first?.eventId,
            let match = accepted.first(where: { $0.eventId == hubEventId }),
            let eventId = match.eventId

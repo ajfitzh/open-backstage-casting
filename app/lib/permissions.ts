@@ -193,6 +193,52 @@ export function canViewRunnerAlerts(
   return canAccessIntercom(globalRole, productionRole, isOnShowTeam);
 }
 
+const DUTY_DIRECTOR_ROLES = new Set([
+  'Admin',
+  'Executive Director',
+  'SuperAdmin',
+  'Director',
+  'Staff',
+  'Production Coordinator',
+]);
+
+/**
+ * Ticket scanning matches web box office / FOH (`view_checkin`) and also
+ * covers directors, production staff, and show-team members who run the door
+ * on iOS without a volunteer shift grant.
+ */
+export function canScanTickets(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  if (isOnShowTeam) return true;
+  if (hasProductionStaffRole(productionRole)) return true;
+  if (hasPermission(globalRole || '', productionRole, 'view_checkin')) return true;
+  const roles = parseRoles(globalRole);
+  return roles.some((role) => DUTY_DIRECTOR_ROLES.has(role));
+}
+
+/**
+ * Person check-in uses the same web `view_checkin` gate as attendance,
+ * rehearsal check-in, and FOH, plus directors / show team for mobile duty.
+ */
+export function canCheckInPeople(
+  globalRole: string | string[] | null | undefined,
+  productionRole: string | string[] | null = null,
+  isOnShowTeam = false
+): boolean {
+  return canScanTickets(globalRole, productionRole, isOnShowTeam);
+}
+
+/** Admins and directors can assign or revoke volunteer duty grants. */
+export function canManageShiftGrants(
+  globalRole: string | string[] | null | undefined
+): boolean {
+  if (isAdminRole(globalRole) || isPlatformAdminRole(globalRole)) return true;
+  return parseRoles(globalRole).includes('Director');
+}
+
 export const LIVE_FEED_CHANNELS = ["stage", "lobby", "exterior"] as const;
 export type FeedKey = (typeof LIVE_FEED_CHANNELS)[number];
 

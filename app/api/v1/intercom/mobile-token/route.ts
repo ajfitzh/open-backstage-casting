@@ -5,7 +5,7 @@ import { AccessToken } from "livekit-server-sdk";
 import { readLiveKitServerConfig } from "@/app/api/intercom/token/handle-post";
 import { requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { findBestPersonByEmail, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { resolveActiveShiftGrants } from "@/app/lib/db/shifts-repo";
+import { resolveDutyAccess } from "@/app/lib/duty-access";
 import {
   buildIntercomRoomName,
   parseMobileIntercomRequest,
@@ -48,18 +48,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const activeGrants = await resolveActiveShiftGrants(org.id, actor.id, {
+    const access = await resolveDutyAccess({
+      orgId: org.id,
+      person: actor,
       eventId,
-      requireAccepted: true,
+      feature: "intercom",
     });
-    const grant = activeGrants[0];
-    if (!grant) {
+    if (!access.ok) {
       return NextResponse.json(
-        { error: "No active accepted shift grant for this event." },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: access.error },
+        { status: access.status, headers: NO_STORE_HEADERS }
       );
     }
-    if (!grant.productionId) {
+    if (!access.productionId) {
       return NextResponse.json(
         { error: "Shift grant is not linked to a production." },
         { status: 400, headers: NO_STORE_HEADERS }
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const room = buildIntercomRoomName(bearer.tenant, grant.productionId, channel);
+    const room = buildIntercomRoomName(bearer.tenant, access.productionId, channel);
     const identity = `crew-${actor.id}-${randomUUID().slice(0, 8)}`;
     const accessToken = new AccessToken(liveKit.apiKey, liveKit.apiSecret, {
       identity,
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
       {
         tenant: bearer.tenant,
         eventId,
-        productionId: grant.productionId,
+        productionId: access.productionId,
         channel,
         room,
         url: liveKit.url,

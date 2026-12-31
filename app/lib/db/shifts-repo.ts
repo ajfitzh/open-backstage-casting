@@ -280,6 +280,198 @@ export async function acceptShiftGrant(
   );
 }
 
+export async function listOrgShiftGrants(
+  orgId: number,
+  options?: {
+    now?: Date;
+    includeDropped?: boolean;
+    eventId?: number;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem[]> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? (await scenarioNow());
+
+  const rows = await db
+    .select({
+      shift: schema.shiftGrants,
+      event: schema.events,
+      production: schema.productions,
+    })
+    .from(schema.shiftGrants)
+    .leftJoin(schema.events, eq(schema.shiftGrants.eventId, schema.events.id))
+    .leftJoin(
+      schema.productions,
+      eq(schema.shiftGrants.productionId, schema.productions.id)
+    )
+    .where(
+      and(
+        eq(schema.shiftGrants.organizationId, orgId),
+        options?.eventId
+          ? eq(schema.shiftGrants.eventId, options.eventId)
+          : undefined,
+        options?.includeDropped === false
+          ? isNull(schema.shiftGrants.droppedAt)
+          : undefined
+      )
+    )
+    .orderBy(asc(schema.shiftGrants.startsAt));
+
+  return rows
+    .filter((row) => row.shift.organizationId === orgId)
+    .map((row) => formatShiftGrantItem(row, now));
+}
+
+export async function createShiftGrant(
+  orgId: number,
+  input: {
+    personId: number;
+    eventId: number;
+    productionId?: number | null;
+    role: string;
+    startsAt: Date;
+    expiresAt: Date;
+  },
+  options?: {
+    now?: Date;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? (await scenarioNow());
+  const role = input.role.trim();
+  if (!role) {
+    throw new ShiftError("Role label is required.", 400, "SHIFT_ROLE_REQUIRED");
+  }
+  if (!(input.expiresAt.getTime() > input.startsAt.getTime())) {
+    throw new ShiftError(
+      "expiresAt must be after startsAt.",
+      400,
+      "SHIFT_WINDOW_INVALID"
+    );
+  }
+
+  const [person] = await db
+    .select()
+    .from(schema.people)
+    .where(
+      and(eq(schema.people.id, input.personId), eq(schema.people.organizationId, orgId))
+    )
+    .limit(1);
+  if (!person || person.organizationId !== orgId || person.id !== input.personId) {
+    throw new ShiftError("Person not found in this organization.", 404, "PERSON_NOT_FOUND");
+  }
+
+  const [event] = await db
+    .select()
+    .from(schema.events)
+    .where(and(eq(schema.events.id, input.eventId), eq(schema.events.organizationId, orgId)))
+    .limit(1);
+  if (!event || event.organizationId !== orgId || event.id !== input.eventId) {
+    throw new ShiftError("Event not found in this organization.", 404, "EVENT_NOT_FOUND");
+  }
+
+  const productionId = input.productionId ?? event.productionId ?? null;
+  let production: typeof schema.productions.$inferSelect | null = null;
+  if (productionId) {
+    const [prod] = await db
+      .select()
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.id, productionId),
+          eq(schema.productions.organizationId, orgId)
+        )
+      )
+      .limit(1);
+    if (!prod || prod.organizationId !== orgId || prod.id !== productionId) {
+      throw new ShiftError(
+        "Production not found in this organization.",
+        404,
+        "PRODUCTION_NOT_FOUND"
+      );
+    }
+    production = prod;
+  }
+
+  const [created] = await db
+    .insert(schema.shiftGrants)
+    .values({
+      organizationId: orgId,
+      personId: input.personId,
+      eventId: input.eventId,
+      productionId,
+      role,
+      startsAt: input.startsAt,
+      expiresAt: input.expiresAt,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
+
+  return formatShiftGrantItem(
+    {
+      shift: created,
+      event,
+      production,
+    },
+    now
+  );
+}
+
+export async function revokeShiftGrant(
+  orgId: number,
+  grantId: number,
+  options?: {
+    now?: Date;
+    db?: OpenBackstageDb;
+  }
+): Promise<ShiftGrantItem> {
+  const db = options?.db ?? getDb();
+  const now = options?.now ?? (await scenarioNow());
+
+  const [existing] = await db
+    .select({
+      shift: schema.shiftGrants,
+      event: schema.events,
+      production: schema.productions,
+    })
+    .from(schema.shiftGrants)
+    .leftJoin(schema.events, eq(schema.shiftGrants.eventId, schema.events.id))
+    .leftJoin(
+      schema.productions,
+      eq(schema.shiftGrants.productionId, schema.productions.id)
+    )
+    .where(eq(schema.shiftGrants.id, grantId))
+    .limit(1);
+
+  if (!existing || existing.shift.organizationId !== orgId) {
+    throw new ShiftNotFoundError();
+  }
+
+  if (existing.shift.droppedAt) {
+    return formatShiftGrantItem(existing, now);
+  }
+
+  const [updatedShift] = await db
+    .update(schema.shiftGrants)
+    .set({
+      droppedAt: now,
+      updatedAt: now,
+    })
+    .where(eq(schema.shiftGrants.id, grantId))
+    .returning();
+
+  return formatShiftGrantItem(
+    {
+      shift: updatedShift,
+      event: existing.event,
+      production: existing.production,
+    },
+    now
+  );
+}
+
 export async function dropShiftGrant(
   orgId: number,
   personId: number,

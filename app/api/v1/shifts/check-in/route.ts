@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { findBestPersonByEmail, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { resolveActiveShiftGrants } from "@/app/lib/db/shifts-repo";
+import { resolveDutyAccess } from "@/app/lib/duty-access";
 import {
   computeAttendanceTransition,
   parseCheckInPayload,
@@ -47,15 +47,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const activeGrants = await resolveActiveShiftGrants(org.id, actor.id, {
+    const access = await resolveDutyAccess({
+      orgId: org.id,
+      person: actor,
       eventId,
-      requireAccepted: true,
+      feature: "checkin",
     });
-    const grant = activeGrants[0];
-    if (!grant) {
+    if (!access.ok) {
       return NextResponse.json(
-        { error: "No active accepted shift grant for this event." },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: access.error },
+        { status: access.status, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
         } else {
           await tx.insert(schema.attendance).values({
             organizationId: org.id,
-            productionId: grant.productionId,
+            productionId: access.productionId,
             eventId,
             personId: subjectPersonId,
             checkedInById: actor.id,
@@ -143,12 +144,12 @@ export async function POST(req: NextRequest) {
           .insert(schema.checkInAuditLog)
           .values({
             organizationId: org.id,
-            productionId: grant.productionId,
+            productionId: access.productionId,
             eventId,
             subjectPersonId,
             action,
             actorPersonId: actor.id,
-            shiftGrantId: grant.id,
+            shiftGrantId: access.grantId,
             reversesAuditId: action === "undo" ? reversesAuditId : null,
           })
           .returning({ id: schema.checkInAuditLog.id });

@@ -4,7 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { findBestPersonByEmail, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { resolveActiveShiftGrants } from "@/app/lib/db/shifts-repo";
+import { resolveDutyAccess } from "@/app/lib/duty-access";
 import { projectRosterRow } from "@/app/lib/shift-roster";
 import {
   NO_STORE_HEADERS,
@@ -50,15 +50,16 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const activeGrants = await resolveActiveShiftGrants(org.id, person.id, {
+    const access = await resolveDutyAccess({
+      orgId: org.id,
+      person,
       eventId,
-      requireAccepted: true,
+      feature: "checkin",
     });
-    const grant = activeGrants[0];
-    if (!grant) {
+    if (!access.ok) {
       return NextResponse.json(
-        { error: "No active accepted shift grant for this event." },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: access.error },
+        { status: access.status, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -93,7 +94,7 @@ export async function GET(req: NextRequest) {
       {
         tenant: bearer.tenant,
         eventId,
-        shiftGrantId: grant.id,
+        shiftGrantId: access.grantId ?? 0,
         items,
       },
       { status: 200, headers: NO_STORE_HEADERS }

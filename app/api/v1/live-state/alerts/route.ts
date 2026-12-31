@@ -2,11 +2,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { findBestPersonByEmail, getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
-import { resolveActiveShiftGrants } from "@/app/lib/db/shifts-repo";
+import { resolveDutyAccess } from "@/app/lib/duty-access";
 import {
-  getProductionLiveStatePg,
-  upsertProductionLiveStatePg,
-} from "@/app/lib/db/show-week-repo";
+  getDutyRunnerAlertsPg,
+  setDutyRunnerAlertsPg,
+} from "@/app/lib/db/duty-alerts-repo";
 import {
   acknowledgeAlert,
   parseAcknowledgeAlertPayload,
@@ -55,27 +55,28 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const activeGrants = await resolveActiveShiftGrants(org.id, actor.id, {
+    const access = await resolveDutyAccess({
+      orgId: org.id,
+      person: actor,
       eventId,
-      requireAccepted: true,
+      feature: "alerts",
     });
-    const grant = activeGrants[0];
-    if (!grant) {
+    if (!access.ok) {
       return NextResponse.json(
-        { error: "No active accepted shift grant for this event." },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: access.error },
+        { status: access.status, headers: NO_STORE_HEADERS }
       );
     }
 
-    const alerts = grant.productionId
-      ? (await getProductionLiveStatePg(bearer.tenant, grant.productionId)).activeRunnerAlerts
+    const alerts = access.productionId
+      ? await getDutyRunnerAlertsPg(bearer.tenant, access.productionId)
       : [];
 
     return NextResponse.json(
       {
         tenant: bearer.tenant,
         eventId,
-        productionId: grant.productionId,
+        productionId: access.productionId,
         alerts,
       },
       { status: 200, headers: NO_STORE_HEADERS }
@@ -115,19 +116,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const activeGrants = await resolveActiveShiftGrants(org.id, actor.id, {
+    const access = await resolveDutyAccess({
+      orgId: org.id,
+      person: actor,
       eventId,
-      requireAccepted: true,
+      feature: "alerts",
     });
-    const grant = activeGrants[0];
-    if (!grant) {
+    if (!access.ok) {
       return NextResponse.json(
-        { error: "No active accepted shift grant for this event." },
-        { status: 403, headers: NO_STORE_HEADERS }
+        { error: access.error },
+        { status: access.status, headers: NO_STORE_HEADERS }
       );
     }
 
-    if (!grant.productionId) {
+    if (!access.productionId) {
       return NextResponse.json(
         {
           tenant: bearer.tenant,
@@ -141,20 +143,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const current = await getProductionLiveStatePg(bearer.tenant, grant.productionId);
-    const result = acknowledgeAlert(current.activeRunnerAlerts, alertId);
+    const current = await getDutyRunnerAlertsPg(bearer.tenant, access.productionId);
+    const result = acknowledgeAlert(current, alertId);
 
     if (!result.alreadyAcknowledged) {
-      await upsertProductionLiveStatePg(bearer.tenant, grant.productionId, {
-        activeRunnerAlerts: result.alerts,
-      });
+      await setDutyRunnerAlertsPg(bearer.tenant, access.productionId, result.alerts);
     }
 
     return NextResponse.json(
       {
         tenant: bearer.tenant,
         eventId,
-        productionId: grant.productionId,
+        productionId: access.productionId,
         alertId,
         alreadyAcknowledged: result.alreadyAcknowledged,
         remainingCount: result.alerts.length,
