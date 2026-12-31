@@ -9,6 +9,7 @@ import { authConfig } from "@/auth.config"
 
 // Use the updated standalone functions from our refactored baserow.ts
 import { findUserByEmail, createGoogleUser } from "@/app/lib/baserow"
+import { resolveAppleUserForTenant } from "@/app/lib/apple-identity"
 import { verifyHandoffToken } from "@/app/lib/workspace-handoff"
 import { resolveAuthTenantFromHost } from "@/app/lib/tenant-utils"
 import {
@@ -166,7 +167,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.callbacks,
 
     async signIn({ user, account }) {
-      if (account?.provider === "google" || account?.provider === "apple") {
+      if (account?.provider === "apple") {
+        const tenant = await getTenantContext();
+        // On the main platform domain (open-backstage.org), allow OAuth sign-in
+        // so /workspaces can look up organizations by primary or linked Apple email.
+        if (!tenant) return true;
+
+        const resolved = await resolveAppleUserForTenant(
+          tenant,
+          {
+            sub: account.providerAccountId || "",
+            email: user.email || "",
+            name: user.name || "",
+          },
+          { autoCreate: true }
+        );
+        if (!resolved) return false;
+        user.id = resolved.id;
+        user.email = resolved.email;
+        (user as any).role = resolved.role;
+        return true;
+      }
+
+      if (account?.provider === "google") {
         const tenant = await getTenantContext(); 
         // On the main platform domain (open-backstage.org), allow OAuth sign-in
         // so /workspaces can look up all organizations matching the user's email.
@@ -200,8 +223,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = (user as any).role;
+        if (user.email) token.email = user.email;
         
-        if ((account?.provider === "google" || account?.provider === "apple") && !token.role) {
+        if (account?.provider === "apple") {
+            const tenant = await getTenantContext(); 
+            if (tenant) {
+              const resolved = await resolveAppleUserForTenant(tenant, {
+                sub: account.providerAccountId || "",
+                email: user.email || (typeof token.email === "string" ? token.email : ""),
+                name: user.name || "",
+              });
+              if (resolved) {
+                token.id = resolved.id; 
+                token.role = resolved.role;
+                token.email = resolved.email;
+              }
+            }
+        } else if (account?.provider === "google" && !token.role) {
             const tenant = await getTenantContext(); 
             if (tenant) {
               const baserowUser = await findUserByEmail(tenant, user.email || "");

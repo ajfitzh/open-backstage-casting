@@ -16,7 +16,7 @@ import {
 import { signOut } from 'next-auth/react';
 import { getSemanticButtonClass } from '@/app/lib/parent-theme';
 import { clearNativeBiometricSession } from '@/app/lib/capacitor-native';
-import { hasPermission, isAdminRole, type Permission } from '@/app/lib/permissions';
+import { hasPermission, isAdminRole, isStaffRole, type Permission } from '@/app/lib/permissions';
 import { DEFAULT_ORG_MODULES } from '@/app/lib/org-modules';
 import { useSimulation } from '@/app/context/SimulationContext';
 import ShowLaunchPanel from './ShowLaunchPanel';
@@ -84,12 +84,14 @@ export default function SettingsClient({
   const canSeeBilling = checkAccess('view_billing').granted;
   const canSeeSystem = checkAccess('view_cast_list').granted;
   const canManageTeam = isAdminRole(effectiveGlobalRole);
+  const canLinkAppleIdentities = isStaffRole(effectiveGlobalRole);
   const isRealAdmin = isAdminRole(initialUser.role);
 
   let safeTab = activeTab;
   if (activeTab === 'billing' && !canSeeBilling) safeTab = 'profile';
   if ((activeTab === 'permissions' || activeTab === 'context') && !canSeeSystem) safeTab = 'profile';
-  if ((activeTab === 'team' || activeTab === 'launch' || activeTab === 'modules') && !canManageTeam) safeTab = 'profile';
+  if ((activeTab === 'launch' || activeTab === 'modules') && !canManageTeam) safeTab = 'profile';
+  if (activeTab === 'team' && !canManageTeam && !canLinkAppleIdentities) safeTab = 'profile';
 
   return (
     <div className="flex flex-col lg:flex-row gap-6 h-full max-w-7xl mx-auto w-full relative">
@@ -128,8 +130,10 @@ export default function SettingsClient({
               <>
                 <TabButton id="modules" label="Workspace Modules" icon={<LayoutGrid size={18} />} active={safeTab} onClick={setActiveTab} />
                 <TabButton id="launch" label="Show Launch" icon={<Rocket size={18} />} active={safeTab} onClick={setActiveTab} />
-                <TabButton id="team" label="Team & Roles" icon={<UserCog size={18} />} active={safeTab} onClick={setActiveTab} />
               </>
+            )}
+            {(canManageTeam || canLinkAppleIdentities) && (
+              <TabButton id="team" label="Team & Roles" icon={<UserCog size={18} />} active={safeTab} onClick={setActiveTab} />
             )}
           </div>
         )}
@@ -210,11 +214,12 @@ export default function SettingsClient({
           />
         )}
 
-        {safeTab === 'team' && canManageTeam && (
+        {safeTab === 'team' && (canManageTeam || canLinkAppleIdentities) && (
           <TeamRolesSection
             tenant={tenant}
             peopleList={peopleList}
             onPeopleListChange={setPeopleList}
+            canManagePeople={canManageTeam}
           />
         )}
 

@@ -189,8 +189,9 @@ export async function verifyAppleIdentityToken(
     );
     if (!isValid) return null;
 
+    // Apple includes email on the first authorization and may omit it later.
+    // `sub` is always required; a missing email is valid after the identity is linked.
     const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
-    if (!email) return null;
 
     const emailVerified =
       payload.email_verified === true || payload.email_verified === "true";
