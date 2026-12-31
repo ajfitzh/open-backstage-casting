@@ -125,7 +125,16 @@ final class ContractDecodingTests: XCTestCase {
         case "v1-show-history-detail.json":
             let detail = try decoder.decode(ShowHistoryDetailResponse.self, from: data)
             XCTAssertEqual(detail.production.cast.first?.role, "Host")
+            XCTAssertEqual(detail.production.cast.first?.personId, 501)
             XCTAssertEqual(detail.production.media.first?.caption, "Show poster")
+        case "v1-show-history-actor.json":
+            let actor = try decoder.decode(ActorHistoryResponse.self, from: data)
+            XCTAssertEqual(actor.name, "Remy Adler")
+            XCTAssertEqual(actor.items.first?.role, "Host")
+        case "v1-show-history-role.json":
+            let role = try decoder.decode(RoleHistoryResponse.self, from: data)
+            XCTAssertEqual(role.role, "Narrator")
+            XCTAssertEqual(role.items.first?.actorName, "Riley Chen")
         case "v1-shifts.json":
             let list = try decoder.decode(ShiftsListResponse.self, from: data)
             XCTAssertFalse(list.items.isEmpty)

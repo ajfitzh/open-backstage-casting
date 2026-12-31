@@ -5,13 +5,19 @@ import { resolveProductionCastSize } from "@/app/lib/cast-size";
 import { getDistinctCastCountsByProductionPg } from "./cast-size-repo";
 import { getOrganizationBySlugPg } from "./core-repo";
 import {
+  buildActorHistoryItems,
+  buildRoleHistoryItems,
   compareShowHistoryNewestFirst,
   isAllowedHistoryMediaUrl,
   isPastProduction,
   isWithinHistoryWindow,
+  normalizeHistoryKey,
   paginateShowHistory,
   productionYear,
+  roleHistoryAvailable,
   seasonLabel,
+  type ActorHistoryItem,
+  type RoleHistoryItem,
   type ShowHistoryDetail,
   type ShowHistoryMediaItem,
   type ShowHistorySummary,
@@ -193,6 +199,7 @@ export async function getMemberShowHistoryDetailPg(
   const [castRows, assetRows, castCounts] = await Promise.all([
     db
       .select({
+        personId: schema.people.id,
         fullName: schema.people.fullName,
         firstName: schema.people.firstName,
         lastName: schema.people.lastName,
@@ -241,11 +248,25 @@ export async function getMemberShowHistoryDetailPg(
     });
   }
 
+  const roleCounts = new Map<string, number>();
+  for (const entry of castRows) {
+    const key = normalizeHistoryKey(entry.roleName || "Cast");
+    roleCounts.set(key, (roleCounts.get(key) ?? 0) + 1);
+  }
+
   const cast = castRows
-    .map((entry) => ({
-      name: personName(entry),
-      role: entry.roleName || "Cast",
-    }))
+    .map((entry) => {
+      const role = entry.roleName || "Cast";
+      return {
+        personId: entry.personId ?? null,
+        name: personName(entry),
+        role,
+        roleHistoryAvailable: roleHistoryAvailable(
+          role,
+          roleCounts.get(normalizeHistoryKey(role)) ?? 0
+        ),
+      };
+    })
     .filter((entry) => Boolean(entry.name));
 
   return {
@@ -271,5 +292,138 @@ export async function getMemberShowHistoryDetailPg(
     venue: row.venueName || row.prod.location || "",
     cast,
     media,
+  };
+}
+
+export async function getMemberActorHistoryPg(
+  tenantSlug: string,
+  personId: number,
+  options: { limit: number; cursor: number | null; now?: Date }
+): Promise<{
+  personId: number;
+  name: string;
+  items: ActorHistoryItem[];
+  nextCursor: number | null;
+} | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const db = getDb();
+  const [person] = await db
+    .select({
+      id: schema.people.id,
+      fullName: schema.people.fullName,
+      firstName: schema.people.firstName,
+      lastName: schema.people.lastName,
+    })
+    .from(schema.people)
+    .where(
+      and(eq(schema.people.organizationId, org.id), eq(schema.people.id, personId))
+    )
+    .limit(1);
+  if (!person) return null;
+
+  const now = options.now ?? new Date();
+  const rows = await db
+    .select({
+      assignmentId: schema.assignments.id,
+      productionId: schema.productions.id,
+      title: schema.productions.title,
+      status: schema.productions.status,
+      openingNight: schema.productions.openingNight,
+      closingNight: schema.productions.closingNight,
+      sessionLabel: schema.productions.sessionLabel,
+      seasonName: schema.seasons.name,
+      roleName: schema.blueprintRoles.roleName,
+    })
+    .from(schema.assignments)
+    .innerJoin(
+      schema.productions,
+      eq(schema.assignments.productionId, schema.productions.id)
+    )
+    .leftJoin(schema.seasons, eq(schema.productions.seasonId, schema.seasons.id))
+    .leftJoin(schema.blueprintRoles, eq(schema.assignments.roleId, schema.blueprintRoles.id))
+    .where(
+      and(
+        eq(schema.assignments.organizationId, org.id),
+        eq(schema.assignments.personId, person.id),
+        eq(schema.productions.organizationId, org.id)
+      )
+    );
+
+  const items = buildActorHistoryItems(rows, now);
+  const page = paginateShowHistory(
+    items.map((item) => ({ ...item, id: item.assignmentId })),
+    options
+  );
+
+  return {
+    personId: person.id,
+    name: personName(person),
+    items: page.items.map(({ id: _id, ...item }) => item),
+    nextCursor: page.nextCursor,
+  };
+}
+
+export async function getMemberRoleHistoryPg(
+  tenantSlug: string,
+  showTitle: string,
+  roleName: string,
+  options: { limit: number; cursor: number | null; now?: Date }
+): Promise<{
+  title: string;
+  role: string;
+  items: RoleHistoryItem[];
+  nextCursor: number | null;
+} | null> {
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) return null;
+
+  const now = options.now ?? new Date();
+  const db = getDb();
+  const rows = await db
+    .select({
+      assignmentId: schema.assignments.id,
+      personId: schema.people.id,
+      fullName: schema.people.fullName,
+      firstName: schema.people.firstName,
+      lastName: schema.people.lastName,
+      productionId: schema.productions.id,
+      title: schema.productions.title,
+      status: schema.productions.status,
+      openingNight: schema.productions.openingNight,
+      closingNight: schema.productions.closingNight,
+      sessionLabel: schema.productions.sessionLabel,
+      seasonName: schema.seasons.name,
+      roleName: schema.blueprintRoles.roleName,
+    })
+    .from(schema.assignments)
+    .innerJoin(schema.people, eq(schema.assignments.personId, schema.people.id))
+    .innerJoin(
+      schema.productions,
+      eq(schema.assignments.productionId, schema.productions.id)
+    )
+    .leftJoin(schema.seasons, eq(schema.productions.seasonId, schema.seasons.id))
+    .leftJoin(schema.blueprintRoles, eq(schema.assignments.roleId, schema.blueprintRoles.id))
+    .where(
+      and(
+        eq(schema.assignments.organizationId, org.id),
+        eq(schema.productions.organizationId, org.id),
+        eq(schema.people.organizationId, org.id)
+      )
+    );
+
+  const built = buildRoleHistoryItems(rows, showTitle, roleName, now);
+  if (!built) return null;
+  const page = paginateShowHistory(
+    built.items.map((item) => ({ ...item, id: item.assignmentId })),
+    options
+  );
+
+  return {
+    title: built.title,
+    role: built.role,
+    items: page.items.map(({ id: _id, ...item }) => item),
+    nextCursor: page.nextCursor,
   };
 }

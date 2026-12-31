@@ -41,7 +41,26 @@ export const QA_SHOW_HISTORY_PRODUCTIONS: readonly QaShowHistoryProductionSpec[]
       { firstName: "Alex", lastName: "Quinn", roleName: "Narrator" },
       { firstName: "Riley", lastName: "Chen", roleName: "Lantern Keeper" },
       { firstName: "Morgan", lastName: "Blake", roleName: "Night Watch" },
-      { firstName: "Casey", lastName: "Ortiz", roleName: "Village Singer" },
+      { firstName: "Remy", lastName: "Adler", roleName: "Village Singer" },
+    ],
+    media: [
+      { fileName: "paper-lantern.png", caption: "Show poster", type: "Playbill" },
+      { fileName: "paper-lantern-stage.png", caption: "Stage wash, no performers", type: "Photo" },
+    ],
+  },
+  {
+    title: "The Paper Lantern",
+    seasonName: "2017-2018",
+    sessionLabel: "Spring 2018",
+    openingNight: "2018-04-13",
+    closingNight: "2018-04-15",
+    posterFile: "paper-lantern.png",
+    historicalCastSize: 4,
+    cast: [
+      { firstName: "Riley", lastName: "Chen", roleName: "Narrator" },
+      { firstName: "Morgan", lastName: "Blake", roleName: "Lantern Keeper" },
+      { firstName: "Casey", lastName: "Ortiz", roleName: "Night Watch" },
+      { firstName: "Alex", lastName: "Quinn", roleName: "Village Singer" },
     ],
     media: [
       { fileName: "paper-lantern.png", caption: "Show poster", type: "Playbill" },
@@ -58,7 +77,7 @@ export const QA_SHOW_HISTORY_PRODUCTIONS: readonly QaShowHistoryProductionSpec[]
     historicalCastSize: 4,
     cast: [
       { firstName: "Jamie", lastName: "Brooks", roleName: "Harbor Master" },
-      { firstName: "Avery", lastName: "Singh", roleName: "Lookout" },
+      { firstName: "Remy", lastName: "Adler", roleName: "Lookout" },
       { firstName: "Quinn", lastName: "Patel", roleName: "Cartographer" },
       { firstName: "Sam", lastName: "Nguyen", roleName: "Chorus" },
     ],

@@ -1572,7 +1572,8 @@ async function main() {
       .where(
         and(
           eq(schema.productions.organizationId, orgId),
-          eq(schema.productions.title, spec.title)
+          eq(schema.productions.title, spec.title),
+          eq(schema.productions.sessionLabel, spec.sessionLabel)
         )
       )
       .limit(1);

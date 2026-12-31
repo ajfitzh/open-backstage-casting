@@ -39,8 +39,29 @@ export interface ShowHistoryProductionInput {
 }
 
 export interface ShowHistoryCastMember {
+  personId: number | null;
   name: string;
   role: string;
+  roleHistoryAvailable: boolean;
+}
+
+export interface ActorHistoryItem {
+  assignmentId: number;
+  productionId: number;
+  title: string;
+  season: string;
+  year: number | null;
+  role: string;
+}
+
+export interface RoleHistoryItem {
+  assignmentId: number;
+  personId: number;
+  actorName: string;
+  productionId: number;
+  title: string;
+  season: string;
+  year: number | null;
 }
 
 export interface ShowHistoryMediaItem {
@@ -251,6 +272,195 @@ export function parseShowHistoryAssetKey(raw: string | null): string | null {
   }
   if (!/^[a-zA-Z0-9._\-\/]+$/.test(decoded)) return null;
   return decoded;
+}
+
+const ENSEMBLE_ROLE_KEYS = new Set([
+  "chorus",
+  "ensemble",
+  "featured dancer",
+  "featured dancers",
+  "townsperson",
+  "townspeople",
+  "villager",
+  "villagers",
+  "dancer",
+  "dancers",
+  "singer",
+  "singers",
+  "company",
+]);
+
+export function normalizeHistoryKey(value: string | null | undefined): string {
+  return (value || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function isEnsembleRoleName(role: string | null | undefined): boolean {
+  const key = normalizeHistoryKey(role);
+  if (!key) return true;
+  if (ENSEMBLE_ROLE_KEYS.has(key)) return true;
+  return key.startsWith("ensemble ") || key.startsWith("chorus ");
+}
+
+export function roleHistoryAvailable(
+  role: string | null | undefined,
+  sharedCountInProduction: number
+): boolean {
+  if (isEnsembleRoleName(role)) return false;
+  return sharedCountInProduction > 0 && sharedCountInProduction <= 2;
+}
+
+export interface ActorHistorySourceRow {
+  assignmentId: number;
+  productionId: number | null;
+  title: string;
+  status: string | null;
+  openingNight: string | null;
+  closingNight: string | null;
+  sessionLabel: string | null;
+  seasonName: string | null;
+  roleName: string | null;
+}
+
+export interface RoleHistorySourceRow extends ActorHistorySourceRow {
+  personId: number | null;
+  fullName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+}
+
+function listedSeason(
+  row: {
+    status: string | null;
+    openingNight: string | null;
+    closingNight: string | null;
+    sessionLabel: string | null;
+    seasonName: string | null;
+  },
+  now: Date
+): { year: number | null; season: string } | null {
+  if (
+    !isPastProduction(
+      {
+        status: row.status,
+        openingNight: row.openingNight,
+        closingNight: row.closingNight,
+      },
+      now
+    )
+  ) {
+    return null;
+  }
+  const year = productionYear({
+    closingNight: row.closingNight,
+    openingNight: row.openingNight,
+    seasonName: row.seasonName,
+    sessionLabel: row.sessionLabel,
+  });
+  if (!isWithinHistoryWindow(year, now)) return null;
+  return {
+    year,
+    season: seasonLabel({
+      seasonName: row.seasonName,
+      sessionLabel: row.sessionLabel,
+      year,
+    }),
+  };
+}
+
+export function buildActorHistoryItems(
+  rows: ActorHistorySourceRow[],
+  now: Date = new Date()
+): ActorHistoryItem[] {
+  const items: Array<ActorHistoryItem & { closingNight: string | null; openingNight: string | null }> =
+    [];
+  for (const row of rows) {
+    if (row.productionId == null) continue;
+    const listed = listedSeason(row, now);
+    if (!listed) continue;
+    items.push({
+      assignmentId: row.assignmentId,
+      productionId: row.productionId,
+      title: row.title,
+      season: listed.season,
+      year: listed.year,
+      role: row.roleName || "Cast",
+      closingNight: row.closingNight,
+      openingNight: row.openingNight,
+    });
+  }
+  items.sort((a, b) =>
+    compareShowHistoryNewestFirst(
+      { id: a.assignmentId, year: a.year, closingNight: a.closingNight, openingNight: a.openingNight },
+      { id: b.assignmentId, year: b.year, closingNight: b.closingNight, openingNight: b.openingNight }
+    )
+  );
+  return items.map(({ closingNight: _c, openingNight: _o, ...item }) => item);
+}
+
+export function buildRoleHistoryItems(
+  rows: RoleHistorySourceRow[],
+  showTitle: string,
+  roleName: string,
+  now: Date = new Date()
+): { title: string; role: string; items: RoleHistoryItem[] } | null {
+  const titleKey = normalizeHistoryKey(showTitle);
+  const roleKey = normalizeHistoryKey(roleName);
+  if (!titleKey || !roleKey) return null;
+
+  const matched = rows.filter(
+    (row) =>
+      row.productionId != null &&
+      row.personId != null &&
+      normalizeHistoryKey(row.title) === titleKey &&
+      normalizeHistoryKey(row.roleName || "Cast") === roleKey
+  );
+
+  const countsByProduction = new Map<number, number>();
+  for (const row of matched) {
+    const productionId = row.productionId!;
+    countsByProduction.set(productionId, (countsByProduction.get(productionId) ?? 0) + 1);
+  }
+  const anyNamedProduction = matched.some((row) =>
+    roleHistoryAvailable(row.roleName, countsByProduction.get(row.productionId!) ?? 0)
+  );
+  if (!anyNamedProduction) return null;
+
+  const items: Array<RoleHistoryItem & { closingNight: string | null; openingNight: string | null }> =
+    [];
+  for (const row of matched) {
+    if (!roleHistoryAvailable(row.roleName, countsByProduction.get(row.productionId!) ?? 0)) {
+      continue;
+    }
+    const listed = listedSeason(row, now);
+    if (!listed) continue;
+    const actorName =
+      row.fullName?.trim() || `${row.firstName || ""} ${row.lastName || ""}`.trim();
+    if (!actorName) continue;
+    items.push({
+      assignmentId: row.assignmentId,
+      personId: row.personId!,
+      actorName,
+      productionId: row.productionId!,
+      title: row.title,
+      season: listed.season,
+      year: listed.year,
+      closingNight: row.closingNight,
+      openingNight: row.openingNight,
+    });
+  }
+
+  items.sort((a, b) =>
+    compareShowHistoryNewestFirst(
+      { id: a.assignmentId, year: a.year, closingNight: a.closingNight, openingNight: a.openingNight },
+      { id: b.assignmentId, year: b.year, closingNight: b.closingNight, openingNight: b.openingNight }
+    )
+  );
+
+  return {
+    title: matched[0]?.title || showTitle.trim(),
+    role: matched[0]?.roleName || roleName.trim(),
+    items: items.map(({ closingNight: _c, openingNight: _o, ...item }) => item),
+  };
 }
 
 export function memberCanReadShowHistory(input: {

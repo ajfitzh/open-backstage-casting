@@ -19,8 +19,8 @@
       "closingNight": "2024-11-10",
       "venue": "QA Main Theater",
       "cast": [
-        { "name": "Remy Adler", "role": "Host" },
-        { "name": "Sawyer Boone", "role": "Comet" }
+        { "personId": 501, "name": "Remy Adler", "role": "Host", "roleHistoryAvailable": true },
+        { "personId": 502, "name": "Sawyer Boone", "role": "Comet", "roleHistoryAvailable": true }
       ],
       "media": [
         {

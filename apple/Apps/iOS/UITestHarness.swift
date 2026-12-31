@@ -509,6 +509,76 @@ private enum UITestFixtures {
             return (Data(json.utf8), 200)
         }
 
+        if path.hasPrefix("/api/v1/show-history/actors/") && method == "GET" {
+            let json = """
+            {
+              "tenant": "\(escapeJSON(defaultTenant))",
+              "personId": 501,
+              "name": "Remy Adler",
+              "items": [
+                {
+                  "assignmentId": 90,
+                  "productionId": 41,
+                  "title": "Starlight Revue",
+                  "season": "2024-2025",
+                  "year": 2024,
+                  "role": "Host"
+                },
+                {
+                  "assignmentId": 80,
+                  "productionId": 30,
+                  "title": "Harbor Lights",
+                  "season": "2016-2017",
+                  "year": 2017,
+                  "role": "Lookout"
+                },
+                {
+                  "assignmentId": 70,
+                  "productionId": 20,
+                  "title": "The Paper Lantern",
+                  "season": "2014-2015",
+                  "year": 2014,
+                  "role": "Village Singer"
+                }
+              ],
+              "nextCursor": null
+            }
+            """
+            return (Data(json.utf8), 200)
+        }
+
+        if path == "/api/v1/show-history/roles" && method == "GET" {
+            let json = """
+            {
+              "tenant": "\(escapeJSON(defaultTenant))",
+              "title": "Starlight Revue",
+              "role": "Host",
+              "items": [
+                {
+                  "assignmentId": 90,
+                  "personId": 501,
+                  "actorName": "Remy Adler",
+                  "productionId": 41,
+                  "title": "Starlight Revue",
+                  "season": "2024-2025",
+                  "year": 2024
+                },
+                {
+                  "assignmentId": 91,
+                  "personId": 510,
+                  "actorName": "Eden Walsh",
+                  "productionId": 39,
+                  "title": "Starlight Revue",
+                  "season": "2019-2020",
+                  "year": 2019
+                }
+              ],
+              "nextCursor": null
+            }
+            """
+            return (Data(json.utf8), 200)
+        }
+
         if path.hasPrefix("/api/v1/show-history/") && method == "GET" {
             let json = """
             {
@@ -564,14 +634,14 @@ private enum UITestFixtures {
 
     private static var largeShowHistoryCastJSON: String {
         var rows = [
-            #"{ "name": "Remy Adler", "role": "Host" }"#,
-            #"{ "name": "Sawyer Boone", "role": "Comet" }"#,
-            #"{ "name": "Tatum Ellis", "role": "Moon Singer" }"#,
-            #"{ "name": "Val Hart", "role": "Chorus" }"#,
+            #"{ "personId": 501, "name": "Remy Adler", "role": "Host", "roleHistoryAvailable": true }"#,
+            #"{ "personId": 502, "name": "Sawyer Boone", "role": "Comet", "roleHistoryAvailable": true }"#,
+            #"{ "personId": 503, "name": "Tatum Ellis", "role": "Moon Singer", "roleHistoryAvailable": true }"#,
+            #"{ "personId": 504, "name": "Val Hart", "role": "Chorus", "roleHistoryAvailable": false }"#,
         ]
         for index in 5...40 {
             let padded = String(format: "%02d", index)
-            rows.append(#"{ "name": "Ensemble \#(padded)", "role": "Chorus" }"#)
+            rows.append(#"{ "personId": \#(500 + index), "name": "Ensemble \#(padded)", "role": "Chorus", "roleHistoryAvailable": false }"#)
         }
         return rows.joined(separator: ",\n                  ")
     }

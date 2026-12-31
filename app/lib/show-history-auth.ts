@@ -10,20 +10,28 @@ import { memberCanReadShowHistory } from "@/app/lib/show-history";
 
 export const SHOW_HISTORY_SCOPES: MobileScope[] = ["parent", "actor", "staff"];
 
+export interface ShowHistoryMemberDeps {
+  getOrganizationBySlug?: typeof getOrganizationBySlugPg;
+  findPersonByEmail?: typeof findBestPersonByEmail;
+}
+
 export async function requireShowHistoryMember(
-  req: NextRequest
+  req: NextRequest,
+  deps: ShowHistoryMemberDeps = {}
 ): Promise<{
   bearer: MobileBearerPayload;
   organizationId: number;
   orgName: string;
 }> {
   const bearer = await requireMobileBearer(req, SHOW_HISTORY_SCOPES);
-  const org = await getOrganizationBySlugPg(bearer.tenant);
+  const getOrg = deps.getOrganizationBySlug ?? getOrganizationBySlugPg;
+  const findPerson = deps.findPersonByEmail ?? findBestPersonByEmail;
+  const org = await getOrg(bearer.tenant);
   if (!org) {
     throw new MobileAuthError("Organization not found.", 404);
   }
 
-  const person = await findBestPersonByEmail(
+  const person = await findPerson(
     org.id,
     bearer.email.trim().toLowerCase()
   );

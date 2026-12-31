@@ -2,10 +2,15 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  buildActorHistoryItems,
+  buildRoleHistoryItems,
   compareShowHistoryNewestFirst,
   extractYearFromText,
   isAllowedHistoryMediaUrl,
+  isEnsembleRoleName,
   isPastProduction,
+  normalizeHistoryKey,
+  roleHistoryAvailable,
   isWithinHistoryWindow,
   memberCanReadShowHistory,
   paginateShowHistory,
@@ -163,10 +168,139 @@ describe("show history pagination and media URLs", () => {
   });
 });
 
+describe("actor and role history builders", () => {
+  const now = NOW;
+  const past = {
+    status: "Archived",
+    openingNight: "2018-04-13",
+    closingNight: "2018-04-15",
+    sessionLabel: "Spring 2018",
+    seasonName: "2017-2018",
+  };
+
+  it("keeps an actor's past roles newest first and drops current shows", () => {
+    const items = buildActorHistoryItems(
+      [
+        {
+          assignmentId: 1,
+          productionId: 10,
+          title: "The Paper Lantern",
+          roleName: "Village Singer",
+          ...past,
+          openingNight: "2014-11-07",
+          closingNight: "2014-11-09",
+          sessionLabel: "Fall 2014",
+          seasonName: "2014-2015",
+        },
+        {
+          assignmentId: 2,
+          productionId: 11,
+          title: "Harbor Lights",
+          roleName: "Lookout",
+          status: "Archived",
+          openingNight: "2017-04-21",
+          closingNight: "2017-04-23",
+          sessionLabel: "Spring 2017",
+          seasonName: "2016-2017",
+        },
+        {
+          assignmentId: 3,
+          productionId: 12,
+          title: "Current Show",
+          roleName: "Lead",
+          status: "In Rehearsal",
+          openingNight: "2027-02-19",
+          closingNight: null,
+          sessionLabel: "Spring 2027",
+          seasonName: "2026-2027",
+        },
+      ],
+      now
+    );
+    assert.deepEqual(
+      items.map((item) => item.title),
+      ["Harbor Lights", "The Paper Lantern"]
+    );
+  });
+
+  it("matches a repeated show title and skips ensemble role history", () => {
+    const rows = [
+      {
+        assignmentId: 4,
+        personId: 1,
+        fullName: "Alex Quinn",
+        firstName: "Alex",
+        lastName: "Quinn",
+        productionId: 20,
+        title: "The Paper Lantern",
+        roleName: "Narrator",
+        status: "Archived",
+        openingNight: "2014-11-07",
+        closingNight: "2014-11-09",
+        sessionLabel: "Fall 2014",
+        seasonName: "2014-2015",
+      },
+      {
+        assignmentId: 5,
+        personId: 2,
+        fullName: "Riley Chen",
+        firstName: "Riley",
+        lastName: "Chen",
+        productionId: 21,
+        title: " the paper lantern ",
+        roleName: "Narrator",
+        ...past,
+      },
+      {
+        assignmentId: 6,
+        personId: 3,
+        fullName: "Val Hart",
+        firstName: "Val",
+        lastName: "Hart",
+        productionId: 41,
+        title: "Starlight Revue",
+        roleName: "Chorus",
+        status: "Archived",
+        openingNight: "2024-11-08",
+        closingNight: "2024-11-10",
+        sessionLabel: "Fall 2024",
+        seasonName: "2024-2025",
+      },
+    ];
+    const narrators = buildRoleHistoryItems(rows, "The Paper Lantern", "Narrator", now);
+    assert.equal(narrators?.items.length, 2);
+    assert.equal(narrators?.items[0]?.actorName, "Riley Chen");
+    assert.equal(buildRoleHistoryItems(rows, "Starlight Revue", "Chorus", now), null);
+  });
+});
+
+describe("show history role matching", () => {
+  it("normalizes titles and keeps ensemble roles from becoming history links", () => {
+    assert.equal(normalizeHistoryKey("  She   Stoops  "), "she stoops");
+    assert.equal(isEnsembleRoleName("Chorus"), true);
+    assert.equal(isEnsembleRoleName("Featured Dancer"), true);
+    assert.equal(isEnsembleRoleName("Townsperson"), true);
+    assert.equal(isEnsembleRoleName("Narrator"), false);
+    assert.equal(roleHistoryAvailable("Narrator", 1), true);
+    assert.equal(roleHistoryAvailable("Chorus", 12), false);
+    assert.equal(roleHistoryAvailable("Guard", 4), false);
+  });
+});
+
 describe("QA show history stand-in catalog", () => {
   it("uses fictional titles, fake cast names, and local placeholder posters", () => {
     assert.ok(QA_SHOW_HISTORY_PRODUCTIONS.length >= 6);
     assert.equal(starlightRevueCast().length, 40);
+    const remyRoles = QA_SHOW_HISTORY_PRODUCTIONS.filter((show) =>
+      show.cast.some((member) => member.firstName === "Remy" && member.lastName === "Adler")
+    );
+    assert.ok(remyRoles.length >= 3);
+    const narrators = QA_SHOW_HISTORY_PRODUCTIONS.filter(
+      (show) =>
+        show.title === "The Paper Lantern" &&
+        show.cast.some((member) => member.roleName === "Narrator")
+    );
+    assert.ok(narrators.length >= 2);
     const starlight = QA_SHOW_HISTORY_PRODUCTIONS.find((show) => show.title === "Starlight Revue");
     assert.equal(starlight?.cast.length, 40);
     for (const show of QA_SHOW_HISTORY_PRODUCTIONS) {

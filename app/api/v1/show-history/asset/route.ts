@@ -13,9 +13,12 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+export async function GET(
+  req: NextRequest,
+  deps: { requireMember?: typeof requireShowHistoryMember } = {}
+) {
   try {
-    const member = await requireShowHistoryMember(req);
+    const member = await (deps.requireMember ?? requireShowHistoryMember)(req);
     const key = parseShowHistoryAssetKey(req.nextUrl.searchParams.get("key"));
     if (!key) {
       return NextResponse.json(

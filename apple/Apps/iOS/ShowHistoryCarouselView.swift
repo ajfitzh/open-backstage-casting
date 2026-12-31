@@ -304,7 +304,7 @@ struct ShowHistoryDetailView: View {
                                             posterURL: item.url,
                                             model: model
                                         )
-                                        .frame(width: 220, height: 168)
+                                        .frame(width: 168, height: 148)
                                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                         Text(item.caption ?? item.type)
                                             .font(.caption)
@@ -312,8 +312,9 @@ struct ShowHistoryDetailView: View {
                                             .lineLimit(3)
                                             .multilineTextAlignment(.leading)
                                             .fixedSize(horizontal: false, vertical: true)
+                                            .frame(width: 168, alignment: .leading)
                                     }
-                                    .frame(width: 220, alignment: .leading)
+                                    .frame(width: 168, alignment: .leading)
                                     .accessibilityElement(children: .combine)
                                     .accessibilityLabel(item.caption ?? "Show picture")
                                 }
@@ -412,20 +413,50 @@ struct ShowHistoryDetailView: View {
     }
 
     private func castRow(_ member: ShowHistoryCastMemberDTO) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(member.name)
-                .font(.body)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let personId = member.personId {
+                NavigationLink {
+                    ActorHistoryView(model: model, personId: personId, actorName: member.name)
+                } label: {
+                    Text(member.name)
+                        .font(.body)
+                        .foregroundStyle(Color.stagedAccent)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44, alignment: .leading)
+                }
+                .accessibilityLabel("\(member.name), view role history")
+            } else {
+                Text(member.name)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 8)
-            Text(member.role)
-                .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
+            if member.roleHistoryAvailable {
+                NavigationLink {
+                    RoleHistoryView(
+                        model: model,
+                        showTitle: detail?.title ?? preview.title,
+                        roleName: member.role
+                    )
+                } label: {
+                    Text(member.role)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.stagedAccent)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44, alignment: .trailing)
+                }
+                .accessibilityLabel("\(member.role), see everyone who played this role")
+            } else {
+                Text(member.role)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.stagedSecondaryText)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(member.name) as \(member.role)")
     }
 
     private var seasonLine: String {

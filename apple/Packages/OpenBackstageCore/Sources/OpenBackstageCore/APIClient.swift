@@ -666,6 +666,41 @@ public final class APIClient: Sendable {
         )
     }
 
+    public func actorHistory(personId: Int, limit: Int = 20, cursor: Int? = nil) async throws -> ActorHistoryResponse {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: String(cursor)))
+        }
+        return try await send(
+            path: "/api/v1/show-history/actors/\(personId)",
+            method: "GET",
+            query: query,
+            authorize: true
+        )
+    }
+
+    public func roleHistory(
+        title: String,
+        role: String,
+        limit: Int = 20,
+        cursor: Int? = nil
+    ) async throws -> RoleHistoryResponse {
+        var query = [
+            URLQueryItem(name: "title", value: title),
+            URLQueryItem(name: "role", value: role),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ]
+        if let cursor {
+            query.append(URLQueryItem(name: "cursor", value: String(cursor)))
+        }
+        return try await send(
+            path: "/api/v1/show-history/roles",
+            method: "GET",
+            query: query,
+            authorize: true
+        )
+    }
+
     /// Loads a relative API or site path, sending the bearer token for `/api/` routes.
     public func mediaData(from rawURL: String) async throws -> Data {
         let resolved = try resolveMediaURL(rawURL)
