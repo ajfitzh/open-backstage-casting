@@ -312,6 +312,31 @@ final class AppModel: ObservableObject {
     }
 
     @MainActor
+    func listAuthorizedWorkspaces() async throws -> [AuthorizedWorkspaceDTO] {
+        #if DEBUG
+        if let testWorkspaces = UITestConfig.current?.authorizedWorkspaces {
+            return testWorkspaces
+        }
+        #endif
+        return try await authorized {
+            try await self.client.listWorkspaces()
+        }
+    }
+
+    @MainActor
+    func switchWorkspace(to slug: String) async throws {
+        let target = slug.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return }
+        if target.caseInsensitiveCompare(currentTenant) == .orderedSame {
+            return
+        }
+        let auth = try await authorized {
+            try await self.client.switchWorkspace(tenant: target)
+        }
+        await adoptAuthSession(auth, serverURL: client.baseURL)
+    }
+
+    @MainActor
     func launchDemoJourney(journeyId: String, passcode: String) async throws {
         setBaseURL(Self.demoBaseURL)
         let auth = try await client.enterDemoJourney(journeyId: journeyId, passcode: passcode)

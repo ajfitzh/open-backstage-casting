@@ -69,7 +69,11 @@ struct UITestConfig: Sendable {
     var authorizedWorkspaces: [AuthorizedWorkspaceDTO] {
         [
             AuthorizedWorkspaceDTO(slug: "harbor-playhouse", name: "Harbor Playhouse", role: roleLabel),
-            AuthorizedWorkspaceDTO(slug: "riverbend-stage", name: "Riverbend Stage", role: roleLabel),
+            AuthorizedWorkspaceDTO(
+                slug: "riverbend-stage",
+                name: "Riverbend Stage",
+                role: mode == .parent ? "Admin" : roleLabel
+            ),
         ]
     }
 
@@ -131,6 +135,7 @@ struct UITestConfig: Sendable {
     func makeTransport() -> APIClient.Transport {
         let mode = self.mode
         let defaultTenant = self.tenant
+        UITestFixtures.reset(tenant: defaultTenant)
         return { request in
             let path = request.url?.path ?? ""
             let method = (request.httpMethod ?? "GET").uppercased()
@@ -153,6 +158,12 @@ private extension String {
 }
 
 private enum UITestFixtures {
+    private static var activeTenant = "harbor-playhouse"
+
+    static func reset(tenant: String) {
+        activeTenant = tenant
+    }
+
     static func response(
         path: String,
         method: String,
@@ -160,36 +171,56 @@ private enum UITestFixtures {
         mode: UITestMode,
         defaultTenant: String
     ) -> (Data, Int) {
+        if path == "/api/v1/auth/workspaces" && method == "GET" {
+            let harborRole = mode == .staff ? "Stage Manager" : (mode == .actor ? "Student" : "Parent")
+            let riverbendRole = mode == .parent ? "Admin" : harborRole
+            let json = """
+            {
+              "workspaces": [
+                { "slug": "harbor-playhouse", "name": "Harbor Playhouse", "role": "\(harborRole)" },
+                { "slug": "riverbend-stage", "name": "Riverbend Stage", "role": "\(riverbendRole)" }
+              ]
+            }
+            """
+            return (Data(json.utf8), 200)
+        }
+
         if path == "/api/v1/auth/exchange" && method == "POST" {
             let requestedTenant = extractTenant(from: body) ?? defaultTenant
+            if extractMethod(from: body) == "switch-workspace" {
+                activeTenant = requestedTenant
+            }
+            let identity = fixtureIdentity(mode: mode, tenant: requestedTenant)
             let json = """
             {
               "accessToken": "uitest-exchanged-token",
               "refreshToken": "uitest-exchanged-refresh",
+              "biometricToken": "uitest-exchanged-biometric",
               "expiresIn": 3600,
               "tokenType": "Bearer",
               "tenant": "\(escapeJSON(requestedTenant))",
-              "email": "parent@qa.test",
-              "name": "Jordan Rivera",
-              "role": "Parent",
-              "scope": "parent"
+              "email": "\(identity.email)",
+              "name": "\(identity.name)",
+              "role": "\(identity.role)",
+              "scope": "\(identity.scope)"
             }
             """
             return (Data(json.utf8), 200)
         }
 
         if path == "/api/v1/auth/refresh" && method == "POST" {
+            let identity = fixtureIdentity(mode: mode, tenant: activeTenant)
             let json = """
             {
               "accessToken": "uitest-exchanged-token",
               "refreshToken": "uitest-exchanged-refresh",
               "expiresIn": 3600,
               "tokenType": "Bearer",
-              "tenant": "\(escapeJSON(defaultTenant))",
-              "email": "parent@qa.test",
-              "name": "Jordan Rivera",
-              "role": "Parent",
-              "scope": "parent"
+              "tenant": "\(escapeJSON(activeTenant))",
+              "email": "\(identity.email)",
+              "name": "\(identity.name)",
+              "role": "\(identity.role)",
+              "scope": "\(identity.scope)"
             }
             """
             return (Data(json.utf8), 200)
@@ -217,21 +248,21 @@ private enum UITestFixtures {
         }
 
         if path == "/api/v1/family/hub" && method == "GET" {
-            let isStaff = (mode == .staff)
-            let isActor = (mode == .actor)
-            let viewerEmail = isStaff ? "stage@qa.test" : (isActor ? "avery@qa.test" : "parent@qa.test")
-            let viewerName = isStaff ? "Morgan Ellis" : (isActor ? "Avery Rivera" : "Jordan Rivera")
-            let viewerRole = isStaff ? "Stage Manager" : (isActor ? "Student" : "Parent")
-            let viewerScope = isStaff ? "staff" : (isActor ? "actor" : "parent")
-            let countsJSON = isStaff ? """
+            let identity = fixtureIdentity(mode: mode, tenant: activeTenant)
+            let viewerEmail = identity.email
+            let viewerName = identity.name
+            let viewerRole = identity.role
+            let viewerScope = identity.scope
+            let orgName = activeTenant == "riverbend-stage" ? "Riverbend Stage" : "Harbor Playhouse"
+            let countsJSON = viewerScope == "staff" ? """
             ,
               "checkedInCount": 14,
               "totalCastCount": 18
             """ : ""
             let json = """
             {
-              "tenant": "\(escapeJSON(defaultTenant))",
-              "orgName": "Harbor Playhouse",
+              "tenant": "\(escapeJSON(activeTenant))",
+              "orgName": "\(orgName)",
               "viewer": {
                 "email": "\(viewerEmail)",
                 "name": "\(viewerName)",
@@ -266,7 +297,7 @@ private enum UITestFixtures {
         if path == "/api/v1/schedule" && method == "GET" {
             let json = """
             {
-              "tenant": "\(escapeJSON(defaultTenant))",
+              "tenant": "\(escapeJSON(activeTenant))",
               "productionId": 101,
               "items": \(rehearsalsJSON)
             }
@@ -736,6 +767,30 @@ private enum UITestFixtures {
       "signupTotalCapacity": 0
     }
     """
+
+    private static func fixtureIdentity(
+        mode: UITestMode,
+        tenant: String
+    ) -> (email: String, name: String, role: String, scope: String) {
+        if mode == .staff {
+            return ("stage@qa.test", "Morgan Ellis", "Stage Manager", "staff")
+        }
+        if mode == .actor {
+            return ("avery@qa.test", "Avery Rivera", "Student", "actor")
+        }
+        if mode == .parent && tenant == "riverbend-stage" {
+            return ("parent@qa.test", "Jordan Rivera", "Admin", "staff")
+        }
+        return ("parent@qa.test", "Jordan Rivera", "Parent", "parent")
+    }
+
+    private static func extractMethod(from body: Data?) -> String? {
+        guard let body,
+              let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let method = json["method"] as? String
+        else { return nil }
+        return method
+    }
 
     private static func extractTenant(from body: Data?) -> String? {
         guard let body,

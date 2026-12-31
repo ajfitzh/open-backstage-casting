@@ -1,0 +1,12 @@
+{
+  "path": "/api/v1/auth/workspaces",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "workspaces": [
+      { "slug": "cytfred", "name": "CYT Fredericksburg", "role": "Admin" },
+      { "slug": "qa", "name": "QA & Demo Theater", "role": "Parent/Guardian" }
+    ]
+  }
+}

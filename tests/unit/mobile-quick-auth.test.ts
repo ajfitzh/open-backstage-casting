@@ -223,6 +223,7 @@ describe("mobile quick-auth routes enforce gates", () => {
     assert.match(demoRoute, /isDemoLandingHost\(/);
     assert.match(demoRoute, /verifyDemoPasscodeAttempt/);
     assert.match(exchangeRoute, /method === "qa-tester"/);
+    assert.match(exchangeRoute, /switch-workspace/);
     assert.match(exchangeRoute, /createBiometricToken/);
   });
 });

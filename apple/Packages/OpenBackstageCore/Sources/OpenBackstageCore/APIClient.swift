@@ -161,6 +161,38 @@ public final class APIClient: Sendable {
         return session
     }
 
+    public func listWorkspaces() async throws -> [AuthorizedWorkspaceDTO] {
+        let response: AuthorizedWorkspacesResponse = try await send(
+            path: "/api/v1/auth/workspaces",
+            method: "GET",
+            authorize: true
+        )
+        return response.workspaces
+    }
+
+    public func switchWorkspace(tenant: String) async throws -> AuthSession {
+        let existing = await tokenStore.load()
+        let session: AuthSession = try await send(
+            path: "/api/v1/auth/exchange",
+            method: "POST",
+            body: SwitchWorkspaceBody(
+                tenant: tenant,
+                refreshToken: existing?.refreshToken,
+                accessToken: existing?.accessToken
+            ),
+            authorize: true
+        )
+        var stored = StoredSession(auth: session, serverURL: existing?.serverURL ?? baseURL.absoluteString)
+        if stored.scenarioName == nil {
+            stored.scenarioName = existing?.scenarioName
+        }
+        if stored.persona == nil {
+            stored.persona = existing?.persona
+        }
+        await tokenStore.save(stored)
+        return session
+    }
+
     public func familyHub() async throws -> FamilyHub {
         try await send(path: "/api/v1/family/hub", method: "GET", authorize: true)
     }
@@ -1004,6 +1036,13 @@ private struct DemoSwitchBody: Encodable {
 
 private struct RefreshBody: Encodable {
     var refreshToken: String
+}
+
+private struct SwitchWorkspaceBody: Encodable {
+    var method = "switch-workspace"
+    var tenant: String
+    var refreshToken: String?
+    var accessToken: String?
 }
 
 private struct SubmitConflictBody: Encodable {

@@ -152,6 +152,65 @@ final class Phase3DecodingTests: XCTestCase {
         let switchReq = try XCTUnwrap(allRequests.last)
         XCTAssertEqual(switchReq.value(forHTTPHeaderField: "Authorization"), "Bearer demo-acc")
     }
+
+    func testListAndSwitchWorkspaceUpdatesStoredSession() async throws {
+        let store = MemoryTokenStore(
+            session: StoredSession(
+                accessToken: "cytfred-access",
+                refreshToken: "cytfred-refresh",
+                expiresIn: 900,
+                tokenType: "Bearer",
+                tenant: "cytfred",
+                email: "owner@example.com",
+                name: "Fred Owner",
+                role: "Admin",
+                scope: "staff"
+            )
+        )
+        let client = APIClient(
+            baseURL: URL(string: "https://www.open-backstage.org")!,
+            tokenStore: store
+        ) { request in
+            let path = request.url?.path ?? ""
+            if path == "/api/v1/auth/workspaces" {
+                return (
+                    Data("""
+                    {"workspaces":[{"slug":"cytfred","name":"CYT Fredericksburg","role":"Admin"},{"slug":"qa","name":"QA & Demo Theater","role":"Parent/Guardian"}]}
+                    """.utf8),
+                    200
+                )
+            }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer cytfred-access")
+            let body = try XCTUnwrap(request.httpBody)
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            XCTAssertEqual(json["method"] as? String, "switch-workspace")
+            XCTAssertEqual(json["tenant"] as? String, "qa")
+            XCTAssertEqual(json["refreshToken"] as? String, "cytfred-refresh")
+            return (
+                Data("""
+                {"accessToken":"qa-access","refreshToken":"qa-refresh","biometricToken":"qa-bio","expiresIn":900,"tokenType":"Bearer","tenant":"qa","email":"owner@example.com","name":"Fred Owner","role":"Parent/Guardian","scope":"parent"}
+                """.utf8),
+                200
+            )
+        }
+
+        let workspaces = try await client.listWorkspaces()
+        XCTAssertEqual(workspaces.map(\.slug), ["cytfred", "qa"])
+        XCTAssertEqual(
+            workspaces[1].accessibilityLabel(selected: false),
+            "QA & Demo Theater, Parent/Guardian, not selected"
+        )
+
+        let switched = try await client.switchWorkspace(tenant: "qa")
+        XCTAssertEqual(switched.tenant, "qa")
+        XCTAssertEqual(switched.role, "Parent/Guardian")
+        XCTAssertEqual(switched.scope, "parent")
+        let stored = await store.load()
+        XCTAssertEqual(stored?.tenant, "qa")
+        XCTAssertEqual(stored?.role, "Parent/Guardian")
+        XCTAssertEqual(stored?.accessToken, "qa-access")
+        XCTAssertNotEqual(stored?.role, "Admin")
+    }
 }
 
 private actor QuickAuthRequestCapture {

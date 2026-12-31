@@ -97,6 +97,45 @@ final class AuthAndWorkspaceAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Staged"].waitForExistence(timeout: 15))
     }
 
+    func testSwitchingWorkspaceUpdatesSessionAndRoleTabs() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitest-mode=parent", "--uitest-theme=light"]
+        app.launch()
+
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.tabBars.buttons["Schedule"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.buttons["Crew"].exists)
+
+        app.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        let switchLink = app.buttons["Switch workspace"].exists
+            ? app.buttons["Switch workspace"]
+            : app.staticTexts["Switch workspace"]
+        XCTAssertTrue(switchLink.waitForExistence(timeout: 5))
+        switchLink.tap()
+
+        XCTAssertTrue(app.navigationBars["Workspaces"].waitForExistence(timeout: 10))
+        let riverbend = app.buttons["Riverbend Stage, Admin, not selected"]
+        XCTAssertTrue(riverbend.waitForExistence(timeout: 5))
+        riverbend.tap()
+
+        XCTAssertTrue(app.tabBars.buttons["Crew"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.tabBars.buttons["Today"].exists)
+
+        app.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 10))
+        let riverbendPredicate = NSPredicate(
+            format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@",
+            "riverbend-stage",
+            "riverbend-stage"
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(riverbendPredicate).firstMatch.waitForExistence(timeout: 5)
+        )
+        XCTAssertTrue(app.staticTexts["Admin"].waitForExistence(timeout: 5))
+    }
+
     func testRestrictedStationRevokedSignOutAudit() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--uitest-mode=station-revoked", "--uitest-theme=light"]
