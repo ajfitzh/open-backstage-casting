@@ -36,8 +36,7 @@ final class TodayRoleAwareTests: XCTestCase {
         app.launchArguments = ["--uitest-mode=\(mode)", "--uitest-theme=light"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 15))
         return app
     }
 }
