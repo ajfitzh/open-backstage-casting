@@ -347,11 +347,11 @@ private struct CallBoardRow: View {
     private func badge(_ text: String, icon: String) -> some View {
         Label(text, systemImage: icon)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(StagedPillTone.amber.foreground)
+            .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(StagedPillTone.amber.background, in: Capsule())
+            .background(colorScheme == .dark ? Color(stagedHex: "3F2E0A") : Color(stagedHex: "FEF3C7"), in: Capsule())
             .overlay {
                 Capsule()
                     .strokeBorder(StagedPillTone.amber.border, lineWidth: 0.75)

@@ -19,11 +19,11 @@ struct ShowHistoryCarouselView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Show History")
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.stagedPrimaryText)
                 Spacer()
                 Text("Last 20 years")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.stagedSecondaryText)
+                    .foregroundStyle(Color.stagedPrimaryText)
             }
             .padding(.horizontal, 16)
             .accessibilityElement(children: .combine)

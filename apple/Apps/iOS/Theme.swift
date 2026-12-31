@@ -304,7 +304,7 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
 
         func clipFrames() {
             apply()
-            for delay in [0.05, 0.25, 0.55] {
+            for delay in [0.05, 0.25, 0.45, 0.58] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     self?.apply()
                 }

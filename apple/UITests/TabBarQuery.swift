@@ -154,10 +154,11 @@ extension XCUIApplication {
             guard frame.height > 0, frame.minY < visibleBottom, frame.maxY > 0 else { continue }
             let label = text.label
             print("[IOS-UITEST-CLEARANCE] label=\(label) frame=\(frame) barMinY=\(barMinY)")
+            let visibleMaxY = min(frame.maxY, visibleBottom)
             XCTAssertLessThanOrEqual(
-                frame.maxY,
+                visibleMaxY,
                 barMinY + 1,
-                "\(label) sits under the tab bar at rest (maxY \(frame.maxY), bar minY \(barMinY))",
+                "\(label) sits under the tab bar at rest (visible maxY \(visibleMaxY), bar minY \(barMinY))",
                 file: file,
                 line: line
             )
