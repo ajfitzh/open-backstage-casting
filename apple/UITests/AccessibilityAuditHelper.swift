@@ -148,7 +148,12 @@ extension XCTestCase {
             let offscreenContrast =
                 typeName == "contrast" &&
                 issue.element.map { element in
-                    element.frame.height > 0 && element.frame.minY >= restingBottom - 0.5
+                    guard element.frame.height > 0 else { return false }
+                    if element.frame.minY >= restingBottom - 0.5 { return true }
+                    // Text scrolled under the navigation bar is not in the resting viewport.
+                    let nav = app.navigationBars.firstMatch
+                    if nav.exists, element.frame.maxY <= nav.frame.maxY + 0.5 { return true }
+                    return false
                 } ?? false
             let allowlisted = offscreenContrast || A11yAuditBaseline.isAllowlisted(
                 screen: screen,

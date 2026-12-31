@@ -92,6 +92,7 @@ struct FamilyHubView: View {
                     .padding(.bottom, 16)
                 }
                 .stagedTabBarClearance()
+                .modifier(StagedHardTopScrollEdgeModifier())
                 .background(colorScheme == .dark ? Color.black : Color.white)
             } else if isLoading {
                 ProgressView("Loading family hub")

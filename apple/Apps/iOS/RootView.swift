@@ -116,7 +116,6 @@ struct RootView: View {
         }
         .toolbarBackground(Color.stagedCard, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
-        .background(TabBarScrollAccessibilityClipper())
         .id(isCrewOrStaff)
         .sheet(isPresented: $isShowingIntercom) {
             NavigationStack {
@@ -181,7 +180,7 @@ struct RootView: View {
 
     private var staffTopIntercomBar: some View {
         staffIntercomInset
-            .background(Color.stagedSurface)
+            .background(Color.stagedCard)
             .clipped()
     }
 

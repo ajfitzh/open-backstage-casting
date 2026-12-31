@@ -58,6 +58,8 @@ struct ScheduleView: View {
         .stagedScreenBackground()
         .navigationTitle("Schedule")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color.stagedCard, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .stagedProfileToolbar(model: model)
         .refreshable { await reload() }
         .task { await reload() }

@@ -410,6 +410,16 @@ private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
     }
 }
 
+struct StagedHardTopScrollEdgeModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            content
+        }
+    }
+}
+
 private struct StagedTabBarClearanceModifier: ViewModifier {
     /// Floating tab bar height on the iPhone 17 simulator used by CI.
     private let tabBarHeight: CGFloat = 83
@@ -435,15 +445,15 @@ struct StatusPill: View {
     var body: some View {
         Text(text)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(color)
+            .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(color.opacity(colorScheme == .dark ? 0.20 : 0.10))
+            .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
             .clipShape(Capsule())
             .overlay {
                 Capsule()
-                    .strokeBorder(color.opacity(colorScheme == .dark ? 0.34 : 0.22), lineWidth: 0.75)
+                    .strokeBorder(color.opacity(colorScheme == .dark ? 0.55 : 0.40), lineWidth: 0.75)
             }
     }
 }
