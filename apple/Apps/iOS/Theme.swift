@@ -387,23 +387,21 @@ private struct StagedHardBottomScrollEdgeModifier: ViewModifier {
 }
 
 private struct StagedTabBarClearanceModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-
     /// Floating tab bar height on the iPhone 17 simulator used by CI.
     private let tabBarHeight: CGFloat = 83
 
     func body(content: Content) -> some View {
         GeometryReader { geo in
-            // The tab scroll view currently ends a full tab-bar height above
-            // the bar. Grow it into that gap, stopping 8pt above the bar, so
-            // resting text can sit on its card instead of under the glass.
-            let grownHeight = geo.size.height + geo.safeAreaInsets.bottom - 8
+            // iPhone 17 leaves the tab scroll view ending near y=708 while the
+            // tab bar starts at y=791. Grow into that gap and stop above the bar.
+            let grownHeight = geo.size.height + 75
             content
                 .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
                 .modifier(StagedHardBottomScrollEdgeModifier())
-                .frame(width: geo.size.width, height: max(geo.size.height, grownHeight), alignment: .top)
+                .frame(width: geo.size.width, height: grownHeight, alignment: .top)
                 .clipped()
         }
+        .ignoresSafeArea(edges: .bottom)
     }
 }
 

@@ -48,14 +48,14 @@ struct FamilyHubView: View {
                                         .foregroundStyle(Color.stagedSecondaryText)
                                 } else {
                                     ForEach(hub.members, id: \.id) { member in
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(member.name)
-                                                    .font(.body)
-                                                    .stagedCardForeground()
-                                                Text(member.roles.joined(separator: ", "))
-                                                    .font(.subheadline)
-                                                    .stagedCardForeground()
-                                            }
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(member.name)
+                                                .font(.body)
+                                                .stagedCardForeground()
+                                            Text(member.roles.joined(separator: ", "))
+                                                .font(.subheadline)
+                                                .stagedCardForeground()
+                                        }
                                     }
                                 }
                             }
