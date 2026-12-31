@@ -1,0 +1,24 @@
+{
+  "path": "/api/v1/show-history",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "qa",
+    "orgName": "QA & Demo Theater",
+    "items": [
+      {
+        "id": 41,
+        "title": "Starlight Revue",
+        "season": "2024-2025",
+        "year": 2024,
+        "session": "Fall 2024",
+        "status": "Archived",
+        "posterUrl": "/qa/show-history/starlight-revue.png",
+        "photoCount": 2,
+        "castCount": 4
+      }
+    ],
+    "nextCursor": null
+  }
+}

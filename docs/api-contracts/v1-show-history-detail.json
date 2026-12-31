@@ -1,0 +1,35 @@
+{
+  "path": "/api/v1/show-history/41",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "qa",
+    "production": {
+      "id": 41,
+      "title": "Starlight Revue",
+      "season": "2024-2025",
+      "year": 2024,
+      "session": "Fall 2024",
+      "status": "Archived",
+      "posterUrl": "/qa/show-history/starlight-revue.png",
+      "photoCount": 2,
+      "castCount": 4,
+      "openingNight": "2024-11-08",
+      "closingNight": "2024-11-10",
+      "venue": "QA Main Theater",
+      "cast": [
+        { "personId": 501, "name": "Remy Adler", "role": "Host", "roleHistoryAvailable": true },
+        { "personId": 502, "name": "Sawyer Boone", "role": "Comet", "roleHistoryAvailable": true }
+      ],
+      "media": [
+        {
+          "id": 9,
+          "caption": "Show poster",
+          "url": "/qa/show-history/starlight-revue.png",
+          "type": "Playbill"
+        }
+      ]
+    }
+  }
+}

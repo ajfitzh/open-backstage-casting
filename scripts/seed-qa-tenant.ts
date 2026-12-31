@@ -18,6 +18,10 @@ import { sanitizePersonEmail } from "../app/lib/person-email.ts";
 import { QA_MULTI_CAMPUS_CLASSES } from "../app/lib/qa-class-catalog.ts";
 import { QA_LIFECYCLE_PRODUCTIONS } from "../app/lib/qa-lifecycle-phases.ts";
 import {
+  QA_SHOW_HISTORY_PRODUCTIONS,
+  qaShowHistoryPosterUrl,
+} from "../app/lib/qa-show-history.ts";
+import {
   QA_ACTIVE_SHOW_TITLE,
   QA_OLD_DUMMY_CAST_NAMES,
   QA_OLD_DUMMY_ROLE_NAMES,
@@ -1533,6 +1537,166 @@ async function main() {
   console.log(
     `✅ Box office & academy fixtures ready (reserved show ${reservedShow.id}, confirmed session qa_e2e_confirmed_session, full class ${fullClass.id}, multi-campus classes=${seededClassCount}, lifecycle phases=${QA_LIFECYCLE_PRODUCTIONS.length})`
   );
+
+  // Historical QA productions for the member show-history carousel.
+  // Fake titles, fake cast names, and generated posters with no photographs.
+  let seededHistoryCount = 0;
+  for (const spec of QA_SHOW_HISTORY_PRODUCTIONS) {
+    let [historySeason] = await db
+      .select()
+      .from(schema.seasons)
+      .where(
+        and(
+          eq(schema.seasons.organizationId, orgId),
+          eq(schema.seasons.name, spec.seasonName)
+        )
+      )
+      .limit(1);
+    if (!historySeason) {
+      [historySeason] = await db
+        .insert(schema.seasons)
+        .values({
+          organizationId: orgId,
+          name: spec.seasonName,
+          status: "Archived",
+        })
+        .returning();
+    }
+
+    const historyMaster = await upsertMasterShow(spec.title);
+    const posterUrl = qaShowHistoryPosterUrl(spec.posterFile);
+
+    let [historyProd] = await db
+      .select()
+      .from(schema.productions)
+      .where(
+        and(
+          eq(schema.productions.organizationId, orgId),
+          eq(schema.productions.title, spec.title),
+          eq(schema.productions.sessionLabel, spec.sessionLabel)
+        )
+      )
+      .limit(1);
+
+    const historyValues = {
+      masterShowId: historyMaster.id,
+      seasonId: historySeason.id,
+      venueId: venue.id,
+      title: spec.title,
+      sessionLabel: spec.sessionLabel,
+      type: "Main Stage",
+      status: "Archived",
+      location: "QA Main Theater",
+      showImageUrl: posterUrl,
+      historicalCastSize: spec.historicalCastSize,
+      openingNight: spec.openingNight,
+      closingNight: spec.closingNight,
+      castPublishedAt: new Date(`${spec.openingNight}T00:00:00Z`),
+      updatedAt: new Date(),
+    };
+
+    if (!historyProd) {
+      [historyProd] = await db
+        .insert(schema.productions)
+        .values({
+          organizationId: orgId,
+          ...historyValues,
+        })
+        .returning();
+    } else {
+      [historyProd] = await db
+        .update(schema.productions)
+        .set(historyValues)
+        .where(eq(schema.productions.id, historyProd.id))
+        .returning();
+    }
+
+    for (const member of spec.cast) {
+      const person = await upsertPerson({
+        firstName: member.firstName,
+        lastName: member.lastName,
+        email: `history.${member.firstName}.${member.lastName}@qa.test`.toLowerCase(),
+        roles: ["Alumni"],
+      });
+
+      let [role] = await db
+        .select()
+        .from(schema.blueprintRoles)
+        .where(
+          and(
+            eq(schema.blueprintRoles.organizationId, orgId),
+            eq(schema.blueprintRoles.masterShowId, historyMaster.id),
+            eq(schema.blueprintRoles.roleName, member.roleName)
+          )
+        )
+        .limit(1);
+      if (!role) {
+        [role] = await db
+          .insert(schema.blueprintRoles)
+          .values({
+            organizationId: orgId,
+            masterShowId: historyMaster.id,
+            roleName: member.roleName,
+            roleType: "Cast",
+          })
+          .returning();
+      }
+
+      const existingAssignment = await db
+        .select({ id: schema.assignments.id })
+        .from(schema.assignments)
+        .where(
+          and(
+            eq(schema.assignments.organizationId, orgId),
+            eq(schema.assignments.productionId, historyProd.id),
+            eq(schema.assignments.personId, person.id),
+            eq(schema.assignments.roleId, role.id)
+          )
+        )
+        .limit(1);
+      if (existingAssignment.length === 0) {
+        await db.insert(schema.assignments).values({
+          organizationId: orgId,
+          productionId: historyProd.id,
+          personId: person.id,
+          roleId: role.id,
+          castTrack: "All",
+        });
+      }
+    }
+
+    for (const media of spec.media) {
+      const mediaUrl = qaShowHistoryPosterUrl(media.fileName);
+      const [existingAsset] = await db
+        .select({ id: schema.assets.id })
+        .from(schema.assets)
+        .where(
+          and(
+            eq(schema.assets.organizationId, orgId),
+            eq(schema.assets.productionId, historyProd.id),
+            eq(schema.assets.name, media.caption)
+          )
+        )
+        .limit(1);
+      if (!existingAsset) {
+        await db.insert(schema.assets).values({
+          organizationId: orgId,
+          productionId: historyProd.id,
+          name: media.caption,
+          url: mediaUrl,
+          type: media.type,
+        });
+      } else {
+        await db
+          .update(schema.assets)
+          .set({ url: mediaUrl, type: media.type })
+          .where(eq(schema.assets.id, existingAsset.id));
+      }
+    }
+
+    seededHistoryCount++;
+  }
+  console.log(`✅ Show history fixtures ready (${seededHistoryCount} archived QA productions)`);
 
   // 5. Print Login Credentials Table & Tenant URL
   console.log(`\n🌐 QA Tenant URL: ${QA_URL}`);

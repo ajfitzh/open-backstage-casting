@@ -1,0 +1,23 @@
+{
+  "path": "/api/v1/show-history/roles",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "qa",
+    "title": "The Paper Lantern",
+    "role": "Narrator",
+    "items": [
+      {
+        "assignmentId": 12,
+        "personId": 601,
+        "actorName": "Riley Chen",
+        "productionId": 22,
+        "title": "The Paper Lantern",
+        "season": "2017-2018",
+        "year": 2018
+      }
+    ],
+    "nextCursor": null
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "path": "/api/v1/show-history/actors/501",
+  "method": "GET",
+  "auth": "bearer",
+  "scopes": ["parent", "actor", "staff"],
+  "response": {
+    "tenant": "qa",
+    "personId": 501,
+    "name": "Remy Adler",
+    "items": [
+      {
+        "assignmentId": 90,
+        "productionId": 41,
+        "title": "Starlight Revue",
+        "season": "2024-2025",
+        "year": 2024,
+        "role": "Host"
+      }
+    ],
+    "nextCursor": null
+  }
+}
