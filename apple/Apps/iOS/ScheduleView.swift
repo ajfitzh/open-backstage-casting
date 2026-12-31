@@ -347,16 +347,9 @@ private struct CallBoardRow: View {
     }
 
     private func badge(_ text: String, icon: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .accessibilityHidden(true)
-            Text(text)
-                .foregroundStyle(Color.stagedPrimaryText)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 2)
-                .background(Color.adaptive(dark: Color(stagedHex: "3F2E0A"), light: Color(stagedHex: "FEF3C7")))
-        }
+        Label(text, systemImage: icon)
             .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.stagedPrimaryText)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
@@ -366,6 +359,8 @@ private struct CallBoardRow: View {
                 Capsule()
                     .strokeBorder(StagedPillTone.amber.border, lineWidth: 0.75)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(text)
     }
 }
 

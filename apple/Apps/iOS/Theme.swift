@@ -425,15 +425,18 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
     private let tabBarHeight: CGFloat = 83
 
     func body(content: Content) -> some View {
-        content
-            .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
-            .modifier(StagedHardBottomScrollEdgeModifier())
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Color.clear
-                    .frame(height: tabBarHeight)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
+        GeometryReader { geo in
+            // The system scroll view stops near y=708, leaving a gap above the
+            // tab bar at y=791. Fill that gap so resting labels are fully
+            // visible, and stop 8pt above the bar so text does not sit under it.
+            let grownHeight = geo.size.height + max(0, tabBarHeight - 8)
+            content
+                .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+                .modifier(StagedHardBottomScrollEdgeModifier())
+                .frame(width: geo.size.width, height: grownHeight, alignment: .top)
+                .clipped()
+        }
+        .ignoresSafeArea(edges: .bottom)
     }
 }
 

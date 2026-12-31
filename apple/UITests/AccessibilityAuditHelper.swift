@@ -135,6 +135,8 @@ extension XCTestCase {
         var unallowlistedCount = 0
 
         let restingBottom = restingViewportBottom(app: app)
+        let navBar = app.navigationBars.firstMatch
+        let navBottom = navBar.exists ? navBar.frame.maxY : 0
 
         try app.performAccessibilityAudit(for: auditTypes) { issue in
             let typeName = formatAuditType(issue.auditType)
@@ -151,8 +153,7 @@ extension XCTestCase {
                     guard element.frame.height > 0 else { return false }
                     if element.frame.minY >= restingBottom - 0.5 { return true }
                     // Text scrolled under the navigation bar is not in the resting viewport.
-                    let nav = app.navigationBars.firstMatch
-                    if nav.exists, element.frame.maxY <= nav.frame.maxY + 0.5 { return true }
+                    if navBottom > 0, element.frame.maxY <= navBottom + 0.5 { return true }
                     return false
                 } ?? false
             let allowlisted = offscreenContrast || A11yAuditBaseline.isAllowlisted(

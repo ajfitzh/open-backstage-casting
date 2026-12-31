@@ -168,6 +168,13 @@ extension XCUIApplication {
                 file: file,
                 line: line
             )
+            XCTAssertGreaterThan(
+                scroll.frame.maxY,
+                barMinY - 24,
+                "Today scroll view stops too far above the tab bar (scroll maxY \(scroll.frame.maxY), bar minY \(barMinY))",
+                file: file,
+                line: line
+            )
         }
         let visibleBottom = scroll.exists ? min(scroll.frame.maxY, barMinY) : barMinY
         for text in staticTexts.allElementsBoundByIndex {
