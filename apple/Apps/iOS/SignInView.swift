@@ -679,6 +679,9 @@ private struct FaceIDUnlockButton: UIViewRepresentable {
         button.setTitleColor(UIColor.white.withAlphaComponent(0.7), for: .disabled)
         button.titleLabel?.font = .preferredFont(forTextStyle: .headline)
         button.titleLabel?.adjustsFontForContentSizeCategory = true
+        button.titleLabel?.numberOfLines = 0
+        button.titleLabel?.lineBreakMode = .byWordWrapping
+        button.titleLabel?.textAlignment = .center
         button.backgroundColor = UIColor(red: 30 / 255, green: 58 / 255, blue: 138 / 255, alpha: 1)
         button.layer.cornerRadius = 12
         button.clipsToBounds = true
