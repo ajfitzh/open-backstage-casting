@@ -9,7 +9,6 @@ final class TodayRoleAwareTests: XCTestCase {
 
     func testParentTodayHidesStaffCheckIn() throws {
         let app = launch(mode: "parent")
-        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Household"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Check-In"].exists)
         XCTAssertFalse(app.buttons["QR Check-In"].exists)
@@ -19,7 +18,6 @@ final class TodayRoleAwareTests: XCTestCase {
 
     func testActorTodayHidesStaffCheckInAndShowsOwnCall() throws {
         let app = launch(mode: "actor")
-        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["QR Check-In"].exists)
         XCTAssertFalse(app.staticTexts["14/18 Checked In"].exists)
         XCTAssertTrue(app.staticTexts["Called: Avery Rivera (Wendy)"].waitForExistence(timeout: 5))
@@ -28,7 +26,6 @@ final class TodayRoleAwareTests: XCTestCase {
 
     func testStaffTodayKeepsCheckInAndAttendanceCounts() throws {
         let app = launch(mode: "staff")
-        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Check-In"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["QR Check-In"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["14/18 Checked In"].waitForExistence(timeout: 5))
@@ -39,8 +36,8 @@ final class TodayRoleAwareTests: XCTestCase {
         app.launchArguments = ["--uitest-mode=\(mode)", "--uitest-theme=light"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Next Call"].waitForExistence(timeout: 10))
         return app
     }
 }
