@@ -169,6 +169,13 @@
       "when": 1798465200000,
       "tag": "0024_org_enabled_modules",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798551600000,
+      "tag": "0025_user_identities",
+      "breakpoints": true
     }
   ]
 }
