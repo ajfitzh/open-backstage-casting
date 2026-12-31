@@ -261,54 +261,23 @@ struct MailboxView<TopBar: View>: View {
             .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
-                // Top row: Sender Name + formatted short timestamp
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
-                            .font(.body)
-                            .foregroundStyle(Color.stagedPrimaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
-                            .font(.caption)
-                            .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
-                            .font(.body)
-                            .foregroundStyle(Color.stagedPrimaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
-                            .font(.caption)
-                            .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                Text(thread.createdByName.isEmpty ? "Staged Member" : thread.createdByName)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedPrimaryText)
+                Text(MailboxTimestampFormatter.format(thread.lastMessageAt))
+                    .font(.body)
+                    .foregroundStyle(thread.isUnread ? Color.stagedAmber : Color.stagedSecondaryText)
+                Text(thread.subject)
+                    .font(.body)
+                    .foregroundStyle(Color.stagedPrimaryText)
+                if thread.kind != "direct" {
+                    Text(broadcastLabel(thread.kind))
+                        .font(.body)
+                        .foregroundStyle(Color.stagedAmber)
                 }
-
-                // Middle row: Subject (+ subtle badge when announcement/signup)
-                HStack(alignment: .center, spacing: 6) {
-                    Text(thread.subject)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.stagedPrimaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if thread.kind != "direct" {
-                        Text(broadcastLabel(thread.kind))
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.stagedAmber)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.stagedAmber.opacity(colorScheme == .dark ? 0.20 : 0.12))
-                            .clipShape(Capsule())
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                // Bottom row: Single-line message preview
                 Text(thread.lastMessagePreview)
                     .font(.body)
                     .foregroundStyle(Color.stagedSecondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

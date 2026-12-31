@@ -125,29 +125,35 @@ struct ComposeMailboxSheet: View {
             }
             .navigationTitle("New Message")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.stagedCard, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
+                    Button("Cancel") { dismiss() }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color(stagedHex: "1D4ED8"), in: Capsule())
+                        .disabled(isSending)
+                    Spacer()
+                    Text("New Message")
+                        .font(.headline)
+                        .foregroundStyle(Color.stagedPrimaryText)
+                    Spacer()
+                    Button("Send") {
+                        Task { await send() }
                     }
                     .font(.body.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color(stagedHex: "1D4ED8"))
-                    .disabled(isSending)
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color(stagedHex: "1D4ED8"), in: Capsule())
+                    .disabled(!canCompose || isSending || isLoading || !didLoadRecipients)
+                    .opacity(canCompose && didLoadRecipients ? 1 : 0)
                 }
-                if canCompose && didLoadRecipients {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Send") {
-                            Task { await send() }
-                        }
-                        .font(.body.weight(.semibold))
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color(stagedHex: "1D4ED8"))
-                        .disabled(!canCompose || isSending || isLoading)
-                    }
-                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Color.stagedCard)
             }
             .task {
                 await loadRecipients()

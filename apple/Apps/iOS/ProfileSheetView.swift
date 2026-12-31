@@ -209,15 +209,25 @@ struct ProfileSheetView: View {
             .stagedScreenBackground()
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.stagedCard, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+            .toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack {
                     Button("Done") { dismiss() }
                         .font(.body.weight(.semibold))
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color(stagedHex: "1D4ED8"))
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color(stagedHex: "1D4ED8"), in: Capsule())
+                    Spacer()
+                    Text("Profile")
+                        .font(.headline)
+                        .foregroundStyle(Color.stagedPrimaryText)
+                    Spacer()
+                    Color.clear.frame(width: 64, height: 1)
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Color.stagedCard)
             }
         }
     }

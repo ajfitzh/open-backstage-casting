@@ -20,8 +20,8 @@ final class ShowHistoryAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
+        XCTAssertTrue(app.waitForScreenTitle("Today", timeout: 10))
 
         let historyHeader = app.staticTexts["Show History"]
         var swipes = 0
@@ -59,7 +59,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
 
         let historyHeader = app.staticTexts["Show History"]
         var swipes = 0
@@ -83,6 +83,11 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Ensemble 12"].exists)
 
         castToggle.tap()
+        var expandSwipes = 0
+        while !app.staticTexts["Ensemble 12"].exists && expandSwipes < 8 {
+            app.swipeUp()
+            expandSwipes += 1
+        }
         XCTAssertTrue(app.staticTexts["Ensemble 12"].waitForExistence(timeout: 5))
         XCTAssertEqual(castToggle.label, "Cast, 40 people, expanded")
     }
@@ -93,7 +98,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
 
         let historyHeader = app.staticTexts["Show History"]
         var swipes = 0

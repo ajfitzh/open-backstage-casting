@@ -150,8 +150,7 @@ struct ShowHistoryCardView: View {
 
             Text(item.title)
                 .font(.headline)
-                .foregroundStyle(.primary)
-                .lineLimit(2)
+                .foregroundStyle(Color.stagedPrimaryText)
                 .fixedSize(horizontal: false, vertical: true)
             Text(seasonLine)
                 .font(.subheadline)

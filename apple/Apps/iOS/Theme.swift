@@ -112,24 +112,21 @@ extension Color {
 }
 
 struct StagedCardStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.stagedCard)
+            .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
             .clipShape(shape)
             .overlay {
                 shape.strokeBorder(
-                    LinearGradient(
-                        colors: [Color.stagedGlassStrokeTop, Color.stagedGlassStrokeBottom],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
+                    colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.12),
                     lineWidth: 1
                 )
             }
-            .shadow(color: Color.stagedGlassShadow, radius: 6, x: 0, y: 2)
     }
 }
 
@@ -142,23 +139,14 @@ struct StagedHeroCardStyle: ViewModifier {
         content
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.stagedCard)
+            .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
             .clipShape(shape)
             .overlay {
                 shape.strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            accent.opacity(colorScheme == .dark ? 0.55 : 0.35),
-                            Color.stagedGlassStrokeTop,
-                            Color.stagedGlassStrokeBottom,
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
+                    accent.opacity(colorScheme == .dark ? 0.55 : 0.35),
                     lineWidth: 1.25
                 )
             }
-            .shadow(color: accent.opacity(colorScheme == .dark ? 0.16 : 0.08), radius: 10, x: 0, y: 4)
     }
 }
 

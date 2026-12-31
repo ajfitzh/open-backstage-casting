@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FamilyHubView: View {
     @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var hub: FamilyHub?
     @State private var errorMessage: String?
@@ -47,10 +48,10 @@ struct FamilyHubView: View {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(member.name)
                                                 .font(.body)
-                                                .foregroundStyle(Color.stagedPrimaryText)
+                                                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                             Text(member.roles.joined(separator: ", "))
                                                 .font(.subheadline)
-                                                .foregroundStyle(Color.stagedSecondaryText)
+                                                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                         }
                                     }
                                 }
@@ -87,7 +88,11 @@ struct FamilyHubView: View {
                     .padding(.top, 10)
                     .padding(.bottom, 24)
                 }
-                .stagedTabBarClearance()
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    (colorScheme == .dark ? Color(stagedHex: "0E0F12") : Color(stagedHex: "F2F2F7"))
+                        .frame(height: 100)
+                        .accessibilityHidden(true)
+                }
             } else if isLoading {
                 ProgressView("Loading family hub")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,7 +295,7 @@ struct FamilyHubView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.headline)
-                .foregroundStyle(Color.stagedPrimaryText)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             content()
         }
         .stagedCardStyle()
@@ -331,21 +336,22 @@ struct FamilyHubView: View {
 
 struct RehearsalRow: View {
     let rehearsal: Rehearsal
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rehearsal.productionTitle)
                 .font(.body)
-                .foregroundStyle(Color.stagedPrimaryText)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             Text("\(rehearsal.eventType) · \(rehearsal.eventDate)")
                 .font(.subheadline)
-                .foregroundStyle(Color.stagedPrimaryText)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             Text("\(rehearsal.startTime)–\(rehearsal.endTime) · \(rehearsal.location)")
                 .font(.subheadline)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             Text(calledLine)
                 .font(.caption)
-                .foregroundStyle(Color.stagedSecondaryText)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
         }
     }
 
