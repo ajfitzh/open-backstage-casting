@@ -263,9 +263,7 @@ extension View {
     }
 
     /// Keeps tab-root content above the iOS 27 floating tab bar at rest.
-    /// iPhone 17 reports the tab bar at y=791 with height 83. The scroll view
-    /// otherwise lays resting text through that band, and the contrast audit
-    /// samples those glyphs against the glass bar.
+    /// The scroll view ends above the bar, and content can scroll clear of it.
     func stagedTabBarClearance() -> some View {
         modifier(StagedTabBarClearanceModifier())
     }
@@ -292,23 +290,27 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
 
         required init?(coder: NSCoder) { nil }
 
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            clipFrames()
-        }
-
         override func layoutSubviews() {
             super.layoutSubviews()
             clipFrames()
         }
 
-        func clipFrames() {
-            apply()
-            for delay in [0.05, 0.25, 0.45, 0.58] {
+        private var offsetObservation: NSKeyValueObservation?
+        private weak var observedScroll: UIScrollView?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            clipFrames()
+            // SwiftUI rebuilds accessibility frames after the first layout.
+            for delay in [0.05, 0.2, 0.45, 0.7] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     self?.apply()
                 }
             }
+        }
+
+        func clipFrames() {
+            apply()
         }
 
         private func apply() {
@@ -327,9 +329,20 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
             // only the tall tab scroll view so carousel labels stay accessible.
             guard let scroll = scrolls.max(by: { $0.bounds.height < $1.bounds.height }) else { return }
             scroll.clipsToBounds = true
-            let visible = scroll.convert(scroll.bounds, to: nil)
+            if observedScroll !== scroll {
+                observedScroll = scroll
+                offsetObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+                    self?.apply()
+                }
+            }
+            var visible = scroll.convert(scroll.bounds, to: nil)
+            if let barMinY = tabBarMinY(in: window) {
+                let clippedBottom = min(visible.maxY, barMinY)
+                visible.size.height = max(0, clippedBottom - visible.minY)
+            }
+            // Walk only the tab scroll view. Tab buttons sit below it and must
+            // stay in the accessibility tree.
             clip(scroll, visible: visible)
-            clip(window, visible: visible)
         }
 
         private func tabBarMinY(in window: UIWindow) -> CGFloat? {
@@ -351,9 +364,12 @@ struct TabBarScrollAccessibilityClipper: UIViewRepresentable {
             let inColumn = frame.maxX > visible.minX && frame.minX < visible.maxX
             if inColumn, frame.height > 0, !label.isEmpty || object.isAccessibilityElement {
                 if frame.minY >= visible.maxY - 0.5 {
+                    // Off-screen scroll text still reports a layout frame.
+                    // Hide it so the contrast audit does not sample the tab bar.
+                    object.accessibilityElementsHidden = true
                     object.isAccessibilityElement = false
                 } else if frame.intersects(visible) {
-                    object.isAccessibilityElement = true
+                    object.accessibilityElementsHidden = false
                     if frame.maxY > visible.maxY + 0.5 {
                         let clipped = frame.intersection(visible)
                         if !clipped.isNull, clipped.height >= 1 {
@@ -391,17 +407,15 @@ private struct StagedTabBarClearanceModifier: ViewModifier {
     private let tabBarHeight: CGFloat = 83
 
     func body(content: Content) -> some View {
-        GeometryReader { geo in
-            // iPhone 17 leaves the tab scroll view ending near y=708 while the
-            // tab bar starts at y=791. Grow into that gap and stop above the bar.
-            let grownHeight = geo.size.height + 75
-            content
-                .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
-                .modifier(StagedHardBottomScrollEdgeModifier())
-                .frame(width: geo.size.width, height: grownHeight, alignment: .top)
-                .clipped()
-        }
-        .ignoresSafeArea(edges: .bottom)
+        content
+            .contentMargins(.bottom, tabBarHeight, for: .scrollContent)
+            .modifier(StagedHardBottomScrollEdgeModifier())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Color.clear
+                    .frame(height: tabBarHeight)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
     }
 }
 

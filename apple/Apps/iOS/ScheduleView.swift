@@ -315,7 +315,7 @@ private struct CallBoardRow: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.stagedSurface)
+        .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -345,13 +345,20 @@ private struct CallBoardRow: View {
     }
 
     private func badge(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                .padding(.horizontal, 2)
+                .background(colorScheme == .dark ? Color(stagedHex: "3F2E0A") : Color(stagedHex: "FEF3C7"))
+        }
             .font(.caption.weight(.semibold))
-            .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(colorScheme == .dark ? Color(stagedHex: "3F2E0A") : Color(stagedHex: "FEF3C7"), in: Capsule())
+            .background(colorScheme == .dark ? Color(stagedHex: "3F2E0A") : Color(stagedHex: "FEF3C7"))
+            .clipShape(Capsule())
             .overlay {
                 Capsule()
                     .strokeBorder(StagedPillTone.amber.border, lineWidth: 0.75)

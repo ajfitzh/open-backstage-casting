@@ -24,11 +24,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(app.waitForScreenTitle("Today", timeout: 10))
 
         let historyHeader = app.staticTexts["Show History"]
-        var swipes = 0
-        while !historyHeader.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilAboveTabBar(historyHeader)
         XCTAssertTrue(historyHeader.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
 
@@ -62,11 +58,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
 
         let historyHeader = app.staticTexts["Show History"]
-        var swipes = 0
-        while !historyHeader.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilAboveTabBar(historyHeader)
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
         app.staticTexts["Starlight Revue"].tap()
 
@@ -101,11 +93,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(app.waitForTabbedShell(timeout: 15))
 
         let historyHeader = app.staticTexts["Show History"]
-        var swipes = 0
-        while !historyHeader.exists && swipes < 8 {
-            app.swipeUp()
-            swipes += 1
-        }
+        app.scrollUntilAboveTabBar(historyHeader)
         XCTAssertTrue(app.staticTexts["Starlight Revue"].waitForExistence(timeout: 8))
         app.staticTexts["Starlight Revue"].tap()
         XCTAssertTrue(app.staticTexts["Pictures"].waitForExistence(timeout: 8))

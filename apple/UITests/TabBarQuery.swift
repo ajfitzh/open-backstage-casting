@@ -123,6 +123,24 @@ extension XCUIApplication {
         XCTFail("Expected a back control on '\(barTitle)'")
     }
 
+    /// Scrolls until `element` is on screen and above the floating tab bar.
+    func scrollUntilAboveTabBar(_ element: XCUIElement, maxSwipes: Int = 8) {
+        for _ in 0..<maxSwipes {
+            let barMinY: CGFloat
+            if tabBars.firstMatch.exists {
+                barMinY = tabBars.firstMatch.frame.minY
+            } else if tabButton("Today").exists {
+                barMinY = tabButton("Today").frame.minY
+            } else {
+                barMinY = 791
+            }
+            if element.exists, element.frame.height > 0, element.frame.minY > 80, element.frame.maxY <= barMinY {
+                return
+            }
+            swipeUp()
+        }
+    }
+
     /// Fails when a hittable Today label is drawn under the floating tab bar at rest.
     func assertVisibleTodayContentClearsTabBar(
         file: StaticString = #filePath,
@@ -141,16 +159,21 @@ extension XCUIApplication {
         }
 
         let scroll = scrollViews.firstMatch
-        let visibleBottom = scroll.exists ? min(scroll.frame.maxY, barMinY) : barMinY
         if scroll.exists {
             print("[IOS-UITEST-CLEARANCE] scroll=\(scroll.frame) barMinY=\(barMinY)")
+            XCTAssertLessThanOrEqual(
+                scroll.frame.maxY,
+                barMinY + 1,
+                "Today scroll view extends under the tab bar (scroll maxY \(scroll.frame.maxY), bar minY \(barMinY))",
+                file: file,
+                line: line
+            )
         }
+        let visibleBottom = scroll.exists ? min(scroll.frame.maxY, barMinY) : barMinY
         for text in staticTexts.allElementsBoundByIndex {
             guard text.exists else { continue }
             let frame = text.frame
-            // Off-screen scroll content can report a frame with no hit point.
-            // Only resting text that is actually inside the visible scroll area
-            // has to clear the tab bar.
+            // Only resting text inside the visible scroll area has to clear the bar.
             guard frame.height > 0, frame.minY < visibleBottom, frame.maxY > 0 else { continue }
             let label = text.label
             print("[IOS-UITEST-CLEARANCE] label=\(label) frame=\(frame) barMinY=\(barMinY)")

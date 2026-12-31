@@ -81,7 +81,7 @@ struct SignInView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
                         .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color(stagedHex: "1E3A8A"), in: Capsule())
+                        .background(Color(stagedHex: "1E3A8A"))
                         .overlay {
                             Capsule()
                                 .strokeBorder(
@@ -92,7 +92,7 @@ struct SignInView: View {
                                     lineWidth: 1
                                 )
                         }
-                        .contentShape(Capsule())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(isWorking)
@@ -278,6 +278,7 @@ struct SignInView: View {
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
                                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
