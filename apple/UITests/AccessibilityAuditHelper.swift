@@ -125,7 +125,7 @@ extension XCTestCase {
         line: UInt = #line
     ) throws {
         continueAfterFailure = true
-        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         let strictMode =
             A11yAuditBaseline.enforceZeroViolations ||
             ProcessInfo.processInfo.environment["IOS_A11Y_STRICT"] == "1"

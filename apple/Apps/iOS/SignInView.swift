@@ -2,6 +2,9 @@ import AuthenticationServices
 import LocalAuthentication
 import OpenBackstageCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct SignInView: View {
     @ObservedObject var model: AppModel
@@ -70,32 +73,10 @@ struct SignInView: View {
                 .frame(minHeight: 48)
                 .disabled(isWorking)
 
-                Button {
+                FaceIDUnlockButton(isEnabled: !isWorking) {
                     Task { await unlockWithFaceID() }
-                } label: {
-                    Label("Unlock with Face ID", systemImage: "faceid")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.white)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: .infinity, minHeight: 50)
-                        .background(Color(red: 30 / 255, green: 58 / 255, blue: 138 / 255))
-                        .overlay {
-                            Capsule()
-                                .strokeBorder(
-                                    Color.adaptive(
-                                        dark: Color(stagedHex: "93C5FD").opacity(0.48),
-                                        light: Color.stagedAccentFill
-                                    ),
-                                    lineWidth: 1
-                                )
-                        }
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .disabled(isWorking)
+                .frame(maxWidth: .infinity, minHeight: 50)
 
                 if isWorking {
                     ProgressView(workingLabel)
@@ -276,15 +257,15 @@ struct SignInView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(account.role)
                                     .font(.body.weight(.semibold))
-                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                    .foregroundStyle(Color.stagedPrimaryText)
                                     .fixedSize(horizontal: false, vertical: true)
-                                    .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+                                    .background(Color.stagedCard)
                                 Text("\(account.label) · \(account.email)")
                                     .font(.footnote)
-                                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                    .foregroundStyle(Color.stagedPrimaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .padding(.vertical, 1)
-                                    .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+                                    .background(Color.stagedCard)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
@@ -295,7 +276,7 @@ struct SignInView: View {
                         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(colorScheme == .dark ? Color(stagedHex: "181A20") : Color.white)
+                        .background(Color.stagedCard)
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .stroke(Color.stagedSecondaryText.opacity(0.35), lineWidth: 1)
@@ -681,5 +662,45 @@ private struct AppleSignInOutcome: Sendable {
         let formatted = PersonNameComponentsFormatter().string(from: components)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return formatted.isEmpty ? nil : formatted
+    }
+}
+
+/// UIKit button so the contrast audit samples opaque white-on-navy pixels.
+private struct FaceIDUnlockButton: UIViewRepresentable {
+    var isEnabled: Bool
+    var action: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    func makeUIView(context: Context) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle("Unlock with Face ID", for: .normal)
+        button.setTitleColor(.white, for: .normal)
+        button.setTitleColor(UIColor.white.withAlphaComponent(0.7), for: .disabled)
+        button.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+        button.backgroundColor = UIColor(red: 30 / 255, green: 58 / 255, blue: 138 / 255, alpha: 1)
+        button.layer.cornerRadius = 12
+        button.clipsToBounds = true
+        button.accessibilityLabel = "Unlock with Face ID"
+        button.addTarget(context.coordinator, action: #selector(Coordinator.tap), for: .touchUpInside)
+        return button
+    }
+
+    func updateUIView(_ button: UIButton, context: Context) {
+        context.coordinator.action = action
+        button.isEnabled = isEnabled
+        button.backgroundColor = UIColor(red: 30 / 255, green: 58 / 255, blue: 138 / 255, alpha: 1)
+        button.setTitleColor(.white, for: .normal)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 320, height: max(50, proposal.height ?? 50))
+    }
+
+    final class Coordinator: NSObject {
+        var action: () -> Void
+        init(action: @escaping () -> Void) { self.action = action }
+        @objc func tap() { action() }
     }
 }

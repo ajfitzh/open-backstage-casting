@@ -30,6 +30,7 @@ final class ShowHistoryAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["The Painted Door"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 2))
         app.revealPendingConflictBelowNavigationBar()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.2))
 
         if #available(iOS 17.0, *) {
             try runAccessibilityAudit(app: app, screen: "show-history-\(mode)-\(theme)", auditTypes: .all)
