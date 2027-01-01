@@ -329,6 +329,14 @@ export default function SchedulerClient({
                      <button onClick={() => setActiveTab('callboard')} className={`px-3 sm:px-4 py-1.5 rounded-md text-xs font-bold uppercase transition-all flex items-center gap-1.5 shrink-0 ${activeTab === 'callboard' ? 'bg-emerald-600 text-white shadow' : 'text-zinc-500 hover:text-white'}`}>
                         <FileText size={14}/> Callboard
                     </button>
+                    {tenant && (
+                        <a
+                            href={`/${tenant}/schedule/callboard`}
+                            className="px-3 sm:px-4 py-1.5 rounded-md text-xs font-bold uppercase transition-all flex items-center gap-1.5 shrink-0 text-indigo-500 hover:text-indigo-400"
+                        >
+                            Import / Drive
+                        </a>
+                    )}
                 </div>
             </div>
             

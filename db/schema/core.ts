@@ -37,6 +37,7 @@ import type {
 import type { OrganizationLedgersState } from "../../app/lib/family-ledger-helpers.ts";
 import type { OrganizationShowArchiveVaultState } from "../../app/lib/show-archive-helpers.ts";
 import type { OrganizationWorshipPresenterState } from "../../app/lib/worship-presenter-helpers.ts";
+import type { MasterCallboardConfig } from "../../app/lib/rehearsal-sheet-importer.ts";
 
 export interface OrganizationSettings {
   primaryColor?: string;
@@ -70,6 +71,7 @@ export interface OrganizationSettings {
   nonRentablePropIds?: number[];
   rentalCustomerMeta?: Record<string, RentalCustomerMeta>;
   rentalOrderBillingMeta?: Record<string, RentalOrderBillingMeta>;
+  masterCallboard?: MasterCallboardConfig | null;
   testScenario?: {
     name: string;
     clockNow: string;
