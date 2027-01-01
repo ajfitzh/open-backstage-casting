@@ -68,6 +68,13 @@ struct AttendanceSheetView: View {
                                 Button("Done") { isShowingScanner = false }
                             }
                         }
+                } else if AppEnvironment.showsQATools {
+                    TicketScannerView(apiClient: model.client, eventId: nil)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { isShowingScanner = false }
+                            }
+                        }
                 } else {
                     Text("No rehearsal is available for check-in yet.")
                         .foregroundStyle(.secondary)
