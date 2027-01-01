@@ -556,6 +556,7 @@ export async function provisionOrganizationPg(input: {
   creatorEmail: string;
   creatorName: string;
   notes?: string;
+  isHidden?: boolean;
 }) {
   const db = getDb();
   const cleanSlug = input.slug.trim().toLowerCase();
@@ -581,7 +582,7 @@ export async function provisionOrganizationPg(input: {
       name: input.organizationName.trim(),
       organizationType: input.organizationType || "Theater",
       plan: "starter",
-      isHidden: false,
+      isHidden: Boolean(input.isHidden),
       settings: { contactEmail: cleanEmail },
     })
     .returning();
