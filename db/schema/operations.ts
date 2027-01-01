@@ -755,4 +755,55 @@ export const checkInAuditLog = pgTable(
   ]
 );
 
+export type ScriptLineReportIssueType =
+  | "typo"
+  | "wrong_speaker"
+  | "missing_line"
+  | "formatting"
+  | "other";
+
+export type ScriptLineReportStatus = "open" | "resolved" | "dismissed";
+
+/**
+ * Lightweight user-submitted OCR / script typo reports captured from the Script Reader.
+ */
+export const scriptLineReports = pgTable(
+  "script_line_reports",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    productionId: integer("production_id").references(() => productions.id, {
+      onDelete: "set null",
+    }),
+    scriptSlug: text("script_slug").notNull(),
+    showTitle: text("show_title").notNull(),
+    sceneId: text("scene_id"),
+    sceneName: text("scene_name"),
+    lineId: text("line_id").notNull(),
+    lineSnippet: text("line_snippet").notNull(),
+    reporterPersonId: integer("reporter_person_id").references(() => people.id, {
+      onDelete: "set null",
+    }),
+    reporterEmail: text("reporter_email"),
+    reporterRole: text("reporter_role"),
+    issueType: text("issue_type")
+      .$type<ScriptLineReportIssueType>()
+      .notNull()
+      .default("typo"),
+    note: text("note"),
+    status: text("status")
+      .$type<ScriptLineReportStatus>()
+      .notNull()
+      .default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("script_line_reports_org_status_idx").on(table.organizationId, table.status),
+    index("script_line_reports_org_created_idx").on(table.organizationId, table.createdAt),
+    index("script_line_reports_prod_idx").on(table.productionId),
+  ]
+);
+
 

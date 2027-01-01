@@ -19,6 +19,7 @@ import {
 import type { ScriptLibrarySummary } from "@/app/lib/db/script-library-repo";
 import type { ScriptLibraryStatus } from "@/app/lib/script-library-validation";
 import type { SpacesScriptCatalogItem } from "@/app/lib/spaces-script-catalog";
+import OcrReportsTab from "./OcrReportsTab";
 
 interface ProductionOption {
   id: number;
@@ -64,6 +65,7 @@ export default function ScriptLibraryClient({
   spacesScripts: initialSpacesScripts = [],
   canManage = true,
 }: ScriptLibraryClientProps) {
+  const [activeTab, setActiveTab] = useState<"library" | "reports">("library");
   const [items, setItems] = useState<ScriptLibrarySummary[]>(initialItems);
   const [spacesScripts, setSpacesScripts] = useState<SpacesScriptCatalogItem[]>(initialSpacesScripts);
   const [statusFilter, setStatusFilter] = useState<"all" | ScriptLibraryStatus>("all");
@@ -260,7 +262,7 @@ export default function ScriptLibraryClient({
           </p>
         </div>
 
-        {canManage ? (
+        {canManage && activeTab === "library" ? (
           <button
             type="button"
             onClick={() => setIsAdding((open) => !open)}
@@ -268,12 +270,39 @@ export default function ScriptLibraryClient({
           >
             <Plus size={16} /> Add Script
           </button>
-        ) : (
+        ) : !canManage ? (
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">
             Browse Only · {items.length + spacesScripts.length} scripts
           </span>
-        )}
+        ) : null}
       </div>
+
+      <div className="flex gap-1.5 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-white/10 dark:bg-zinc-900/50">
+        {(
+          [
+            ["library", "Library"],
+            ["reports", "OCR Reports"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+              activeTab === id
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100 dark:text-zinc-300 dark:hover:bg-white/5"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "reports" ? (
+        <OcrReportsTab tenant={tenant} />
+      ) : (
+        <>
 
       {feedback && (
         <div
@@ -622,6 +651,8 @@ export default function ScriptLibraryClient({
             </div>
           )}
         </section>
+      )}
+        </>
       )}
 
       {attachTarget && (

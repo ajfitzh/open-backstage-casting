@@ -92,6 +92,12 @@ interface ScriptFullViewProps {
     linePreview: string;
     existingCue?: ScriptCueFlag | null;
   }) => void;
+  onReportLine?: (args: {
+    sceneId: string;
+    sceneName: string;
+    lineId: string;
+    lineSnippet: string;
+  }) => void;
   onStartEditing?: (
     block: ScriptBlockKey
   ) => void;
@@ -140,6 +146,7 @@ export default function ScriptFullView({
   coldReadAdvanceMode = "auto_timer",
   onColdReadAdvance,
   onOpenCueEditor,
+  onReportLine,
   onStartEditing,
   onSaveElement,
   onCancelEditing,
@@ -329,7 +336,7 @@ export default function ScriptFullView({
                         select();
                       }
                     }}
-                    className={`space-y-2.5 rounded-2xl scroll-mt-40 outline-none transition-[box-shadow,opacity] ${
+                    className={`group relative space-y-2.5 rounded-2xl scroll-mt-40 outline-none transition-[box-shadow,opacity] ${
                       visibility === "dim"
                         ? "opacity-45"
                         : ""
@@ -351,6 +358,32 @@ export default function ScriptFullView({
                         : ""
                     }`}
                   >
+                    {onReportLine && !isEditing && (
+                      <button
+                        type="button"
+                        data-stop-popover="true"
+                        data-testid={`script-report-line-${element.id}`}
+                        aria-label="Flag typo or issue on this line"
+                        title="Flag line / report typo"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onReportLine({
+                            sceneId: scene.id,
+                            sceneName: sceneLabel,
+                            lineId: element.id,
+                            lineSnippet: element.text,
+                          });
+                        }}
+                        className={`absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-white/90 text-slate-400 shadow-sm transition-opacity hover:border-amber-400/60 hover:text-amber-600 focus:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-500 dark:hover:border-amber-400/50 dark:hover:text-amber-300 ${
+                          isActive
+                            ? "opacity-90"
+                            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+                        }`}
+                      >
+                        <Flag size={12} />
+                      </button>
+                    )}
+
                     {isColdReadActorTurn && (
                       <div
                         data-testid={`script-coldread-inline-turn-${element.id}`}
