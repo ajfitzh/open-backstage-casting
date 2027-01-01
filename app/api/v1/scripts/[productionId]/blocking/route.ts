@@ -1,0 +1,196 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getBlockingBoardDataPg } from "@/app/lib/db/blocking-repo";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
+import { getUserProductionRolePg } from "@/app/lib/db/productions-repo";
+import { MobileAuthError, requireMobileBearer } from "@/app/lib/mobile-bearer";
+import { canAccessShowScript } from "@/app/lib/permissions";
+import { isPostgresEnabled, getDb, schema } from "@/db";
+import { resolveOrgRowByPkThenBaserowId } from "@/app/lib/db/id-resolution";
+import { and, eq, inArray } from "drizzle-orm";
+
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
+
+function parsePositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+async function isCastForProduction(
+  organizationId: number,
+  personExternalId: number,
+  productionExternalId: number
+): Promise<boolean> {
+  const db = getDb();
+  const [person, production] = await Promise.all([
+    resolveOrgRowByPkThenBaserowId(db, schema.people, organizationId, personExternalId),
+    resolveOrgRowByPkThenBaserowId(db, schema.productions, organizationId, productionExternalId),
+  ]);
+  if (!person || !production) return false;
+
+  const candidatePersonIds: number[] = [person.id];
+  if (person.familyId != null) {
+    const familyRows = await db
+      .select({ id: schema.people.id })
+      .from(schema.people)
+      .where(
+        and(
+          eq(schema.people.organizationId, organizationId),
+          eq(schema.people.familyId, person.familyId)
+        )
+      );
+    for (const row of familyRows) {
+      if (!candidatePersonIds.includes(row.id)) candidatePersonIds.push(row.id);
+    }
+  }
+
+  const [assignment] = await db
+    .select({ id: schema.assignments.id })
+    .from(schema.assignments)
+    .where(
+      and(
+        eq(schema.assignments.organizationId, organizationId),
+        inArray(schema.assignments.personId, candidatePersonIds),
+        eq(schema.assignments.productionId, production.id)
+      )
+    )
+    .limit(1);
+
+  return Boolean(assignment);
+}
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ productionId: string }> }
+) {
+  try {
+    const bearer = await requireMobileBearer(req, ["parent", "actor", "staff"]);
+    const { productionId: rawId } = await context.params;
+    const productionId = parsePositiveInt(rawId);
+    if (productionId == null) {
+      return json({ error: "Valid productionId is required." }, 400);
+    }
+
+    if (!isPostgresEnabled()) {
+      return json({ productionId, stageWidthFt: 36, stageDepthFt: 24, beats: [] });
+    }
+
+    const profile = await getTenantAccessProfilePg(bearer.tenant, bearer.email);
+    const personId = Number(profile?.id);
+    const hasPerson = Boolean(profile) && Number.isInteger(personId) && personId > 0;
+    const org = await getOrganizationBySlugPg(bearer.tenant);
+
+    const [productionRole, castMember] = await Promise.all([
+      hasPerson ? getUserProductionRolePg(bearer.tenant, personId, productionId) : Promise.resolve(null),
+      hasPerson && org
+        ? isCastForProduction(org.id, personId, productionId)
+        : Promise.resolve(false),
+    ]);
+
+    const allowed = canAccessShowScript({
+      isAuthenticated: Boolean(profile),
+      globalRole: profile?.roles ?? null,
+      productionRole,
+      isOnShowTeam: Boolean(productionRole),
+      isCastForProduction: castMember,
+    });
+
+    if (!allowed) {
+      return json({ error: "You do not have access to this production's blocking." }, 403);
+    }
+
+    const isStaffViewer = bearer.scope === "staff" || Boolean(productionRole);
+    const board = await getBlockingBoardDataPg(bearer.tenant, productionId, {
+      sharedOnly: !isStaffViewer,
+    });
+
+    if (!board) {
+      return json({ productionId, stageWidthFt: 36, stageDepthFt: 24, beats: [] });
+    }
+
+    const castNameById = new Map<string, string>();
+    for (const member of board.cast) {
+      const displayName = member.roleName
+        ? `${member.name} (${member.roleName})`
+        : member.name;
+      castNameById.set(String(member.personId), displayName);
+      castNameById.set(member.name.toLowerCase(), displayName);
+      if (member.roleName) {
+        castNameById.set(member.roleName.toLowerCase(), displayName);
+      }
+    }
+
+    const beats: Array<{
+      id: number;
+      sceneName: string | null;
+      label: string;
+      cueLine: string | null;
+      notes: string | null;
+      timestampSec: number;
+      positions: Array<{ actorName: string; x: number; y: number }>;
+    }> = [];
+
+    let nextId = 1;
+    let cumulativeSec = 0;
+    let stageWidthFt = 36;
+    let stageDepthFt = 24;
+
+    const sortedScenes = [...board.scenes].sort((a, b) => a.order - b.order);
+    for (const scene of sortedScenes) {
+      const cfg = scene.blockingData?.stageConfig;
+      if (cfg && Number.isFinite(cfg.widthFt) && cfg.widthFt > 0) {
+        stageWidthFt = cfg.widthFt;
+      }
+      if (cfg && Number.isFinite(cfg.depthFt) && cfg.depthFt > 0) {
+        stageDepthFt = cfg.depthFt;
+      }
+      const rawBeats = Array.isArray(scene.blockingData?.beats)
+        ? [...scene.blockingData.beats].sort((a, b) => a.order - b.order)
+        : [];
+      for (const beat of rawBeats) {
+        const positions = Object.entries(beat.positions ?? {})
+          .filter(([, pos]) => pos && Number.isFinite(pos.x) && Number.isFinite(pos.y))
+          .map(([actorKey, pos]) => ({
+            actorName:
+              castNameById.get(actorKey) ??
+              castNameById.get(actorKey.toLowerCase()) ??
+              actorKey,
+            x: pos.x,
+            y: pos.y,
+          }));
+        beats.push({
+          id: nextId++,
+          sceneName: scene.name || null,
+          label: beat.label || `Beat ${beat.order + 1}`,
+          cueLine: beat.cueLine?.trim() || null,
+          notes: beat.notes?.trim() || null,
+          timestampSec: cumulativeSec,
+          positions,
+        });
+        cumulativeSec +=
+          typeof beat.durationSec === "number" && beat.durationSec > 0
+            ? beat.durationSec
+            : 4;
+      }
+    }
+
+    return json({
+      productionId: board.productionId,
+      stageWidthFt,
+      stageDepthFt,
+      beats,
+    });
+  } catch (error) {
+    if (error instanceof MobileAuthError) {
+      return json({ error: error.message }, error.status);
+    }
+    console.error("GET /api/v1/scripts/[productionId]/blocking failed:", error);
+    return json({ error: "Unable to load blocking beats." }, 500);
+  }
+}
