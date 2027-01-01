@@ -993,12 +993,16 @@ private struct ScriptBackupPdfSheet: View {
     @State private var errorMessage: String?
     @State private var isLoading = true
 
+    private var baseURLString: String {
+        model.client.baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+
     private var resolvedUrl: URL? {
         if let absolute = URL(string: rawUrl), absolute.scheme != nil {
             return absolute
         }
         if rawUrl.hasPrefix("/") {
-            return URL(string: "\(model.baseURL)\(rawUrl)")
+            return URL(string: "\(baseURLString)\(rawUrl)")
         }
         return URL(string: rawUrl)
     }
@@ -1051,7 +1055,7 @@ private struct ScriptBackupPdfSheet: View {
         }
         do {
             var request = URLRequest(url: url)
-            if url.absoluteString.hasPrefix(model.baseURL),
+            if url.absoluteString.hasPrefix(baseURLString),
                let token = model.session?.accessToken,
                !token.isEmpty
             {
