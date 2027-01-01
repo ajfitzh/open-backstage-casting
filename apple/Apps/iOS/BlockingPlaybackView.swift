@@ -1,5 +1,4 @@
 import OpenBackstageCore
-import SceneKit
 import SwiftUI
 import UIKit
 
@@ -9,19 +8,12 @@ private enum BlockingDimensionMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-private enum BlockingCameraPreset: String, CaseIterable, Identifiable {
-    case house = "House"
-    case stageLeft = "SL"
-    case stageRight = "SR"
-    case top = "Top"
-    var id: String { rawValue }
-}
-
 /// Half-screen friendly top-down (2D) & preset-angle (3D) blocking playback viewer.
 /// Includes cross-trail arrows from the previous beat, active-role highlighting,
-/// a tactile beat scrubber, and an optional SceneKit 3D House View.
+/// a tactile beat scrubber, and an optional SceneKit 3D House View with articulated mannequins.
 struct BlockingPlaybackView: View {
     let beats: [BlockingBeatDTO]
+    var setPieces: [BlockingSetPieceDTO] = []
     var stageWidthFt: Double = 36
     var stageDepthFt: Double = 24
     var highlightedCharacterName: String? = nil
@@ -132,6 +124,26 @@ struct BlockingPlaybackView: View {
                                 Text(notes)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                            }
+
+                            if let countNotes = beat.countNotes, !countNotes.isEmpty {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "music.note.list")
+                                        .font(.caption2)
+                                        .foregroundStyle(Color.stagedAmber)
+                                    Text(countNotes)
+                                        .font(.caption)
+                                        .foregroundStyle(.primary)
+                                    if let bpm = beat.bpm, bpm > 0 {
+                                        Spacer()
+                                        Text("\(Int(bpm)) BPM")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Color.stagedAmber.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
 
@@ -391,13 +403,20 @@ struct BlockingPlaybackView: View {
 
     private func stageView3D(for beat: BlockingBeatDTO) -> some View {
         let aspect = max(1.15, min(2.0, stageWidthFt / max(1, stageDepthFt)))
+        let activeScenePieces = setPieces.filter { piece in
+            let target = (beat.sceneName ?? selectedSceneName).trimmingCharacters(in: .whitespacesAndNewlines)
+            if target.isEmpty { return true }
+            return (piece.sceneName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") == target
+        }
         return VStack(spacing: 4) {
             BlockingStage3DView(
                 beat: beat,
+                setPieces: activeScenePieces,
                 stageWidthFt: stageWidthFt,
                 stageDepthFt: stageDepthFt,
                 cameraPreset: cameraPreset,
-                highlightedCharacterName: highlightedCharacterName
+                highlightedCharacterName: highlightedCharacterName,
+                isPlaying: isPlaying
             )
             .aspectRatio(aspect, contentMode: .fit)
             .frame(maxHeight: 245)
@@ -646,273 +665,4 @@ struct BlockingPlaybackView: View {
         let hash = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return palette[abs(hash) % palette.count]
     }
-}
-
-// MARK: - SceneKit 3D Stage View with Locked Presets
-
-private struct BlockingStage3DView: UIViewRepresentable {
-    let beat: BlockingBeatDTO
-    let stageWidthFt: Double
-    let stageDepthFt: Double
-    let cameraPreset: BlockingCameraPreset
-    let highlightedCharacterName: String?
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator()
-    }
-
-    func makeUIView(context: Context) -> SCNView {
-        let scnView = SCNView()
-        scnView.backgroundColor = UIColor.secondarySystemBackground
-        scnView.antialiasingMode = .multisampling2X
-        scnView.autoenablesDefaultLighting = false
-
-        let scene = SCNScene()
-        scnView.scene = scene
-
-        // Ambient + key directional light
-        let ambient = SCNLight()
-        ambient.type = .ambient
-        ambient.intensity = 550
-        let ambientNode = SCNNode()
-        ambientNode.light = ambient
-        scene.rootNode.addChildNode(ambientNode)
-
-        let keyLight = SCNLight()
-        keyLight.type = .directional
-        keyLight.intensity = 850
-        let keyNode = SCNNode()
-        keyNode.light = keyLight
-        keyNode.eulerAngles = SCNVector3(-Float.pi / 3, Float.pi / 5, 0)
-        scene.rootNode.addChildNode(keyNode)
-
-        // Stage deck
-        let w = CGFloat(max(8, stageWidthFt))
-        let d = CGFloat(max(6, stageDepthFt))
-        let deck = SCNBox(width: w, height: 0.4, length: d, chamferRadius: 0.15)
-        let deckMat = SCNMaterial()
-        deckMat.diffuse.contents = UIColor(red: 0.24, green: 0.22, blue: 0.20, alpha: 1.0)
-        deck.materials = [deckMat]
-        let deckNode = SCNNode(geometry: deck)
-        deckNode.position = SCNVector3(0, -0.2, 0)
-        scene.rootNode.addChildNode(deckNode)
-
-        // Downstage apron indicator bar
-        let apron = SCNBox(width: w, height: 0.12, length: 0.5, chamferRadius: 0.05)
-        let apronMat = SCNMaterial()
-        apronMat.diffuse.contents = UIColor.systemAmberCompat
-        apron.materials = [apronMat]
-        let apronNode = SCNNode(geometry: apron)
-        apronNode.position = SCNVector3(0, 0.05, Float(d / 2))
-        scene.rootNode.addChildNode(apronNode)
-
-        // Camera pivot for locked horizontal orbiting
-        let pivot = SCNNode()
-        scene.rootNode.addChildNode(pivot)
-        let camera = SCNCamera()
-        camera.fieldOfView = 45
-        let cameraNode = SCNNode()
-        cameraNode.camera = camera
-        pivot.addChildNode(cameraNode)
-
-        let actorsRoot = SCNNode()
-        scene.rootNode.addChildNode(actorsRoot)
-
-        context.coordinator.pivotNode = pivot
-        context.coordinator.cameraNode = cameraNode
-        context.coordinator.actorsRoot = actorsRoot
-        context.coordinator.applyPreset(cameraPreset, width: w, depth: d, animated: false)
-
-        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
-        scnView.addGestureRecognizer(pan)
-
-        let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleDoubleTap))
-        doubleTap.numberOfTapsRequired = 2
-        scnView.addGestureRecognizer(doubleTap)
-
-        context.coordinator.updateActors(
-            beat: beat,
-            widthFt: stageWidthFt,
-            depthFt: stageDepthFt,
-            highlightedName: highlightedCharacterName
-        )
-        return scnView
-    }
-
-    func updateUIView(_ scnView: SCNView, context: Context) {
-        let w = CGFloat(max(8, stageWidthFt))
-        let d = CGFloat(max(6, stageDepthFt))
-        if context.coordinator.lastPreset != cameraPreset {
-            context.coordinator.applyPreset(cameraPreset, width: w, depth: d, animated: true)
-        }
-        context.coordinator.updateActors(
-            beat: beat,
-            widthFt: stageWidthFt,
-            depthFt: stageDepthFt,
-            highlightedName: highlightedCharacterName
-        )
-    }
-
-    final class Coordinator: NSObject {
-        var pivotNode: SCNNode?
-        var cameraNode: SCNNode?
-        var actorsRoot: SCNNode?
-        var actorNodes: [String: SCNNode] = [:]
-        var lastPreset: BlockingCameraPreset = .house
-        private var currentYaw: Float = 0
-        private var lastWidth: CGFloat = 36
-        private var lastDepth: CGFloat = 24
-
-        func applyPreset(_ preset: BlockingCameraPreset, width: CGFloat, depth: CGFloat, animated: Bool) {
-            lastPreset = preset
-            lastWidth = width
-            lastDepth = depth
-            guard let pivot = pivotNode, let cam = cameraNode else { return }
-
-            let dist = Float(max(width, depth) * 1.15)
-            let targetYaw: Float
-            let targetPitch: Float
-            let targetHeight: Float
-            let targetZ: Float
-
-            switch preset {
-            case .house:
-                targetYaw = 0
-                targetPitch = -0.58
-                targetHeight = dist * 0.62
-                targetZ = dist * 0.85
-            case .stageLeft:
-                targetYaw = -0.82
-                targetPitch = -0.52
-                targetHeight = dist * 0.56
-                targetZ = dist * 0.82
-            case .stageRight:
-                targetYaw = 0.82
-                targetPitch = -0.52
-                targetHeight = dist * 0.56
-                targetZ = dist * 0.82
-            case .top:
-                targetYaw = 0
-                targetPitch = -1.48
-                targetHeight = dist * 1.15
-                targetZ = 1.5
-            }
-
-            currentYaw = targetYaw
-            let apply = {
-                pivot.eulerAngles = SCNVector3(0, targetYaw, 0)
-                cam.position = SCNVector3(0, targetHeight, targetZ)
-                cam.eulerAngles = SCNVector3(targetPitch, 0, 0)
-            }
-            if animated {
-                SCNTransaction.begin()
-                SCNTransaction.animationDuration = 0.4
-                apply()
-                SCNTransaction.commit()
-            } else {
-                apply()
-            }
-        }
-
-        @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
-            guard let pivot = pivotNode else { return }
-            let dx = Float(gesture.translation(in: gesture.view).x)
-            currentYaw = max(-1.35, min(1.35, currentYaw - dx * 0.008))
-            pivot.eulerAngles = SCNVector3(0, currentYaw, 0)
-            gesture.setTranslation(.zero, in: gesture.view)
-        }
-
-        @objc func handleDoubleTap() {
-            applyPreset(.house, width: lastWidth, depth: lastDepth, animated: true)
-        }
-
-        func updateActors(
-            beat: BlockingBeatDTO,
-            widthFt: Double,
-            depthFt: Double,
-            highlightedName: String?
-        ) {
-            guard let root = actorsRoot else { return }
-            let activeTarget = highlightedName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-            var seen = Set<String>()
-
-            for pos in beat.positions {
-                let key = pos.actorName.lowercased()
-                seen.insert(key)
-                let isHighlighted = !activeTarget.isEmpty && key.contains(activeTarget)
-                let isDimmed = !activeTarget.isEmpty && !isHighlighted
-
-                let nx = normalize(pos.x, extent: widthFt)
-                let nz = normalize(pos.y, extent: depthFt)
-                let worldX = Float((nx - 0.5) * widthFt * 0.88)
-                let worldZ = Float((nz - 0.5) * depthFt * 0.88)
-
-                let node: SCNNode
-                if let existing = actorNodes[key] {
-                    node = existing
-                } else {
-                    node = makeActorNode(name: pos.actorName)
-                    actorNodes[key] = node
-                    root.addChildNode(node)
-                }
-
-                if let bodyMat = node.childNode(withName: "body", recursively: false)?.geometry?.firstMaterial {
-                    bodyMat.diffuse.contents = isHighlighted
-                        ? UIColor.systemAmberCompat
-                        : uiColor(for: pos.actorName)
-                }
-
-                SCNTransaction.begin()
-                SCNTransaction.animationDuration = 0.5
-                node.position = SCNVector3(worldX, 0, worldZ)
-                node.opacity = isDimmed ? 0.35 : 1.0
-                SCNTransaction.commit()
-            }
-
-            for (key, node) in actorNodes where !seen.contains(key) {
-                node.removeFromParentNode()
-                actorNodes.removeValue(forKey: key)
-            }
-        }
-
-        private func makeActorNode(name: String) -> SCNNode {
-            let container = SCNNode()
-
-            let cyl = SCNCylinder(radius: 0.75, height: 3.4)
-            let bodyMat = SCNMaterial()
-            bodyMat.diffuse.contents = uiColor(for: name)
-            cyl.materials = [bodyMat]
-            let bodyNode = SCNNode(geometry: cyl)
-            bodyNode.name = "body"
-            bodyNode.position = SCNVector3(0, 1.7, 0)
-            container.addChildNode(bodyNode)
-
-            let head = SCNSphere(radius: 0.6)
-            let headMat = SCNMaterial()
-            headMat.diffuse.contents = UIColor.white
-            head.materials = [headMat]
-            let headNode = SCNNode(geometry: head)
-            headNode.position = SCNVector3(0, 4.0, 0)
-            container.addChildNode(headNode)
-
-            return container
-        }
-
-        private func normalize(_ value: Double, extent: Double) -> Double {
-            min(1, max(0, value / 100.0))
-        }
-
-        private func uiColor(for name: String) -> UIColor {
-            let palette: [UIColor] = [
-                .systemIndigo, .systemTeal, .systemOrange, .systemPink,
-                .systemPurple, .systemBlue, .systemGreen, .systemBrown,
-            ]
-            let hash = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
-            return palette[abs(hash) % palette.count]
-        }
-    }
-}
-
-private extension UIColor {
-    static let systemAmberCompat = UIColor(red: 0.96, green: 0.62, blue: 0.04, alpha: 1.0)
 }

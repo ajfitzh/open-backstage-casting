@@ -31,6 +31,7 @@ struct ScriptViewerView: View {
     @State private var isShowingBackupPdf = false
     @State private var isShowingScanSheet = false
     @State private var blockingBeats: [BlockingBeatDTO] = []
+    @State private var blockingSetPieces: [BlockingSetPieceDTO] = []
     @State private var blockingStageWidthFt: Double = 36
     @State private var blockingStageDepthFt: Double = 24
     @State private var isLoadingBlocking = false
@@ -244,6 +245,7 @@ struct ScriptViewerView: View {
                 NavigationStack {
                     BlockingPlaybackView(
                         beats: blockingBeats,
+                        setPieces: blockingSetPieces,
                         stageWidthFt: blockingStageWidthFt,
                         stageDepthFt: blockingStageDepthFt,
                         highlightedCharacterName: document?.characters.first(where: { $0.id == selectedCharacterId })?.scriptName,
@@ -666,6 +668,7 @@ struct ScriptViewerView: View {
     private func loadBlocking() async {
         guard let productionId = selectedProductionId ?? document?.productionId, productionId > 0 else {
             blockingBeats = []
+            blockingSetPieces = []
             blockingError = nil
             return
         }
@@ -679,6 +682,7 @@ struct ScriptViewerView: View {
             }
             guard !Task.isCancelled else { return }
             blockingBeats = response.beats
+            blockingSetPieces = response.setPieces ?? []
             blockingStageWidthFt = max(1, response.stageWidthFt)
             blockingStageDepthFt = max(1, response.stageDepthFt)
         } catch is CancellationError {
