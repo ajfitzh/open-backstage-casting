@@ -36,6 +36,7 @@ export const createScriptLibraryItemSchema = z.object({
   notes: z.string().trim().max(4000).optional().nullable(),
   sourceProductionId: z.number().int().positive().optional().nullable(),
   document: showScriptDocumentZodSchema.optional().nullable(),
+  upsert: z.boolean().optional(),
 });
 
 export const updateScriptLibraryItemSchema = z.object({

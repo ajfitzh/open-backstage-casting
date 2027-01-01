@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { ScriptLibrarySummary } from "@/app/lib/db/script-library-repo";
 import type { ScriptLibraryStatus } from "@/app/lib/script-library-validation";
+import type { SpacesScriptCatalogItem } from "@/app/lib/spaces-script-catalog";
 
 interface ProductionOption {
   id: number;
@@ -28,6 +29,14 @@ interface ScriptLibraryClientProps {
   tenant: string;
   initialItems: ScriptLibrarySummary[];
   productions: ProductionOption[];
+  spacesScripts?: SpacesScriptCatalogItem[];
+  canManage?: boolean;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 const STATUS_BADGES: Record<ScriptLibraryStatus, { label: string; className: string }> = {
@@ -52,8 +61,11 @@ export default function ScriptLibraryClient({
   tenant,
   initialItems,
   productions,
+  spacesScripts: initialSpacesScripts = [],
+  canManage = true,
 }: ScriptLibraryClientProps) {
   const [items, setItems] = useState<ScriptLibrarySummary[]>(initialItems);
+  const [spacesScripts, setSpacesScripts] = useState<SpacesScriptCatalogItem[]>(initialSpacesScripts);
   const [statusFilter, setStatusFilter] = useState<"all" | ScriptLibraryStatus>("all");
   const [search, setSearch] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -88,6 +100,16 @@ export default function ScriptLibraryClient({
     });
   }, [items, statusFilter, search]);
 
+  const filteredSpaces = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return spacesScripts;
+    return spacesScripts.filter(
+      (entry) =>
+        entry.title.toLowerCase().includes(q) ||
+        entry.slug.toLowerCase().includes(q)
+    );
+  }, [spacesScripts, search]);
+
   async function refresh() {
     const res = await fetch(`/api/scripts/library?tenant=${encodeURIComponent(tenant)}`, {
       cache: "no-store",
@@ -95,6 +117,9 @@ export default function ScriptLibraryClient({
     const data = await res.json().catch(() => null);
     if (res.ok && Array.isArray(data?.items)) {
       setItems(data.items);
+      if (Array.isArray(data?.spacesScripts)) {
+        setSpacesScripts(data.spacesScripts);
+      }
     }
   }
 
@@ -235,13 +260,19 @@ export default function ScriptLibraryClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsAdding((open) => !open)}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
-        >
-          <Plus size={16} /> Add Script
-        </button>
+        {canManage ? (
+          <button
+            type="button"
+            onClick={() => setIsAdding((open) => !open)}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+          >
+            <Plus size={16} /> Add Script
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-zinc-300">
+            Browse Only · {items.length + spacesScripts.length} scripts
+          </span>
+        )}
       </div>
 
       {feedback && (
@@ -257,7 +288,7 @@ export default function ScriptLibraryClient({
         </div>
       )}
 
-      {isAdding && (
+      {canManage && isAdding && (
         <form
           onSubmit={handleSubmit}
           className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-zinc-900/60"
@@ -424,13 +455,19 @@ export default function ScriptLibraryClient({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-white/70 p-12 text-center dark:border-white/10 dark:bg-zinc-900/30">
-          <BookOpen className="mx-auto text-slate-400" size={28} />
-          <p className="mt-3 text-sm font-semibold">No scripts in your library yet</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-            Upload a PDF, copy a script from an existing production, or save an idea for next season.
-          </p>
-        </div>
+        spacesScripts.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-slate-300 bg-white/70 p-12 text-center dark:border-white/10 dark:bg-zinc-900/30">
+            <BookOpen className="mx-auto text-slate-400" size={28} />
+            <p className="mt-3 text-sm font-semibold">No scripts in your library yet</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+              Upload a PDF, copy a script from an existing production, or save an idea for next season.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 px-5 py-4 text-xs text-slate-500 dark:border-white/10 dark:bg-zinc-900/30 dark:text-zinc-400">
+            No theater-specific library entries match this filter — browse the uploaded beta collection below.
+          </div>
+        )
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {filtered.map((item) => {
@@ -484,7 +521,7 @@ export default function ScriptLibraryClient({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-white/5">
                   <div className="flex flex-wrap items-center gap-2">
-                    {item.hasScript && productions.length > 0 && (
+                    {canManage && item.hasScript && productions.length > 0 && (
                       <button
                         type="button"
                         onClick={() => {
@@ -496,7 +533,7 @@ export default function ScriptLibraryClient({
                         <ArrowRightCircle size={13} /> Attach
                       </button>
                     )}
-                    {item.sourceProductionId && (
+                    {canManage && item.sourceProductionId && (
                       <Link
                         href={`/${tenant}/production/${item.sourceProductionId}/script`}
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-zinc-200"
@@ -504,7 +541,7 @@ export default function ScriptLibraryClient({
                         Open
                       </Link>
                     )}
-                    {item.status !== "archived" && (
+                    {canManage && item.status !== "archived" && (
                       <button
                         type="button"
                         onClick={() => handleStatusChange(item, "archived")}
@@ -515,19 +552,76 @@ export default function ScriptLibraryClient({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item)}
-                    aria-label={`Delete ${item.title}`}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item)}
+                      aria-label={`Delete ${item.title}`}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {spacesScripts.length > 0 && (
+        <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/5 dark:bg-zinc-900/50">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight">
+                Beta Collection (Uploaded to Spaces)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Read-only catalog of structured script JSONs pushed via the ingestion pipeline (`scripts/*.json`).
+              </p>
+            </div>
+            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200">
+              {filteredSpaces.length} of {spacesScripts.length} scripts
+            </span>
+          </div>
+
+          {filteredSpaces.length === 0 ? (
+            <p className="py-4 text-xs text-slate-500 dark:text-zinc-400">
+              No uploaded scripts match &ldquo;{search}&rdquo;.
+            </p>
+          ) : (
+            <div className="grid max-h-[28rem] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredSpaces.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-zinc-950/60"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-sm font-semibold">{entry.title}</h3>
+                      {entry.inLibrary && (
+                        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          Linked
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                      {entry.slug}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                    <span>{formatBytes(entry.sizeBytes)}</span>
+                    <span>
+                      {entry.updatedAt
+                        ? new Date(entry.updatedAt).toLocaleDateString()
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {attachTarget && (
