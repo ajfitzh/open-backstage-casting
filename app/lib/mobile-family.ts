@@ -251,7 +251,7 @@ export async function loadMobileFamilyHub(
     org.id,
     members.map((member) => member.id)
   );
-  if (productionExternalIds.length === 0 && options?.includeAllOrgProductions) {
+  if (options?.includeAllOrgProductions) {
     productionExternalIds = await loadOrgProductionExternalIds(org.id);
   }
 
