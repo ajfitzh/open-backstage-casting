@@ -8,11 +8,13 @@ import {
   History,
   Loader2,
   Palette,
+  Plus,
   Rocket,
   Save,
 } from "lucide-react";
 import {
   approveOnboardingRequestAction,
+  createWorkspaceFromAdminAction,
   loadPhase4AdminDataAction,
   saveOrganizationBrandingAction,
 } from "@/app/actions/phase4-ops";
@@ -57,6 +59,39 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
 
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [requests, setRequests] = useState<OnboardingReq[]>([]);
+
+  const [newOrgName, setNewOrgName] = useState("");
+  const [newOrgSlug, setNewOrgSlug] = useState("");
+  const [newOrgType, setNewOrgType] = useState("Theater");
+  const [newOrgOwnerEmail, setNewOrgOwnerEmail] = useState("");
+  const [newOrgHidden, setNewOrgHidden] = useState(true);
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
+
+  const handleCreateWorkspace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingWorkspace(true);
+    setFeedback(null);
+    const res = await createWorkspaceFromAdminAction(tenant, {
+      organizationName: newOrgName,
+      slug: newOrgSlug,
+      organizationType: newOrgType,
+      ownerEmail: newOrgOwnerEmail || undefined,
+      isHidden: newOrgHidden,
+    });
+    setCreatingWorkspace(false);
+    if (!res.success) {
+      setFeedback({ kind: "err", text: res.error || "Could not create workspace." });
+    } else {
+      setNewOrgName("");
+      setNewOrgSlug("");
+      setNewOrgOwnerEmail("");
+      setFeedback({
+        kind: "ok",
+        text: `Created "${res.organization.name}" (${res.organization.slug}) — ${res.organization.isHidden ? "hidden" : "public"} workspace ready at ${res.organization.url}`,
+      });
+      await reload();
+    }
+  };
 
   const reload = async () => {
     const res = await loadPhase4AdminDataAction(tenant);
@@ -303,9 +338,70 @@ export default function PlatformAdminPanel({ tenant }: { tenant: string }) {
             Organization Onboarding Queue
           </h2>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Review incoming theater onboarding requests and provision isolated tenant workspaces in one click.
+            Review incoming theater onboarding requests or spin up a new private/test theater workspace in one click.
           </p>
         </div>
+
+        <form
+          onSubmit={handleCreateWorkspace}
+          className="p-4 rounded-xl bg-zinc-950 border border-white/10 space-y-3"
+        >
+          <p className="text-xs font-black uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <Plus size={13} /> Create Hidden / Test Workspace
+          </p>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <input
+              value={newOrgName}
+              onChange={(e) => setNewOrgName(e.target.value)}
+              required
+              placeholder="Theater name (e.g., Mountain View Wild Acts)"
+              className="rounded-lg bg-zinc-900 border border-white/10 px-3 py-2 text-xs text-white placeholder:text-zinc-500"
+            />
+            <input
+              value={newOrgSlug}
+              onChange={(e) => setNewOrgSlug(e.target.value)}
+              required
+              placeholder="Slug (e.g., mvwa)"
+              className="rounded-lg bg-zinc-900 border border-white/10 px-3 py-2 text-xs font-mono text-white placeholder:text-zinc-500"
+            />
+            <input
+              value={newOrgOwnerEmail}
+              onChange={(e) => setNewOrgOwnerEmail(e.target.value)}
+              type="email"
+              placeholder="Admin email (defaults to you)"
+              className="rounded-lg bg-zinc-900 border border-white/10 px-3 py-2 text-xs text-white placeholder:text-zinc-500"
+            />
+            <select
+              value={newOrgType}
+              onChange={(e) => setNewOrgType(e.target.value)}
+              className="rounded-lg bg-zinc-900 border border-white/10 px-3 py-2 text-xs text-white"
+            >
+              <option value="Theater">Theater</option>
+              <option value="High School">High School</option>
+              <option value="Community Theater">Community Theater</option>
+              <option value="Youth Theater">Youth Theater</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-2 text-xs text-zinc-300">
+              <input
+                type="checkbox"
+                checked={newOrgHidden}
+                onChange={(e) => setNewOrgHidden(e.target.checked)}
+                className="rounded border-white/20 bg-zinc-900"
+              />
+              Hide from public directory (like QA)
+            </label>
+            <button
+              type="submit"
+              disabled={creatingWorkspace}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-1.5"
+            >
+              {creatingWorkspace ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
+              Create Workspace
+            </button>
+          </div>
+        </form>
 
         {requests.length === 0 ? (
           <p className="text-xs text-zinc-500">No onboarding requests submitted yet.</p>

@@ -17,6 +17,10 @@ import {
   listOnboardingRequestsPg,
   updateOrganizationBrandingPg,
 } from "@/app/lib/db/phase4-repo";
+import { provisionOrganizationPg } from "@/app/lib/db/core-repo";
+import { normalizeAndValidateOrgSlug } from "@/app/lib/db/role-helpers";
+import { isPlatformAdminRole } from "@/app/lib/permissions";
+import { buildTenantUrl } from "@/app/lib/tenant-utils";
 
 export async function loadPhase4AdminDataAction(tenant: string) {
   const parsed = tenantOnlySchema.safeParse({ tenant });
@@ -108,4 +112,65 @@ export async function approveOnboardingRequestAction(tenant: string, requestId: 
     revalidatePath(`/${tenant}/settings`);
   }
   return res;
+}
+
+export async function createWorkspaceFromAdminAction(
+  tenant: string,
+  input: {
+    organizationName: string;
+    slug: string;
+    organizationType?: string;
+    ownerEmail?: string;
+    ownerName?: string;
+    isHidden?: boolean;
+  }
+) {
+  if (!isPostgresEnabled()) {
+    return { success: false as const, error: "PostgreSQL required." };
+  }
+  const guard = await requirePermission(tenant, "view_billing");
+  if (!guard.ok) return { success: false as const, error: guard.error };
+  if (!isPlatformAdminRole(guard.user.role)) {
+    return {
+      success: false as const,
+      error: "Only platform SuperAdmins can directly provision new theater workspaces.",
+    };
+  }
+
+  const orgName = (input.organizationName || "").trim();
+  if (!orgName) {
+    return { success: false as const, error: "Organization name is required." };
+  }
+
+  const slugCheck = normalizeAndValidateOrgSlug(input.slug, orgName);
+  if (!slugCheck.valid) {
+    return { success: false as const, error: slugCheck.error };
+  }
+
+  const creatorEmail = (input.ownerEmail || guard.user.email || "").trim().toLowerCase();
+  const creatorName = (input.ownerName || guard.user.name || creatorEmail).trim();
+
+  const res = await provisionOrganizationPg({
+    organizationName: orgName,
+    slug: slugCheck.slug,
+    organizationType: input.organizationType || "Theater",
+    creatorEmail,
+    creatorName,
+    isHidden: input.isHidden ?? true,
+    notes: "Created from Platform Admin panel",
+  });
+
+  if (!res.success) return res;
+
+  revalidatePath(`/${tenant}/settings`);
+  return {
+    success: true as const,
+    organization: {
+      id: res.organization.id,
+      slug: res.organization.slug,
+      name: res.organization.name,
+      isHidden: res.organization.isHidden,
+      url: buildTenantUrl(res.organization.slug, "/"),
+    },
+  };
 }
