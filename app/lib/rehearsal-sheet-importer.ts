@@ -21,6 +21,7 @@ export interface ParsedRehearsalRow {
   schoolConflicts: string;
   isHoliday: boolean;
   isWeekDivider: boolean;
+  eventType: "Rehearsal" | "Performance";
   summaryNotes: string;
 }
 
@@ -232,8 +233,18 @@ export function parseRehearsalScheduleSheet(csvText: string): ParsedRehearsalShe
     }
 
     const isoDate = parseSheetDateToIso(rawDate);
-    const isHoliday = /no school|holiday|break/i.test(`${show} ${materialCovered} ${schoolConflicts}`);
+    const combinedRowText = `${show} ${materialCovered} ${schoolConflicts}`;
+    const hasYesRehearsal = /\byes\s+rehearsal\b/i.test(combinedRowText);
+    const isHoliday = !hasYesRehearsal && /no school|holiday|break/i.test(combinedRowText);
     if (isHoliday) holidayCount += 1;
+
+    const eventType: "Rehearsal" | "Performance" =
+      /^\s*performances?\s*$/i.test(show) ||
+      /\b(?:performances?|perform\s+both\s+shows|competition\s+day|regionals)\b/i.test(
+        materialCovered
+      )
+        ? "Performance"
+        : "Rehearsal";
 
     const parsedRow: ParsedRehearsalRow = {
       rowNumber: i + 1,
@@ -247,6 +258,7 @@ export function parseRehearsalScheduleSheet(csvText: string): ParsedRehearsalShe
       schoolConflicts,
       isHoliday,
       isWeekDivider: false,
+      eventType,
       summaryNotes: buildSummaryNotes({
         show,
         called,

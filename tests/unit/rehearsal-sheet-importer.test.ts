@@ -64,4 +64,31 @@ describe("rehearsal-sheet-importer", () => {
     assert.match(parsed.importableRows[1].summaryNotes, /HOME FOOTBALL GAME/);
     assert.match(parsed.importableRows[1].summaryNotes, /Called: FULL CAST/);
   });
+
+  it("keeps YES REHEARSAL holiday overrides and classifies Performance rows", () => {
+    const sample = [
+      "Day,Date,Show,Called,Material Covered,#,SCHOOL CONFLICTS & NOTES",
+      "Mon.,1/18/27,NO SCHOOL: MLK Day - YES REHEARSAL!!!!!!!  VHSL Stay Late for Rehearsal,,,,",
+      "Mon.,2/15/27,NO SCHOOL: President's Day - YES REHEARSAL!!!!,,,,",
+      "Fri.,2/12/27,NO SCHOOL: Professional Learning Day,,,,",
+      "Thurs.,8/27/26,WildActs,,WILDACT We-rks PERFORMANCES,Y,6pm Showtime",
+      "Sat.,2/13/27,VHSL,,REGIONALS at MVHS!,,",
+      "Fri.,4/2/27,PERFORMANCE,,,,",
+    ].join("\r\n");
+
+    const parsed = parseRehearsalScheduleSheet(sample);
+    assert.equal(parsed.holidayCount, 1);
+    assert.equal(parsed.importableRows.length, 5);
+
+    const byDate = new Map(parsed.importableRows.map((r) => [r.isoDate, r]));
+    assert.equal(byDate.get("2027-01-18")?.isHoliday, false);
+    assert.equal(byDate.get("2027-01-18")?.eventType, "Rehearsal");
+    assert.equal(byDate.get("2027-02-15")?.isHoliday, false);
+    assert.equal(byDate.get("2027-02-15")?.eventType, "Rehearsal");
+    assert.equal(byDate.has("2027-02-12"), false);
+
+    assert.equal(byDate.get("2026-08-27")?.eventType, "Performance");
+    assert.equal(byDate.get("2027-02-13")?.eventType, "Performance");
+    assert.equal(byDate.get("2027-04-02")?.eventType, "Performance");
+  });
 });

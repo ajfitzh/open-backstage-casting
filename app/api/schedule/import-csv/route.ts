@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
       eventDate: row.isoDate,
       startTime: parsed.data.defaultStartTime,
       endTime: parsed.data.defaultEndTime,
-      eventType: "Rehearsal",
+      eventType: row.eventType,
       isRequired: true,
       conflictAllowed: true,
       notes: row.summaryNotes || null,
