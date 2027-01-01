@@ -17,6 +17,9 @@ import ScriptRevisionDrawer from "./ScriptRevisionDrawer";
 import ScriptMemorizeToolbar from "./ScriptMemorizeToolbar";
 import ScriptColdReadToolbar from "./ScriptColdReadToolbar";
 import ScriptVocalPracticePlayer from "./ScriptVocalPracticePlayer";
+import ScriptLineReportModal, {
+  type ScriptLineReportTarget,
+} from "./ScriptLineReportModal";
 import { exportScriptDocument } from "./downloadScriptDocument";
 import { isNativeCapacitor } from "@/app/lib/capacitor-native";
 import { extractVocalPracticeTracks } from "@/app/lib/script-vocal-practice";
@@ -54,6 +57,8 @@ export default function ScriptViewerClient({
     type: "success" | "error";
     text: string;
   } | null>(null);
+  const [reportTarget, setReportTarget] = useState<ScriptLineReportTarget | null>(null);
+  const [reportToast, setReportToast] = useState<string | null>(null);
 
   const draft = useScriptDraftDocument(script);
   const activeScript = draft.document;
@@ -481,6 +486,11 @@ export default function ScriptViewerClient({
                   }
                 : undefined
             }
+            onReportLine={
+              tenant
+                ? (target) => setReportTarget(target)
+                : undefined
+            }
             onStartEditing={draft.startEditing}
             onSaveElement={handleSaveElement}
             onCancelEditing={draft.stopEditing}
@@ -562,6 +572,31 @@ export default function ScriptViewerClient({
           }}
           onClose={() => revisionsHook.setRevisionDrawerOpen(false)}
         />
+      )}
+      {tenant && reportTarget && (
+        <ScriptLineReportModal
+          tenant={tenant}
+          productionId={productionId ? Number(productionId) : undefined}
+          scriptSlug={resolvedShowSlug}
+          showTitle={productionTitle || activeScript.showTitle}
+          target={reportTarget}
+          onClose={() => setReportTarget(null)}
+          onSubmitted={() => {
+            setReportTarget(null);
+            setReportToast("Reported — thanks for catching that!");
+            window.setTimeout(() => setReportToast(null), 3500);
+          }}
+        />
+      )}
+
+      {reportToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-emerald-500/40 bg-zinc-900/95 px-4 py-2.5 text-xs font-semibold text-emerald-200 shadow-2xl"
+        >
+          {reportToast}
+        </div>
       )}
     </div>
   );
