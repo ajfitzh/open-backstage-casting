@@ -29,6 +29,7 @@ struct ScriptViewerView: View {
     @State private var isShowingOptions = false
     @State private var isShowingProductionInfo = false
     @State private var isShowingBackupPdf = false
+    @State private var isShowingScanSheet = false
     @State private var blockingBeats: [BlockingBeatDTO] = []
     @State private var blockingStageWidthFt: Double = 36
     @State private var blockingStageDepthFt: Double = 24
@@ -185,6 +186,13 @@ struct ScriptViewerView: View {
                 if let document {
                     scriptOptionsSheet(document: document)
                 }
+            }
+            .sheet(isPresented: $isShowingScanSheet) {
+                ScriptScanUploadSheet(
+                    baseURL: model.client.baseURL,
+                    tenantSlug: model.currentTenant,
+                    bearerToken: model.session?.accessToken
+                )
             }
             .sheet(isPresented: $isShowingBackupPdf) {
                 if let document, let rawUrl = document.backupPdfUrl, !rawUrl.isEmpty {
@@ -520,6 +528,14 @@ struct ScriptViewerView: View {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                             isShowingBlocking = true
                         }
+                    }
+                    Button {
+                        isShowingOptions = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            isShowingScanSheet = true
+                        }
+                    } label: {
+                        Label("Scan Script (Beta)", systemImage: "doc.viewfinder")
                     }
                     if let pdfUrl = document.backupPdfUrl, !pdfUrl.isEmpty {
                         Button {

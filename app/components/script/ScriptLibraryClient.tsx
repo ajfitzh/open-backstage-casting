@@ -20,6 +20,7 @@ import type { ScriptLibrarySummary } from "@/app/lib/db/script-library-repo";
 import type { ScriptLibraryStatus } from "@/app/lib/script-library-validation";
 import type { SpacesScriptCatalogItem } from "@/app/lib/spaces-script-catalog";
 import OcrReportsTab from "./OcrReportsTab";
+import ScanUploadTab from "./ScanUploadTab";
 
 interface ProductionOption {
   id: number;
@@ -65,7 +66,7 @@ export default function ScriptLibraryClient({
   spacesScripts: initialSpacesScripts = [],
   canManage = true,
 }: ScriptLibraryClientProps) {
-  const [activeTab, setActiveTab] = useState<"library" | "reports">("library");
+  const [activeTab, setActiveTab] = useState<"library" | "scan" | "reports">("library");
   const [items, setItems] = useState<ScriptLibrarySummary[]>(initialItems);
   const [spacesScripts, setSpacesScripts] = useState<SpacesScriptCatalogItem[]>(initialSpacesScripts);
   const [statusFilter, setStatusFilter] = useState<"all" | ScriptLibraryStatus>("all");
@@ -277,10 +278,11 @@ export default function ScriptLibraryClient({
         ) : null}
       </div>
 
-      <div className="flex gap-1.5 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-white/10 dark:bg-zinc-900/50">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1 w-fit dark:border-white/10 dark:bg-zinc-900/50">
         {(
           [
             ["library", "Library"],
+            ["scan", "Scan / Upload"],
             ["reports", "OCR Reports"],
           ] as const
         ).map(([id, label]) => (
@@ -301,6 +303,8 @@ export default function ScriptLibraryClient({
 
       {activeTab === "reports" ? (
         <OcrReportsTab tenant={tenant} />
+      ) : activeTab === "scan" ? (
+        <ScanUploadTab tenant={tenant} />
       ) : (
         <>
 

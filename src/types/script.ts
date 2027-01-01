@@ -78,6 +78,8 @@ export interface ShowScriptDocument {
   productionId: string;
   showTitle: string;
   licenseStatus: ScriptLicenseStatus;
+  editionLabel?: string | null;
+  contentHash?: string | null;
   fallbackDriveUrl?: string;
   characters: ScriptCharacter[];
   scenes: ScriptScene[];

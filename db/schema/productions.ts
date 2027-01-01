@@ -317,6 +317,8 @@ export const orgScriptLibrary = pgTable(
       onDelete: "set null",
     }),
     uploadedByEmail: text("uploaded_by_email"),
+    editionLabel: text("edition_label"),
+    contentHash: text("content_hash"),
     document: jsonb("document").$type<ShowScriptDocument>(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -324,6 +326,7 @@ export const orgScriptLibrary = pgTable(
   (table) => [
     index("org_script_library_org_status_idx").on(table.organizationId, table.status),
     index("org_script_library_org_updated_idx").on(table.organizationId, table.updatedAt),
+    index("org_script_library_org_content_hash_idx").on(table.organizationId, table.contentHash),
     check(
       "org_script_library_status_valid",
       sql`${table.status} in ('idea', 'active', 'archived')`

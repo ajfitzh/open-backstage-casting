@@ -111,6 +111,8 @@ export const showScriptDocumentZodSchema = z.object({
   productionId: z.string().min(1),
   showTitle: z.string().min(1),
   licenseStatus: z.enum(["pending", "licensed", "public_domain"]),
+  editionLabel: z.string().nullable().optional(),
+  contentHash: z.string().nullable().optional(),
   fallbackDriveUrl: z.string().optional(),
   characters: z.array(
     z.object({

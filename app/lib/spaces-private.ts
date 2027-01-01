@@ -2,6 +2,7 @@ import {
   S3Client,
   GetObjectCommand,
   ListObjectsV2Command,
+  PutObjectCommand,
 } from "@aws-sdk/client-s3";
 
 const CACHE_TTL_MS = 60_000;
@@ -148,6 +149,35 @@ export async function readPrivateSpacesText(objectKey: string): Promise<string |
     });
     return null;
   }
+}
+
+export function isPrivateSpacesConfigured(): boolean {
+  return isSpacesConfigured();
+}
+
+/**
+ * Uploads a private binary object to DigitalOcean Spaces (`ACL: "private"`).
+ */
+export async function writePrivateSpacesBinary(
+  objectKey: string,
+  bytes: Uint8Array,
+  contentType: string
+): Promise<boolean> {
+  if (!isSpacesConfigured()) return false;
+  const cleanKey = objectKey.replace(/^\/+/, "");
+  if (!cleanKey) return false;
+
+  const client = getSpacesClient();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: process.env.DO_SPACES_BUCKET,
+      Key: cleanKey,
+      Body: bytes,
+      ContentType: contentType || "application/octet-stream",
+      ACL: "private",
+    })
+  );
+  return true;
 }
 
 export interface PrivateSpacesBinaryResult {

@@ -32,15 +32,21 @@ export async function GET(req: NextRequest) {
   const tenant = (req.nextUrl.searchParams.get("tenant") || "").trim().toLowerCase();
   if (!tenant) return json({ error: "tenant is required." }, 400);
 
-  const session = await auth();
-  if (!session?.user?.email) {
-    return json({ error: "Unauthorized." }, 401);
-  }
+  const tokenAuthorized = hasValidAdminApiToken(req.headers.get("authorization"));
+  let canManage = tokenAuthorized;
 
-  const profile = await getTenantAccessProfilePg(tenant, session.user.email);
-  const sessionRole = (session.user as { role?: string }).role;
-  if (!profile || !canBrowseScriptLibrary({ sessionRole, tenantRoles: profile.roles })) {
-    return json({ error: "Forbidden: staff or authorized volunteer access required." }, 403);
+  if (!tokenAuthorized) {
+    const session = await auth();
+    if (!session?.user?.email) {
+      return json({ error: "Unauthorized." }, 401);
+    }
+
+    const profile = await getTenantAccessProfilePg(tenant, session.user.email);
+    const sessionRole = (session.user as { role?: string }).role;
+    if (!profile || !canBrowseScriptLibrary({ sessionRole, tenantRoles: profile.roles })) {
+      return json({ error: "Forbidden: staff or authorized volunteer access required." }, 403);
+    }
+    canManage = canManageScriptLibrary({ sessionRole, tenantRoles: profile.roles });
   }
 
   if (!isPostgresEnabled()) {
@@ -57,12 +63,14 @@ export async function GET(req: NextRequest) {
   }
 
   const query = req.nextUrl.searchParams.get("q") || undefined;
+  const contentHash = (req.nextUrl.searchParams.get("contentHash") || "").trim().toLowerCase() || undefined;
   const [items, spacesObjects] = await Promise.all([
     listOrgScriptLibraryPg(org.id, {
       status: statusParsed?.success ? statusParsed.data : undefined,
       query,
+      contentHash,
     }),
-    listPrivateSpacesObjects("scripts/"),
+    contentHash ? Promise.resolve([]) : listPrivateSpacesObjects("scripts/"),
   ]);
 
   const queryLower = (query || "").trim().toLowerCase();
@@ -79,7 +87,7 @@ export async function GET(req: NextRequest) {
 
   return json({
     tenant,
-    canManage: canManageScriptLibrary({ sessionRole, tenantRoles: profile.roles }),
+    canManage,
     items,
     spacesScripts,
   });
