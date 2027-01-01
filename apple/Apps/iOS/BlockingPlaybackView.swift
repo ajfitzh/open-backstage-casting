@@ -906,15 +906,7 @@ private struct BlockingStage3DView: UIViewRepresentable {
         }
 
         private func normalize(_ value: Double, extent: Double) -> Double {
-            let raw: Double
-            if value >= 0 && value <= 1 {
-                raw = value
-            } else if value < 0 {
-                raw = (value + extent / 2) / max(1, extent)
-            } else {
-                raw = value / max(1, extent)
-            }
-            return min(1, max(0, raw))
+            min(1, max(0, value / 100.0))
         }
 
         private func uiColor(for name: String) -> UIColor {
