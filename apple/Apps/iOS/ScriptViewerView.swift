@@ -9,7 +9,9 @@ struct ScriptViewerView: View {
     @ScaledMetric(relativeTo: .body) private var scaledDialogueSize: CGFloat = 18
 
     @State private var productions: [ScriptProduction] = []
+    @State private var libraryItems: [ScriptLibraryItem] = []
     @State private var selectedProductionId: Int?
+    @State private var selectedLibraryItemId: Int?
     @State private var document: ScriptDocument?
     @State private var scheduleMessage: String?
     @State private var scriptMessage: String?
@@ -526,6 +528,7 @@ struct ScriptViewerView: View {
             scheduleMessage = nil
             try? model.offlineStore.save(schedule, key: cacheKey)
             await openDefaultProductionIfNeeded()
+            await loadLibraryIfStaff()
         } catch is CancellationError {
             return
         } catch {
@@ -540,6 +543,47 @@ struct ScriptViewerView: View {
             } else {
                 scheduleMessage = model.message(for: error)
             }
+        }
+    }
+
+    @MainActor
+    private func loadLibraryIfStaff() async {
+        do {
+            let client = model.client
+            let response = try await model.authorized {
+                try await client.scriptLibrary()
+            }
+            guard !Task.isCancelled else { return }
+            libraryItems = response.items
+        } catch {
+            // Non-staff accounts receive 403; keep library hidden without noisy errors.
+            if !Task.isCancelled {
+                libraryItems = []
+            }
+        }
+    }
+
+    @MainActor
+    private func openLibraryScript(item: ScriptLibraryItem) async {
+        guard item.hasScript else { return }
+        isLoadingScript = true
+        defer { isLoadingScript = false }
+        scriptMessage = nil
+        do {
+            let client = model.client
+            let loaded = try await model.authorized {
+                try await client.scriptLibraryItem(id: item.id)
+            }
+            guard !Task.isCancelled else { return }
+            document = loaded
+            selectedLibraryItemId = item.id
+            selectedProductionId = nil
+            isOffline = false
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            scriptMessage = model.message(for: error)
         }
     }
 
@@ -580,6 +624,7 @@ struct ScriptViewerView: View {
             guard !Task.isCancelled else { return }
             document = loaded
             selectedProductionId = productionId
+            selectedLibraryItemId = nil
             isOffline = false
             try? model.offlineStore.save(loaded, key: cacheKey)
         } catch is CancellationError {

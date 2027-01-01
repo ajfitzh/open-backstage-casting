@@ -277,6 +277,14 @@ public final class APIClient: Sendable {
         try await send(path: "/api/v1/scripts/\(productionId)", method: "GET", authorize: true)
     }
 
+    public func scriptLibrary() async throws -> ScriptLibraryResponse {
+        try await send(path: "/api/v1/scripts/library", method: "GET", authorize: true)
+    }
+
+    public func scriptLibraryItem(id: Int) async throws -> ScriptDocument {
+        try await send(path: "/api/v1/scripts/library/\(id)", method: "GET", authorize: true)
+    }
+
     public func startPairing() async throws -> PairingStart {
         try await send(
             path: "/api/v1/tv/pair/start",

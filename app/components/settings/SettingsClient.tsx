@@ -2,6 +2,7 @@
 
 import React, { useCallback, useState } from 'react';
 import {
+  BookOpen,
   CreditCard,
   FileText,
   LayoutGrid,
@@ -137,12 +138,20 @@ export default function SettingsClient({
               <TabButton id="team" label="Team & Roles" icon={<UserCog size={18} />} active={safeTab} onClick={setActiveTab} />
             )}
             {(canManageShiftGrants(initialUser.role) || isAdminRole(initialUser.role)) && (
-              <a
-                href={`/${tenant}/settings/shift-grants`}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all w-full text-left text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/5"
-              >
-                <Ticket size={18} /> Shift Grants
-              </a>
+              <>
+                <a
+                  href={`/${tenant}/settings/shift-grants`}
+                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all w-full text-left text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/5"
+                >
+                  <Ticket size={18} /> Shift Grants
+                </a>
+                <a
+                  href={`/${tenant}/scripts`}
+                  className="flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all w-full text-left text-slate-700 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/5"
+                >
+                  <BookOpen size={18} /> Script Library
+                </a>
+              </>
             )}
           </div>
         )}

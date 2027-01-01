@@ -300,6 +300,23 @@ public struct ScriptDocument: Codable, Sendable, Equatable {
     public var scenes: [ScriptScene]
 }
 
+public struct ScriptLibraryItem: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var title: String
+    public var author: String?
+    public var status: String
+    public var tags: [String]
+    public var notes: String?
+    public var sourceProductionId: Int?
+    public var hasScript: Bool
+    public var sceneCount: Int
+    public var characterCount: Int
+}
+
+public struct ScriptLibraryResponse: Codable, Sendable, Equatable {
+    public var items: [ScriptLibraryItem]
+}
+
 public struct PairingStart: Codable, Sendable, Equatable {
     public var code: String
     public var pollToken: String
