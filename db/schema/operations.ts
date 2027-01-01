@@ -806,4 +806,39 @@ export const scriptLineReports = pgTable(
   ]
 );
 
+export type ScriptScanSourceType = "pdf" | "images";
+export type ScriptScanJobStatus = "queued" | "processing" | "ready" | "failed";
+
+/**
+ * Beta queue for user-uploaded PDFs or snapped page photos processed locally
+ * on the operator's M4 Pro MacBook worker with Vision OCR + Ollama.
+ */
+export const scriptScanJobs = pgTable(
+  "script_scan_jobs",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    submittedByPersonId: integer("submitted_by_person_id").references(() => people.id, {
+      onDelete: "set null",
+    }),
+    submittedByEmail: text("submitted_by_email"),
+    showTitle: text("show_title").notNull(),
+    permissionsConfirmed: boolean("permissions_confirmed").notNull().default(false),
+    sourceType: text("source_type").$type<ScriptScanSourceType>().notNull(),
+    sourceObjectKeys: jsonb("source_object_keys").$type<string[]>().notNull().default([]),
+    status: text("status").$type<ScriptScanJobStatus>().notNull().default("queued"),
+    resultScriptSlug: text("result_script_slug"),
+    qualityScore: integer("quality_score"),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("script_scan_jobs_org_status_idx").on(table.organizationId, table.status),
+    index("script_scan_jobs_org_created_idx").on(table.organizationId, table.createdAt),
+  ]
+);
+
 
