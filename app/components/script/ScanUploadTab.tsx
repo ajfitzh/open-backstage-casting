@@ -81,8 +81,25 @@ export default function ScanUploadTab({ tenant }: { tenant: string }) {
   }, [tenant]);
 
   useEffect(() => {
-    void loadJobs();
-  }, [loadJobs]);
+    let active = true;
+    fetch(`/api/scripts/scan-queue?tenant=${encodeURIComponent(tenant)}&status=all`, {
+      cache: "no-store",
+    })
+      .then((res) => res.json().catch(() => ({})).then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!active) return;
+        if (ok && Array.isArray(data.jobs)) {
+          setJobs(data.jobs);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoadingJobs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenant]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
