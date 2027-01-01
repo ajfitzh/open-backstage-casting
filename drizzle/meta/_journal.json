@@ -197,6 +197,13 @@
       "when": 1798941800000,
       "tag": "0028_script_scan_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1799028200000,
+      "tag": "0029_script_edition_and_hash",
+      "breakpoints": true
     }
   ]
 }

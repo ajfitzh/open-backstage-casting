@@ -18,6 +18,8 @@ export interface ScriptLibrarySummary {
   notes: string | null;
   sourceProductionId: number | null;
   uploadedByEmail: string | null;
+  editionLabel: string | null;
+  contentHash: string | null;
   hasScript: boolean;
   sceneCount: number;
   characterCount: number;
@@ -42,6 +44,8 @@ function toSummary(row: typeof schema.orgScriptLibrary.$inferSelect): ScriptLibr
     notes: row.notes ?? null,
     sourceProductionId: row.sourceProductionId ?? null,
     uploadedByEmail: row.uploadedByEmail ?? null,
+    editionLabel: row.editionLabel ?? row.document?.editionLabel ?? null,
+    contentHash: row.contentHash ?? row.document?.contentHash ?? null,
     hasScript: counts.hasScript,
     sceneCount: counts.sceneCount,
     characterCount: counts.characterCount,
@@ -52,15 +56,23 @@ function toSummary(row: typeof schema.orgScriptLibrary.$inferSelect): ScriptLibr
 
 export async function listOrgScriptLibraryPg(
   organizationId: number,
-  options?: { status?: ScriptLibraryStatus; query?: string; dbClient?: OpenBackstageDb }
+  options?: {
+    status?: ScriptLibraryStatus;
+    query?: string;
+    contentHash?: string;
+    dbClient?: OpenBackstageDb;
+  }
 ): Promise<ScriptLibrarySummary[]> {
   const db = options?.dbClient ?? getDb();
-  const whereClause = options?.status
-    ? and(
-        eq(schema.orgScriptLibrary.organizationId, organizationId),
-        eq(schema.orgScriptLibrary.status, options.status)
-      )
-    : eq(schema.orgScriptLibrary.organizationId, organizationId);
+  const conditions = [eq(schema.orgScriptLibrary.organizationId, organizationId)];
+  if (options?.status) {
+    conditions.push(eq(schema.orgScriptLibrary.status, options.status));
+  }
+  const normalizedHash = (options?.contentHash || "").trim().toLowerCase();
+  if (normalizedHash) {
+    conditions.push(eq(schema.orgScriptLibrary.contentHash, normalizedHash));
+  }
+  const whereClause = conditions.length === 1 ? conditions[0] : and(...conditions);
 
   const rows = await db
     .select()
@@ -156,6 +168,8 @@ export async function createOrgScriptLibraryItemPg(input: {
       notes: input.notes?.trim() || null,
       sourceProductionId: resolvedSourceProductionId,
       uploadedByEmail: input.uploadedByEmail?.trim().toLowerCase() || null,
+      editionLabel: initialDocument?.editionLabel?.trim() || null,
+      contentHash: initialDocument?.contentHash?.trim().toLowerCase() || null,
       document: initialDocument,
     })
     .returning();
@@ -188,7 +202,11 @@ export async function updateOrgScriptLibraryItemPg(
   if (patch.status !== undefined) values.status = patch.status;
   if (patch.tags !== undefined) values.tags = normalizeScriptLibraryTags(patch.tags);
   if (patch.notes !== undefined) values.notes = patch.notes?.trim() || null;
-  if (patch.document !== undefined) values.document = patch.document;
+  if (patch.document !== undefined) {
+    values.document = patch.document;
+    values.editionLabel = patch.document?.editionLabel?.trim() || null;
+    values.contentHash = patch.document?.contentHash?.trim().toLowerCase() || null;
+  }
 
   const [updated] = await db
     .update(schema.orgScriptLibrary)

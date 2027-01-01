@@ -15,6 +15,7 @@ export type ScriptScanJobStatus = (typeof SCRIPT_SCAN_JOB_STATUSES)[number];
 export const createScanJobSchema = z.object({
   tenant: z.string().trim().min(1, "tenant is required.").max(80),
   showTitle: z.string().trim().min(1, "Show title is required.").max(200),
+  editionLabel: z.string().trim().max(120).optional().nullable(),
   permissionsConfirmed: z.literal(true, {
     errorMap: () => ({
       message: "You must confirm you have permission/licensing to scan and process this script.",
@@ -32,6 +33,14 @@ export const patchScanJobSchema = z.object({
   id: z.number().int().positive(),
   status: z.enum(SCRIPT_SCAN_JOB_STATUSES),
   resultScriptSlug: z.string().trim().max(160).optional().nullable(),
+  editionLabel: z.string().trim().max(120).optional().nullable(),
+  contentHash: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-f]{12}$/i, "contentHash must be a 12-character hex SHA-256 prefix.")
+    .transform((v) => v.toLowerCase())
+    .optional()
+    .nullable(),
   qualityScore: z.number().int().min(0).max(100).optional().nullable(),
   errorMessage: z.string().trim().max(2000).optional().nullable(),
 });
@@ -79,4 +88,41 @@ export function canManageScanQueue(input: {
   if (isPlatformAdminRole(input.sessionRole)) return true;
   if (isPlatformAdminRole(input.tenantRoles)) return true;
   return isStaffRole(input.tenantRoles);
+}
+
+/**
+ * Derives `duplicateOfSlug` for a scan job without falsely flagging the job
+ * that originally imported the matching script into `org_script_library`.
+ */
+export function deriveDuplicateOfSlug(
+  row: {
+    id: number;
+    showTitle: string;
+    status: ScriptScanJobStatus;
+    resultScriptSlug?: string | null;
+    contentHash?: string | null;
+    errorMessage?: string | null;
+  },
+  librarySlugByHash: ReadonlyMap<string, string>
+): string | null {
+  const explicitMatch = row.errorMessage?.match(/\bduplicateOfSlug=([a-z0-9][a-z0-9-]*)/i);
+  if (explicitMatch) {
+    return explicitMatch[1].toLowerCase();
+  }
+
+  const normalizedHash = row.contentHash?.trim().toLowerCase();
+  if (!normalizedHash) return null;
+
+  const matchedSlug = librarySlugByHash.get(normalizedHash);
+  if (!matchedSlug) return null;
+
+  if (row.status === "ready") {
+    const resultSlug = (row.resultScriptSlug || "").trim().toLowerCase();
+    const jobSlug = `${slugifyScanName(row.showTitle)}-job-${row.id}`;
+    if (resultSlug === jobSlug || resultSlug === matchedSlug) {
+      return null;
+    }
+  }
+
+  return matchedSlug;
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { auth } from "@/auth";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
@@ -15,6 +15,7 @@ import {
   canCreateScanJob,
   canManageScanQueue,
   createScanJobSchema,
+  deriveDuplicateOfSlug,
   patchScanJobSchema,
   sanitizeUploadFilename,
   slugifyScanName,
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
 
   let tenantSlug = "";
   let showTitle = "";
+  let editionLabel: string | null = null;
   let permissionsConfirmed = false;
   let sourceType: ScriptScanSourceType = "pdf";
   let sourceObjectKeys: string[] = [];
@@ -91,6 +93,10 @@ export async function POST(req: NextRequest) {
       typeof formData.get("showTitle") === "string"
         ? (formData.get("showTitle") as string).trim()
         : "";
+    const rawEdition = formData.get("editionLabel");
+    if (typeof rawEdition === "string" && rawEdition.trim()) {
+      editionLabel = rawEdition.trim().slice(0, 120);
+    }
     const rawPerm = formData.get("permissionsConfirmed");
     permissionsConfirmed = rawPerm === "true" || rawPerm === "on" || rawPerm === "1";
 
@@ -168,6 +174,7 @@ export async function POST(req: NextRequest) {
     }
     tenantSlug = parsed.data.tenant.toLowerCase();
     showTitle = parsed.data.showTitle;
+    editionLabel = parsed.data.editionLabel?.trim() || null;
     permissionsConfirmed = parsed.data.permissionsConfirmed;
     sourceType = parsed.data.sourceType;
     sourceObjectKeys = parsed.data.sourceObjectKeys;
@@ -213,6 +220,7 @@ export async function POST(req: NextRequest) {
         submittedByPersonId: personRow?.id ?? null,
         submittedByEmail: userEmail,
         showTitle,
+        editionLabel,
         permissionsConfirmed,
         sourceType,
         sourceObjectKeys,
@@ -303,6 +311,35 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(schema.scriptScanJobs.createdAt), desc(schema.scriptScanJobs.id))
       .limit(100);
 
+    const hashes = [
+      ...new Set(
+        rows
+          .map((row) => row.contentHash?.trim().toLowerCase() || "")
+          .filter(Boolean)
+      ),
+    ];
+    const librarySlugByHash = new Map<string, string>();
+    if (hashes.length > 0) {
+      const libraryMatches = await db
+        .select({
+          title: schema.orgScriptLibrary.title,
+          contentHash: schema.orgScriptLibrary.contentHash,
+        })
+        .from(schema.orgScriptLibrary)
+        .where(
+          and(
+            eq(schema.orgScriptLibrary.organizationId, org.id),
+            inArray(schema.orgScriptLibrary.contentHash, hashes)
+          )
+        );
+      for (const match of libraryMatches) {
+        const hashKey = match.contentHash?.trim().toLowerCase();
+        if (hashKey && !librarySlugByHash.has(hashKey)) {
+          librarySlugByHash.set(hashKey, slugifyScanName(match.title));
+        }
+      }
+    }
+
     const jobs = await Promise.all(
       rows.map(async (row) => {
         const keys = Array.isArray(row.sourceObjectKeys) ? row.sourceObjectKeys : [];
@@ -315,7 +352,14 @@ export async function GET(req: NextRequest) {
             }))
           ).catch(() => []);
         }
-        return { ...row, downloadUrls };
+        const duplicateOfSlug = deriveDuplicateOfSlug(row, librarySlugByHash);
+        return {
+          ...row,
+          editionLabel: row.editionLabel ?? null,
+          contentHash: row.contentHash ?? null,
+          duplicateOfSlug,
+          downloadUrls,
+        };
       })
     );
 
@@ -399,6 +443,12 @@ export async function PATCH(req: NextRequest) {
     };
     if (parsed.data.resultScriptSlug !== undefined) {
       values.resultScriptSlug = parsed.data.resultScriptSlug;
+    }
+    if (parsed.data.editionLabel !== undefined) {
+      values.editionLabel = parsed.data.editionLabel?.trim() || null;
+    }
+    if (parsed.data.contentHash !== undefined) {
+      values.contentHash = parsed.data.contentHash ?? null;
     }
     if (parsed.data.qualityScore !== undefined) {
       values.qualityScore = parsed.data.qualityScore;

@@ -830,6 +830,8 @@ export const scriptScanJobs = pgTable(
     sourceObjectKeys: jsonb("source_object_keys").$type<string[]>().notNull().default([]),
     status: text("status").$type<ScriptScanJobStatus>().notNull().default("queued"),
     resultScriptSlug: text("result_script_slug"),
+    editionLabel: text("edition_label"),
+    contentHash: text("content_hash"),
     qualityScore: integer("quality_score"),
     errorMessage: text("error_message"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -838,6 +840,7 @@ export const scriptScanJobs = pgTable(
   (table) => [
     index("script_scan_jobs_org_status_idx").on(table.organizationId, table.status),
     index("script_scan_jobs_org_created_idx").on(table.organizationId, table.createdAt),
+    index("script_scan_jobs_org_content_hash_idx").on(table.organizationId, table.contentHash),
   ]
 );
 
