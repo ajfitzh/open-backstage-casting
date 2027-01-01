@@ -132,8 +132,31 @@ export async function GET(
       label: string;
       cueLine: string | null;
       notes: string | null;
+      bpm: number | null;
+      countNotes: string | null;
       timestampSec: number;
-      positions: Array<{ actorName: string; x: number; y: number }>;
+      positions: Array<{
+        actorName: string;
+        x: number;
+        y: number;
+        facingDeg: number | null;
+        choreoMove: string | null;
+        choreoDirection: string | null;
+        choreoRippleOffset: number | null;
+      }>;
+    }> = [];
+
+    const setPieces: Array<{
+      id: string;
+      sceneName: string | null;
+      label: string;
+      shape: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      rotation: number;
+      color: string | null;
     }> = [];
 
     let nextId = 1;
@@ -150,6 +173,24 @@ export async function GET(
       if (cfg && Number.isFinite(cfg.depthFt) && cfg.depthFt > 0) {
         stageDepthFt = cfg.depthFt;
       }
+      const rawSetPieces = Array.isArray(scene.blockingData?.setPieces)
+        ? scene.blockingData.setPieces
+        : [];
+      for (const piece of rawSetPieces) {
+        if (!piece || !Number.isFinite(piece.x) || !Number.isFinite(piece.y)) continue;
+        setPieces.push({
+          id: `${scene.id}-${piece.id}`,
+          sceneName: scene.name || null,
+          label: piece.label || "Set Piece",
+          shape: piece.shape || "rect",
+          x: piece.x,
+          y: piece.y,
+          w: Number.isFinite(piece.w) && piece.w > 0 ? piece.w : 8,
+          h: Number.isFinite(piece.h) && piece.h > 0 ? piece.h : 6,
+          rotation: Number.isFinite(piece.rotation) ? Number(piece.rotation) : 0,
+          color: piece.color ?? null,
+        });
+      }
       const rawBeats = Array.isArray(scene.blockingData?.beats)
         ? [...scene.blockingData.beats].sort((a, b) => a.order - b.order)
         : [];
@@ -163,6 +204,13 @@ export async function GET(
               actorKey,
             x: pos.x,
             y: pos.y,
+            facingDeg: typeof pos.facingDeg === "number" && Number.isFinite(pos.facingDeg) ? pos.facingDeg : null,
+            choreoMove: typeof pos.choreoMove === "string" ? pos.choreoMove : null,
+            choreoDirection: typeof pos.choreoDirection === "string" ? pos.choreoDirection : null,
+            choreoRippleOffset:
+              typeof pos.choreoRippleOffset === "number" && Number.isFinite(pos.choreoRippleOffset)
+                ? pos.choreoRippleOffset
+                : null,
           }));
         beats.push({
           id: nextId++,
@@ -170,6 +218,8 @@ export async function GET(
           label: beat.label || `Beat ${beat.order + 1}`,
           cueLine: beat.cueLine?.trim() || null,
           notes: beat.notes?.trim() || null,
+          bpm: typeof beat.bpm === "number" && Number.isFinite(beat.bpm) ? beat.bpm : null,
+          countNotes: beat.countNotes?.trim() || null,
           timestampSec: cumulativeSec,
           positions,
         });
@@ -185,6 +235,7 @@ export async function GET(
       stageWidthFt,
       stageDepthFt,
       beats,
+      setPieces,
     });
   } catch (error) {
     if (error instanceof MobileAuthError) {
