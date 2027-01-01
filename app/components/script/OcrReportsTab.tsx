@@ -85,8 +85,30 @@ export default function OcrReportsTab({ tenant }: { tenant: string }) {
   }, [tenant, filter]);
 
   useEffect(() => {
-    void loadReports();
-  }, [loadReports]);
+    let active = true;
+    fetch(
+      `/api/scripts/report-line?tenant=${encodeURIComponent(tenant)}&status=${filter}&limit=200`,
+      { cache: "no-store" }
+    )
+      .then((res) => res.json().catch(() => ({})).then((data) => ({ ok: res.ok, data })))
+      .then(({ ok, data }) => {
+        if (!active) return;
+        if (!ok || !data.ok) {
+          throw new Error(data.error || "Unable to load OCR reports.");
+        }
+        setReports(Array.isArray(data.reports) ? data.reports : []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Unable to load OCR reports.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenant, filter]);
 
   async function handleStatusUpdate(id: number, nextStatus: ScriptLineReportStatus) {
     setBusyId(id);
@@ -134,7 +156,13 @@ export default function OcrReportsTab({ tenant }: { tenant: string }) {
             <button
               key={tab}
               type="button"
-              onClick={() => setFilter(tab)}
+              onClick={() => {
+                if (filter !== tab) {
+                  setLoading(true);
+                  setError(null);
+                  setFilter(tab);
+                }
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
                 filter === tab
                   ? "bg-slate-900 text-white dark:bg-white dark:text-zinc-900"
