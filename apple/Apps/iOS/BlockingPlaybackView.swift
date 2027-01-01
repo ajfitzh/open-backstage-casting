@@ -6,12 +6,15 @@ struct BlockingPlaybackView: View {
     let beats: [BlockingBeatDTO]
 
     var body: some View {
-        List {
+        Group {
             if beats.isEmpty {
-                Text("No blocking beats published yet.")
-                    .foregroundStyle(.secondary)
+                ContentUnavailableView(
+                    "No blocking cues for this scene yet",
+                    systemImage: "square.grid.2x2",
+                    description: Text("Blocking cues will appear here once published for this production.")
+                )
             } else {
-                ForEach(beats) { beat in
+                List(beats) { beat in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text(beat.label)
