@@ -10,6 +10,7 @@ import type {
   ScriptLineType,
   StageZoneKey,
 } from "@/db/schema/operations";
+import type { WingAnchorKey } from "@/app/lib/stage-zones";
 import type { VenueStageProfile } from "@/db/schema/productions";
 import {
   sanitizeFixtureCueOverrides,
@@ -41,6 +42,13 @@ const VALID_STAGE_ZONES = new Set<StageZoneKey>([
   "DSL",
   "DSC",
   "DSR",
+]);
+
+const VALID_WING_ANCHORS = new Set<WingAnchorKey>(["OFFSTAGE_SL", "OFFSTAGE_SR"]);
+const VALID_TIMING_MODES = new Set<"word" | "beat" | "transition">([
+  "word",
+  "beat",
+  "transition",
 ]);
 
 export const DEFAULT_STAGE_CONFIG: BlockingStageConfig = {
@@ -159,7 +167,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
         b.positions && typeof b.positions === "object"
           ? (b.positions as Record<string, unknown>)
           : {};
-      const positions: Record<string, { x: number; y: number; facingDeg?: number }> = {};
+      const positions: BlockingBeat["positions"] = {};
       for (const [key, value] of Object.entries(rawPositions)) {
         if (!key || !value || typeof value !== "object") continue;
         const pos = value as Record<string, unknown>;
@@ -167,12 +175,18 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
         const y = Number(pos.y);
         if (Number.isFinite(x) && Number.isFinite(y)) {
           const rawFacing = pos.facingDeg !== undefined ? Number(pos.facingDeg) : NaN;
-          const entry: { x: number; y: number; facingDeg?: number } = {
+          const entry: BlockingBeat["positions"][string] = {
             x: Math.round(clamp(x, 0, 100) * 10) / 10,
             y: Math.round(clamp(y, 0, 100) * 10) / 10,
           };
           if (Number.isFinite(rawFacing)) {
             entry.facingDeg = Math.round((((rawFacing % 360) + 360) % 360) * 10) / 10;
+          }
+          if (typeof pos.entryWing === "string" && VALID_WING_ANCHORS.has(pos.entryWing as WingAnchorKey)) {
+            entry.entryWing = pos.entryWing as WingAnchorKey;
+          }
+          if (typeof pos.exitWing === "string" && VALID_WING_ANCHORS.has(pos.exitWing as WingAnchorKey)) {
+            entry.exitWing = pos.exitWing as WingAnchorKey;
           }
           positions[String(key)] = entry;
         }
@@ -205,6 +219,38 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
           ? Math.round(rawDuration * 100) / 100
           : undefined;
 
+      const rawAnchor =
+        b.triggerAnchor && typeof b.triggerAnchor === "object"
+          ? (b.triggerAnchor as Record<string, unknown>)
+          : null;
+      let triggerAnchor: BlockingBeat["triggerAnchor"] = undefined;
+      if (rawAnchor) {
+        const lineId =
+          typeof rawAnchor.lineId === "string" && rawAnchor.lineId.trim()
+            ? rawAnchor.lineId.trim().slice(0, 80)
+            : undefined;
+        const wordIndexRaw =
+          rawAnchor.wordIndex !== undefined && rawAnchor.wordIndex !== null && rawAnchor.wordIndex !== ""
+            ? Number(rawAnchor.wordIndex)
+            : NaN;
+        const wordIndex =
+          Number.isFinite(wordIndexRaw) && wordIndexRaw >= 0
+            ? Math.floor(wordIndexRaw)
+            : undefined;
+        const timingMode =
+          typeof rawAnchor.timingMode === "string" &&
+          VALID_TIMING_MODES.has(rawAnchor.timingMode as "word" | "beat" | "transition")
+            ? (rawAnchor.timingMode as "word" | "beat" | "transition")
+            : undefined;
+        if (lineId !== undefined || wordIndex !== undefined || timingMode !== undefined) {
+          triggerAnchor = {
+            ...(lineId !== undefined ? { lineId } : {}),
+            ...(wordIndex !== undefined ? { wordIndex } : {}),
+            ...(timingMode !== undefined ? { timingMode } : {}),
+          };
+        }
+      }
+
       return {
         id: typeof b.id === "string" && b.id.trim() ? b.id.trim() : `beat-${idx + 1}`,
         order:
@@ -233,6 +279,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
           typeof b.audioUrl === "string" ? b.audioUrl.trim().slice(0, 1000) : "",
         lightingZones,
         ...(fixtureOverrides && fixtureOverrides.length > 0 ? { fixtureOverrides } : {}),
+        ...(triggerAnchor ? { triggerAnchor } : {}),
         positions,
       };
     })
