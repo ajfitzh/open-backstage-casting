@@ -297,6 +297,40 @@ export const productionScriptDocuments = pgTable(
   ]
 );
 
+/**
+ * Private per-theater Script Library for Directors/Admins.
+ * Strictly scoped to `organization_id` and never shared across theaters.
+ */
+export const orgScriptLibrary = pgTable(
+  "org_script_library",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: integer("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    author: text("author"),
+    status: text("status").notNull().default("idea"), // "idea" | "active" | "archived"
+    tags: text("tags").array().notNull().default([]),
+    notes: text("notes"),
+    sourceProductionId: integer("source_production_id").references(() => productions.id, {
+      onDelete: "set null",
+    }),
+    uploadedByEmail: text("uploaded_by_email"),
+    document: jsonb("document").$type<ShowScriptDocument>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("org_script_library_org_status_idx").on(table.organizationId, table.status),
+    index("org_script_library_org_updated_idx").on(table.organizationId, table.updatedAt),
+    check(
+      "org_script_library_status_valid",
+      sql`${table.status} in ('idea', 'active', 'archived')`
+    ),
+  ]
+);
+
 export const performances = pgTable(
   "performances",
   {
