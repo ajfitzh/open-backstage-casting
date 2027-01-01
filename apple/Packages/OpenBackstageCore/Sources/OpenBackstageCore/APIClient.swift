@@ -285,6 +285,10 @@ public final class APIClient: Sendable {
         try await send(path: "/api/v1/scripts/library/\(id)", method: "GET", authorize: true)
     }
 
+    public func blocking(productionId: Int) async throws -> BlockingResponseDTO {
+        try await send(path: "/api/v1/scripts/\(productionId)/blocking", method: "GET", authorize: true)
+    }
+
     public func startPairing() async throws -> PairingStart {
         try await send(
             path: "/api/v1/tv/pair/start",

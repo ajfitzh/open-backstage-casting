@@ -11,9 +11,37 @@ public struct BlockingPositionDTO: Codable, Sendable, Equatable, Identifiable {
 
 public struct BlockingBeatDTO: Codable, Sendable, Equatable, Identifiable {
     public var id: Int
+    public var sceneName: String?
     public var label: String
+    public var cueLine: String?
+    public var notes: String?
     public var timestampSec: Double
     public var positions: [BlockingPositionDTO]
+
+    public init(
+        id: Int,
+        sceneName: String? = nil,
+        label: String,
+        cueLine: String? = nil,
+        notes: String? = nil,
+        timestampSec: Double,
+        positions: [BlockingPositionDTO]
+    ) {
+        self.id = id
+        self.sceneName = sceneName
+        self.label = label
+        self.cueLine = cueLine
+        self.notes = notes
+        self.timestampSec = timestampSec
+        self.positions = positions
+    }
+}
+
+public struct BlockingResponseDTO: Codable, Sendable, Equatable {
+    public var productionId: Int
+    public var stageWidthFt: Double
+    public var stageDepthFt: Double
+    public var beats: [BlockingBeatDTO]
 }
 
 public struct CueTimelineItemDTO: Codable, Sendable, Equatable, Identifiable {

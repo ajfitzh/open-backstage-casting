@@ -29,6 +29,11 @@ struct ScriptViewerView: View {
     @State private var isShowingOptions = false
     @State private var isShowingProductionInfo = false
     @State private var isShowingBackupPdf = false
+    @State private var blockingBeats: [BlockingBeatDTO] = []
+    @State private var blockingStageWidthFt: Double = 36
+    @State private var blockingStageDepthFt: Double = 24
+    @State private var isLoadingBlocking = false
+    @State private var blockingError: String?
     @State private var scrollAnchor: String?
     @State private var isChromeVisible = true
     @State private var lastScrollOffsetY: CGFloat = 0
@@ -627,6 +632,33 @@ struct ScriptViewerView: View {
         } catch {
             guard !Task.isCancelled else { return }
             scriptMessage = model.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func loadBlocking() async {
+        guard let productionId = selectedProductionId ?? document?.productionId, productionId > 0 else {
+            blockingBeats = []
+            blockingError = nil
+            return
+        }
+        isLoadingBlocking = true
+        blockingError = nil
+        defer { isLoadingBlocking = false }
+        do {
+            let client = model.client
+            let response = try await model.authorized {
+                try await client.blocking(productionId: productionId)
+            }
+            guard !Task.isCancelled else { return }
+            blockingBeats = response.beats
+            blockingStageWidthFt = max(1, response.stageWidthFt)
+            blockingStageDepthFt = max(1, response.stageDepthFt)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            blockingError = model.message(for: error)
         }
     }
 
