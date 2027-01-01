@@ -38,7 +38,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Staged uses the camera to scan tickets and capture audition headshots.</string>
+	<string>Staged uses the camera to scan tickets, capture audition headshots, and scan physical script pages.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Staged uses Face ID to unlock your theater workspace.</string>
 	<key>NSMicrophoneUsageDescription</key>

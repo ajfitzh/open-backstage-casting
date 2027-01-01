@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
 import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
+import { MobileAuthError, requireMobileBearer } from "@/app/lib/mobile-bearer";
 import { createPresignedMediaGetUrl } from "@/app/lib/spaces-media";
 import {
   isPrivateSpacesConfigured,
@@ -35,14 +36,34 @@ function json(body: unknown, status = 200) {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await auth();
-  const userEmail = session?.user?.email?.trim().toLowerCase() || null;
+  let userEmail: string | null = null;
+  let sessionRole: string | null = null;
+  let bearerTenant: string | null = null;
+
+  const authHeader = req.headers.get("authorization");
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    try {
+      const bearer = await requireMobileBearer(req, ["parent", "actor", "staff"]);
+      userEmail = bearer.email.trim().toLowerCase();
+      sessionRole = bearer.role || null;
+      bearerTenant = bearer.tenant.trim().toLowerCase();
+    } catch (err) {
+      if (err instanceof MobileAuthError) {
+        return json({ ok: false, error: err.message }, err.status);
+      }
+      return json({ ok: false, error: "Invalid authorization token." }, 401);
+    }
+  } else {
+    const session = await auth();
+    userEmail = session?.user?.email?.trim().toLowerCase() || null;
+    sessionRole = (session?.user as { role?: string } | undefined)?.role ?? null;
+  }
+
   if (!userEmail) {
     return json({ ok: false, error: "Sign in to submit a script scan." }, 401);
   }
 
   const contentType = (req.headers.get("content-type") || "").toLowerCase();
-  const sessionRole = (session?.user as { role?: string } | undefined)?.role ?? null;
 
   let tenantSlug = "";
   let showTitle = "";
@@ -61,6 +82,7 @@ export async function POST(req: NextRequest) {
     tenantSlug = (
       (typeof formData.get("tenant") === "string" ? (formData.get("tenant") as string) : "") ||
       req.nextUrl.searchParams.get("tenant") ||
+      bearerTenant ||
       ""
     )
       .trim()
@@ -99,8 +121,7 @@ export async function POST(req: NextRequest) {
       return json({ ok: false, error: "Spaces storage is not configured on this server." }, 503);
     }
 
-    const files = formData
-      .getAll("files")
+    const files = [...formData.getAll("file"), ...formData.getAll("files")]
       .filter((entry): entry is File => typeof entry !== "string" && typeof entry?.arrayBuffer === "function");
 
     if (files.length === 0) {
