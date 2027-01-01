@@ -234,16 +234,27 @@ struct ScriptViewerView: View {
                 restoreScriptPosition(proxy: proxy)
             }) {
                 NavigationStack {
-                    BlockingPlaybackView(beats: [])
-                        .toolbar {
-                            ToolbarItem(placement: .principal) {
-                                StatusPill(text: "View Only", color: .stagedAmber)
-                            }
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Done") { isShowingBlocking = false }
-                            }
+                    BlockingPlaybackView(
+                        beats: blockingBeats,
+                        stageWidthFt: blockingStageWidthFt,
+                        stageDepthFt: blockingStageDepthFt,
+                        highlightedCharacterName: document?.characters.first(where: { $0.id == selectedCharacterId })?.scriptName,
+                        isLoading: isLoadingBlocking,
+                        errorMessage: blockingError
+                    )
+                    .toolbar {
+                        ToolbarItem(placement: .principal) {
+                            StatusPill(text: "View Only", color: .stagedAmber)
                         }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { isShowingBlocking = false }
+                        }
+                    }
+                    .task { await loadBlocking() }
                 }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
         }
     }
