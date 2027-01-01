@@ -142,8 +142,8 @@ export async function createWorkspaceFromAdminAction(
     return { success: false as const, error: "Organization name is required." };
   }
 
-  const slugCheck = normalizeAndValidateOrgSlug(input.slug || orgName);
-  if (!slugCheck.ok) {
+  const slugCheck = normalizeAndValidateOrgSlug(input.slug, orgName);
+  if (!slugCheck.valid) {
     return { success: false as const, error: slugCheck.error };
   }
 
