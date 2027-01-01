@@ -8,6 +8,7 @@ import {
   Lock,
 } from "lucide-react";
 import ScriptPdfUploadDropzone from "./ScriptPdfUploadDropzone";
+import BackupScriptPdfCard from "./BackupScriptPdfCard";
 
 interface ScriptPendingLicenseCardProps {
   tenant?: string;
@@ -79,6 +80,14 @@ export default function ScriptPendingLicenseCard({
             </p>
           )}
         </div>
+
+        {tenant && productionId ? (
+          <BackupScriptPdfCard
+            tenant={tenant}
+            productionId={productionId}
+            isStaff={isStaff}
+          />
+        ) : null}
 
         {isStaff && tenant && productionId ? (
           <ScriptPdfUploadDropzone

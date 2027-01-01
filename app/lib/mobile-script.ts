@@ -39,6 +39,8 @@ export interface MobileScriptDocument {
   licenseStatus: ScriptLicenseStatus;
   characters: MobileScriptCharacter[];
   scenes: MobileScriptScene[];
+  backupPdfUrl?: string | null;
+  backupPdfFileName?: string | null;
 }
 
 export type MobileScriptResult =
@@ -143,7 +145,30 @@ export async function loadMobileScript(
   }
 
   const document = await getProductionScriptDocumentPg(tenant, productionId);
+  const backupMap = org?.settings?.backupScriptPdfByShow ?? {};
+  const prodRow = org
+    ? await resolveOrgRowByPkThenBaserowId(getDb(), schema.productions, org.id, productionId)
+    : null;
+  const backupPdf =
+    (prodRow ? backupMap[String(prodRow.id)] : undefined) ??
+    backupMap[String(productionId)] ??
+    null;
+
   if (!document) {
+    if (backupPdf?.url) {
+      return {
+        ok: true,
+        script: {
+          productionId,
+          showTitle: prodRow?.title || `Production ${productionId}`,
+          licenseStatus: "licensed",
+          characters: [],
+          scenes: [],
+          backupPdfUrl: backupPdf.url,
+          backupPdfFileName: backupPdf.fileName,
+        },
+      };
+    }
     return { ok: false, status: 404, error: "Script not found." };
   }
 
@@ -158,6 +183,8 @@ export async function loadMobileScript(
         scriptName: character.scriptName,
       })),
       scenes: (document.scenes ?? []).map(mapScene),
+      backupPdfUrl: backupPdf?.url ?? null,
+      backupPdfFileName: backupPdf?.fileName ?? null,
     },
   };
 }
