@@ -5,7 +5,9 @@ import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/
 import {
   createOrgScriptLibraryItemPg,
   listOrgScriptLibraryPg,
+  updateOrgScriptLibraryItemPg,
 } from "@/app/lib/db/script-library-repo";
+import { hasValidImportBearerToken } from "@/app/lib/blocking-import-guard";
 import {
   createScriptLibraryItemSchema,
   scriptLibraryStatusSchema,
@@ -84,6 +86,19 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const tokenAuthorized = hasValidImportBearerToken(
+    req.headers.get("authorization"),
+    process.env.BLOCKING_IMPORT_TOKEN
+  );
+
+  // Reject unauthenticated requests before parsing/hitting DB when no valid Bearer token is sent.
+  if (!tokenAuthorized) {
+    const session = await auth();
+    if (!session?.user?.email) {
+      return json({ error: "Unauthorized." }, 401);
+    }
+  }
+
   const rawBody = await req.json().catch(() => null);
   const parsed = createScriptLibraryItemSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -91,10 +106,14 @@ export async function POST(req: NextRequest) {
   }
 
   const tenant = parsed.data.tenant.toLowerCase();
-  const authz = await requirePermission(tenant, "manage_casting");
-  if (!authz.ok) {
-    const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
-    return json({ error: authz.error }, status);
+  let uploadedByEmail: string | null = null;
+  if (!tokenAuthorized) {
+    const authz = await requirePermission(tenant, "manage_casting");
+    if (!authz.ok) {
+      const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
+      return json({ error: authz.error }, status);
+    }
+    uploadedByEmail = authz.user?.email ?? null;
   }
 
   if (!isPostgresEnabled()) {
@@ -105,6 +124,23 @@ export async function POST(req: NextRequest) {
   if (!org) return json({ error: "Organization not found." }, 404);
 
   try {
+    if (parsed.data.upsert) {
+      const existingList = await listOrgScriptLibraryPg(org.id, { query: parsed.data.title });
+      const titleKey = parsed.data.title.trim().toLowerCase();
+      const match = existingList.find((row) => row.title.trim().toLowerCase() === titleKey);
+      if (match) {
+        const updated = await updateOrgScriptLibraryItemPg(org.id, match.id, {
+          title: parsed.data.title,
+          ...(parsed.data.author !== undefined ? { author: parsed.data.author } : {}),
+          ...(parsed.data.status !== undefined ? { status: parsed.data.status } : {}),
+          ...(parsed.data.tags !== undefined ? { tags: parsed.data.tags } : {}),
+          ...(parsed.data.notes !== undefined ? { notes: parsed.data.notes } : {}),
+          ...(parsed.data.document !== undefined ? { document: parsed.data.document } : {}),
+        });
+        return json({ item: updated, updated: true }, 200);
+      }
+    }
+
     const item = await createOrgScriptLibraryItemPg({
       organizationId: org.id,
       title: parsed.data.title,
@@ -113,10 +149,10 @@ export async function POST(req: NextRequest) {
       tags: parsed.data.tags,
       notes: parsed.data.notes,
       sourceProductionId: parsed.data.sourceProductionId,
-      uploadedByEmail: authz.user?.email ?? null,
+      uploadedByEmail,
       document: parsed.data.document ?? null,
     });
-    return json({ item }, 201);
+    return json({ item, updated: false }, 201);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to save library script.";
     return json({ error: message }, /not found/i.test(message) ? 404 : 400);
