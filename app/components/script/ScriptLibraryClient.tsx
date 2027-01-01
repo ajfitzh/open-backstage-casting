@@ -96,6 +96,7 @@ export default function ScriptLibraryClient({
       if (!q) return true;
       return (
         item.title.toLowerCase().includes(q) ||
+        (item.editionLabel || "").toLowerCase().includes(q) ||
         (item.author || "").toLowerCase().includes(q) ||
         (item.notes || "").toLowerCase().includes(q) ||
         item.tags.some((t) => t.toLowerCase().includes(q))
@@ -481,7 +482,7 @@ export default function ScriptLibraryClient({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search title, author, tag..."
+            placeholder="Search title, edition, author, tag..."
             className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-white/10 dark:bg-zinc-900/50"
           />
         </label>
@@ -512,8 +513,15 @@ export default function ScriptLibraryClient({
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-bold">{item.title}</h2>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold">{item.title}</h2>
+                        {item.editionLabel && (
+                          <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-white/10 dark:bg-white/10 dark:text-zinc-300">
+                            {item.editionLabel}
+                          </span>
+                        )}
+                      </div>
                       {item.author && (
                         <p className="text-xs text-slate-500 dark:text-zinc-400">{item.author}</p>
                       )}

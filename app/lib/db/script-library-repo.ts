@@ -86,6 +86,7 @@ export async function listOrgScriptLibraryPg(
 
   return summaries.filter((item) => {
     if (item.title.toLowerCase().includes(query)) return true;
+    if (item.editionLabel && item.editionLabel.toLowerCase().includes(query)) return true;
     if (item.author && item.author.toLowerCase().includes(query)) return true;
     if (item.notes && item.notes.toLowerCase().includes(query)) return true;
     return item.tags.some((tag) => tag.toLowerCase().includes(query));
