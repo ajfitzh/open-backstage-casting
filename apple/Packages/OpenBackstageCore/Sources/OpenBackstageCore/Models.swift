@@ -298,6 +298,8 @@ public struct ScriptDocument: Codable, Sendable, Equatable {
     public var licenseStatus: String
     public var characters: [ScriptCharacter]
     public var scenes: [ScriptScene]
+    public var backupPdfUrl: String?
+    public var backupPdfFileName: String?
 }
 
 public struct ScriptLibraryItem: Codable, Sendable, Equatable, Identifiable {

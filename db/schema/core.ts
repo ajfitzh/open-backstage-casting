@@ -39,6 +39,14 @@ import type { OrganizationShowArchiveVaultState } from "../../app/lib/show-archi
 import type { OrganizationWorshipPresenterState } from "../../app/lib/worship-presenter-helpers.ts";
 import type { MasterCallboardConfig } from "../../app/lib/rehearsal-sheet-importer.ts";
 
+export interface BackupScriptPdfMeta {
+  url: string;
+  fileName: string;
+  storageKey?: string | null;
+  uploadedAt: string;
+  uploadedByEmail?: string | null;
+}
+
 export interface OrganizationSettings {
   primaryColor?: string;
   logoUrl?: string;
@@ -56,6 +64,7 @@ export interface OrganizationSettings {
   presetDeckByShow?: Record<string, ProductionPresetDeckState>;
   quickChangeByShow?: Record<string, ProductionQuickChangeConfig>;
   scriptRevisionsByShow?: Record<string, ScriptRevisionSnapshot[]>;
+  backupScriptPdfByShow?: Record<string, BackupScriptPdfMeta>;
   techRosterByShow?: Record<string, ProductionTechRosterConfig>;
   digitalPlaybillByShow?: Record<string, DigitalPlaybillConfig>;
   fohLobbyByShow?: Record<string, FohLobbyConfig>;

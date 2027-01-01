@@ -1,5 +1,6 @@
 import AVFoundation
 import OpenBackstageCore
+import PDFKit
 import SwiftUI
 import UIKit
 
@@ -27,6 +28,7 @@ struct ScriptViewerView: View {
     @State private var isShowingSceneJump = false
     @State private var isShowingOptions = false
     @State private var isShowingProductionInfo = false
+    @State private var isShowingBackupPdf = false
     @State private var scrollAnchor: String?
     @State private var isChromeVisible = true
     @State private var lastScrollOffsetY: CGFloat = 0
@@ -84,11 +86,30 @@ struct ScriptViewerView: View {
                             }
 
                             if document.scenes.isEmpty {
-                                Text("This script has no scenes yet.")
+                                VStack(alignment: .leading, spacing: 14) {
+                                    Text(
+                                        (document.backupPdfUrl?.isEmpty == false)
+                                            ? "The interactive script is still being formatted. You can read the backup PDF right now."
+                                            : "This script has no scenes yet."
+                                    )
                                     .font(.system(size: activeDialogueSize, design: .serif))
                                     .foregroundStyle(Color.stagedSecondaryText)
-                                    .padding(.horizontal, 24)
-                                    .padding(.vertical, 32)
+
+                                    if let pdfUrl = document.backupPdfUrl, !pdfUrl.isEmpty {
+                                        Button {
+                                            isShowingBackupPdf = true
+                                        } label: {
+                                            Label(
+                                                document.backupPdfFileName ?? "Open Script PDF",
+                                                systemImage: "doc.richtext"
+                                            )
+                                            .font(.subheadline.weight(.semibold))
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                    }
+                                }
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 32)
                             } else {
                                 ForEach(document.scenes, id: \.id) { scene in
                                     sceneSection(scene: scene, document: document)
@@ -158,6 +179,15 @@ struct ScriptViewerView: View {
             .sheet(isPresented: $isShowingOptions) {
                 if let document {
                     scriptOptionsSheet(document: document)
+                }
+            }
+            .sheet(isPresented: $isShowingBackupPdf) {
+                if let document, let rawUrl = document.backupPdfUrl, !rawUrl.isEmpty {
+                    ScriptBackupPdfSheet(
+                        title: document.backupPdfFileName ?? "\(document.showTitle) (PDF)",
+                        rawUrl: rawUrl,
+                        model: model
+                    )
                 }
             }
             .sheet(isPresented: $isShowingProductionPicker) {
@@ -473,6 +503,19 @@ struct ScriptViewerView: View {
                         isShowingOptions = false
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                             isShowingBlocking = true
+                        }
+                    }
+                    if let pdfUrl = document.backupPdfUrl, !pdfUrl.isEmpty {
+                        Button {
+                            isShowingOptions = false
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                                isShowingBackupPdf = true
+                            }
+                        } label: {
+                            Label(
+                                document.backupPdfFileName ?? "Open Backup PDF",
+                                systemImage: "doc.richtext"
+                            )
                         }
                     }
                 }
@@ -939,4 +982,114 @@ private final class ScriptSpeechSpeaker: NSObject, ObservableObject, AVSpeechSyn
         }
     }
 }
+
+private struct ScriptBackupPdfSheet: View {
+    let title: String
+    let rawUrl: String
+    @ObservedObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var pdfDocument: PDFDocument?
+    @State private var errorMessage: String?
+    @State private var isLoading = true
+
+    private var resolvedUrl: URL? {
+        if let absolute = URL(string: rawUrl), absolute.scheme != nil {
+            return absolute
+        }
+        if rawUrl.hasPrefix("/") {
+            return URL(string: "\(model.baseURL)\(rawUrl)")
+        }
+        return URL(string: rawUrl)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let pdfDocument {
+                    PDFKitDocumentView(document: pdfDocument)
+                        .ignoresSafeArea(edges: .bottom)
+                } else if isLoading {
+                    ProgressView("Loading script PDF…")
+                } else {
+                    ContentUnavailableView {
+                        Label("Unable to preview PDF inline", systemImage: "doc.richtext")
+                    } description: {
+                        Text(errorMessage ?? "Open this script PDF in your browser instead.")
+                    } actions: {
+                        if let resolvedUrl {
+                            Link("Open in Browser", destination: resolvedUrl)
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                if let resolvedUrl {
+                    ToolbarItem(placement: .primaryAction) {
+                        Link(destination: resolvedUrl) {
+                            Image(systemName: "safari")
+                        }
+                        .accessibilityLabel("Open PDF in browser")
+                    }
+                }
+            }
+            .task { await loadPdf() }
+        }
+    }
+
+    private func loadPdf() async {
+        defer { isLoading = false }
+        guard let url = resolvedUrl else {
+            errorMessage = "Invalid PDF URL."
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            if url.absoluteString.hasPrefix(model.baseURL),
+               let token = model.session?.accessToken,
+               !token.isEmpty
+            {
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+                errorMessage = "Server returned HTTP \(http.statusCode)."
+                return
+            }
+            if let doc = PDFDocument(data: data) {
+                pdfDocument = doc
+            } else {
+                errorMessage = "This link may point to a web page (like Google Drive). Tap Open in Browser to view it."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private struct PDFKitDocumentView: UIViewRepresentable {
+    let document: PDFDocument
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.document = document
+        return view
+    }
+
+    func updateUIView(_ uiView: PDFView, context: Context) {
+        if uiView.document !== document {
+            uiView.document = document
+        }
+    }
+}
+
 
