@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
+import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
 import { requirePermission } from "@/app/lib/auth-guard";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
@@ -40,10 +41,15 @@ export async function PUT(req: NextRequest) {
   }
 
   const tenant = parsed.data.tenant.toLowerCase();
-  const authz = await requirePermission(tenant, "manage_casting");
-  if (!authz.ok) {
-    const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
-    return json({ error: authz.error }, status);
+  const tokenAuthorized = hasValidAdminApiToken(req.headers.get("authorization"));
+  let updatedByEmail: string | null = null;
+  if (!tokenAuthorized) {
+    const authz = await requirePermission(tenant, "manage_casting");
+    if (!authz.ok) {
+      const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
+      return json({ error: authz.error }, status);
+    }
+    updatedByEmail = authz.user?.email ?? null;
   }
 
   if (!isPostgresEnabled()) {
@@ -61,7 +67,7 @@ export async function PUT(req: NextRequest) {
         googleSheetId: extractGoogleSheetId(nextUrl)?.sheetId ?? null,
         notes: parsed.data.notes?.trim() || null,
         updatedAt: new Date().toISOString(),
-        updatedByEmail: authz.user?.email ?? null,
+        updatedByEmail,
       }
     : null;
 
