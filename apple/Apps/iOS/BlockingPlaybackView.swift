@@ -611,27 +611,20 @@ struct BlockingPlaybackView: View {
         return actorName.lowercased().contains(target)
     }
 
-    /// Maps normalized (0...1), foot-based (0...widthFt), or centered (-width/2...width/2) coords cleanly onto the stage.
+    /// Maps web blocking board coordinates (0...100 normalized stage percentages, where
+    /// x: 0 = stage left, 100 = stage right; y: 0 = upstage, 100 = downstage) onto the canvas.
     private func normalizedPoint(for pos: BlockingPositionDTO, in size: CGSize) -> CGPoint {
         let pad: CGFloat = 20
         let usableW = max(1, size.width - pad * 2)
         let usableH = max(1, size.height - pad * 2)
 
-        let nx = normalizedCoord(pos.x, extent: stageWidthFt)
-        let ny = normalizedCoord(pos.y, extent: stageDepthFt)
+        let nx = normalizedPercentCoord(pos.x)
+        let ny = normalizedPercentCoord(pos.y)
         return CGPoint(x: pad + CGFloat(nx) * usableW, y: pad + CGFloat(ny) * usableH)
     }
 
-    private func normalizedCoord(_ value: Double, extent: Double) -> Double {
-        let raw: Double
-        if value >= 0 && value <= 1 {
-            raw = value
-        } else if value < 0 {
-            raw = (value + extent / 2) / max(1, extent)
-        } else {
-            raw = value / max(1, extent)
-        }
-        return min(1, max(0, raw))
+    private func normalizedPercentCoord(_ value: Double) -> Double {
+        min(1, max(0, value / 100.0))
     }
 
     private func initials(from name: String) -> String {
