@@ -5,10 +5,8 @@ import { auth } from "@/auth";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { requirePermission } from "@/app/lib/auth-guard";
 import { normalizeBlockingData } from "@/app/lib/db/blocking-repo";
-import {
-  blockingImportPayloadSchema,
-  hasValidImportBearerToken,
-} from "@/app/lib/blocking-import-guard";
+import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
+import { blockingImportPayloadSchema } from "@/app/lib/blocking-import-guard";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -54,10 +52,7 @@ export async function POST(req: NextRequest) {
 
   // Fail-closed auth: allow either timing-safe BLOCKING_IMPORT_TOKEN Bearer header
   // or a logged-in staff/admin session with manage_casting permission.
-  const tokenAuthorized = hasValidImportBearerToken(
-    req.headers.get("authorization"),
-    process.env.BLOCKING_IMPORT_TOKEN
-  );
+  const tokenAuthorized = hasValidAdminApiToken(req.headers.get("authorization"));
 
   // Reject unauthenticated requests before hitting the database (prevents tenant/show enumeration).
   if (!tokenAuthorized) {

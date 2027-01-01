@@ -7,7 +7,7 @@ import {
   listOrgScriptLibraryPg,
   updateOrgScriptLibraryItemPg,
 } from "@/app/lib/db/script-library-repo";
-import { hasValidImportBearerToken } from "@/app/lib/blocking-import-guard";
+import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
 import {
   createScriptLibraryItemSchema,
   scriptLibraryStatusSchema,
@@ -86,10 +86,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const tokenAuthorized = hasValidImportBearerToken(
-    req.headers.get("authorization"),
-    process.env.BLOCKING_IMPORT_TOKEN
-  );
+  const tokenAuthorized = hasValidAdminApiToken(req.headers.get("authorization"));
 
   // Reject unauthenticated requests before parsing/hitting DB when no valid Bearer token is sent.
   if (!tokenAuthorized) {
