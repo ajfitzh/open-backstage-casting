@@ -41,6 +41,53 @@ export const createScriptLineReportSchema = z.object({
 
 export type CreateScriptLineReportInput = z.infer<typeof createScriptLineReportSchema>;
 
+export const patchScriptLineReportSchema = z
+  .object({
+    tenant: z.string().trim().min(1).max(80).optional(),
+    id: z.number().int().positive().optional(),
+    ids: z.array(z.number().int().positive()).min(1).max(100).optional(),
+    status: z.enum(SCRIPT_LINE_REPORT_STATUSES),
+  })
+  .refine((p) => p.id !== undefined || (Array.isArray(p.ids) && p.ids.length > 0), {
+    message: "Provide either id or a non-empty ids array.",
+  });
+
+export type PatchScriptLineReportInput = z.infer<typeof patchScriptLineReportSchema>;
+
+export interface ScriptLineReportRowForExport {
+  id: number;
+  showTitle: string;
+  sceneName?: string | null;
+  lineId: string;
+  lineSnippet: string;
+  issueType: string;
+  note?: string | null;
+  status: string;
+}
+
+/**
+ * Formats all `open` reports into the ready-to-paste Antigravity Markdown checklist.
+ */
+export function formatOpenReportsAsMarkdown(
+  tenant: string,
+  reports: ReadonlyArray<ScriptLineReportRowForExport>
+): { markdown: string; count: number } {
+  const open = reports.filter((r) => r.status === "open");
+  const lines = [`### Open Script OCR Reports (tenant: ${tenant})`];
+  for (const r of open) {
+    const sceneLabel = (r.sceneName || "Unknown Scene").trim();
+    const noteText = r.note && r.note.trim() ? r.note.trim() : "none";
+    const snippet = String(r.lineSnippet || "").replace(/\s+/g, " ").trim();
+    lines.push(
+      `- [ ] **[${r.showTitle}]** \`${sceneLabel}\` (\`${r.lineId}\`) — *${r.issueType}*`,
+      `  - Current: "${snippet}"`,
+      `  - Note: ${noteText}`,
+      `  - Report ID: #${r.id}`
+    );
+  }
+  return { markdown: lines.join("\n"), count: open.length };
+}
+
 export function canSubmitScriptLineReport(input: {
   authenticated: boolean;
   isOrgMember: boolean;

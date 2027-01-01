@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { auth } from "@/auth";
 import { getDb, isPostgresEnabled, schema } from "@/db";
 import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
@@ -10,6 +10,7 @@ import {
   canListScriptLineReports,
   canSubmitScriptLineReport,
   createScriptLineReportSchema,
+  patchScriptLineReportSchema,
   type ScriptLineReportStatus,
 } from "@/app/lib/script-line-report-validation";
 
@@ -204,5 +205,104 @@ export async function GET(req: NextRequest) {
       error instanceof Error ? error.message : "unknown"
     );
     return json({ ok: false, error: "Unable to load reports right now." }, 500);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const tokenAuthorized = hasValidAdminApiToken(req.headers.get("authorization"));
+
+  let authenticated = false;
+  let sessionRole: string | null = null;
+  let userEmail: string | null = null;
+  if (!tokenAuthorized) {
+    const session = await auth();
+    userEmail = session?.user?.email?.trim().toLowerCase() || null;
+    if (!userEmail) {
+      return json({ ok: false, error: "Unauthorized." }, 401);
+    }
+    authenticated = true;
+    sessionRole = (session?.user as { role?: string } | undefined)?.role ?? null;
+  }
+
+  const rawBody = await req.json().catch(() => null);
+  const parsed = patchScriptLineReportSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return json(
+      { ok: false, error: parsed.error.issues[0]?.message || "Invalid update payload." },
+      400
+    );
+  }
+
+  const tenantSlug = (
+    parsed.data.tenant ||
+    req.nextUrl.searchParams.get("tenant") ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!tenantSlug) {
+    return json({ ok: false, error: "tenant is required (body.tenant or ?tenant=slug)." }, 400);
+  }
+
+  let tenantRoles: string[] | null = null;
+  if (!tokenAuthorized && userEmail) {
+    const profile = await getTenantAccessProfilePg(tenantSlug, userEmail);
+    tenantRoles = profile?.roles ?? null;
+  }
+
+  if (
+    !canListScriptLineReports({
+      tokenAuthorized,
+      authenticated,
+      sessionRole,
+      tenantRoles,
+    })
+  ) {
+    return json({ ok: false, error: "Forbidden: staff or admin access required." }, 403);
+  }
+
+  if (!isPostgresEnabled()) {
+    return json({ ok: false, error: "Database is not enabled." }, 503);
+  }
+
+  const org = await getOrganizationBySlugPg(tenantSlug);
+  if (!org) {
+    return json({ ok: false, error: "Organization not found." }, 404);
+  }
+
+  const targetIds = Array.from(
+    new Set([
+      ...(parsed.data.id !== undefined ? [parsed.data.id] : []),
+      ...(parsed.data.ids ?? []),
+    ])
+  );
+
+  try {
+    const db = getDb();
+    const updatedRows = await db
+      .update(schema.scriptLineReports)
+      .set({ status: parsed.data.status })
+      .where(
+        and(
+          eq(schema.scriptLineReports.organizationId, org.id),
+          inArray(schema.scriptLineReports.id, targetIds)
+        )
+      )
+      .returning({
+        id: schema.scriptLineReports.id,
+        status: schema.scriptLineReports.status,
+      });
+
+    return json({
+      ok: true,
+      updated: updatedRows.length,
+      ids: updatedRows.map((row) => row.id),
+    });
+  } catch (error) {
+    console.error(
+      "PATCH /api/scripts/report-line failed:",
+      error instanceof Error ? error.message : "unknown"
+    );
+    return json({ ok: false, error: "Unable to update report status right now." }, 500);
   }
 }
