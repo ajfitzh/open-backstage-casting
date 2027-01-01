@@ -21,6 +21,7 @@ import type { ScriptLibraryStatus } from "@/app/lib/script-library-validation";
 import type { SpacesScriptCatalogItem } from "@/app/lib/spaces-script-catalog";
 import OcrReportsTab from "./OcrReportsTab";
 import ScanUploadTab from "./ScanUploadTab";
+import Top100ChecklistTab from "./Top100ChecklistTab";
 
 interface ProductionOption {
   id: number;
@@ -66,7 +67,7 @@ export default function ScriptLibraryClient({
   spacesScripts: initialSpacesScripts = [],
   canManage = true,
 }: ScriptLibraryClientProps) {
-  const [activeTab, setActiveTab] = useState<"library" | "scan" | "reports">("library");
+  const [activeTab, setActiveTab] = useState<"library" | "checklist" | "scan" | "reports">("library");
   const [items, setItems] = useState<ScriptLibrarySummary[]>(initialItems);
   const [spacesScripts, setSpacesScripts] = useState<SpacesScriptCatalogItem[]>(initialSpacesScripts);
   const [statusFilter, setStatusFilter] = useState<"all" | ScriptLibraryStatus>("all");
@@ -283,6 +284,7 @@ export default function ScriptLibraryClient({
         {(
           [
             ["library", "Library"],
+            ["checklist", "Top 100"],
             ["scan", "Scan / Upload"],
             ["reports", "OCR Reports"],
           ] as const
@@ -302,7 +304,13 @@ export default function ScriptLibraryClient({
         ))}
       </div>
 
-      {activeTab === "reports" ? (
+      {activeTab === "checklist" ? (
+        <Top100ChecklistTab
+          tenant={tenant}
+          libraryItems={items}
+          spacesScripts={spacesScripts}
+        />
+      ) : activeTab === "reports" ? (
         <OcrReportsTab tenant={tenant} />
       ) : activeTab === "scan" ? (
         <ScanUploadTab tenant={tenant} />
