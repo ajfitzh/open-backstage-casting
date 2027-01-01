@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { hasValidAdminApiToken } from "@/app/lib/admin-api-token";
 import { requirePermission } from "@/app/lib/auth-guard";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 import {
@@ -31,10 +32,12 @@ export async function GET(
   const tenant = (req.nextUrl.searchParams.get("tenant") || "").trim().toLowerCase();
   if (!tenant) return json({ error: "tenant is required." }, 400);
 
-  const authz = await requirePermission(tenant, "manage_casting");
-  if (!authz.ok) {
-    const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
-    return json({ error: authz.error }, status);
+  if (!hasValidAdminApiToken(req.headers.get("authorization"))) {
+    const authz = await requirePermission(tenant, "manage_casting");
+    if (!authz.ok) {
+      const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
+      return json({ error: authz.error }, status);
+    }
   }
 
   if (!isPostgresEnabled()) {
@@ -65,10 +68,12 @@ export async function PATCH(
   }
 
   const tenant = parsed.data.tenant.toLowerCase();
-  const authz = await requirePermission(tenant, "manage_casting");
-  if (!authz.ok) {
-    const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
-    return json({ error: authz.error }, status);
+  if (!hasValidAdminApiToken(req.headers.get("authorization"))) {
+    const authz = await requirePermission(tenant, "manage_casting");
+    if (!authz.ok) {
+      const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
+      return json({ error: authz.error }, status);
+    }
   }
 
   if (!isPostgresEnabled()) {
@@ -102,10 +107,12 @@ export async function DELETE(
   const tenant = (req.nextUrl.searchParams.get("tenant") || "").trim().toLowerCase();
   if (!tenant) return json({ error: "tenant is required." }, 400);
 
-  const authz = await requirePermission(tenant, "manage_casting");
-  if (!authz.ok) {
-    const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
-    return json({ error: authz.error }, status);
+  if (!hasValidAdminApiToken(req.headers.get("authorization"))) {
+    const authz = await requirePermission(tenant, "manage_casting");
+    if (!authz.ok) {
+      const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
+      return json({ error: authz.error }, status);
+    }
   }
 
   if (!isPostgresEnabled()) {
