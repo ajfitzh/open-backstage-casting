@@ -383,6 +383,23 @@ struct ScriptViewerView: View {
             .accessibilityLabel("Cycle text size")
             .accessibilityValue("Size \(textSizeStep + 1) of \(textSizeMultipliers.count)")
             .accessibilityIdentifier("script.quickAction.textSize")
+
+            Divider()
+                .frame(height: 18)
+                .opacity(0.4)
+
+            Button {
+                isShowingOptions = true
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Script options")
+            .accessibilityIdentifier("script.quickAction.options")
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 2)
@@ -673,14 +690,10 @@ private struct ScriptLineRow: View {
         }.joined(separator: ", ")
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
-        let rawDisplay = PracticeCompanion.concealLine(
-            element,
-            selectedCharacterId: selectedCharacterId,
-            percent: hidePercent,
-            peekedElementIds: isPeeked ? [element.id] : []
-        )
-        let cleanText = ScriptTextFormatter.stripRawPrefixes(rawDisplay)
+        let cleanText = ScriptTextFormatter.stripRawPrefixes(element.text)
 
         Button(action: onTapPeek) {
             if isStageDirection {
@@ -748,7 +761,7 @@ private struct ScriptLineRow: View {
         HStack(alignment: .top, spacing: 0) {
             if isHighlightedRole {
                 RoundedRectangle(cornerRadius: 1.5)
-                    .fill(Color.stagedAccent)
+                    .fill(Color.stagedAmber)
                     .frame(width: 3)
                     .padding(.vertical, 2)
                     .padding(.trailing, 11)
@@ -760,7 +773,7 @@ private struct ScriptLineRow: View {
                     Text(characterNames.uppercased())
                         .font(.system(size: 12, weight: .semibold))
                         .tracking(1.2)
-                        .foregroundStyle(isHighlightedRole ? Color.stagedAccent : Color.stagedSecondaryText)
+                        .foregroundStyle(isHighlightedRole ? Color.stagedAmber : Color.stagedSecondaryText)
                 }
 
                 Text(text)
@@ -773,9 +786,13 @@ private struct ScriptLineRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, isHighlightedRole ? 6 : 0)
-        .padding(.leading, isHighlightedRole ? 24 : 24)
+        .padding(.leading, 24)
         .padding(.trailing, 24)
-        .background(isHighlightedRole ? Color.stagedAccent.opacity(0.07) : Color.clear)
+        .background(
+            isHighlightedRole
+                ? Color.yellow.opacity(colorScheme == .dark ? 0.18 : 0.25)
+                : Color.clear
+        )
         .contentShape(Rectangle())
     }
 }
