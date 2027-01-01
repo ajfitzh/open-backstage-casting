@@ -3,7 +3,12 @@ import { redirect } from "next/navigation";
 import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import { getAllShowsPg } from "@/app/lib/db/productions-repo";
 import { listOrgScriptLibraryPg } from "@/app/lib/db/script-library-repo";
-import { hasPermission, isPlatformAdminRole } from "@/app/lib/permissions";
+import { listPrivateSpacesObjects } from "@/app/lib/spaces-private";
+import {
+  buildSpacesScriptCatalog,
+  canBrowseScriptLibrary,
+  canManageScriptLibrary,
+} from "@/app/lib/spaces-script-catalog";
 import { PermissionDenied } from "@/app/lib/page-access";
 import { isPostgresEnabled } from "@/db";
 import ScriptLibraryClient from "@/app/components/script/ScriptLibraryClient";
@@ -21,17 +26,18 @@ export default async function ScriptLibraryPage(props: {
 
   const profile = await getTenantAccessProfilePg(tenant, session.user.email);
   const sessionRole = (session.user as { role?: string }).role;
-  const allowed =
+  const canBrowse =
     Boolean(profile) &&
-    (isPlatformAdminRole(sessionRole) ||
-      isPlatformAdminRole(profile?.roles) ||
-      hasPermission(profile?.roles ?? [], null, "manage_casting"));
+    canBrowseScriptLibrary({ sessionRole, tenantRoles: profile?.roles });
+  const canManage =
+    Boolean(profile) &&
+    canManageScriptLibrary({ sessionRole, tenantRoles: profile?.roles });
 
-  if (!allowed) {
+  if (!canBrowse) {
     return (
       <PermissionDenied
         title="Script Library"
-        message="Only directors, admins, and production staff can access this theater's private script library."
+        message="Only staff, admins, and authorized volunteers can browse this theater's private script library."
       />
     );
   }
@@ -50,14 +56,22 @@ export default async function ScriptLibraryPage(props: {
   }
 
   const org = await getOrganizationBySlugPg(tenant);
-  const [items, shows] = org
-    ? await Promise.all([listOrgScriptLibraryPg(org.id), getAllShowsPg(tenant)])
-    : [[], []];
+  const [items, shows, spacesObjects] = org
+    ? await Promise.all([
+        listOrgScriptLibraryPg(org.id),
+        canManage ? getAllShowsPg(tenant) : Promise.resolve([]),
+        listPrivateSpacesObjects("scripts/"),
+      ])
+    : [[], [], []];
 
   const productions = (shows ?? []).map((s) => ({
     id: Number(s.id),
     title: String(s.title || `Production ${s.id}`),
   }));
+  const spacesScripts = buildSpacesScriptCatalog(
+    spacesObjects,
+    items.map((item) => item.title)
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 text-slate-900 dark:bg-zinc-950 dark:text-white sm:p-6 lg:p-10">
@@ -66,6 +80,8 @@ export default async function ScriptLibraryPage(props: {
           tenant={tenant}
           initialItems={items}
           productions={productions}
+          spacesScripts={spacesScripts}
+          canManage={canManage}
         />
       </div>
     </div>

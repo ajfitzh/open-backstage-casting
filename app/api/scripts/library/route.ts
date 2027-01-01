@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { requirePermission } from "@/app/lib/auth-guard";
-import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
+import { getOrganizationBySlugPg, getTenantAccessProfilePg } from "@/app/lib/db/core-repo";
 import {
   createOrgScriptLibraryItemPg,
   listOrgScriptLibraryPg,
@@ -9,6 +10,12 @@ import {
   createScriptLibraryItemSchema,
   scriptLibraryStatusSchema,
 } from "@/app/lib/script-library-validation";
+import { listPrivateSpacesObjects } from "@/app/lib/spaces-private";
+import {
+  buildSpacesScriptCatalog,
+  canBrowseScriptLibrary,
+  canManageScriptLibrary,
+} from "@/app/lib/spaces-script-catalog";
 import { isPostgresEnabled } from "@/db";
 
 export const dynamic = "force-dynamic";
@@ -23,10 +30,15 @@ export async function GET(req: NextRequest) {
   const tenant = (req.nextUrl.searchParams.get("tenant") || "").trim().toLowerCase();
   if (!tenant) return json({ error: "tenant is required." }, 400);
 
-  const authz = await requirePermission(tenant, "manage_casting");
-  if (!authz.ok) {
-    const status = authz.error.toLowerCase().startsWith("unauthorized") ? 401 : 403;
-    return json({ error: authz.error }, status);
+  const session = await auth();
+  if (!session?.user?.email) {
+    return json({ error: "Unauthorized." }, 401);
+  }
+
+  const profile = await getTenantAccessProfilePg(tenant, session.user.email);
+  const sessionRole = (session.user as { role?: string }).role;
+  if (!profile || !canBrowseScriptLibrary({ sessionRole, tenantRoles: profile.roles })) {
+    return json({ error: "Forbidden: staff or authorized volunteer access required." }, 403);
   }
 
   if (!isPostgresEnabled()) {
@@ -43,12 +55,32 @@ export async function GET(req: NextRequest) {
   }
 
   const query = req.nextUrl.searchParams.get("q") || undefined;
-  const items = await listOrgScriptLibraryPg(org.id, {
-    status: statusParsed?.success ? statusParsed.data : undefined,
-    query,
+  const [items, spacesObjects] = await Promise.all([
+    listOrgScriptLibraryPg(org.id, {
+      status: statusParsed?.success ? statusParsed.data : undefined,
+      query,
+    }),
+    listPrivateSpacesObjects("scripts/"),
+  ]);
+
+  const queryLower = (query || "").trim().toLowerCase();
+  const spacesScripts = buildSpacesScriptCatalog(
+    spacesObjects,
+    items.map((item) => item.title)
+  ).filter((entry) => {
+    if (!queryLower) return true;
+    return (
+      entry.title.toLowerCase().includes(queryLower) ||
+      entry.slug.toLowerCase().includes(queryLower)
+    );
   });
 
-  return json({ tenant, items });
+  return json({
+    tenant,
+    canManage: canManageScriptLibrary({ sessionRole, tenantRoles: profile.roles }),
+    items,
+    spacesScripts,
+  });
 }
 
 export async function POST(req: NextRequest) {

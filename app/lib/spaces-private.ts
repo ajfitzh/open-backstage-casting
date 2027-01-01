@@ -1,4 +1,8 @@
-import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
+import {
+  S3Client,
+  GetObjectCommand,
+  ListObjectsV2Command,
+} from "@aws-sdk/client-s3";
 
 const CACHE_TTL_MS = 60_000;
 
@@ -8,7 +12,14 @@ interface CacheEntry {
 }
 
 const objectTextCache = new Map<string, CacheEntry>();
+const listCache = new Map<string, { value: PrivateSpacesObjectSummary[]; expiresAt: number }>();
 let cachedClient: S3Client | null = null;
+
+export interface PrivateSpacesObjectSummary {
+  key: string;
+  size: number;
+  lastModified: string | null;
+}
 
 function isSpacesConfigured(): boolean {
   return Boolean(
@@ -36,6 +47,63 @@ function getSpacesClient(): S3Client {
 
 export function clearPrivateSpacesCache(): void {
   objectTextCache.clear();
+  listCache.clear();
+}
+
+/**
+ * Lists object metadata under a prefix in the private DigitalOcean Spaces bucket
+ * using server-side authenticated S3 `ListObjectsV2Command` (60s in-memory TTL cache).
+ * Returns `[]` if Spaces is unconfigured or listing fails.
+ */
+export async function listPrivateSpacesObjects(
+  prefix: string,
+  options?: { maxPages?: number }
+): Promise<PrivateSpacesObjectSummary[]> {
+  if (!isSpacesConfigured()) return [];
+
+  const cleanPrefix = prefix.replace(/^\/+/, "");
+  const now = Date.now();
+  const cached = listCache.get(cleanPrefix);
+  if (cached && cached.expiresAt > now) {
+    return cached.value;
+  }
+
+  const maxPages = Math.max(1, Math.min(options?.maxPages ?? 5, 20));
+  const results: PrivateSpacesObjectSummary[] = [];
+  let continuationToken: string | undefined;
+
+  try {
+    const client = getSpacesClient();
+    for (let page = 0; page < maxPages; page++) {
+      const response = await client.send(
+        new ListObjectsV2Command({
+          Bucket: process.env.DO_SPACES_BUCKET,
+          Prefix: cleanPrefix,
+          MaxKeys: 1000,
+          ...(continuationToken ? { ContinuationToken: continuationToken } : {}),
+        })
+      );
+      for (const obj of response.Contents || []) {
+        if (!obj.Key) continue;
+        results.push({
+          key: obj.Key,
+          size: typeof obj.Size === "number" ? obj.Size : 0,
+          lastModified: obj.LastModified ? obj.LastModified.toISOString() : null,
+        });
+      }
+      if (!response.IsTruncated || !response.NextContinuationToken) break;
+      continuationToken = response.NextContinuationToken;
+    }
+    listCache.set(cleanPrefix, {
+      value: results,
+      expiresAt: now + CACHE_TTL_MS,
+    });
+    return results;
+  } catch (err: unknown) {
+    const code = (err as { name?: string })?.name;
+    console.warn(`[SpacesPrivate] Failed to list "${cleanPrefix}":`, code || err);
+    return [];
+  }
 }
 
 /**
