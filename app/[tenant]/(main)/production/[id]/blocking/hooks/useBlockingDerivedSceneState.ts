@@ -8,6 +8,10 @@ import {
   resolveBlockingAtLine,
 } from "@/app/lib/blocking-script";
 import { analyzeTrafficFlow } from "@/app/lib/traffic-flow";
+import {
+  applyBeatSetPieceStates,
+  interpolateSetPieces,
+} from "@/app/lib/set-piece-track";
 import type {
   ActorMovementMetric,
   BlockingBeat,
@@ -282,10 +286,28 @@ export function useBlockingDerivedSceneState({
     [selectedActorId, castById]
   );
 
-  const normalizedSetPieces = useMemo(
-    () => (currentData?.setPieces ?? []).map(setPieceToNormalized),
-    [currentData]
-  );
+  const normalizedSetPieces = useMemo(() => {
+    const basePieces = currentData?.setPieces ?? [];
+    if (basePieces.length === 0) return [];
+    const resolvePiecesAtBeat = (idx: number) => {
+      let running = basePieces;
+      for (let i = 0; i <= idx && i < beats.length; i += 1) {
+        const ov = beats[i]?.setPieceStates;
+        if (ov) running = applyBeatSetPieceStates(running, ov);
+      }
+      return running;
+    };
+
+    if (isContinuousTimelineActive && beats.length > 1) {
+      const fromPieces = resolvePiecesAtBeat(timelineSample.beatIndex);
+      const toPieces = resolvePiecesAtBeat(timelineSample.nextBeatIndex);
+      return interpolateSetPieces(fromPieces, toPieces, timelineSample.progress, {
+        stageConfig,
+      }).map(setPieceToNormalized);
+    }
+
+    return resolvePiecesAtBeat(safeBeatIndex).map(setPieceToNormalized);
+  }, [currentData, beats, isContinuousTimelineActive, timelineSample, safeBeatIndex, stageConfig]);
 
   const actorOpacities = useMemo(() => {
     if (!interpolatedBeatFrame) return null;

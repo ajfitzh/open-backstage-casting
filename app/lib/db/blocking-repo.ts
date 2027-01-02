@@ -4,12 +4,20 @@ import { toMediaUrl } from "@/app/lib/spaces-media";
 import type {
   BlockingBeat,
   BlockingSetPiece,
+  BlockingSetPieceOverride,
+  BlockingSetPieceShape,
+  BlockingSetPieceTransition,
+  BlockingSetPieceVisibility,
   BlockingStageConfig,
   SceneBlockingData,
   ScriptLineBlockingState,
   ScriptLineType,
   StageZoneKey,
 } from "@/db/schema/operations";
+import {
+  SET_PIECE_SHAPES,
+  SET_PIECE_VISIBILITIES,
+} from "@/app/lib/set-piece-track";
 import type { WingAnchorKey } from "@/app/lib/stage-zones";
 import type { VenueStageProfile } from "@/db/schema/productions";
 import {
@@ -45,11 +53,46 @@ const VALID_STAGE_ZONES = new Set<StageZoneKey>([
 ]);
 
 const VALID_WING_ANCHORS = new Set<WingAnchorKey>(["OFFSTAGE_SL", "OFFSTAGE_SR"]);
+const VALID_SET_PIECE_SHAPES = new Set<BlockingSetPieceShape>(SET_PIECE_SHAPES);
+const VALID_SET_PIECE_VISIBILITIES = new Set<BlockingSetPieceVisibility>(
+  SET_PIECE_VISIBILITIES
+);
 const VALID_TIMING_MODES = new Set<"word" | "beat" | "transition">([
   "word",
   "beat",
   "transition",
 ]);
+
+function sanitizeSetPieceTransition(
+  raw: unknown
+): BlockingSetPieceTransition | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const t = raw as Record<string, unknown>;
+  const rotateDeltaDeg =
+    typeof t.rotateDeltaDeg === "number" && Number.isFinite(t.rotateDeltaDeg)
+      ? clamp(t.rotateDeltaDeg, -720, 720)
+      : undefined;
+  const direction =
+    t.direction === "cw" || t.direction === "ccw" ? t.direction : undefined;
+  const durationSec =
+    typeof t.durationSec === "number" &&
+    Number.isFinite(t.durationSec) &&
+    t.durationSec > 0
+      ? clamp(t.durationSec, 0.1, 120)
+      : undefined;
+  if (
+    rotateDeltaDeg === undefined &&
+    direction === undefined &&
+    durationSec === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    ...(rotateDeltaDeg !== undefined ? { rotateDeltaDeg } : {}),
+    ...(direction !== undefined ? { direction } : {}),
+    ...(durationSec !== undefined ? { durationSec } : {}),
+  };
+}
 
 export const DEFAULT_STAGE_CONFIG: BlockingStageConfig = {
   widthFt: 36,
@@ -130,16 +173,40 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
       typeof rawConfig.showApron === "boolean"
         ? rawConfig.showApron
         : DEFAULT_STAGE_CONFIG.showApron,
+    ...(typeof rawConfig.wingPortalsPerSide === "number" &&
+    Number.isFinite(rawConfig.wingPortalsPerSide)
+      ? { wingPortalsPerSide: Math.round(clamp(rawConfig.wingPortalsPerSide, 1, 6)) }
+      : {}),
+    ...(typeof rawConfig.calibrationScale === "number" &&
+    Number.isFinite(rawConfig.calibrationScale) &&
+    rawConfig.calibrationScale > 0
+      ? { calibrationScale: clamp(rawConfig.calibrationScale, 0.05, 20) }
+      : {}),
+    ...(typeof rawConfig.referenceUnitLabel === "string" &&
+    rawConfig.referenceUnitLabel.trim()
+      ? { referenceUnitLabel: rawConfig.referenceUnitLabel.trim().slice(0, 80) }
+      : {}),
   };
 
   const rawPieces = Array.isArray(obj.setPieces) ? obj.setPieces : [];
   const setPieces: BlockingSetPiece[] = rawPieces
     .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object"))
     .map((p, idx) => {
-      const shape =
-        p.shape === "circle" || p.shape === "block" || p.shape === "rect"
-          ? p.shape
+      const shape: BlockingSetPieceShape =
+        typeof p.shape === "string" &&
+        VALID_SET_PIECE_SHAPES.has(p.shape as BlockingSetPieceShape)
+          ? (p.shape as BlockingSetPieceShape)
           : "rect";
+      const visibility: BlockingSetPieceVisibility | undefined =
+        typeof p.visibility === "string" &&
+        VALID_SET_PIECE_VISIBILITIES.has(p.visibility as BlockingSetPieceVisibility)
+          ? (p.visibility as BlockingSetPieceVisibility)
+          : undefined;
+      const transition = sanitizeSetPieceTransition(p.transition);
+      const coordSpace =
+        p.coordSpace === "feet_center" || p.coordSpace === "normalized"
+          ? p.coordSpace
+          : undefined;
       return {
         id: typeof p.id === "string" && p.id.trim() ? p.id.trim() : `piece-${idx + 1}`,
         label:
@@ -147,15 +214,31 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
             ? p.label.trim().slice(0, 60)
             : "Set Piece",
         shape,
-        x: clamp(Number(p.x ?? 50), 0, 100),
-        y: clamp(Number(p.y ?? 30), 0, 100),
-        w: clamp(Number(p.w ?? 14), 3, 60),
-        h: clamp(Number(p.h ?? 8), 3, 60),
+        // Relaxed [-60, 160] range preserves offstage wing staging coordinates.
+        x: clamp(Number(p.x ?? 50), -60, 160),
+        y: clamp(Number(p.y ?? 30), -60, 160),
+        w: clamp(Number(p.w ?? 14), 1, 100),
+        h: clamp(Number(p.h ?? 8), 1, 100),
         rotation:
           typeof p.rotation === "number" && Number.isFinite(p.rotation)
             ? p.rotation % 360
             : 0,
         color: typeof p.color === "string" && p.color.trim() ? p.color.trim() : undefined,
+        ...(coordSpace ? { coordSpace } : {}),
+        ...(typeof p.widthFt === "number" && Number.isFinite(p.widthFt) && p.widthFt > 0
+          ? { widthFt: clamp(p.widthFt, 0.25, 120) }
+          : {}),
+        ...(typeof p.depthFt === "number" && Number.isFinite(p.depthFt) && p.depthFt > 0
+          ? { depthFt: clamp(p.depthFt, 0.25, 120) }
+          : {}),
+        ...(typeof p.heightFt === "number" && Number.isFinite(p.heightFt) && p.heightFt > 0
+          ? { heightFt: clamp(p.heightFt, 0.25, 60) }
+          : {}),
+        ...(typeof p.attachedToId === "string" && p.attachedToId.trim()
+          ? { attachedToId: p.attachedToId.trim().slice(0, 80) }
+          : {}),
+        ...(visibility ? { visibility } : {}),
+        ...(transition ? { transition } : {}),
       };
     });
 
@@ -251,6 +334,48 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
         }
       }
 
+      const rawSetPieceStates =
+        b.setPieceStates && typeof b.setPieceStates === "object"
+          ? (b.setPieceStates as Record<string, unknown>)
+          : null;
+      let setPieceStates: Record<string, BlockingSetPieceOverride> | undefined = undefined;
+      if (rawSetPieceStates) {
+        const cleaned: Record<string, BlockingSetPieceOverride> = {};
+        for (const [pieceId, rawOv] of Object.entries(rawSetPieceStates)) {
+          if (!pieceId || !rawOv || typeof rawOv !== "object") continue;
+          const ov = rawOv as Record<string, unknown>;
+          const entry: BlockingSetPieceOverride = {};
+          if (typeof ov.x === "number" && Number.isFinite(ov.x)) {
+            entry.x = clamp(ov.x, -60, 160);
+          }
+          if (typeof ov.y === "number" && Number.isFinite(ov.y)) {
+            entry.y = clamp(ov.y, -60, 160);
+          }
+          if (typeof ov.rotation === "number" && Number.isFinite(ov.rotation)) {
+            entry.rotation = ov.rotation % 360;
+          }
+          if (
+            typeof ov.visibility === "string" &&
+            VALID_SET_PIECE_VISIBILITIES.has(ov.visibility as BlockingSetPieceVisibility)
+          ) {
+            entry.visibility = ov.visibility as BlockingSetPieceVisibility;
+          }
+          if (ov.attachedToId === null) {
+            entry.attachedToId = null;
+          } else if (typeof ov.attachedToId === "string" && ov.attachedToId.trim()) {
+            entry.attachedToId = ov.attachedToId.trim().slice(0, 80);
+          }
+          const trans = sanitizeSetPieceTransition(ov.transition);
+          if (trans) entry.transition = trans;
+          if (Object.keys(entry).length > 0) {
+            cleaned[String(pieceId)] = entry;
+          }
+        }
+        if (Object.keys(cleaned).length > 0) {
+          setPieceStates = cleaned;
+        }
+      }
+
       return {
         id: typeof b.id === "string" && b.id.trim() ? b.id.trim() : `beat-${idx + 1}`,
         order:
@@ -280,6 +405,7 @@ export function normalizeBlockingData(raw: unknown): SceneBlockingData {
         lightingZones,
         ...(fixtureOverrides && fixtureOverrides.length > 0 ? { fixtureOverrides } : {}),
         ...(triggerAnchor ? { triggerAnchor } : {}),
+        ...(setPieceStates ? { setPieceStates } : {}),
         positions,
       };
     })

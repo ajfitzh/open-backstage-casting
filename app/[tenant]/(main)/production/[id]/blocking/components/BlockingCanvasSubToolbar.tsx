@@ -62,6 +62,7 @@ export interface BlockingCanvasSubToolbarProps {
   showFiveFootGrid: boolean;
   setShowFiveFootGrid: React.Dispatch<React.SetStateAction<boolean>>;
   addSetPiece: (preset: PiecePreset) => void;
+  onOpenSetTrackImport?: () => void;
   blockingFocusBanner: BlockingFocusBanner | null;
   myHighlightedInScene: boolean;
   focusedStudentName: string | null;
@@ -98,6 +99,7 @@ export function BlockingCanvasSubToolbar({
   showFiveFootGrid,
   setShowFiveFootGrid,
   addSetPiece,
+  onOpenSetTrackImport,
   blockingFocusBanner,
   myHighlightedInScene,
   focusedStudentName,
@@ -422,6 +424,16 @@ export function BlockingCanvasSubToolbar({
                   <span>+ {preset.label}</span>
                 </button>
               ))}
+              {onOpenSetTrackImport && (
+                <button
+                  type="button"
+                  onClick={onOpenSetTrackImport}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-500/30 transition"
+                >
+                  <Box className="w-3 h-3 text-sky-300" />
+                  <span>Import Set Track (JSON)</span>
+                </button>
+              )}
             </>
           )}
           </div>

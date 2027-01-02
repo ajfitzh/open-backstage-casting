@@ -4,6 +4,8 @@ import React from "react";
 import type { MusicXmlSyncState } from "@/app/lib/musicxml-sync";
 import MusicXmlSyncModal from "../MusicXmlSyncModal";
 import RigCustomizerModal from "../RigCustomizerModal";
+import { SetTrackImportModal } from "../SetTrackImportModal";
+import type { CompiledSetTrack } from "@/app/lib/set-piece-track";
 import {
   BlockingExportModal,
   type BlockingExportModalProps,
@@ -36,6 +38,9 @@ export interface BlockingBoardModalsProps extends BlockingExportModalProps {
   handleSelectLightingRigPreset: (presetId: string) => void;
   handleUpsertFixtureOverride: (override: FixtureCueOverride) => void;
   handleClearFixtureOverride: (fixtureId: string) => void;
+  setTrackModalOpen?: boolean;
+  setSetTrackModalOpen?: (open: boolean) => void;
+  handleApplySetTrack?: (compiled: CompiledSetTrack) => void;
 }
 
 export function BlockingBoardModals({
@@ -58,6 +63,9 @@ export function BlockingBoardModals({
   handleSelectLightingRigPreset,
   handleUpsertFixtureOverride,
   handleClearFixtureOverride,
+  setTrackModalOpen = false,
+  setSetTrackModalOpen,
+  handleApplySetTrack,
   ...exportModalProps
 }: BlockingBoardModalsProps) {
   const { canEdit, currentScene, beats, currentData } = exportModalProps;
@@ -113,6 +121,16 @@ export function BlockingBoardModals({
           onSelectPreset={handleSelectLightingRigPreset}
           onUpsertFixtureOverride={handleUpsertFixtureOverride}
           onClearFixtureOverride={handleClearFixtureOverride}
+        />
+      )}
+
+      {/* IMPORT SET TRACK (JSON) MODAL */}
+      {canEdit && setSetTrackModalOpen && handleApplySetTrack && (
+        <SetTrackImportModal
+          open={setTrackModalOpen}
+          onClose={() => setSetTrackModalOpen(false)}
+          activeSceneName={currentScene?.name ?? "Active Scene"}
+          onApply={handleApplySetTrack}
         />
       )}
     </>

@@ -393,12 +393,15 @@ export function setPieceToNormalized(piece: BlockingSetPiece): NormalizedSetPiec
     id: piece.id,
     label: piece.label,
     shape: piece.shape,
-    x: roundToThousandth(clamp(piece.x, 0, 100) / 100),
-    z: roundToThousandth(clamp(piece.y, 0, 100) / 100),
-    w: clamp(piece.w, 0, 100) / 100,
-    d: clamp(piece.h, 0, 100) / 100,
+    x: roundToThousandth(clamp(piece.x, -60, 160) / 100),
+    z: roundToThousandth(clamp(piece.y, -60, 160) / 100),
+    w: clamp(piece.w, 1, 100) / 100,
+    d: clamp(piece.h, 1, 100) / 100,
     rotation: piece.rotation || 0,
     color: piece.color || "#52525b",
+    ...(piece.heightFt !== undefined ? { heightFt: piece.heightFt } : {}),
+    ...(piece.visibility ? { visibility: piece.visibility } : {}),
+    ...(piece.attachedToId ? { attachedToId: piece.attachedToId } : {}),
   };
 }
 

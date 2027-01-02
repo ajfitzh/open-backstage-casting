@@ -51,14 +51,32 @@ export function SetPiece3D({
   const dM = Math.max(0.2, piece.d * arch.depthMeters);
   const rotY = -(piece.rotation * Math.PI) / 180;
 
+  const isOffstage = Boolean(piece.visibility && piece.visibility !== "onstage");
   const heightM =
-    piece.shape === "block"
-      ? 0.46
-      : piece.shape === "circle"
-      ? 0.9
-      : dM < 0.55
-      ? 2.75
-      : 0.76;
+    piece.heightFt && piece.heightFt > 0
+      ? Math.max(0.25, piece.heightFt * 0.3048)
+      : piece.shape === "block"
+        ? 0.46
+        : piece.shape === "circle"
+          ? 0.9
+          : piece.shape === "stairs"
+            ? 1.524
+            : dM < 0.55
+              ? 2.75
+              : 0.76;
+
+  const wedgeGeometry = useMemo(() => {
+    if (piece.shape !== "wedge") return null;
+    const shape = new THREE.Shape();
+    shape.moveTo(-wM / 2, -dM / 2);
+    shape.lineTo(wM / 2, -dM / 2);
+    shape.lineTo(-wM / 2, dM / 2);
+    shape.closePath();
+    const geom = new THREE.ExtrudeGeometry(shape, { depth: heightM, bevelEnabled: false });
+    geom.rotateX(-Math.PI / 2);
+    geom.translate(0, -heightM / 2, 0);
+    return geom;
+  }, [piece.shape, wM, dM, heightM]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
@@ -73,6 +91,7 @@ export function SetPiece3D({
   const showFootprint = isDragging || (isSelected && canEdit);
   const footprintColor = isDragging ? "#38bdf8" : "#60a5fa";
   const footprintOpacity = isDragging ? 0.92 : 0.45;
+  const materialOpacity = isOffstage ? 0.38 : 1;
 
   return (
     <group
@@ -85,21 +104,63 @@ export function SetPiece3D({
       }}
     >
       {piece.shape === "circle" ? (
-        <mesh castShadow receiveShadow scale={[1, 1, dM / wM]}>
+        <mesh castShadow={!isOffstage} receiveShadow scale={[1, 1, dM / wM]}>
           <cylinderGeometry args={[wM / 2, wM / 2, heightM, 24]} />
           <meshStandardMaterial
             color={piece.color}
             roughness={0.72}
+            transparent={isOffstage}
+            opacity={materialOpacity}
             emissive={isDragging ? "#0284c7" : isSelected ? "#2563eb" : "#000000"}
             emissiveIntensity={isDragging ? 0.45 : isSelected ? 0.35 : 0}
           />
         </mesh>
+      ) : piece.shape === "wedge" && wedgeGeometry ? (
+        <mesh geometry={wedgeGeometry} castShadow={!isOffstage} receiveShadow>
+          <meshStandardMaterial
+            color={piece.color}
+            roughness={0.75}
+            transparent={isOffstage}
+            opacity={materialOpacity}
+            emissive={isDragging ? "#0284c7" : isSelected ? "#2563eb" : "#000000"}
+            emissiveIntensity={isDragging ? 0.45 : isSelected ? 0.35 : 0}
+          />
+        </mesh>
+      ) : piece.shape === "stairs" ? (
+        <group>
+          {Array.from({ length: 8 }, (_, idx) => {
+            const stepCount = 8;
+            const stepH = ((idx + 1) / stepCount) * heightM;
+            const stepD = dM / stepCount;
+            const stepZ = -dM / 2 + stepD * (idx + 0.5);
+            return (
+              <mesh
+                key={idx}
+                position={[0, -heightM / 2 + stepH / 2, stepZ]}
+                castShadow={!isOffstage}
+                receiveShadow
+              >
+                <boxGeometry args={[wM, stepH, stepD]} />
+                <meshStandardMaterial
+                  color={piece.color}
+                  roughness={0.78}
+                  transparent={isOffstage}
+                  opacity={materialOpacity}
+                  emissive={isDragging ? "#0284c7" : isSelected ? "#2563eb" : "#000000"}
+                  emissiveIntensity={isDragging ? 0.45 : isSelected ? 0.35 : 0}
+                />
+              </mesh>
+            );
+          })}
+        </group>
       ) : (
-        <mesh castShadow receiveShadow>
+        <mesh castShadow={!isOffstage} receiveShadow>
           <boxGeometry args={[wM, heightM, dM]} />
           <meshStandardMaterial
             color={piece.color}
             roughness={0.75}
+            transparent={isOffstage}
+            opacity={materialOpacity}
             emissive={isDragging ? "#0284c7" : isSelected ? "#2563eb" : "#000000"}
             emissiveIntensity={isDragging ? 0.45 : isSelected ? 0.35 : 0}
           />
