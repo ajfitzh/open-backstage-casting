@@ -24,6 +24,11 @@ struct FamilyHubView: View {
                                 .padding(.horizontal, 16)
                         }
 
+                        if model.availableProductions.count > 1 {
+                            ProductionSwitcherBar(model: model)
+                                .padding(.horizontal, 16)
+                        }
+
                         upcomingCallsCarousel(hub, rehearsals: rehearsals)
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -128,7 +133,10 @@ struct FamilyHubView: View {
                     Spacer()
                     StatusPill(text: "Today", color: .stagedAmber)
                 }
-                Text("No upcoming call on the board.")
+                Text(
+                    model.activeProductionTitle.map { "No upcoming call for \($0)." }
+                        ?? "No upcoming call on the board."
+                )
                     .font(.body)
                     .foregroundStyle(Color.stagedSecondaryText)
             }
@@ -281,13 +289,15 @@ struct FamilyHubView: View {
     }
 
     private func visibleRehearsals(_ hub: FamilyHub) -> [Rehearsal] {
-        ViewerAccess.visibleRehearsals(
+        let scoped = ViewerAccess.visibleRehearsals(
             hub.rehearsals,
             members: hub.members,
             viewerName: hub.viewer.name,
             role: hub.viewer.role,
             scope: hub.viewer.scope
         )
+        guard let activeId = model.activeProductionId else { return scoped }
+        return scoped.filter { $0.productionId == activeId }
     }
 
     @ViewBuilder
@@ -316,6 +326,12 @@ struct FamilyHubView: View {
             isOffline = false
             errorMessage = nil
             try? model.offlineStore.save(loaded, key: cacheKey)
+            if let schedule = try? await model.authorized({ try await client.schedule() }) {
+                let resolved = Self.extractProductions(from: schedule)
+                if !resolved.isEmpty {
+                    model.updateAvailableProductions(resolved)
+                }
+            }
         } catch is CancellationError {
             return
         } catch {
@@ -329,6 +345,79 @@ struct FamilyHubView: View {
             } else {
                 errorMessage = model.message(for: error)
             }
+        }
+    }
+    private static func extractProductions(from schedule: Schedule) -> [ScheduleProduction] {
+        if let listed = schedule.productions, !listed.isEmpty {
+            return listed
+        }
+        var seen = Set<Int>()
+        return schedule.items.compactMap { item in
+            guard seen.insert(item.productionId).inserted else { return nil }
+            let title = item.productionTitle.isEmpty ? "Production \(item.productionId)" : item.productionTitle
+            return ScheduleProduction(id: item.productionId, title: title)
+        }
+    }
+}
+
+struct ProductionSwitcherBar: View {
+    @ObservedObject var model: AppModel
+
+    private var activeLabel: String {
+        model.activeProductionTitle ?? "All Productions"
+    }
+
+    var body: some View {
+        HStack {
+            Menu {
+                Button {
+                    model.setActiveProduction(id: nil)
+                } label: {
+                    if model.activeProductionId == nil {
+                        Label("All Productions", systemImage: "checkmark")
+                    } else {
+                        Text("All Productions")
+                    }
+                }
+                Divider()
+                ForEach(model.availableProductions) { production in
+                    Button {
+                        model.setActiveProduction(id: production.id)
+                    } label: {
+                        if model.activeProductionId == production.id {
+                            Label(production.title, systemImage: "checkmark")
+                        } else {
+                            Text(production.title)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "theatermasks")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.stagedAmber)
+                        .accessibilityHidden(true)
+                    Text(activeLabel)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.stagedSecondaryText)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.stagedCard, in: Capsule())
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.stagedGlassStrokeTop, lineWidth: 1)
+                )
+            }
+            .accessibilityLabel("Active production: \(activeLabel). Switch production.")
+            .accessibilityIdentifier("production.switcher.menu")
+
+            Spacer()
         }
     }
 }

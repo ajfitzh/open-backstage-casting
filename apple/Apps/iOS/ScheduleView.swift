@@ -25,6 +25,10 @@ struct ScheduleView: View {
                                 .stagedCardStyle()
                         }
 
+                        if model.availableProductions.count > 1 {
+                            ProductionSwitcherBar(model: model)
+                        }
+
                         if let productionId = schedule.productionId {
                             productionCard(productionId)
                         }
@@ -109,24 +113,33 @@ struct ScheduleView: View {
     }
 
     @ViewBuilder
+    private func filteredItems(_ schedule: Schedule) -> [Rehearsal] {
+        guard let activeId = model.activeProductionId else { return schedule.items }
+        return schedule.items.filter { $0.productionId == activeId }
+    }
+
     private func callBoard(_ schedule: Schedule) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let items = filteredItems(schedule)
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Call Board")
                     .font(.headline)
                 Spacer()
                 StatusPill(
-                    text: schedule.items.isEmpty ? "Clear" : "\(schedule.items.count) calls",
-                    color: schedule.items.isEmpty ? .stagedSecondaryText : .stagedAmber
+                    text: items.isEmpty ? "Clear" : "\(items.count) calls",
+                    color: items.isEmpty ? .stagedSecondaryText : .stagedAmber
                 )
             }
 
-            if schedule.items.isEmpty {
-                Text("No calls on the board.")
+            if items.isEmpty {
+                Text(
+                    model.activeProductionTitle.map { "No calls on the board for \($0)." }
+                        ?? "No calls on the board."
+                )
                     .font(.subheadline)
                     .foregroundStyle(Color.stagedSecondaryText)
             } else {
-                ForEach(groupedCalls(schedule.items), id: \.date) { group in
+                ForEach(groupedCalls(items), id: \.date) { group in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
                             Text(formattedDate(group.date))
@@ -259,6 +272,20 @@ struct ScheduleView: View {
             isOffline = false
             errorMessage = nil
             try? model.offlineStore.save(loaded, key: cacheKey)
+            let listed: [ScheduleProduction]
+            if let fromApi = loaded.productions, !fromApi.isEmpty {
+                listed = fromApi
+            } else {
+                var seen = Set<Int>()
+                listed = loaded.items.compactMap { item in
+                    guard seen.insert(item.productionId).inserted else { return nil }
+                    let title = item.productionTitle.isEmpty ? "Production \(item.productionId)" : item.productionTitle
+                    return ScheduleProduction(id: item.productionId, title: title)
+                }
+            }
+            if !listed.isEmpty {
+                model.updateAvailableProductions(listed)
+            }
         } catch is CancellationError {
             return
         } catch {
