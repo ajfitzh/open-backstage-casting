@@ -291,10 +291,17 @@ struct BlockingPlaybackView: View {
         let previousByName = Dictionary(
             uniqueKeysWithValues: (previous?.positions ?? []).map { ($0.actorName.lowercased(), $0) }
         )
+        let activeScenePieces = BlockingSetPieceDTO.resolveForBeat(
+            beat,
+            from: setPieces,
+            fallbackSceneName: selectedSceneName
+        )
+        let hasOffstagePieces = activeScenePieces.contains(where: \.isOffstage)
 
         return VStack(spacing: 4) {
             GeometryReader { geo in
                 let size = geo.size
+                let deck = stageDeckRect(in: size, includeWingPockets: hasOffstagePieces)
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(Color(.secondarySystemBackground))
@@ -303,26 +310,53 @@ struct BlockingPlaybackView: View {
                                 .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
                         )
 
+                    if hasOffstagePieces {
+                        // Subtle proscenium deck outline separating wings from onstage area
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(Color.primary.opacity(0.03))
+                            .frame(width: deck.width, height: deck.height)
+                            .position(x: deck.midX, y: deck.midY)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(Color.primary.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                                    .frame(width: deck.width, height: deck.height)
+                                    .position(x: deck.midX, y: deck.midY)
+                            )
+                    }
+
                     // Subtle stage grid (thirds: L/C/R, US/CS/DS)
                     Path { path in
                         for fraction in [1.0 / 3.0, 2.0 / 3.0] {
-                            let x = size.width * fraction
-                            path.move(to: CGPoint(x: x, y: 0))
-                            path.addLine(to: CGPoint(x: x, y: size.height))
-                            let y = size.height * fraction
-                            path.move(to: CGPoint(x: 0, y: y))
-                            path.addLine(to: CGPoint(x: size.width, y: y))
+                            let x = deck.minX + deck.width * fraction
+                            path.move(to: CGPoint(x: x, y: deck.minY))
+                            path.addLine(to: CGPoint(x: x, y: deck.maxY))
+                            let y = deck.minY + deck.height * fraction
+                            path.move(to: CGPoint(x: deck.minX, y: y))
+                            path.addLine(to: CGPoint(x: deck.maxX, y: y))
                         }
                     }
                     .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
 
+                    // Set pieces / wagons (onstage & offstage wings)
+                    ForEach(activeScenePieces) { piece in
+                        let point = CGPoint(
+                            x: deck.minX + CGFloat(piece.x / 100.0) * deck.width,
+                            y: deck.minY + CGFloat(piece.y / 100.0) * deck.height
+                        )
+                        let pw = max(14, CGFloat(piece.w / 100.0) * deck.width)
+                        let ph = max(12, CGFloat(piece.h / 100.0) * deck.height)
+                        setPieceMarker2D(piece, width: pw, height: ph)
+                            .position(point)
+                            .animation(.easeInOut(duration: 0.55), value: clampedIndex)
+                    }
+
                     // Motion trails from previous beat to current beat
                     if showTrails, previous != nil {
-                        Canvas { context, canvasSize in
+                        Canvas { context, _ in
                             for pos in beat.positions {
                                 guard let prev = previousByName[pos.actorName.lowercased()] else { continue }
-                                let start = normalizedPoint(for: prev, in: canvasSize)
-                                let end = normalizedPoint(for: pos, in: canvasSize)
+                                let start = normalizedPoint(for: prev, in: deck)
+                                let end = normalizedPoint(for: pos, in: deck)
                                 let dist = hypot(end.x - start.x, end.y - start.y)
                                 guard dist > 8 else { continue }
 
@@ -373,7 +407,7 @@ struct BlockingPlaybackView: View {
                     }
 
                     ForEach(beat.positions) { pos in
-                        let point = normalizedPoint(for: pos, in: size)
+                        let point = normalizedPoint(for: pos, in: deck)
                         let highlighted = isActorHighlighted(pos.actorName)
                         actorMarker(name: pos.actorName, highlighted: highlighted)
                             .opacity(hasActiveHighlight && !highlighted ? 0.32 : 1.0)
@@ -382,7 +416,7 @@ struct BlockingPlaybackView: View {
                             .animation(.easeInOut(duration: 0.55), value: clampedIndex)
                     }
 
-                    if beat.positions.isEmpty {
+                    if beat.positions.isEmpty && activeScenePieces.isEmpty {
                         Text("No actor marks on this beat")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -403,11 +437,11 @@ struct BlockingPlaybackView: View {
 
     private func stageView3D(for beat: BlockingBeatDTO) -> some View {
         let aspect = max(1.15, min(2.0, stageWidthFt / max(1, stageDepthFt)))
-        let activeScenePieces = setPieces.filter { piece in
-            let target = (beat.sceneName ?? selectedSceneName).trimmingCharacters(in: .whitespacesAndNewlines)
-            if target.isEmpty { return true }
-            return (piece.sceneName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") == target
-        }
+        let activeScenePieces = BlockingSetPieceDTO.resolveForBeat(
+            beat,
+            from: setPieces,
+            fallbackSceneName: selectedSceneName
+        )
         return VStack(spacing: 4) {
             BlockingStage3DView(
                 beat: beat,
@@ -630,16 +664,77 @@ struct BlockingPlaybackView: View {
         return actorName.lowercased().contains(target)
     }
 
-    /// Maps web blocking board coordinates (0...100 normalized stage percentages, where
-    /// x: 0 = stage left, 100 = stage right; y: 0 = upstage, 100 = downstage) onto the canvas.
-    private func normalizedPoint(for pos: BlockingPositionDTO, in size: CGSize) -> CGPoint {
-        let pad: CGFloat = 20
-        let usableW = max(1, size.width - pad * 2)
-        let usableH = max(1, size.height - pad * 2)
+    private func stageDeckRect(in size: CGSize, includeWingPockets: Bool) -> CGRect {
+        let padX: CGFloat = includeWingPockets ? max(28, size.width * 0.14) : 20
+        let padY: CGFloat = 18
+        return CGRect(
+            x: padX,
+            y: padY,
+            width: max(1, size.width - padX * 2),
+            height: max(1, size.height - padY * 2)
+        )
+    }
 
+    @ViewBuilder
+    private func setPieceMarker2D(_ piece: BlockingSetPieceDTO, width: CGFloat, height: CGFloat) -> some View {
+        let fillHex = piece.color?.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        let baseColor = (fillHex?.count == 6 ? Color(stagedHex: fillHex!) : Color(stagedHex: "475569"))
+        let offstage = piece.isOffstage
+        let strokeStyle = offstage
+            ? StrokeStyle(lineWidth: 1.25, dash: [4, 3])
+            : StrokeStyle(lineWidth: 1.25)
+
+        ZStack {
+            Group {
+                switch piece.shape {
+                case "circle":
+                    Ellipse()
+                        .fill(baseColor.opacity(offstage ? 0.35 : 0.72))
+                        .overlay(Ellipse().stroke(Color.white.opacity(0.65), style: strokeStyle))
+                case "wedge":
+                    SetPieceWedgeShape()
+                        .fill(baseColor.opacity(offstage ? 0.35 : 0.78))
+                        .overlay(SetPieceWedgeShape().stroke(Color.white.opacity(0.65), style: strokeStyle))
+                case "stairs":
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(baseColor.opacity(offstage ? 0.35 : 0.80))
+                        SetPieceStairsTreadsShape(treadCount: 6)
+                            .stroke(Color.white.opacity(0.45), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .stroke(Color.white.opacity(0.7), style: strokeStyle)
+                    }
+                default:
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(baseColor.opacity(offstage ? 0.35 : 0.75))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .stroke(Color.white.opacity(0.65), style: strokeStyle)
+                        )
+                }
+            }
+            .frame(width: width, height: height)
+
+            Text(piece.label)
+                .font(.system(size: 8.5, weight: .bold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+                .padding(.horizontal, 3)
+                .shadow(color: .black.opacity(0.55), radius: 1, y: 0.5)
+        }
+        .rotationEffect(.degrees(piece.rotation))
+        .opacity(offstage ? 0.68 : 1.0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(piece.label), \(offstage ? "offstage" : "onstage")")
+    }
+
+    /// Maps web blocking board coordinates (0...100 normalized stage percentages, where
+    /// x: 0 = stage left, 100 = stage right; y: 0 = upstage, 100 = downstage) onto the deck rect.
+    private func normalizedPoint(for pos: BlockingPositionDTO, in deck: CGRect) -> CGPoint {
         let nx = normalizedPercentCoord(pos.x)
         let ny = normalizedPercentCoord(pos.y)
-        return CGPoint(x: pad + CGFloat(nx) * usableW, y: pad + CGFloat(ny) * usableH)
+        return CGPoint(x: deck.minX + CGFloat(nx) * deck.width, y: deck.minY + CGFloat(ny) * deck.height)
     }
 
     private func normalizedPercentCoord(_ value: Double) -> Double {
@@ -664,5 +759,35 @@ struct BlockingPlaybackView: View {
         let palette: [Color] = [.indigo, .teal, .orange, .pink, .purple, .blue, .green, .brown]
         let hash = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return palette[abs(hash) % palette.count]
+    }
+}
+
+private struct SetPieceWedgeShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let origin = CGPoint(x: rect.minX, y: rect.maxY)
+        path.move(to: origin)
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX, y: rect.minY),
+            control: CGPoint(x: rect.maxX, y: rect.minY)
+        )
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct SetPieceStairsTreadsShape: Shape {
+    let treadCount: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let steps = max(2, treadCount)
+        for i in 1..<steps {
+            let y = rect.minY + (rect.height * CGFloat(i)) / CGFloat(steps)
+            path.move(to: CGPoint(x: rect.minX + 1, y: y))
+            path.addLine(to: CGPoint(x: rect.maxX - 1, y: y))
+        }
+        return path
     }
 }

@@ -135,6 +135,21 @@ export async function GET(
       bpm: number | null;
       countNotes: string | null;
       timestampSec: number;
+      setPieceStates?: Record<
+        string,
+        {
+          x?: number;
+          y?: number;
+          rotation?: number;
+          visibility?: string;
+          attachedToId?: string | null;
+          transition?: {
+            rotateDeltaDeg?: number;
+            direction?: "cw" | "ccw";
+            durationSec?: number;
+          };
+        }
+      >;
       positions: Array<{
         actorName: string;
         x: number;
@@ -157,6 +172,16 @@ export async function GET(
       h: number;
       rotation: number;
       color: string | null;
+      visibility?: string;
+      attachedToId?: string;
+      widthFt?: number;
+      depthFt?: number;
+      heightFt?: number;
+      transition?: {
+        rotateDeltaDeg?: number;
+        direction?: "cw" | "ccw";
+        durationSec?: number;
+      };
     }> = [];
 
     let nextId = 1;
@@ -189,6 +214,12 @@ export async function GET(
           h: Number.isFinite(piece.h) && piece.h > 0 ? piece.h : 6,
           rotation: Number.isFinite(piece.rotation) ? Number(piece.rotation) : 0,
           color: piece.color ?? null,
+          ...(piece.visibility ? { visibility: piece.visibility } : {}),
+          ...(piece.attachedToId ? { attachedToId: `${scene.id}-${piece.attachedToId}` } : {}),
+          ...(typeof piece.widthFt === "number" && Number.isFinite(piece.widthFt) ? { widthFt: piece.widthFt } : {}),
+          ...(typeof piece.depthFt === "number" && Number.isFinite(piece.depthFt) ? { depthFt: piece.depthFt } : {}),
+          ...(typeof piece.heightFt === "number" && Number.isFinite(piece.heightFt) ? { heightFt: piece.heightFt } : {}),
+          ...(piece.transition ? { transition: piece.transition } : {}),
         });
       }
       const rawBeats = Array.isArray(scene.blockingData?.beats)
@@ -212,6 +243,44 @@ export async function GET(
                 ? pos.choreoRippleOffset
                 : null,
           }));
+        let setPieceStates:
+          | Record<
+              string,
+              {
+                x?: number;
+                y?: number;
+                rotation?: number;
+                visibility?: string;
+                attachedToId?: string | null;
+                transition?: {
+                  rotateDeltaDeg?: number;
+                  direction?: "cw" | "ccw";
+                  durationSec?: number;
+                };
+              }
+            >
+          | undefined;
+        if (beat.setPieceStates && typeof beat.setPieceStates === "object") {
+          const prefixed: NonNullable<typeof setPieceStates> = {};
+          for (const [pieceId, ov] of Object.entries(beat.setPieceStates)) {
+            if (!ov || typeof ov !== "object") continue;
+            prefixed[`${scene.id}-${pieceId}`] = {
+              ...(typeof ov.x === "number" && Number.isFinite(ov.x) ? { x: ov.x } : {}),
+              ...(typeof ov.y === "number" && Number.isFinite(ov.y) ? { y: ov.y } : {}),
+              ...(typeof ov.rotation === "number" && Number.isFinite(ov.rotation) ? { rotation: ov.rotation } : {}),
+              ...(typeof ov.visibility === "string" ? { visibility: ov.visibility } : {}),
+              ...(ov.attachedToId === null
+                ? { attachedToId: null }
+                : typeof ov.attachedToId === "string"
+                  ? { attachedToId: `${scene.id}-${ov.attachedToId}` }
+                  : {}),
+              ...(ov.transition ? { transition: ov.transition } : {}),
+            };
+          }
+          if (Object.keys(prefixed).length > 0) {
+            setPieceStates = prefixed;
+          }
+        }
         beats.push({
           id: nextId++,
           sceneName: scene.name || null,
@@ -221,6 +290,7 @@ export async function GET(
           bpm: typeof beat.bpm === "number" && Number.isFinite(beat.bpm) ? beat.bpm : null,
           countNotes: beat.countNotes?.trim() || null,
           timestampSec: cumulativeSec,
+          ...(setPieceStates ? { setPieceStates } : {}),
           positions,
         });
         cumulativeSec +=
