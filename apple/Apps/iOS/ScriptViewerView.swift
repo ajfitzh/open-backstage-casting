@@ -168,6 +168,11 @@ struct ScriptViewerView: View {
             .stagedProfileToolbar(model: model)
             .refreshable { await loadProductions() }
             .task { await loadProductions() }
+            .onChange(of: model.activeProductionId) { _, newId in
+                guard let newId, newId != selectedProductionId else { return }
+                selectedProductionId = newId
+                Task { await openScript(productionId: newId) }
+            }
             .onDisappear { speaker.stop() }
             .sheet(isPresented: $isShowingPractice) {
                 if let document {
@@ -209,6 +214,7 @@ struct ScriptViewerView: View {
                     List(productions) { production in
                         Button {
                             selectedProductionId = production.id
+                            model.setActiveProduction(id: production.id)
                             isShowingProductionPicker = false
                             Task { await openScript(productionId: production.id) }
                         } label: {
@@ -278,6 +284,7 @@ struct ScriptViewerView: View {
                     ForEach(productions) { production in
                         Button {
                             selectedProductionId = production.id
+                            model.setActiveProduction(id: production.id)
                             Task { await openScript(productionId: production.id) }
                         } label: {
                             if production.id == selectedProductionId {
@@ -694,16 +701,34 @@ struct ScriptViewerView: View {
     }
 
     private func applySchedule(_ schedule: Schedule) {
-        var seen = Set<Int>()
-        productions = schedule.items.compactMap { item in
-            guard seen.insert(item.productionId).inserted else { return nil }
-            let title = item.productionTitle.isEmpty ? "Production \(item.productionId)" : item.productionTitle
-            return ScriptProduction(id: item.productionId, title: title)
+        let resolved: [ScriptProduction]
+        if let listed = schedule.productions, !listed.isEmpty {
+            resolved = listed.map { ScriptProduction(id: $0.id, title: $0.title) }
+        } else {
+            var seen = Set<Int>()
+            resolved = schedule.items.compactMap { item in
+                guard seen.insert(item.productionId).inserted else { return nil }
+                let title = item.productionTitle.isEmpty ? "Production \(item.productionId)" : item.productionTitle
+                return ScriptProduction(id: item.productionId, title: title)
+            }
+        }
+        productions = resolved
+        if !resolved.isEmpty {
+            model.updateAvailableProductions(resolved.map { ScheduleProduction(id: $0.id, title: $0.title) })
         }
     }
 
     @MainActor
     private func openDefaultProductionIfNeeded() async {
+        if let persisted = model.activeProductionId,
+           productions.contains(where: { $0.id == persisted })
+        {
+            if document?.productionId != persisted || selectedProductionId != persisted {
+                selectedProductionId = persisted
+                await openScript(productionId: persisted)
+            }
+            return
+        }
         if let selectedProductionId,
            productions.contains(where: { $0.id == selectedProductionId }),
            document?.productionId == selectedProductionId
@@ -712,6 +737,7 @@ struct ScriptViewerView: View {
         }
         if let first = productions.first {
             selectedProductionId = first.id
+            model.setActiveProduction(id: first.id)
             await openScript(productionId: first.id)
         }
     }

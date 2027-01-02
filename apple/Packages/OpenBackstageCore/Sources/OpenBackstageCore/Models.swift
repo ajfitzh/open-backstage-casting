@@ -165,10 +165,23 @@ public struct FamilyHub: Codable, Sendable, Equatable {
     }
 }
 
+public struct ScheduleProduction: Codable, Sendable, Equatable, Identifiable {
+    public var id: Int
+    public var title: String
+    public var status: String?
+
+    public init(id: Int, title: String, status: String? = nil) {
+        self.id = id
+        self.title = title
+        self.status = status
+    }
+}
+
 public struct Schedule: Codable, Sendable, Equatable {
     public var tenant: String
     public var productionId: Int?
     public var items: [Rehearsal]
+    public var productions: [ScheduleProduction]?
 }
 
 public struct ConflictSubmission: Codable, Sendable, Equatable {

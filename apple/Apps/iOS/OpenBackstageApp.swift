@@ -191,6 +191,45 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var session: StoredSession?
     @Published private(set) var didRestore = false
+    @Published private(set) var activeProductionId: Int?
+    @Published private(set) var availableProductions: [ScheduleProduction] = []
+
+    private static let activeProductionKeyPrefix = "staged.activeProductionId."
+
+    private var activeProductionStorageKey: String {
+        Self.activeProductionKeyPrefix + currentTenant.lowercased()
+    }
+
+    @MainActor
+    func setActiveProduction(id: Int?) {
+        activeProductionId = id
+        if let id, id > 0 {
+            UserDefaults.standard.set(id, forKey: activeProductionStorageKey)
+        } else {
+            UserDefaults.standard.removeObject(forKey: activeProductionStorageKey)
+        }
+    }
+
+    @MainActor
+    func updateAvailableProductions(_ list: [ScheduleProduction]) {
+        availableProductions = list
+        if let activeProductionId, !list.isEmpty, !list.contains(where: { $0.id == activeProductionId }) {
+            self.activeProductionId = nil
+            UserDefaults.standard.removeObject(forKey: activeProductionStorageKey)
+        }
+    }
+
+    @MainActor
+    private func restoreActiveProductionForTenant() {
+        let saved = UserDefaults.standard.integer(forKey: activeProductionStorageKey)
+        activeProductionId = saved > 0 ? saved : nil
+        availableProductions = []
+    }
+
+    var activeProductionTitle: String? {
+        guard let activeProductionId else { return nil }
+        return availableProductions.first(where: { $0.id == activeProductionId })?.title
+    }
 
     private(set) var client: APIClient
     let tokens: KeychainTokenStore
@@ -282,12 +321,14 @@ final class AppModel: ObservableObject {
             }
         }
         session = loaded
+        restoreActiveProductionForTenant()
         didRestore = true
     }
 
     @MainActor
     func adoptStoredSession() async {
         session = await sessionStore.load()
+        restoreActiveProductionForTenant()
         didRestore = true
     }
 

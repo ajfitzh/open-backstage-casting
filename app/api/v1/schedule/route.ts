@@ -78,6 +78,7 @@ export async function GET(req: NextRequest) {
         tenant: principal.tenant,
         productionId: parsed.productionId,
         items,
+        productions: hub.productions ?? [],
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );

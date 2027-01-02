@@ -56,11 +56,18 @@ export interface MobileConflictItem {
   createdAtIso: string;
 }
 
+export interface MobileProductionSummary {
+  id: number;
+  title: string;
+  status: string | null;
+}
+
 export interface MobileFamilyHub {
   orgName: string;
   members: MobileFamilyMember[];
   rehearsals: MobileRehearsalItem[];
   conflicts: MobileConflictItem[];
+  productions?: MobileProductionSummary[];
   checkedInCount: number;
   totalCastCount: number;
 }
@@ -238,6 +245,39 @@ async function loadOrgProductionExternalIds(organizationId: number): Promise<num
   return Array.from(externalIds);
 }
 
+async function loadProductionSummaries(
+  organizationId: number,
+  externalIds: number[]
+): Promise<MobileProductionSummary[]> {
+  if (externalIds.length === 0) return [];
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: schema.productions.id,
+      baserowId: schema.productions.baserowId,
+      title: schema.productions.title,
+      status: schema.productions.status,
+    })
+    .from(schema.productions)
+    .where(eq(schema.productions.organizationId, organizationId));
+
+  const wanted = new Set(externalIds);
+  const seen = new Set<number>();
+  const out: MobileProductionSummary[] = [];
+  for (const row of rows) {
+    const extId = row.baserowId ?? row.id;
+    if (!wanted.has(extId) || seen.has(extId)) continue;
+    seen.add(extId);
+    out.push({
+      id: extId,
+      title: row.title || `Production ${extId}`,
+      status: row.status ?? null,
+    });
+  }
+  out.sort((a, b) => a.title.localeCompare(b.title));
+  return out;
+}
+
 export async function loadMobileFamilyHub(
   tenantSlug: string,
   email: string,
@@ -255,9 +295,10 @@ export async function loadMobileFamilyHub(
     productionExternalIds = await loadOrgProductionExternalIds(org.id);
   }
 
-  const [rehearsalRows, conflictRows] = await Promise.all([
+  const [rehearsalRows, conflictRows, productions] = await Promise.all([
     getFamilyHubRehearsalSchedulePg(tenantSlug, email, productionExternalIds),
     getFamilyConflictsPg(tenantSlug, email, productionExternalIds),
+    loadProductionSummaries(org.id, productionExternalIds),
   ]);
 
   const projected = rehearsalRows.map(projectRehearsal);
@@ -277,6 +318,7 @@ export async function loadMobileFamilyHub(
     members: members.map(projectMember),
     rehearsals,
     conflicts: conflictRows.map(projectConflict),
+    productions,
     checkedInCount: nextCounts.checkedInCount,
     totalCastCount: nextCounts.totalCastCount,
   };
