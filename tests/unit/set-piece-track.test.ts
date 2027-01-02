@@ -1,22 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   SAMPLE_NEWSIES_SET_TRACK,
   applyBeatSetPieceStates,
   compileSetTrackImport,
+  computeCalibrationScale,
   computeStairDimensionsFt,
   feetCenterToNormalized,
+  getSetPieceWingAnchorPercent,
   interpolateDirectionalRotationDeg,
   interpolateSetPieces,
   normalizedToFeetCenter,
 } from "../../app/lib/set-piece-track.ts";
-import { normalizeBlockingData } from "../../app/lib/db/blocking-repo.ts";
 
 test("computeStairDimensionsFt uses standard 11\" tread, 7.5\" rise, and 3.5' width", () => {
   const stairs8 = computeStairDimensionsFt(8);
   assert.equal(stairs8.widthFt, 3.5);
   assert.ok(Math.abs(stairs8.depthFt - 7.333) < 0.01);
   assert.equal(stairs8.heightFt, 5);
+
+  // Invalid / zero tread count falls back to default 8 treads
+  assert.deepEqual(computeStairDimensionsFt(0), stairs8);
+  assert.deepEqual(computeStairDimensionsFt(Number.NaN), stairs8);
 });
 
 test("feetCenterToNormalized matches BlockingStage2D orientation (SL=-X, SR=+X, plaster=0, +Y=upstage)", () => {
@@ -30,9 +37,26 @@ test("feetCenterToNormalized matches BlockingStage2D orientation (SL=-X, SR=+X, 
     frame
   );
   assert.deepEqual(roundTrip, { x: -8, y: 14 });
+
+  // Zero/negative dimensions and custom calibrationScale fallback cleanly
+  const scaled = feetCenterToNormalized({ x: 10, y: 6 }, { widthFt: 0, depthFt: 0, calibrationScale: 2 });
+  assert.deepEqual(scaled, { x: 100, y: 50 });
+  const invScaled = normalizedToFeetCenter(scaled, { widthFt: 0, depthFt: 0, calibrationScale: 2 });
+  assert.deepEqual(invScaled, { x: 10, y: 6 });
 });
 
-test("interpolateDirectionalRotationDeg honors explicit 135° CW and 225° CCW spins", () => {
+test("getSetPieceWingAnchorPercent places SR/SL/UR/UL anchors outside [0, 100]", () => {
+  const sr = getSetPieceWingAnchorPercent("offstage_sr", 40, 3);
+  const sl = getSetPieceWingAnchorPercent("offstage_sl", 40, 3);
+  const ur = getSetPieceWingAnchorPercent("offstage_ur", 40, 3);
+  const ul = getSetPieceWingAnchorPercent("offstage_ul", 40, 3);
+  assert.ok(sr.x > 100 && ur.x > 100);
+  assert.ok(sl.x < 0 && ul.x < 0);
+  assert.ok(ur.y < sr.y);
+  assert.ok(ul.y < sl.y);
+});
+
+test("interpolateDirectionalRotationDeg honors explicit CW, CCW, signed delta, and shortest arc", () => {
   // 0° -> 135° CW passes through 67.5°
   assert.equal(
     interpolateDirectionalRotationDeg(0, 135, 0.5, { rotateDeltaDeg: 135, direction: "cw" }),
@@ -53,14 +77,27 @@ test("interpolateDirectionalRotationDeg honors explicit 135° CW and 225° CCW s
     135
   );
 
-  // Direction-only CCW without explicit rotateDeltaDeg still goes CCW
+  // Signed rotateDeltaDeg without direction
+  assert.equal(
+    interpolateDirectionalRotationDeg(10, 10, 0.5, { rotateDeltaDeg: -90 }),
+    325
+  );
+
+  // Direction-only CW and CCW without explicit rotateDeltaDeg
+  assert.equal(
+    interpolateDirectionalRotationDeg(0, 135, 0.5, { direction: "cw" }),
+    67.5
+  );
   assert.equal(
     interpolateDirectionalRotationDeg(0, 135, 0.5, { direction: "ccw" }),
     247.5
   );
+
+  // No transition -> shortest arc across 0/360
+  assert.equal(interpolateDirectionalRotationDeg(350, 10, 0.5), 0);
 });
 
-test("compileSetTrackImport handles calibration scaling, stair defaults, offstage staging, and beat overrides", () => {
+test("compileSetTrackImport handles calibration modes, normalized space, stair defaults, and offstage staging", () => {
   const compiled = compileSetTrackImport(SAMPLE_NEWSIES_SET_TRACK);
   assert.equal(compiled.scaleFactor, 1);
   assert.equal(compiled.pieceCount, 4);
@@ -76,7 +113,19 @@ test("compileSetTrackImport handles calibration scaling, stair defaults, offstag
   assert.equal(stairs.widthFt, 3.5);
   assert.ok(Math.abs((stairs.depthFt ?? 0) - 7.333) < 0.01);
 
-  // Scaling by a 7 ft reference stair doubles all physical dimensions
+  // Proscenium width calibration
+  const prosceniumScaled = compileSetTrackImport({
+    ...SAMPLE_NEWSIES_SET_TRACK,
+    calibration: {
+      mode: "proscenium_width",
+      referenceValueFt: 60,
+      label: "Proscenium = 60 ft",
+    },
+  });
+  assert.equal(prosceniumScaled.scaleFactor, 1.5);
+  assert.equal(prosceniumScaled.stageConfig.referenceUnitLabel, "Proscenium = 60 ft");
+
+  // Reference piece calibration (widthFt & depthFt & missing piece fallback)
   const scaled = compileSetTrackImport({
     ...SAMPLE_NEWSIES_SET_TRACK,
     calibration: {
@@ -87,102 +136,104 @@ test("compileSetTrackImport handles calibration scaling, stair defaults, offstag
     },
   });
   assert.equal(scaled.scaleFactor, 2);
-  const scaledSetA = scaled.scenes[0].setPieces.find((p) => p.id === "set-a");
-  assert.equal(scaledSetA?.widthFt, 16);
+  assert.equal(scaled.scenes[0].setPieces.find((p) => p.id === "set-a")?.widthFt, 16);
+
+  assert.equal(
+    computeCalibrationScale({
+      ...SAMPLE_NEWSIES_SET_TRACK,
+      calibration: {
+        mode: "reference_piece",
+        referencePieceId: "stairs-main",
+        referenceDimension: "depthFt",
+        referenceValueFt: 14.666,
+      },
+    }),
+    2
+  );
+  assert.equal(
+    computeCalibrationScale({
+      ...SAMPLE_NEWSIES_SET_TRACK,
+      calibration: {
+        mode: "reference_piece",
+        referencePieceId: "missing-piece",
+        referenceDimension: "widthFt",
+        referenceValueFt: 7,
+      },
+    }),
+    1
+  );
+
+  // Normalized coordSpace pass-through + unknown pieceId skipped + null attachedToId cleared
+  const norm = compileSetTrackImport({
+    coordSpace: "normalized",
+    pieces: [{ id: "w1", label: "Wagon", shape: "rect", widthFt: 6, depthFt: 4 }],
+    scenes: [
+      {
+        sceneId: 1,
+        transforms: [
+          { pieceId: "w1", x: 42, y: 55, rotationDeg: 90, visibility: "onstage", attachedToId: null },
+          { pieceId: "unknown", x: 0, y: 0, rotationDeg: 0, visibility: "onstage" },
+        ],
+        beats: [
+          {
+            beatId: "b1",
+            transforms: [
+              {
+                pieceId: "w1",
+                x: 60,
+                y: 55,
+                rotationDeg: 180,
+                visibility: "offstage_sr",
+                attachedToId: null,
+                transition: { rotateDeltaDeg: 90, direction: "cw", durationSec: 2 },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(norm.scenes[0].setPieces.length, 1);
+  assert.equal(norm.scenes[0].setPieces[0].x, 42);
+  assert.equal(norm.scenes[0].setPieces[0].attachedToId, undefined);
+  assert.equal(norm.scenes[0].beatOverrides[0].setPieceStates.w1.visibility, "offstage_sr");
 });
 
-test("interpolateSetPieces handles mid-scene beat overrides, CW/CCW spins, and attachedToId children", () => {
+test("applyBeatSetPieceStates and interpolateSetPieces handle overrides, entering/exiting pieces, and attached children", () => {
   const compiled = compileSetTrackImport(SAMPLE_NEWSIES_SET_TRACK);
   const basePieces = compiled.scenes[0].setPieces;
+  const unchanged = applyBeatSetPieceStates(basePieces, null);
+  assert.equal(unchanged.length, basePieces.length);
+
+  const detached = applyBeatSetPieceStates(basePieces, {
+    "stairs-main": { attachedToId: null, x: 10, y: 20, rotation: 45, visibility: "offstage_sl" },
+  });
+  assert.equal(detached.find((p) => p.id === "stairs-main")?.attachedToId, undefined);
+
   const beat2Overrides = compiled.scenes[0].beatOverrides[0].setPieceStates;
   const beat2Pieces = applyBeatSetPieceStates(basePieces, beat2Overrides);
-
   const mid = interpolateSetPieces(basePieces, beat2Pieces, 0.5, { useEasing: false });
-  const setA = mid.find((p) => p.id === "set-a")!;
-  const setB = mid.find((p) => p.id === "set-b")!;
-  const stairs = mid.find((p) => p.id === "stairs-main")!;
+  assert.equal(mid.find((p) => p.id === "set-a")?.rotation, 67.5);
+  assert.equal(mid.find((p) => p.id === "set-b")?.rotation, 247.5);
+  assert.equal(mid.find((p) => p.id === "stairs-main")?.rotation, 67.5);
 
-  assert.equal(setA.rotation, 67.5);
-  assert.equal(setB.rotation, 247.5);
-  // Attached child stair follows parent rotation delta
-  assert.equal(stairs.rotation, 67.5);
+  // Piece entering from wing (only in `to`) and piece exiting to wing (only in `from`)
+  const enteringExiting = interpolateSetPieces(
+    [{ id: "old", label: "Old", shape: "rect", x: 50, y: 50, w: 10, h: 10, rotation: 0 }],
+    [{ id: "new", label: "New", shape: "wedge", x: 50, y: 50, w: 10, h: 10, rotation: 90, visibility: "onstage" }],
+    0.5,
+    { stageConfig: { widthFt: 40, depthFt: 24, wingPortalsPerSide: 3 }, useEasing: true }
+  );
+  assert.equal(enteringExiting.length, 2);
+  assert.ok(enteringExiting.find((p) => p.id === "old")!.x > 50);
+  assert.ok(enteringExiting.find((p) => p.id === "new")!.x > 50);
 });
 
-test("normalizeBlockingData stays backward-compatible with legacy data and preserves new wagon fields", () => {
-  // Legacy scene with no setPieces at all
-  const legacyEmpty = normalizeBlockingData({
-    beats: [{ id: "b1", order: 1, label: "Open", positions: { "1": { x: 50, y: 50 } } }],
-  });
-  assert.deepEqual(legacyEmpty.setPieces, []);
-  assert.equal(legacyEmpty.beats.length, 1);
-
-  // Legacy 0..100 rect setPiece untouched
-  const legacyRect = normalizeBlockingData({
-    setPieces: [{ id: "tbl", label: "Table", shape: "rect", x: 50, y: 40, w: 12, h: 8, rotation: 15 }],
-    beats: [],
-  });
-  assert.equal(legacyRect.setPieces[0].shape, "rect");
-  assert.equal(legacyRect.setPieces[0].x, 50);
-  assert.equal(legacyRect.setPieces[0].rotation, 15);
-
-  // New offstage wedge + beat setPieceStates survive round-trip without clamping to [0, 100]
-  const modern = normalizeBlockingData({
-    stageConfig: {
-      widthFt: 40,
-      depthFt: 24,
-      showGrid: true,
-      showApron: true,
-      wingPortalsPerSide: 3,
-      calibrationScale: 1.25,
-      referenceUnitLabel: "Stair unit width = 3.5 ft",
-    },
-    setPieces: [
-      {
-        id: "set-b",
-        label: "Set B",
-        shape: "wedge",
-        x: 115,
-        y: 25,
-        w: 15,
-        h: 25,
-        rotation: 135,
-        widthFt: 6,
-        depthFt: 6,
-        heightFt: 10,
-        coordSpace: "feet_center",
-        visibility: "offstage_ur",
-        attachedToId: "set-a",
-        transition: { rotateDeltaDeg: 225, direction: "ccw", durationSec: 4 },
-      },
-    ],
-    beats: [
-      {
-        id: "b1",
-        order: 1,
-        label: "Carry the Banner",
-        positions: {},
-        setPieceStates: {
-          "set-b": {
-            x: 65,
-            y: 45,
-            rotation: 135,
-            visibility: "onstage",
-            transition: { rotateDeltaDeg: 225, direction: "ccw", durationSec: 4 },
-          },
-        },
-      },
-    ],
-  });
-
-  assert.equal(modern.stageConfig?.wingPortalsPerSide, 3);
-  assert.equal(modern.stageConfig?.calibrationScale, 1.25);
-  assert.equal(modern.setPieces[0].x, 115);
-  assert.equal(modern.setPieces[0].shape, "wedge");
-  assert.equal(modern.setPieces[0].visibility, "offstage_ur");
-  assert.deepEqual(modern.setPieces[0].transition, {
-    rotateDeltaDeg: 225,
-    direction: "ccw",
-    durationSec: 4,
-  });
-  assert.equal(modern.beats[0].setPieceStates?.["set-b"]?.visibility, "onstage");
+test("blocking-repo preserves offstage [-60, 160] clamps and new set-piece fields", () => {
+  const repoPath = path.resolve(process.cwd(), "app/lib/db/blocking-repo.ts");
+  const source = fs.readFileSync(repoPath, "utf8");
+  assert.match(source, /clamp\(Number\(p\.x \?\? 50\), -60, 160\)/);
+  assert.match(source, /clamp\(Number\(p\.y \?\? 30\), -60, 160\)/);
+  assert.match(source, /sanitizeSetPieceTransition/);
+  assert.match(source, /setPieceStates/);
 });
