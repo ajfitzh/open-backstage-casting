@@ -126,3 +126,48 @@ export function mergeRoleArrays(
   }
   return [...new Set(next.map((r) => r.trim()).filter(Boolean))];
 }
+
+/**
+ * Verifies that optional foreign-key IDs (`productionId`, `seasonId`, `venueId`)
+ * belong to `organizationId` before inserting or updating rows.
+ * `null` and `undefined` are treated as "clearing / omitting" and allowed through.
+ */
+export async function validateOrgScopedRefs(
+  organizationId: number,
+  refs: {
+    productionId?: number | null;
+    seasonId?: number | null;
+    venueId?: number | null;
+  },
+  lookup: {
+    findProduction?: (orgId: number, id: number) => Promise<boolean>;
+    findSeason?: (orgId: number, id: number) => Promise<boolean>;
+    findVenue?: (orgId: number, id: number) => Promise<boolean>;
+  }
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (refs.productionId !== undefined && refs.productionId !== null) {
+    const exists = lookup.findProduction
+      ? await lookup.findProduction(organizationId, refs.productionId)
+      : false;
+    if (!exists) {
+      return { ok: false, error: "Production not found in this organization." };
+    }
+  }
+  if (refs.seasonId !== undefined && refs.seasonId !== null) {
+    const exists = lookup.findSeason
+      ? await lookup.findSeason(organizationId, refs.seasonId)
+      : false;
+    if (!exists) {
+      return { ok: false, error: "Season not found in this organization." };
+    }
+  }
+  if (refs.venueId !== undefined && refs.venueId !== null) {
+    const exists = lookup.findVenue
+      ? await lookup.findVenue(organizationId, refs.venueId)
+      : false;
+    if (!exists) {
+      return { ok: false, error: "Venue not found in this organization." };
+    }
+  }
+  return { ok: true };
+}
