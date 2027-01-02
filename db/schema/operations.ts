@@ -23,18 +23,58 @@ export interface BlockingStageConfig {
   depthFt: number;
   showGrid: boolean;
   showApron: boolean;
+  wingPortalsPerSide?: number;
+  calibrationScale?: number;
+  referenceUnitLabel?: string;
+}
+
+export type BlockingSetPieceShape =
+  | "rect"
+  | "circle"
+  | "block"
+  | "wedge"
+  | "stairs"
+  | "custom";
+
+export type BlockingSetPieceVisibility =
+  | "onstage"
+  | "offstage_sr"
+  | "offstage_sl"
+  | "offstage_ur"
+  | "offstage_ul";
+
+export interface BlockingSetPieceTransition {
+  rotateDeltaDeg?: number;
+  direction?: "cw" | "ccw";
+  durationSec?: number;
+}
+
+export interface BlockingSetPieceOverride {
+  x?: number;
+  y?: number;
+  rotation?: number;
+  visibility?: BlockingSetPieceVisibility;
+  attachedToId?: string | null;
+  transition?: BlockingSetPieceTransition;
 }
 
 export interface BlockingSetPiece {
   id: string;
   label: string;
-  shape: "rect" | "circle" | "block";
+  shape: BlockingSetPieceShape;
   x: number;
   y: number;
   w: number;
   h: number;
   rotation?: number;
   color?: string;
+  coordSpace?: "normalized" | "feet_center";
+  widthFt?: number;
+  depthFt?: number;
+  heightFt?: number;
+  attachedToId?: string;
+  visibility?: BlockingSetPieceVisibility;
+  transition?: BlockingSetPieceTransition;
 }
 
 export type StageZoneKey =
@@ -142,6 +182,8 @@ export interface BlockingBeat {
     wordIndex?: number;
     timingMode?: "word" | "beat" | "transition";
   };
+  /** Optional mid-scene wagon / set-piece state overrides keyed by `piece.id`. */
+  setPieceStates?: Record<string, BlockingSetPieceOverride>;
   positions: Record<
     string,
     {

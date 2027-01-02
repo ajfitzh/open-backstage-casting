@@ -214,6 +214,9 @@ export interface NormalizedSetPiece {
   d: number;
   rotation: number;
   color: string;
+  heightFt?: number;
+  visibility?: BlockingSetPiece["visibility"];
+  attachedToId?: string;
 }
 
 export type MovementPaceTier = "stationary" | "normal" | "brisk" | "sprint";

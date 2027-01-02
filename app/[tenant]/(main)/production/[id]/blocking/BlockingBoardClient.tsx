@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { CompiledSetTrack } from "@/app/lib/set-piece-track";
 import { formatLitZonesSummary } from "@/app/lib/blocking-export";
 import { saveSceneBlockingAction } from "@/app/actions/blocking";
 import {
@@ -83,6 +84,7 @@ export default function BlockingBoardClient({
   } | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [setTrackModalOpen, setSetTrackModalOpen] = useState(false);
   const nextIdRef = useRef(1);
   const scriptDragDirtyRef = useRef<ScriptLineBlockingState | null>(null);
   const playheadRef = useRef(Math.max(0, initialPlayheadSec));
@@ -417,6 +419,79 @@ export default function BlockingBoardClient({
     playback.jumpToBeat(target.fromBeatIndex);
   }, [d.trafficAnalysis.collisions, s, playback]);
 
+  const handleApplySetTrack = useCallback(
+    (compiled: CompiledSetTrack) => {
+      const nextWidth = compiled.stageConfig.widthFt;
+      const nextDepth = compiled.stageConfig.depthFt;
+      s.setStageProfileDraft((prev) => ({
+        ...prev,
+        widthFeet: nextWidth,
+        depthFeet: nextDepth,
+      }));
+      s.setSceneDataMap((prev) => {
+        const next = { ...prev };
+        for (const importedScene of compiled.scenes) {
+          const targetScene =
+            (importedScene.sceneId !== undefined
+              ? s.activeScenes.find((sc) => sc.id === importedScene.sceneId)
+              : undefined) ||
+            (importedScene.sceneName
+              ? s.activeScenes.find(
+                  (sc) =>
+                    sc.name.trim().toLowerCase() ===
+                    importedScene.sceneName!.trim().toLowerCase()
+                )
+              : undefined) ||
+            (s.selectedSceneId !== null
+              ? s.activeScenes.find((sc) => sc.id === s.selectedSceneId)
+              : undefined);
+          if (!targetScene) continue;
+          const existing = next[targetScene.id] ?? prev[targetScene.id];
+          if (!existing) continue;
+          const nextBeats = existing.beats.map((beat) => {
+            const match = importedScene.beatOverrides.find(
+              (ov) =>
+                (ov.beatId && ov.beatId === beat.id) ||
+                (ov.beatOrder !== undefined && ov.beatOrder === beat.order)
+            );
+            if (!match) return beat;
+            return {
+              ...beat,
+              setPieceStates: {
+                ...(beat.setPieceStates ?? {}),
+                ...match.setPieceStates,
+              },
+            };
+          });
+          next[targetScene.id] = {
+            ...existing,
+            stageConfig: {
+              ...(existing.stageConfig ?? {
+                widthFt: nextWidth,
+                depthFt: nextDepth,
+                showGrid: true,
+                showApron: true,
+              }),
+              ...compiled.stageConfig,
+            },
+            setPieces: importedScene.setPieces,
+            beats: nextBeats,
+          };
+          s.setDirtySceneIds((dirtyPrev) => ({
+            ...dirtyPrev,
+            [targetScene.id]: true,
+          }));
+        }
+        return next;
+      });
+      s.setSaveToast({
+        type: "success",
+        text: `Imported ${compiled.pieceCount} set piece(s) across ${compiled.scenes.length} scene(s).`,
+      });
+    },
+    [s]
+  );
+
   if (s.activeScenes.length === 0 || !d.currentData || !d.currentScene || !d.currentBeat) {
     return (
       <BlockingEmptyState
@@ -551,6 +626,7 @@ export default function BlockingBoardClient({
             showFiveFootGrid={s.showFiveFootGrid}
             setShowFiveFootGrid={s.setShowFiveFootGrid}
             addSetPiece={mutations.addSetPiece}
+            onOpenSetTrackImport={() => setSetTrackModalOpen(true)}
             blockingFocusBanner={blockingFocusBanner}
             myHighlightedInScene={myHighlightedInScene}
             focusedStudentName={focusedStudentName}
@@ -746,6 +822,9 @@ export default function BlockingBoardClient({
         handleSelectLightingRigPreset={mutations.handleSelectLightingRigPreset}
         handleUpsertFixtureOverride={mutations.handleUpsertFixtureOverride}
         handleClearFixtureOverride={mutations.handleClearFixtureOverride}
+        setTrackModalOpen={setTrackModalOpen}
+        setSetTrackModalOpen={setSetTrackModalOpen}
+        handleApplySetTrack={handleApplySetTrack}
       />
     </div>
   );

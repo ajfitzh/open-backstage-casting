@@ -3,6 +3,14 @@
 // Reuses ChoreoMoveId from the existing D4 choreography engine.
 
 import type { ChoreoMoveId } from "./choreo-motion-helpers.ts";
+export {
+  computeStairDimensionsFt,
+  feetCenterToNormalized,
+  getSetPieceWingAnchorPercent,
+  interpolateDirectionalRotationDeg,
+  interpolateSetPieces,
+  normalizedToFeetCenter,
+} from "./set-piece-track.ts";
 
 export type ShowActorRole = "cast" | "stage_crew";
 export type PropTokenKind = "box" | "table" | "chair";
