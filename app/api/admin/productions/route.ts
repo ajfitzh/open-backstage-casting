@@ -7,6 +7,7 @@ import {
   canUseAdminOpsApi,
   createProductionApiSchema,
   patchProductionApiSchema,
+  validateOrgScopedRefs,
 } from "@/app/lib/admin-ops-validation";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 
@@ -86,6 +87,30 @@ export async function POST(req: NextRequest) {
   if (!org) return json({ ok: false, error: "Organization not found." }, 404);
 
   const db = getDb();
+  const refCheck = await validateOrgScopedRefs(
+    org.id,
+    { seasonId: parsed.data.seasonId, venueId: parsed.data.venueId },
+    {
+      findSeason: async (orgId, seasonId) => {
+        const [row] = await db
+          .select({ id: schema.seasons.id })
+          .from(schema.seasons)
+          .where(and(eq(schema.seasons.organizationId, orgId), eq(schema.seasons.id, seasonId)))
+          .limit(1);
+        return Boolean(row);
+      },
+      findVenue: async (orgId, venueId) => {
+        const [row] = await db
+          .select({ id: schema.venues.id })
+          .from(schema.venues)
+          .where(and(eq(schema.venues.organizationId, orgId), eq(schema.venues.id, venueId)))
+          .limit(1);
+        return Boolean(row);
+      },
+    }
+  );
+  if (!refCheck.ok) return json({ ok: false, error: refCheck.error }, 404);
+
   const existingRows = await db
     .select()
     .from(schema.productions)
@@ -153,6 +178,31 @@ export async function PATCH(req: NextRequest) {
   const org = await getOrganizationBySlugPg(tenant);
   if (!org) return json({ ok: false, error: "Organization not found." }, 404);
 
+  const db = getDb();
+  const refCheck = await validateOrgScopedRefs(
+    org.id,
+    { seasonId: parsed.data.seasonId, venueId: parsed.data.venueId },
+    {
+      findSeason: async (orgId, seasonId) => {
+        const [row] = await db
+          .select({ id: schema.seasons.id })
+          .from(schema.seasons)
+          .where(and(eq(schema.seasons.organizationId, orgId), eq(schema.seasons.id, seasonId)))
+          .limit(1);
+        return Boolean(row);
+      },
+      findVenue: async (orgId, venueId) => {
+        const [row] = await db
+          .select({ id: schema.venues.id })
+          .from(schema.venues)
+          .where(and(eq(schema.venues.organizationId, orgId), eq(schema.venues.id, venueId)))
+          .limit(1);
+        return Boolean(row);
+      },
+    }
+  );
+  if (!refCheck.ok) return json({ ok: false, error: refCheck.error }, 404);
+
   const values: Partial<typeof schema.productions.$inferInsert> = {
     updatedAt: new Date(),
   };
@@ -168,7 +218,6 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.openingNight !== undefined) values.openingNight = parsed.data.openingNight;
   if (parsed.data.closingNight !== undefined) values.closingNight = parsed.data.closingNight;
 
-  const db = getDb();
   const [updated] = await db
     .update(schema.productions)
     .set(values)

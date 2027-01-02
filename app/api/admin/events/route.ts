@@ -7,6 +7,7 @@ import {
   canUseAdminOpsApi,
   createEventApiSchema,
   patchEventApiSchema,
+  validateOrgScopedRefs,
 } from "@/app/lib/admin-ops-validation";
 import { getOrganizationBySlugPg } from "@/app/lib/db/core-repo";
 
@@ -78,23 +79,26 @@ export async function POST(req: NextRequest) {
   if (!org) return json({ ok: false, error: "Organization not found." }, 404);
 
   const db = getDb();
-  const [prod] = await db
-    .select({ id: schema.productions.id })
-    .from(schema.productions)
-    .where(
-      and(
-        eq(schema.productions.organizationId, org.id),
-        eq(schema.productions.id, parsed.data.productionId)
-      )
-    )
-    .limit(1);
-  if (!prod) return json({ ok: false, error: "Production not found in this organization." }, 404);
+  const findProduction = async (orgId: number, prodId: number) => {
+    const [row] = await db
+      .select({ id: schema.productions.id })
+      .from(schema.productions)
+      .where(and(eq(schema.productions.organizationId, orgId), eq(schema.productions.id, prodId)))
+      .limit(1);
+    return Boolean(row);
+  };
+  const refCheck = await validateOrgScopedRefs(
+    org.id,
+    { productionId: parsed.data.productionId },
+    { findProduction }
+  );
+  if (!refCheck.ok) return json({ ok: false, error: refCheck.error }, 404);
 
   const [created] = await db
     .insert(schema.events)
     .values({
       organizationId: org.id,
-      productionId: prod.id,
+      productionId: parsed.data.productionId,
       eventDate: parsed.data.eventDate,
       startTime: parsed.data.startTime ?? null,
       endTime: parsed.data.endTime ?? null,
@@ -123,6 +127,27 @@ export async function PATCH(req: NextRequest) {
   const org = await getOrganizationBySlugPg(tenant);
   if (!org) return json({ ok: false, error: "Organization not found." }, 404);
 
+  const db = getDb();
+  if (parsed.data.productionId !== undefined) {
+    const refCheck = await validateOrgScopedRefs(
+      org.id,
+      { productionId: parsed.data.productionId },
+      {
+        findProduction: async (orgId, prodId) => {
+          const [row] = await db
+            .select({ id: schema.productions.id })
+            .from(schema.productions)
+            .where(
+              and(eq(schema.productions.organizationId, orgId), eq(schema.productions.id, prodId))
+            )
+            .limit(1);
+          return Boolean(row);
+        },
+      }
+    );
+    if (!refCheck.ok) return json({ ok: false, error: refCheck.error }, 404);
+  }
+
   const values: Partial<typeof schema.events.$inferInsert> = {};
   if (parsed.data.productionId !== undefined) values.productionId = parsed.data.productionId;
   if (parsed.data.eventDate !== undefined) values.eventDate = parsed.data.eventDate;
@@ -133,7 +158,6 @@ export async function PATCH(req: NextRequest) {
   if (parsed.data.conflictAllowed !== undefined) values.conflictAllowed = parsed.data.conflictAllowed;
   if (parsed.data.notes !== undefined) values.notes = parsed.data.notes;
 
-  const db = getDb();
   const [updated] = await db
     .update(schema.events)
     .set(values)

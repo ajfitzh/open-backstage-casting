@@ -51,7 +51,13 @@ export const updateScriptLibraryItemSchema = z.object({
 
 export const attachScriptLibraryItemSchema = z.object({
   tenant: z.string().trim().min(1),
-  productionId: z.number().int().positive(),
+  productionId: z
+    .number({
+      required_error: "productionId is required.",
+      invalid_type_error: "productionId must be a positive integer.",
+    })
+    .int()
+    .positive(),
 });
 
 export function parsePositiveLibraryId(raw: string): number | null {
