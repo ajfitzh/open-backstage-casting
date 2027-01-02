@@ -260,6 +260,79 @@ final class APIClientAuthorizationTests: XCTestCase {
         XCTAssertTrue(withdrawal.query.contains("conflictId=4"))
     }
 
+    func testBlockingSetPieceOverridesDecodeAndResolve() throws {
+        let json = """
+        {
+          "productionId": 157,
+          "stageWidthFt": 40,
+          "stageDepthFt": 24,
+          "setPieces": [
+            {
+              "id": "819-set-a",
+              "sceneName": "Newsboys' Lodging House & Newsie Square",
+              "label": "Set A",
+              "shape": "rect",
+              "x": 61.25,
+              "y": 50,
+              "w": 20,
+              "h": 41.667,
+              "rotation": 90,
+              "color": "#475569",
+              "visibility": "onstage",
+              "widthFt": 8,
+              "depthFt": 10,
+              "heightFt": 5,
+              "transition": { "rotateDeltaDeg": 90, "direction": "cw", "durationSec": 3 }
+            },
+            {
+              "id": "819-set-c",
+              "sceneName": "Newsboys' Lodging House & Newsie Square",
+              "label": "Set C",
+              "shape": "wedge",
+              "x": 115,
+              "y": 25,
+              "w": 22.5,
+              "h": 18.75,
+              "rotation": 0,
+              "visibility": "offstage_ur"
+            }
+          ],
+          "beats": [
+            {
+              "id": 1,
+              "sceneName": "Newsboys' Lodging House & Newsie Square",
+              "label": "S1 - Street",
+              "timestampSec": 0,
+              "setPieceStates": {
+                "819-set-c": {
+                  "x": 77.5,
+                  "y": 41.667,
+                  "rotation": 180,
+                  "visibility": "onstage",
+                  "attachedToId": "819-set-a"
+                }
+              },
+              "positions": []
+            }
+          ]
+        }
+        """
+        let decoded = try JSONDecoder().decode(BlockingResponseDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.setPieces?.count, 2)
+        let basePieces = try XCTUnwrap(decoded.setPieces)
+        XCTAssertEqual(basePieces[1].isOffstage, true)
+
+        let resolved = BlockingSetPieceDTO.resolveForBeat(decoded.beats[0], from: basePieces)
+        XCTAssertEqual(resolved.count, 2)
+        XCTAssertEqual(resolved[1].x, 77.5)
+        XCTAssertEqual(resolved[1].rotation, 180)
+        XCTAssertEqual(resolved[1].visibility, "onstage")
+        XCTAssertEqual(resolved[1].isOffstage, false)
+        XCTAssertEqual(resolved[1].attachedToId, "819-set-a")
+        // Original base piece remains unchanged
+        XCTAssertEqual(basePieces[1].isOffstage, true)
+    }
+
     func testAuthenticatedCallWithoutASessionDoesNotHitTheNetwork() async {
         let log = RequestLog()
         let client = APIClient(

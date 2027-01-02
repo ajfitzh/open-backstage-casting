@@ -219,7 +219,9 @@ struct BlockingStage3DView: UIViewRepresentable {
 
         func syncSetPieces(_ pieces: [BlockingSetPieceDTO], widthFt: Double, depthFt: Double) {
             guard let root = setRoot else { return }
-            let signature = pieces.map { "\($0.id):\($0.x):\($0.y):\($0.w):\($0.h):\($0.rotation)" }.joined(separator: "|")
+            let signature = pieces.map {
+                "\($0.id):\($0.shape):\($0.x):\($0.y):\($0.w):\($0.h):\($0.rotation):\($0.visibility ?? ""):\($0.widthFt ?? 0):\($0.depthFt ?? 0):\($0.heightFt ?? 0)"
+            }.joined(separator: "|")
             guard signature != lastSetSignature else { return }
             lastSetSignature = signature
 
@@ -228,36 +230,80 @@ struct BlockingStage3DView: UIViewRepresentable {
             }
 
             for piece in pieces {
-                let w = CGFloat(max(0.8, (piece.w / 100.0) * widthFt))
-                let d = CGFloat(max(0.6, (piece.h / 100.0) * depthFt))
-                let height: CGFloat
+                let w = CGFloat(max(0.8, piece.widthFt ?? ((piece.w / 100.0) * widthFt)))
+                let d = CGFloat(max(0.6, piece.depthFt ?? ((piece.h / 100.0) * depthFt)))
+                let defaultHeight: CGFloat
                 switch piece.shape {
-                case "block": height = 1.5
-                case "circle": height = 2.8
-                default: height = d < 1.8 ? 8.5 : 2.5
+                case "block": defaultHeight = 1.5
+                case "circle": defaultHeight = 2.8
+                case "stairs": defaultHeight = 5.0
+                case "wedge": defaultHeight = 4.0
+                default: defaultHeight = d < 1.8 ? 8.5 : 4.0
                 }
-
-                let geom: SCNGeometry
-                if piece.shape == "circle" {
-                    geom = SCNCylinder(radius: w / 2, height: height)
-                } else {
-                    geom = SCNBox(width: w, height: height, length: d, chamferRadius: 0.08)
-                }
-
+                let height = CGFloat(max(0.5, piece.heightFt ?? Double(defaultHeight)))
+                let baseColor = UIColor.fromStagedHex(piece.color) ?? UIColor(red: 0.45, green: 0.42, blue: 0.38, alpha: 0.92)
                 let mat = SCNMaterial()
-                mat.diffuse.contents = UIColor.fromStagedHex(piece.color) ?? UIColor(red: 0.45, green: 0.42, blue: 0.38, alpha: 0.92)
+                mat.diffuse.contents = baseColor
                 mat.roughness.contents = 0.78
-                geom.materials = [mat]
 
-                let node = SCNNode(geometry: geom)
-                let worldX = Float((normalizePercent(piece.x) - 0.5) * widthFt)
-                let worldZ = Float((normalizePercent(piece.y) - 0.5) * depthFt)
-                node.position = SCNVector3(worldX, Float(height / 2), worldZ)
-                node.eulerAngles = SCNVector3(0, -Float(piece.rotation * .pi / 180.0), 0)
-                if piece.shape == "circle" {
-                    node.scale = SCNVector3(1, 1, Float(d / max(0.1, w)))
+                // Relax clamp to [-0.6, 1.6] so offstage wing wagons stage outside the deck cleanly.
+                let nx = min(1.6, max(-0.6, piece.x / 100.0))
+                let ny = min(1.6, max(-0.6, piece.y / 100.0))
+                let worldX = Float((nx - 0.5) * widthFt)
+                let worldZ = Float((ny - 0.5) * depthFt)
+
+                let container = SCNNode()
+                container.position = SCNVector3(worldX, 0, worldZ)
+                container.eulerAngles = SCNVector3(0, -Float(piece.rotation * .pi / 180.0), 0)
+                if piece.isOffstage {
+                    container.opacity = 0.48
                 }
-                root.addChildNode(node)
+
+                switch piece.shape {
+                case "circle":
+                    let geom = SCNCylinder(radius: w / 2, height: height)
+                    geom.materials = [mat]
+                    let mesh = SCNNode(geometry: geom)
+                    mesh.position = SCNVector3(0, Float(height / 2), 0)
+                    mesh.scale = SCNVector3(1, 1, Float(d / max(0.1, w)))
+                    container.addChildNode(mesh)
+                case "wedge":
+                    let path = UIBezierPath()
+                    path.move(to: CGPoint(x: -w / 2, y: -d / 2))
+                    path.addLine(to: CGPoint(x: w / 2, y: -d / 2))
+                    path.addQuadCurve(
+                        to: CGPoint(x: -w / 2, y: d / 2),
+                        controlPoint: CGPoint(x: w / 2, y: d / 2)
+                    )
+                    path.close()
+                    let shape = SCNShape(path: path, extrusionDepth: height)
+                    shape.materials = [mat]
+                    let mesh = SCNNode(geometry: shape)
+                    mesh.eulerAngles = SCNVector3(-Float.pi / 2, 0, 0)
+                    mesh.position = SCNVector3(0, Float(height / 2), 0)
+                    container.addChildNode(mesh)
+                case "stairs":
+                    let treadCount = 8
+                    let stepDepth = d / CGFloat(treadCount)
+                    let stepHeight = height / CGFloat(treadCount)
+                    for i in 0..<treadCount {
+                        let blockHeight = stepHeight * CGFloat(i + 1)
+                        let box = SCNBox(width: w, height: blockHeight, length: stepDepth * 0.98, chamferRadius: 0.03)
+                        box.materials = [mat]
+                        let tread = SCNNode(geometry: box)
+                        let zPos = -d / 2 + stepDepth * (CGFloat(i) + 0.5)
+                        tread.position = SCNVector3(0, Float(blockHeight / 2), Float(zPos))
+                        container.addChildNode(tread)
+                    }
+                default:
+                    let geom = SCNBox(width: w, height: height, length: d, chamferRadius: 0.08)
+                    geom.materials = [mat]
+                    let mesh = SCNNode(geometry: geom)
+                    mesh.position = SCNVector3(0, Float(height / 2), 0)
+                    container.addChildNode(mesh)
+                }
+
+                root.addChildNode(container)
             }
         }
 
